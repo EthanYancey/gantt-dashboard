@@ -3,6 +3,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { logSourcesSignature } from './logs.mjs';
 import { readSnapshot, requireProject, syncWorkspace } from './workspace.mjs';
 
 const LIB_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -135,6 +136,7 @@ export async function startServer({
   let playbackSignature = snapshotFileSignature(resolvedHome);
   let syncInFlight = false;
   let lastSyncError = null;
+  let lastLogSignature = null;
   let closed = false;
   let resolveClosed;
   const closedPromise = new Promise((resolve) => {
@@ -142,6 +144,18 @@ export async function startServer({
   });
 
   const currentSnapshot = () => readSnapshot(resolvedHome, { now: now() });
+  const currentLogSignature = () => {
+    const base = logSourcesSignature(syncLogOptions);
+    const localEvents = path.join(resolvedHome, '.gantt-dashboard', 'events.jsonl');
+    let localSignature = 'missing';
+    try {
+      const stat = fs.statSync(localEvents);
+      localSignature = `${stat.mtimeMs}:${stat.size}`;
+    } catch {
+      // The local events file is optional.
+    }
+    return `${base}|local:${localSignature}`;
+  };
 
   const writeStateEvent = (response, snapshot) => {
     response.write(`event: state\ndata: ${JSON.stringify(snapshot)}\n\n`);
@@ -297,6 +311,8 @@ export async function startServer({
   if (syncIntervalMs > 0) {
     syncTimer = setInterval(async () => {
       if (closed || syncInFlight) return;
+      const logSignature = currentLogSignature();
+      if (lastLogSignature && logSignature === lastLogSignature) return;
       syncInFlight = true;
       try {
         const result = await syncWorkspace(resolvedHome, {
@@ -304,12 +320,14 @@ export async function startServer({
           logOptions: syncLogOptions,
         });
         lastSyncError = null;
+        lastLogSignature = logSignature;
         if (result.newEvents.length) {
           const snapshot = currentSnapshot();
           playbackSignature = snapshotFileSignature(resolvedHome);
           broadcast(snapshot);
         }
       } catch (error) {
+        lastLogSignature = null;
         lastSyncError = error.message;
       } finally {
         syncInFlight = false;

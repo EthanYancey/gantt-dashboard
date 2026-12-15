@@ -75,6 +75,7 @@ function taskTooltip(item, language) {
 
 export function buildGanttMarkup(data, language = 'en') {
   const schedule = buildSchedule(data);
+  const activeStageId = data.state.summary?.activeStageId;
   const scheduledById = new Map(schedule.items.map((item) => [item.task.id, item]));
   const todayPct = dayPercent(schedule.today, schedule);
   const ticks = [0, 1, 2, 3, 4].map((index) => {
@@ -94,6 +95,7 @@ export function buildGanttMarkup(data, language = 'en') {
     ];
     if (!stageTasks.length) return '';
     const showGroupLabels = groups.length > 1 || !['Tickets', 'Checklist', 'Roadmap', 'Initial work', ''].includes(groups[0]?.title);
+    const keepOpen = stage.id === activeStageId || stageTasks.some((task) => ['in_progress', 'blocked'].includes(task.status));
     const rows = groups.map((group) => {
       const groupRows = (group.tasks ?? []).map((task) => {
         const item = scheduledById.get(task.id) ?? {
@@ -125,7 +127,7 @@ export function buildGanttMarkup(data, language = 'en') {
       if (!groupRows) return '';
       return `${showGroupLabels && group.title ? `<div class="group-label">${escapeHtml(group.title)}</div>` : ''}${groupRows}`;
     }).join('');
-    return `<details class="stage" open>
+    return `<details class="stage"${keepOpen ? ' open' : ''}>
       <summary>
         <span class="stage-title-wrap"><span class="stage-title">${escapeHtml(stage.title)}</span></span>
         <span class="stage-meta">${escapeHtml(translate(language, 'stage_progress', { percent: formatNumber(language, stage.progress) }))} · ${escapeHtml(translate(language, 'task_count', { count: stageTasks.length }))}</span>
@@ -278,7 +280,9 @@ export function render(data, language = lang) {
     ? [...(stage.groups ?? []).flatMap((group) => group.tasks ?? []), ...(stage.tasks ?? [])]
     : [];
   setText('project-name', data.project.name ?? 'Gantt Diagram Dashboard');
-  setText('project-goal', data.state.goal ?? data.project.goal ?? '');
+  const goalText = data.state.goal ?? data.project.goal ?? '';
+  setText('project-goal', goalText);
+  document.getElementById('project-goal')?.setAttribute('title', goalText);
   setText('current-stage', stage ? stage.title : '—');
   setText('current-stage-note', stage
     ? `${translate(lang, 'stage_progress', { percent: formatNumber(lang, stage.progress) })} · ${translate(lang, 'task_count', { count: stageTasks.length })}`

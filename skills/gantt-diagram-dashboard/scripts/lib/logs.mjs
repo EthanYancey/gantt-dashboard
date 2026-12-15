@@ -80,6 +80,37 @@ function walkJsonlFiles(root, limit = 300) {
   return found.slice(0, limit).map((entry) => entry.file);
 }
 
+export function logSourcesSignature({
+  codexRoots = DEFAULT_CODEX_ROOTS,
+  claudeRoots = DEFAULT_CLAUDE_ROOTS,
+  logFiles = [],
+  explicitSessions = [],
+  maxSessions = 300,
+} = {}) {
+  const entries = [];
+  const addFile = (file) => {
+    try {
+      const stat = fs.statSync(file);
+      entries.push(`${path.resolve(file)}:${stat.mtimeMs}:${stat.size}`);
+    } catch {
+      // Missing files become present later; their absence is part of the signature.
+    }
+  };
+  for (const root of codexRoots ?? []) {
+    for (const file of walkJsonlFiles(root, maxSessions)) addFile(file);
+  }
+  for (const root of claudeRoots ?? []) {
+    for (const file of walkJsonlFiles(root, maxSessions)) addFile(file);
+  }
+  for (const file of logFiles ?? []) addFile(file);
+  for (const item of explicitSessions ?? []) {
+    if (typeof item === 'string') addFile(item);
+    else if (item?.path) addFile(item.path);
+  }
+  entries.sort();
+  return entries.join('|');
+}
+
 async function readLines(filePath, onLine, { maxLines = MAX_LINES_PER_SESSION } = {}) {
   let count = 0;
   let stream;

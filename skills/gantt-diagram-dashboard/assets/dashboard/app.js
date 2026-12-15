@@ -335,7 +335,7 @@ function tickTimers() {
   setText('timer-task', values.task);
   setText('timer-activity', values.activity);
   setText('timer-project-note', snapshot.timers?.project?.startedAt
-    ? `${translate(lang, 'target')}: ${formatShortDate(lang, snapshot.timers.project.startedAt)}`
+    ? `${translate(lang, 'started')}: ${formatShortDate(lang, snapshot.timers.project.startedAt)}`
     : '');
   setText('timer-stage-note', snapshot.timers?.currentStage?.title ?? '');
   setText('timer-task-note', snapshot.timers?.activeTask?.title ?? translate(lang, 'no_active_task'));

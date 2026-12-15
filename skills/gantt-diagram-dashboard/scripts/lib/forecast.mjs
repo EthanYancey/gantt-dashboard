@@ -1,19 +1,5 @@
-import { allTasks, calculateItems, effectiveProgress, effectiveWeight } from './progress.mjs';
-
-function asDate(value) {
-  const date = value instanceof Date ? value : new Date(value ?? Date.now());
-  return Number.isNaN(date.getTime()) ? new Date() : date;
-}
-
-function dayKey(value) {
-  return asDate(value).toISOString().slice(0, 10);
-}
-
-function addUtcDays(value, days) {
-  const date = asDate(value);
-  const base = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
-  return new Date(base + days * 86_400_000).toISOString().slice(0, 10);
-}
+import { allTasks, calculateItems, effectiveWeight } from './progress.mjs';
+import { addUtcDays, asDate, dayKey } from './time.mjs';
 
 function completedDeltasByDay(history, fallbackCompletedWeight, now) {
   const snapshots = (history ?? [])
@@ -193,8 +179,4 @@ export function progressSnapshot(state, ts = new Date().toISOString()) {
     remainingWeight: summary.remainingWeight,
     completedTasks: summary.completedTasks,
   };
-}
-
-export function currentTaskProgress(task) {
-  return effectiveProgress(task);
 }

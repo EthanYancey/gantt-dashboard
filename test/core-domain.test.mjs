@@ -111,6 +111,10 @@ test('manifest rejects invalid source kinds and empty goals', () => {
     () => sampleManifest({ sources: [{ kind: 'magic', path: '.' }] }),
     ValidationError,
   );
+  assert.throws(
+    () => sampleManifest({ outOfScope: 42 }),
+    (error) => error instanceof ValidationError && error.field === 'outOfScope',
+  );
 });
 
 test('weighted progress rolls up tasks, groups, stages, and project', () => {
@@ -121,11 +125,13 @@ test('weighted progress rolls up tasks, groups, stages, and project', () => {
   assert.equal(state.stages[0].progress, 30);
   assert.equal(state.stages[1].progress, 0);
   assert.equal(state.stages[0].groups[0].tasks[0].progress, 0);
+  assert.equal(state.stages[0].groups[0].progress, 0);
 
   const done = updateTaskStatus(state, 'C', 'done', { now: '2026-12-15T05:00:00.000Z' });
   assert.equal(done.changed, true);
   assert.equal(findTask(done.state, 'C').progress, 100);
   assert.equal(done.state.stages[0].progress, 90);
+  assert.equal(done.state.stages[0].groups[0].progress, 100);
   assert.equal(done.state.summary.percent, 45);
 });
 
@@ -134,6 +140,9 @@ test('task normalization enforces terminal states and fallback weights', () => {
   assert.equal(done.progress, 100);
   const notStarted = normalizeTask({ id: 'Y', status: 'not_started', progress: 80 });
   assert.equal(notStarted.progress, 0);
+  const inferred = normalizeTask({ id: 'N', progress: 45 });
+  assert.equal(inferred.status, 'in_progress');
+  assert.equal(inferred.progress, 45);
   assert.equal(effectiveWeight(normalizeTask({ id: 'Z' })), 1);
   assert.equal(effectiveWeight(normalizeTask({ id: 'M', kind: 'milestone', effort: 0 })), 0);
   assert.equal(effectiveProgress(normalizeTask({ id: 'P', status: 'in_progress', progress: 60 })), 60);

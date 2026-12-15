@@ -1,38 +1,5 @@
-function asDate(value, fallback = new Date()) {
-  const date = value instanceof Date ? value : new Date(value ?? fallback);
-  return Number.isNaN(date.getTime()) ? fallback : date;
-}
-
-function secondsBetween(start, end) {
-  return Math.max(0, Math.floor((end.getTime() - start.getTime()) / 1000));
-}
-
-function earliest(values, fallback = null) {
-  const timestamps = values
-    .filter((value) => value != null)
-    .map((value) => Date.parse(value))
-    .filter(Number.isFinite);
-  if (!timestamps.length) return fallback;
-  return new Date(Math.min(...timestamps)).toISOString();
-}
-
-function latest(values, fallback = null) {
-  const timestamps = values
-    .filter((value) => value != null)
-    .map((value) => Date.parse(value))
-    .filter(Number.isFinite);
-  if (!timestamps.length) return fallback;
-  return new Date(Math.max(...timestamps)).toISOString();
-}
-
-function allTasks(state) {
-  const tasks = [];
-  for (const stage of state.stages ?? []) {
-    tasks.push(...(stage.tasks ?? []));
-    for (const group of stage.groups ?? []) tasks.push(...(group.tasks ?? []));
-  }
-  return tasks;
-}
+import { allTasks } from './progress.mjs';
+import { asDate, earliestIso, latestIso, secondsBetween } from './time.mjs';
 
 function eventTime(event) {
   return Date.parse(event?.ts ?? event?.endedAt ?? event?.startedAt ?? '');
@@ -89,7 +56,7 @@ function completedSecondsFromEvidence(events) {
 }
 
 function projectStartAt(state, project, activity, fallback) {
-  return earliest([
+  return earliestIso([
     project?.startedAt,
     state.startedAt,
     ...activity.map((event) => event.ts),
@@ -102,7 +69,7 @@ function projectStartAt(state, project, activity, fallback) {
 }
 
 function stageStartAt(stage, projectStart) {
-  return earliest([
+  return earliestIso([
     stage?.startedAt,
     ...(stage?.tasks ?? []).flatMap((task) => [
       task.startedAt,
@@ -142,7 +109,7 @@ export function calculateTimers(state, {
       activeTaskElapsedSeconds = evidenceSeconds;
       taskTimerSource = 'activity';
     } else {
-      const taskStart = earliest([
+      const taskStart = earliestIso([
         task.startedAt,
         task.startDate,
         task.updatedAt,
@@ -153,7 +120,7 @@ export function calculateTimers(state, {
     }
   }
 
-  const lastActivityAt = latest([
+  const lastActivityAt = latestIso([
     state.lastActivityAt,
     project?.lastActivityAt,
     ...events.map((event) => event.ts),

@@ -1,10 +1,7 @@
 import crypto from 'node:crypto';
 import {
-  effectiveProgress,
   findTask,
-  normalizeTask,
   recalculateState,
-  TASK_STATUSES,
   updateTaskProgress,
   updateTaskStatus,
 } from './progress.mjs';
@@ -78,6 +75,47 @@ function pushTaskEvidence(task, event) {
   }].slice(-20);
 }
 
+const TASK_HANDLERS = {
+  'task.completed': {
+    apply(state, task, event) {
+      if (task.status === 'done') return { changed: false };
+      return {
+        state: updateTaskStatus(state, event.taskId, 'done', { now: event.ts }).state,
+        changed: true,
+      };
+    },
+  },
+  'task.started': {
+    apply(state, task, event) {
+      if (task.status === 'done') return { changed: false, suggestionReason: 'task_already_done' };
+      return {
+        state: updateTaskStatus(state, event.taskId, 'in_progress', { now: event.ts }).state,
+        changed: true,
+      };
+    },
+  },
+  'task.blocked': {
+    apply(state, task, event) {
+      const next = updateTaskStatus(state, event.taskId, 'blocked', { now: event.ts }).state;
+      const updated = findTask(next, event.taskId);
+      updated.blocker = event.summary || event.reason || 'Blocked';
+      return { state: next, changed: true };
+    },
+  },
+  'task.progress': {
+    apply(state, task, event) {
+      const progress = Number(event.progress);
+      if (!Number.isFinite(progress)) {
+        return { changed: false, suggestionReason: 'invalid_progress' };
+      }
+      return {
+        state: updateTaskProgress(state, event.taskId, progress, { now: event.ts }).state,
+        changed: true,
+      };
+    },
+  },
+};
+
 export function applyEvidenceEvent(inputState, inputEvent, { now = new Date().toISOString() } = {}) {
   const event = normalizeEvent(inputEvent, { now });
   let state = structuredClone(recalculateState(inputState));
@@ -104,6 +142,10 @@ export function applyEvidenceEvent(inputState, inputEvent, { now = new Date().to
     return { state, changed: true, applied: true, event, suggestion: null };
   }
 
+  const handler = TASK_HANDLERS[event.type];
+  if (!handler) {
+    return { state, changed: false, applied: false, event, suggestion: suggestionFor(event, 'unsupported_event_type') };
+  }
   if (!event.taskId) {
     return { state, changed: false, applied: false, event, suggestion: suggestionFor(event, 'missing_task_id') };
   }
@@ -112,52 +154,27 @@ export function applyEvidenceEvent(inputState, inputEvent, { now = new Date().to
     return { state, changed: false, applied: false, event, suggestion: suggestionFor(event, 'task_not_found') };
   }
 
-  if (event.type === 'task.completed') {
-    if (task.status === 'done') {
-      updateActivityLandmarks(state, event);
-      pushTaskEvidence(task, event);
-      return { state, changed: false, applied: true, event, suggestion: null };
-    }
-    state = updateTaskStatus(state, event.taskId, 'done', { now: event.ts }).state;
-    const updatedTask = findTask(state, event.taskId);
-    pushTaskEvidence(updatedTask, event);
-    updateActivityLandmarks(state, event);
-    return { state: recalculateState(state), changed: true, applied: true, event, suggestion: null };
+  const outcome = handler.apply(state, task, event);
+  if (outcome.suggestionReason) {
+    return {
+      state,
+      changed: false,
+      applied: false,
+      event,
+      suggestion: suggestionFor(event, outcome.suggestionReason),
+    };
   }
-
-  if (event.type === 'task.started') {
-    if (task.status === 'done') {
-      return { state, changed: false, applied: false, event, suggestion: suggestionFor(event, 'task_already_done') };
-    }
-    state = updateTaskStatus(state, event.taskId, 'in_progress', { now: event.ts }).state;
-    const updatedTask = findTask(state, event.taskId);
-    pushTaskEvidence(updatedTask, event);
-    updateActivityLandmarks(state, event);
-    return { state: recalculateState(state), changed: true, applied: true, event, suggestion: null };
-  }
-
-  if (event.type === 'task.blocked') {
-    state = updateTaskStatus(state, event.taskId, 'blocked', { now: event.ts }).state;
-    const updatedTask = findTask(state, event.taskId);
-    updatedTask.blocker = event.summary || event.reason || 'Blocked';
-    pushTaskEvidence(updatedTask, event);
-    updateActivityLandmarks(state, event);
-    return { state: recalculateState(state), changed: true, applied: true, event, suggestion: null };
-  }
-
-  if (event.type === 'task.progress') {
-    const progress = Number(event.progress);
-    if (!Number.isFinite(progress)) {
-      return { state, changed: false, applied: false, event, suggestion: suggestionFor(event, 'invalid_progress') };
-    }
-    state = updateTaskProgress(state, event.taskId, progress, { now: event.ts }).state;
-    const updatedTask = findTask(state, event.taskId);
-    pushTaskEvidence(updatedTask, event);
-    updateActivityLandmarks(state, event);
-    return { state: recalculateState(state), changed: true, applied: true, event, suggestion: null };
-  }
-
-  return { state, changed: false, applied: false, event, suggestion: suggestionFor(event, 'unsupported_event_type') };
+  state = outcome.state ?? state;
+  pushTaskEvidence(findTask(state, event.taskId), event);
+  updateActivityLandmarks(state, event);
+  if (outcome.changed) state = recalculateState(state);
+  return {
+    state,
+    changed: Boolean(outcome.changed),
+    applied: true,
+    event,
+    suggestion: null,
+  };
 }
 
 export function applyEvidenceEvents(inputState, inputEvents = [], options = {}) {
@@ -171,17 +188,4 @@ export function applyEvidenceEvents(inputState, inputEvents = [], options = {}) 
     if (result.suggestion) suggestions.push(result.suggestion);
   }
   return { state, applied, suggestions };
-}
-
-export function taskSnapshot(task) {
-  const normalized = normalizeTask(task);
-  return {
-    id: normalized.id,
-    status: normalized.status,
-    progress: effectiveProgress(normalized),
-  };
-}
-
-export function isValidTaskStatus(status) {
-  return TASK_STATUSES.includes(status);
 }

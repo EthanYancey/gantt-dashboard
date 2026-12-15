@@ -44,13 +44,13 @@ export function resolveSourcePath(projectHome, source) {
     : path.resolve(projectHome, expanded);
 }
 
-function normalizeStringList(value) {
+function normalizeStringList(value, field) {
   if (value == null) return [];
   if (typeof value === 'string') {
     return value.trim() ? [value.trim()] : [];
   }
   if (!Array.isArray(value)) {
-    throw new ValidationError('Expected a string or array of strings.', 'definitionOfDone');
+    throw new ValidationError('Expected a string or array of strings.', field);
   }
   return value.map((item) => String(item).trim()).filter(Boolean);
 }
@@ -101,8 +101,8 @@ export function validateProjectManifest(input) {
     : [{ kind: 'folder', path: '.', label: path.basename(home) || 'Project root' }];
   const sources = sourcesInput.map(normalizeSource);
 
-  const outOfScope = normalizeStringList(input.outOfScope);
-  const definitionOfDone = normalizeStringList(input.definitionOfDone);
+  const outOfScope = normalizeStringList(input.outOfScope, 'outOfScope');
+  const definitionOfDone = normalizeStringList(input.definitionOfDone, 'definitionOfDone');
 
   const createdAt = input.createdAt ?? new Date().toISOString();
   const startedAt = input.startedAt ?? null;

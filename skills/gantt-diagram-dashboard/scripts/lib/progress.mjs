@@ -24,6 +24,7 @@ export function normalizeTask(task, index = 0) {
   const kind = TASK_KINDS.includes(task.kind) ? task.kind : 'task';
   let status = TASK_STATUSES.includes(task.status) ? task.status : 'not_started';
   let progress = clampPercent(task.progress ?? 0);
+  if (task.status == null && progress > 0 && progress < 100) status = 'in_progress';
   if (status === 'done') progress = 100;
   if (status === 'not_started') progress = 0;
   if (status !== 'done' && progress >= 100 && task.status == null) status = 'done';
@@ -127,12 +128,16 @@ export function recalculateState(input) {
       id: String(stage.id ?? `stage-${stageIndex + 1}`),
       title: String(stage.title ?? `Stage ${stageIndex + 1}`),
       tasks: (stage.tasks ?? []).map(normalizeTask),
-      groups: (stage.groups ?? []).map((group, groupIndex) => ({
-        ...group,
-        id: String(group.id ?? `${stage.id ?? `stage-${stageIndex + 1}`}-group-${groupIndex + 1}`),
-        title: String(group.title ?? `Group ${groupIndex + 1}`),
-        tasks: (group.tasks ?? []).map(normalizeTask),
-      })),
+      groups: (stage.groups ?? []).map((group, groupIndex) => {
+        const normalizedGroup = {
+          ...group,
+          id: String(group.id ?? `${stage.id ?? `stage-${stageIndex + 1}`}-group-${groupIndex + 1}`),
+          title: String(group.title ?? `Group ${groupIndex + 1}`),
+          tasks: (group.tasks ?? []).map(normalizeTask),
+        };
+        normalizedGroup.progress = calculateItems(normalizedGroup.tasks).percent;
+        return normalizedGroup;
+      }),
     };
     const summary = calculateStageProgress(normalizedStage);
     normalizedStage.progress = summary.percent;

@@ -8,7 +8,7 @@ import {
   createProjectManifest,
   sourceDirectories,
   ValidationError,
-} from '../skills/gantt-diagram-dashboard/scripts/lib/manifest.mjs';
+} from '../skills/gantt-dashboard/scripts/lib/manifest.mjs';
 import {
   createState,
   effectiveProgress,
@@ -17,14 +17,14 @@ import {
   normalizeTask,
   recalculateState,
   updateTaskStatus,
-} from '../skills/gantt-diagram-dashboard/scripts/lib/progress.mjs';
-import { applyEvidenceEvent } from '../skills/gantt-diagram-dashboard/scripts/lib/evidence.mjs';
+} from '../skills/gantt-dashboard/scripts/lib/progress.mjs';
+import { applyEvidenceEvent } from '../skills/gantt-dashboard/scripts/lib/evidence.mjs';
 import {
   calculateForecast,
   plannedDueDateFromState,
   progressSnapshot,
-} from '../skills/gantt-diagram-dashboard/scripts/lib/forecast.mjs';
-import { activeDayKeys, calculateTimers } from '../skills/gantt-diagram-dashboard/scripts/lib/timers.mjs';
+} from '../skills/gantt-dashboard/scripts/lib/forecast.mjs';
+import { activeDayKeys, calculateTimers } from '../skills/gantt-dashboard/scripts/lib/timers.mjs';
 import {
   CorruptStateError,
   dashboardPath,
@@ -32,7 +32,7 @@ import {
   readJsonl,
   writeJsonAtomic,
   writeJsonlAtomic,
-} from '../skills/gantt-diagram-dashboard/scripts/lib/store.mjs';
+} from '../skills/gantt-dashboard/scripts/lib/store.mjs';
 
 function sampleManifest(overrides = {}) {
   return createProjectManifest({

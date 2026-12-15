@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SKILL_SRC="$(cd "$ROOT/skills/gantt-diagram-dashboard" && pwd -P)"
+SKILL_SRC="$(cd "$ROOT/skills/gantt-dashboard" && pwd -P)"
 MODE="global"
 ACTION="install"
 ADAPTERS=0
@@ -66,10 +66,27 @@ if [ "$ADAPTERS" -eq 1 ]; then
     --mode "$MODE" --action preflight --home "$HOME" --cwd "$PWD"
 fi
 
+RETIRED_LINKS=()
+for base in "${BASES[@]}"; do
+  [ -d "$base" ] || continue
+  for link in "$base"/*; do
+    [ -L "$link" ] || continue
+    [ "$link" = "$base/gantt-dashboard" ] && continue
+    target="$(readlink "$link")"
+    case "$target" in
+      "$ROOT"/skills/*)
+        if [ "$(dirname "$target")" = "$ROOT/skills" ] && [ "$(basename "$target")" != "gantt-dashboard" ]; then
+          RETIRED_LINKS+=("$link")
+        fi
+        ;;
+    esac
+  done
+done
+
 if [ "$ACTION" = "install" ]; then
   DESTINATIONS=()
   for base in "${BASES[@]}"; do
-    dest="$base/gantt-diagram-dashboard"
+    dest="$base/gantt-dashboard"
     DESTINATIONS+=("$dest")
     if [ -L "$dest" ]; then
       current="$(readlink "$dest")"
@@ -109,6 +126,15 @@ if [ "$ACTION" = "install" ]; then
     echo "Linked: $dest -> $SKILL_SRC"
   done
 
+  if [ "${#RETIRED_LINKS[@]}" -gt 0 ]; then
+    for link in "${RETIRED_LINKS[@]}"; do
+      if [ -L "$link" ]; then
+        rm "$link"
+        echo "Removed retired link: $link"
+      fi
+    done
+  fi
+
   if [ "$ADAPTERS" -eq 1 ]; then
     if ! "$NODE_BIN" "$SKILL_SRC/scripts/install-adapters.mjs" \
       --mode "$MODE" --action install --home "$HOME" --cwd "$PWD"; then
@@ -124,8 +150,17 @@ else
       --mode "$MODE" --action uninstall --home "$HOME" --cwd "$PWD"
   fi
 
+  if [ "${#RETIRED_LINKS[@]}" -gt 0 ]; then
+    for link in "${RETIRED_LINKS[@]}"; do
+      if [ -L "$link" ]; then
+        rm "$link"
+        echo "Removed retired link: $link"
+      fi
+    done
+  fi
+
   for base in "${BASES[@]}"; do
-    dest="$base/gantt-diagram-dashboard"
+    dest="$base/gantt-dashboard"
     current=""
     if [ -L "$dest" ]; then
       current="$(readlink "$dest")"

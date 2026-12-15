@@ -1,11 +1,11 @@
 {
-  "name": "gantt-diagram-dashboard",
-  "version": "0.6.0",
-  "description": "Local-first project progress dashboard skill for Codex, Claude Code, DeepSeek harness, and other shell-capable AI agents.",
+  "name": "gantt-dashboard",
+  "version": "0.7.0",
+  "description": "Gantt Dashboard — local-first project progress tracking skill for Codex, Claude Code, DeepSeek harness, and other shell-capable AI agents.",
   "type": "module",
   "license": "MIT",
   "bin": {
-    "gantt-dashboard": "./skills/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs"
+    "gantt-dashboard": "./skills/gantt-dashboard/scripts/gantt-dashboard.mjs"
   },
   "keywords": [
     "agent-skill",
@@ -21,15 +21,15 @@
   ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/YanCeyMichael/gantt-diagram-dashboard.git"
+    "url": "https://github.com/YanCeyMichael/gantt-dashboard.git"
   },
-  "homepage": "https://github.com/YanCeyMichael/gantt-diagram-dashboard#readme",
+  "homepage": "https://github.com/YanCeyMichael/gantt-dashboard#readme",
   "bugs": {
-    "url": "https://github.com/YanCeyMichael/gantt-diagram-dashboard/issues"
+    "url": "https://github.com/YanCeyMichael/gantt-dashboard/issues"
   },
   "files": [
     "assets",
-    "skills/gantt-diagram-dashboard",
+    "skills/gantt-dashboard",
     "README.md",
     "LICENSE"
   ],

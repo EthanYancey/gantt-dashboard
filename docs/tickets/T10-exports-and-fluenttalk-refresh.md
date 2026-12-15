@@ -19,11 +19,11 @@
 
 ## Affected Modules
 
-- `skills/gantt-diagram-dashboard/assets/dashboard/export-shared.js`
-- `skills/gantt-diagram-dashboard/assets/dashboard/app.js`
-- `skills/gantt-diagram-dashboard/scripts/lib/export.mjs`
+- `skills/gantt-dashboard/assets/dashboard/export-shared.js`
+- `skills/gantt-dashboard/assets/dashboard/app.js`
+- `skills/gantt-dashboard/scripts/lib/export.mjs`
 - `README.md`
-- `skills/gantt-diagram-dashboard/SKILL.md`
+- `skills/gantt-dashboard/SKILL.md`
 - `assets/dashboard-preview.png`
 - `test/dashboard-exports.test.mjs`
 - `/Users/yancey/Documents/ChatGPT/Dota2实时翻译软件/.gantt-dashboard/`

@@ -19,12 +19,12 @@
 
 ## Affected Modules
 
-- `skills/gantt-diagram-dashboard/assets/dashboard/index.html`
-- `skills/gantt-diagram-dashboard/assets/dashboard/styles.css`
-- `skills/gantt-diagram-dashboard/assets/dashboard/app.js`
-- `skills/gantt-diagram-dashboard/assets/dashboard/export-shared.js`
-- `skills/gantt-diagram-dashboard/assets/dashboard/i18n.js`
-- `skills/gantt-diagram-dashboard/scripts/lib/export.mjs`
+- `skills/gantt-dashboard/assets/dashboard/index.html`
+- `skills/gantt-dashboard/assets/dashboard/styles.css`
+- `skills/gantt-dashboard/assets/dashboard/app.js`
+- `skills/gantt-dashboard/assets/dashboard/export-shared.js`
+- `skills/gantt-dashboard/assets/dashboard/i18n.js`
+- `skills/gantt-dashboard/scripts/lib/export.mjs`
 - `test/dashboard-redesign.test.mjs`
 
 ## Acceptance Tests

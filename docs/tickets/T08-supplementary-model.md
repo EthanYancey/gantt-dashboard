@@ -21,13 +21,13 @@
 
 ## Affected Modules
 
-- `skills/gantt-diagram-dashboard/scripts/lib/insights.mjs`
-- `skills/gantt-diagram-dashboard/scripts/lib/progress.mjs`
-- `skills/gantt-diagram-dashboard/scripts/lib/scanner.mjs`
-- `skills/gantt-diagram-dashboard/scripts/lib/logs.mjs`
-- `skills/gantt-diagram-dashboard/scripts/lib/bootstrap.mjs`
-- `skills/gantt-diagram-dashboard/scripts/lib/workspace.mjs`
-- `skills/gantt-diagram-dashboard/scripts/lib/cli.mjs`
+- `skills/gantt-dashboard/scripts/lib/insights.mjs`
+- `skills/gantt-dashboard/scripts/lib/progress.mjs`
+- `skills/gantt-dashboard/scripts/lib/scanner.mjs`
+- `skills/gantt-dashboard/scripts/lib/logs.mjs`
+- `skills/gantt-dashboard/scripts/lib/bootstrap.mjs`
+- `skills/gantt-dashboard/scripts/lib/workspace.mjs`
+- `skills/gantt-dashboard/scripts/lib/cli.mjs`
 - `test/supplementary-model.test.mjs`
 
 ## Acceptance Tests

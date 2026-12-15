@@ -1,0 +1,7 @@
+interface:
+  display_name: "Gantt Dashboard"
+  short_description: "Track goals with a live local Gantt dashboard"
+  icon_small: "./assets/dashboard/favicon.svg"
+  icon_large: "./assets/logo-light.svg"
+  brand_color: "#3157FF"
+  default_prompt: "Use $gantt-dashboard to track this goal and keep its live progress dashboard updated."

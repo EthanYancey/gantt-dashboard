@@ -6,9 +6,9 @@ import { dashboardPath } from './store.mjs';
 
 const LIB_DIR = path.dirname(fileURLToPath(import.meta.url));
 export const CLI_ENTRY = path.resolve(LIB_DIR, '..', 'gantt-dashboard.mjs');
-export const MANAGED_HOOK_MARKER = '--managed-by gantt-diagram-dashboard';
-export const INSTRUCTION_START = '<!-- gantt-diagram-dashboard-adapter:start -->';
-export const INSTRUCTION_END = '<!-- gantt-diagram-dashboard-adapter:end -->';
+export const MANAGED_HOOK_MARKER = '--managed-by gantt-dashboard';
+export const INSTRUCTION_START = '<!-- gantt-dashboard-adapter:start -->';
+export const INSTRUCTION_END = '<!-- gantt-dashboard-adapter:end -->';
 
 function shellQuote(value) {
   return `"${String(value).replace(/(["\\$`])/g, '\\$1')}"`;
@@ -116,18 +116,29 @@ export function buildInstructionBlock({ cliPath = CLI_ENTRY } = {}) {
 }
 
 function removeManagedBlock(text) {
-  const hasStart = text.includes(INSTRUCTION_START);
-  const hasEnd = text.includes(INSTRUCTION_END);
-  if (!hasStart && !hasEnd) return text;
-  const startIndex = text.indexOf(INSTRUCTION_START);
-  const endIndex = text.indexOf(INSTRUCTION_END, startIndex + INSTRUCTION_START.length);
-  if (startIndex < 0 || endIndex < 0) {
-    throw new Error('Unmatched Gantt Dashboard instruction markers.');
+  const original = String(text ?? '');
+  let source = original;
+  let removed = false;
+  if (source.includes(INSTRUCTION_START) || source.includes(INSTRUCTION_END)) {
+    const startIndex = source.indexOf(INSTRUCTION_START);
+    const endIndex = source.indexOf(INSTRUCTION_END, startIndex + INSTRUCTION_START.length);
+    if (startIndex < 0 || endIndex < 0) {
+      throw new Error('Unmatched Gantt Dashboard instruction markers.');
+    }
+    const before = source.slice(0, startIndex).replace(/\s+$/, '');
+    const after = source.slice(endIndex + INSTRUCTION_END.length).replace(/^\s+/, '');
+    source = `${before}${before && after ? '\n\n' : ''}${after}`;
+    removed = true;
   }
-  const before = text.slice(0, startIndex).replace(/\s+$/, '');
-  const after = text.slice(endIndex + INSTRUCTION_END.length).replace(/^\s+/, '');
-  if (!before && !after) return '';
-  return `${before}${before && after ? '\n\n' : ''}${after}\n`;
+  const managedBlockPattern = /<!--\s*[a-z0-9-]+-adapter:start\s*-->[\s\S]*?<!--\s*[a-z0-9-]+-adapter:end\s*-->/g;
+  source = source.replace(managedBlockPattern, (block) => {
+    if (!block.includes('## Gantt Dashboard proactive tracking')) return block;
+    removed = true;
+    return '';
+  });
+  if (!removed) return original;
+  const trimmed = source.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').replace(/\s+$/, '');
+  return trimmed ? `${trimmed}\n` : '';
 }
 
 export function removeInstructionBlock(text) {
@@ -140,13 +151,20 @@ export function mergeInstructionBlock(text, block = buildInstructionBlock()) {
   return `${base ? `${base}\n\n` : ''}${next}\n`;
 }
 
-function isManagedHook(hook) {
-  return hook?.type === 'command'
-    && typeof hook.command === 'string'
-    && hook.command.includes(MANAGED_HOOK_MARKER);
+function checkoutRootFor(cliPath) {
+  return path.resolve(path.dirname(cliPath), '..', '..', '..');
 }
 
-function pruneManagedHooks(config) {
+function isManagedHook(hook, { cliPath = CLI_ENTRY } = {}) {
+  if (hook?.type !== 'command' || typeof hook.command !== 'string') return false;
+  if (hook.command.includes(MANAGED_HOOK_MARKER)) return true;
+  return hook.command.includes('gantt-dashboard.mjs')
+    && hook.command.includes('adapter context')
+    && hook.command.includes('--managed-by ')
+    && hook.command.includes(checkoutRootFor(cliPath));
+}
+
+function pruneManagedHooks(config, { cliPath = CLI_ENTRY } = {}) {
   if (!config || typeof config !== 'object' || Array.isArray(config)) {
     throw new Error('Hook configuration must be a JSON object.');
   }
@@ -165,7 +183,7 @@ function pruneManagedHooks(config) {
       keptEntries.push(entry);
       continue;
     }
-    const keptHooks = entry.hooks.filter((hook) => !isManagedHook(hook));
+    const keptHooks = entry.hooks.filter((hook) => !isManagedHook(hook, { cliPath }));
     if (keptHooks.length) {
       keptEntries.push({ ...entry, hooks: keptHooks });
     } else if (entry.hooks.length === 0) {
@@ -189,7 +207,7 @@ export function managedHookEntry({ nodePath = process.execPath, cliPath = CLI_EN
 }
 
 export function installManagedHook(config = {}, { nodePath = process.execPath, cliPath = CLI_ENTRY } = {}) {
-  const next = pruneManagedHooks(config);
+  const next = pruneManagedHooks(config, { cliPath });
   if (next.hooks == null) next.hooks = {};
   if (next.hooks.SessionStart == null) next.hooks.SessionStart = [];
   if (!Array.isArray(next.hooks.SessionStart)) {
@@ -199,8 +217,8 @@ export function installManagedHook(config = {}, { nodePath = process.execPath, c
   return next;
 }
 
-export function removeManagedHook(config = {}) {
-  return pruneManagedHooks(config);
+export function removeManagedHook(config = {}, { cliPath = CLI_ENTRY } = {}) {
+  return pruneManagedHooks(config, { cliPath });
 }
 
 function resolveWriteTarget(file) {
@@ -290,7 +308,7 @@ export function runAdapterInstall({
         }
       }
       const nextConfig = action === 'uninstall'
-        ? removeManagedHook(config)
+        ? removeManagedHook(config, { cliPath })
         : installManagedHook(config, { nodePath, cliPath });
       nextText = `${JSON.stringify(nextConfig, null, 2)}\n`;
     } else {

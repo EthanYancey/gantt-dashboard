@@ -6,15 +6,48 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { runCli } from '../skills/gantt-diagram-dashboard/scripts/lib/cli.mjs';
+import { runCli } from '../skills/gantt-dashboard/scripts/lib/cli.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
-const SKILL_DIR = path.join(ROOT, 'skills', 'gantt-diagram-dashboard');
+const SKILL_DIR = path.join(ROOT, 'skills', 'gantt-dashboard');
 const INSTALLER = path.join(ROOT, 'install.sh');
+const OLD_BRAND_PATTERN = new RegExp(['gantt', 'diagram', 'dashboard'].join('[\\s_-]*'), 'i');
+const BINARY_EXTENSIONS = new Set([
+  '.gif', '.ico', '.jpeg', '.jpg', '.pdf', '.png', '.pptx', '.tgz', '.webp', '.woff', '.woff2', '.zip',
+]);
+const SKIPPED_DIRS = new Set(['.git', '.gantt-dashboard', '.playwright-cli', '.playwright-mcp', 'node_modules']);
 
 function tempDir(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+}
+
+function collectBrandTextFiles(dir, relative = '') {
+  const files = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (SKIPPED_DIRS.has(entry.name)) continue;
+    const fullPath = path.join(dir, entry.name);
+    const relativePath = path.join(relative, entry.name);
+    if (entry.isDirectory()) {
+      files.push(...collectBrandTextFiles(fullPath, relativePath));
+    } else if (entry.isFile() && !BINARY_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
+      files.push({ fullPath, relativePath });
+    }
+  }
+  return files;
+}
+
+function collectBrandPaths(dir, relative = '') {
+  const paths = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (SKIPPED_DIRS.has(entry.name)) continue;
+    const relativePath = path.join(relative, entry.name);
+    paths.push(relativePath);
+    if (entry.isDirectory()) {
+      paths.push(...collectBrandPaths(path.join(dir, entry.name), relativePath));
+    }
+  }
+  return paths;
 }
 
 test('global installer links all supported agent skill directories and uninstalls cleanly', () => {
@@ -26,9 +59,9 @@ test('global installer links all supported agent skill directories and uninstall
       encoding: 'utf8',
     });
     const targets = [
-      path.join(home, '.agents/skills/gantt-diagram-dashboard'),
-      path.join(home, '.codex/skills/gantt-diagram-dashboard'),
-      path.join(home, '.claude/skills/gantt-diagram-dashboard'),
+      path.join(home, '.agents/skills/gantt-dashboard'),
+      path.join(home, '.codex/skills/gantt-dashboard'),
+      path.join(home, '.claude/skills/gantt-dashboard'),
     ];
     for (const target of targets) {
       assert.equal(fs.lstatSync(target).isSymbolicLink(), true);
@@ -60,11 +93,11 @@ test('project installer links into current directory without touching global ski
       encoding: 'utf8',
     });
     for (const relative of ['.agents/skills', '.codex/skills', '.claude/skills']) {
-      const target = path.join(project, relative, 'gantt-diagram-dashboard');
+      const target = path.join(project, relative, 'gantt-dashboard');
       assert.equal(fs.lstatSync(target).isSymbolicLink(), true);
       assert.equal(fs.realpathSync(target), fs.realpathSync(SKILL_DIR));
     }
-    assert.equal(fs.existsSync(path.join(home, '.agents/skills/gantt-diagram-dashboard')), false);
+    assert.equal(fs.existsSync(path.join(home, '.agents/skills/gantt-dashboard')), false);
     execFileSync('bash', [INSTALLER, '--project', '--uninstall'], {
       cwd: project,
       env: { ...process.env, HOME: home },
@@ -79,7 +112,7 @@ test('project installer links into current directory without touching global ski
 test('installer refuses to replace an unrelated existing path', () => {
   const home = tempDir('gantt-conflict-install-');
   try {
-    const blocker = path.join(home, '.codex', 'skills', 'gantt-diagram-dashboard');
+    const blocker = path.join(home, '.codex', 'skills', 'gantt-dashboard');
     fs.mkdirSync(blocker, { recursive: true });
     assert.throws(() => {
       execFileSync('bash', [INSTALLER, '--global'], {
@@ -89,7 +122,7 @@ test('installer refuses to replace an unrelated existing path', () => {
       });
     });
     assert.equal(fs.statSync(blocker).isDirectory(), true);
-    assert.equal(fs.existsSync(path.join(home, '.agents/skills/gantt-diagram-dashboard')), false);
+    assert.equal(fs.existsSync(path.join(home, '.agents/skills/gantt-dashboard')), false);
   } finally {
     fs.rmSync(home, { recursive: true, force: true });
   }
@@ -101,7 +134,7 @@ test('installer recognizes an equivalent relative symlink and uninstalls it', ()
     const base = path.join(home, '.agents/skills');
     fs.mkdirSync(base, { recursive: true });
     const relative = path.relative(fs.realpathSync(base), fs.realpathSync(SKILL_DIR));
-    fs.symlinkSync(relative, path.join(base, 'gantt-diagram-dashboard'), 'dir');
+    fs.symlinkSync(relative, path.join(base, 'gantt-dashboard'), 'dir');
     execFileSync('bash', [INSTALLER, '--global'], {
       cwd: ROOT,
       env: { ...process.env, HOME: home },
@@ -112,7 +145,40 @@ test('installer recognizes an equivalent relative symlink and uninstalls it', ()
       env: { ...process.env, HOME: home },
       encoding: 'utf8',
     });
-    assert.equal(fs.existsSync(path.join(base, 'gantt-diagram-dashboard')), false);
+    assert.equal(fs.existsSync(path.join(base, 'gantt-dashboard')), false);
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('installer removes checkout-owned retired Skill links before linking the current name', () => {
+  const home = tempDir('gantt-retired-link-');
+  try {
+    const bases = [
+      path.join(home, '.agents', 'skills'),
+      path.join(home, '.codex', 'skills'),
+      path.join(home, '.claude', 'skills'),
+    ];
+    const retiredTarget = path.join(ROOT, 'skills', 'prior-skill');
+    for (const base of bases) {
+      fs.mkdirSync(base, { recursive: true });
+      fs.symlinkSync(retiredTarget, path.join(base, 'prior-skill'), 'dir');
+    }
+    const output = execFileSync('bash', [INSTALLER, '--global'], {
+      cwd: ROOT,
+      env: { ...process.env, HOME: home },
+      encoding: 'utf8',
+    });
+    assert.match(output, /Removed retired link:/);
+    for (const base of bases) {
+      assert.throws(() => fs.lstatSync(path.join(base, 'prior-skill')), { code: 'ENOENT' });
+      assert.equal(fs.lstatSync(path.join(base, 'gantt-dashboard')).isSymbolicLink(), true);
+    }
+    execFileSync('bash', [INSTALLER, '--global', '--uninstall'], {
+      cwd: ROOT,
+      env: { ...process.env, HOME: home },
+      encoding: 'utf8',
+    });
   } finally {
     fs.rmSync(home, { recursive: true, force: true });
   }
@@ -124,18 +190,19 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   const license = fs.readFileSync(path.join(ROOT, 'LICENSE'), 'utf8');
   const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/test.yml'), 'utf8');
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-  assert.match(skill, /^---\nname: gantt-diagram-dashboard/);
+  assert.match(skill, /^---\nname: gantt-dashboard/);
   assert.match(skill, /Codex, Claude Code, DeepSeek\s+harness/);
-  assert.match(readme, /Gantt Diagram Dashboard/);
+  assert.match(readme, /Gantt Dashboard/);
   assert.match(readme, /examples\/demo-project/);
   assert.match(readme, /init --plan/);
-  assert.match(readme, /@gantt-diagram-dashboard/);
+  assert.match(readme, /@gantt-dashboard/);
   assert.doesNotMatch(readme, /<img[^>]+src="https?:/);
   assert.match(license, /^MIT License/);
   assert.match(license, /Copyright \(c\) 2026 YanCeyMichael/);
   assert.match(workflow, /node-version: \[20, 22\]/);
-  assert.equal(pkg.version, '0.6.0');
-  assert.equal(pkg.bin['gantt-dashboard'], './skills/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs');
+  assert.equal(pkg.name, 'gantt-dashboard');
+  assert.equal(pkg.version, '0.7.0');
+  assert.equal(pkg.bin['gantt-dashboard'], './skills/gantt-dashboard/scripts/gantt-dashboard.mjs');
   assert.match(readme, /--with-adapters/);
   assert.match(readme, /ensure --home/);
   assert.match(readme, /adapter context --fail-open/);
@@ -173,6 +240,52 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
     assert.ok(fs.statSync(path.join(ROOT, asset)).size > 500, asset);
   }
   assert.equal(fs.existsSync(path.join(SKILL_DIR, 'assets/dashboard/vendor/pptxgenjs/LICENSE')), true);
+});
+
+test('branding uses Gantt Dashboard consistently and removes the previous product name', async () => {
+  const files = collectBrandTextFiles(ROOT);
+  const pathOffenders = collectBrandPaths(ROOT)
+    .filter((relativePath) => OLD_BRAND_PATTERN.test(relativePath));
+  const contentOffenders = files
+    .filter(({ fullPath }) => OLD_BRAND_PATTERN.test(fs.readFileSync(fullPath, 'utf8')))
+    .map(({ relativePath }) => relativePath);
+  assert.deepEqual(pathOffenders, []);
+  assert.deepEqual(contentOffenders, []);
+  assert.equal(fs.existsSync(path.join(ROOT, 'skills', 'gantt-dashboard')), true);
+
+  const metadata = fs.readFileSync(path.join(SKILL_DIR, 'agents', 'openai.yaml'), 'utf8');
+  assert.match(metadata, /display_name: "Gantt Dashboard"/);
+  assert.match(metadata, /default_prompt: "Use \$gantt-dashboard /);
+  assert.match(metadata, /icon_small: "\.\/assets\/dashboard\/favicon\.svg"/);
+  assert.match(metadata, /icon_large: "\.\/assets\/logo-light\.svg"/);
+  for (const logo of ['assets/logo-light.svg', 'assets/logo-dark.svg']) {
+    const svg = fs.readFileSync(path.join(ROOT, logo), 'utf8');
+    assert.match(svg, /aria-label="Gantt Dashboard"/);
+  }
+  assert.match(
+    fs.readFileSync(path.join(SKILL_DIR, 'assets/dashboard/index.html'), 'utf8'),
+    /<title>Gantt Dashboard<\/title>/,
+  );
+  assert.match(
+    fs.readFileSync(path.join(SKILL_DIR, 'scripts/lib/server.mjs'), 'utf8'),
+    /<h1>Gantt Dashboard<\/h1>/,
+  );
+  assert.match(
+    fs.readFileSync(path.join(SKILL_DIR, 'assets/dashboard/export-shared.js'), 'utf8'),
+    /pptx\.author = 'Gantt Dashboard'/,
+  );
+
+  const stdout = [];
+  const stderr = [];
+  assert.equal(await runCli(['help'], {
+    cwd: ROOT,
+    stdout: { write: (chunk) => stdout.push(String(chunk)) },
+    stderr: { write: (chunk) => stderr.push(String(chunk)) },
+  }), 0, stderr.join(''));
+  const help = stdout.join('');
+  assert.match(help, /^Gantt Dashboard\n/);
+  assert.match(help, /gantt-dashboard plan inspect/);
+  assert.doesNotMatch(help, OLD_BRAND_PATTERN);
 });
 
 test('synthetic demo project initializes with mixed progress and milestones', async () => {

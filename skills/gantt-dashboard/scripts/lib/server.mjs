@@ -30,14 +30,14 @@ function fallbackIndexHtml() {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Gantt Diagram Dashboard</title>
+  <title>Gantt Dashboard</title>
   <style>
     body { font-family: system-ui, sans-serif; margin: 2rem; }
     code { background: #f2f2f2; padding: .15rem .35rem; border-radius: .25rem; }
   </style>
 </head>
 <body>
-  <h1>Gantt Diagram Dashboard</h1>
+  <h1>Gantt Dashboard</h1>
   <p>Dashboard assets are not installed. State is available at <code>/api/state</code>.</p>
 </body>
 </html>`;

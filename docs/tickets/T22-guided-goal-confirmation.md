@@ -27,12 +27,12 @@
 
 ## Affected Modules
 
-- `skills/gantt-diagram-dashboard/scripts/lib/workspace.mjs`
-- `skills/gantt-diagram-dashboard/scripts/lib/cli.mjs`
-- `skills/gantt-diagram-dashboard/scripts/lib/adapter.mjs`
-- `skills/gantt-diagram-dashboard/assets/dashboard/app.js`
-- `skills/gantt-diagram-dashboard/assets/dashboard/i18n.js`
-- `skills/gantt-diagram-dashboard/SKILL.md`
+- `skills/gantt-dashboard/scripts/lib/workspace.mjs`
+- `skills/gantt-dashboard/scripts/lib/cli.mjs`
+- `skills/gantt-dashboard/scripts/lib/adapter.mjs`
+- `skills/gantt-dashboard/assets/dashboard/app.js`
+- `skills/gantt-dashboard/assets/dashboard/i18n.js`
+- `skills/gantt-dashboard/SKILL.md`
 - `test/confirmed-goal.test.mjs`
 - `test/adapters.test.mjs`
 - `test/packaging.test.mjs`

@@ -15,12 +15,12 @@ import {
   secondaryPanelVisibility,
   stageLayoutForCount,
   suggestionText,
-} from '../skills/gantt-diagram-dashboard/assets/dashboard/app.js';
-import { exportHtmlFile } from '../skills/gantt-diagram-dashboard/scripts/lib/export.mjs';
-import { initWorkspace, readSnapshot, updateWorkspace } from '../skills/gantt-diagram-dashboard/scripts/lib/workspace.mjs';
+} from '../skills/gantt-dashboard/assets/dashboard/app.js';
+import { exportHtmlFile } from '../skills/gantt-dashboard/scripts/lib/export.mjs';
+import { initWorkspace, readSnapshot, updateWorkspace } from '../skills/gantt-dashboard/scripts/lib/workspace.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const DASHBOARD_DIR = path.resolve(HERE, '..', 'skills', 'gantt-diagram-dashboard', 'assets', 'dashboard');
+const DASHBOARD_DIR = path.resolve(HERE, '..', 'skills', 'gantt-dashboard', 'assets', 'dashboard');
 
 function write(file, text) {
   fs.mkdirSync(path.dirname(file), { recursive: true });

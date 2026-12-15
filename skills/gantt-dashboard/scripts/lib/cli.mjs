@@ -43,7 +43,7 @@ const REPEATABLE_FLAGS = new Set([
   'claude-root',
 ]);
 
-const HELP_TEXT = `Gantt Diagram Dashboard
+const HELP_TEXT = `Gantt Dashboard
 
 Usage:
   gantt-dashboard init [--home DIR] [--name NAME] [--goal TEXT]

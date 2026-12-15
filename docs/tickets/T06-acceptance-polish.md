@@ -17,10 +17,10 @@
 
 ## Affected Modules
 
-- `skills/gantt-diagram-dashboard/scripts/lib/logs.mjs`
-- `skills/gantt-diagram-dashboard/scripts/lib/server.mjs`
-- `skills/gantt-diagram-dashboard/assets/dashboard/app.js`
-- `skills/gantt-diagram-dashboard/assets/dashboard/styles.css`
+- `skills/gantt-dashboard/scripts/lib/logs.mjs`
+- `skills/gantt-dashboard/scripts/lib/server.mjs`
+- `skills/gantt-dashboard/assets/dashboard/app.js`
+- `skills/gantt-dashboard/assets/dashboard/styles.css`
 - `test/acceptance-polish.test.mjs`
 
 ## Acceptance Tests

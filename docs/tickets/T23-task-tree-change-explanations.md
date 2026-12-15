@@ -31,11 +31,11 @@
 
 ## Affected Modules
 
-- `skills/gantt-diagram-dashboard/scripts/lib/planner.mjs`
-- `skills/gantt-diagram-dashboard/scripts/lib/workspace.mjs`
-- `skills/gantt-diagram-dashboard/scripts/lib/cli.mjs`
-- `skills/gantt-diagram-dashboard/scripts/lib/adapter.mjs`
-- `skills/gantt-diagram-dashboard/SKILL.md`
+- `skills/gantt-dashboard/scripts/lib/planner.mjs`
+- `skills/gantt-dashboard/scripts/lib/workspace.mjs`
+- `skills/gantt-dashboard/scripts/lib/cli.mjs`
+- `skills/gantt-dashboard/scripts/lib/adapter.mjs`
+- `skills/gantt-dashboard/SKILL.md`
 - `README.md`
 - `SPEC.md`
 - `package.json`

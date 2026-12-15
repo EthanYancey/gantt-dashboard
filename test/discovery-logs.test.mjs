@@ -5,11 +5,11 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { bootstrapProject, syncProjectState } from '../skills/gantt-diagram-dashboard/scripts/lib/bootstrap.mjs';
-import { collectAgentEvidence, mapPlanItemsToTasks, normalizeTaskTitle } from '../skills/gantt-diagram-dashboard/scripts/lib/logs.mjs';
-import { createProjectManifest } from '../skills/gantt-diagram-dashboard/scripts/lib/manifest.mjs';
-import { createState, findTask } from '../skills/gantt-diagram-dashboard/scripts/lib/progress.mjs';
-import { scanGitRepositories, scanProject } from '../skills/gantt-diagram-dashboard/scripts/lib/scanner.mjs';
+import { bootstrapProject, syncProjectState } from '../skills/gantt-dashboard/scripts/lib/bootstrap.mjs';
+import { collectAgentEvidence, mapPlanItemsToTasks, normalizeTaskTitle } from '../skills/gantt-dashboard/scripts/lib/logs.mjs';
+import { createProjectManifest } from '../skills/gantt-dashboard/scripts/lib/manifest.mjs';
+import { createState, findTask } from '../skills/gantt-dashboard/scripts/lib/progress.mjs';
+import { scanGitRepositories, scanProject } from '../skills/gantt-dashboard/scripts/lib/scanner.mjs';
 
 function tempDir(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));

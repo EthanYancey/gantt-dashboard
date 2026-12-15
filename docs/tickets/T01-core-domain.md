@@ -19,12 +19,12 @@ No CLI, network server, dashboard UI, or log adapters in this ticket.
 
 ## Affected Modules
 
-- `skills/gantt-diagram-dashboard/scripts/lib/manifest.mjs`
-- `skills/gantt-diagram-dashboard/scripts/lib/store.mjs`
-- `skills/gantt-diagram-dashboard/scripts/lib/progress.mjs`
-- `skills/gantt-diagram-dashboard/scripts/lib/evidence.mjs`
-- `skills/gantt-diagram-dashboard/scripts/lib/forecast.mjs`
-- `skills/gantt-diagram-dashboard/scripts/lib/timers.mjs`
+- `skills/gantt-dashboard/scripts/lib/manifest.mjs`
+- `skills/gantt-dashboard/scripts/lib/store.mjs`
+- `skills/gantt-dashboard/scripts/lib/progress.mjs`
+- `skills/gantt-dashboard/scripts/lib/evidence.mjs`
+- `skills/gantt-dashboard/scripts/lib/forecast.mjs`
+- `skills/gantt-dashboard/scripts/lib/timers.mjs`
 - `test/core-*.test.mjs`
 
 ## Acceptance Tests

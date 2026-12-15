@@ -1,4 +1,4 @@
-# Gantt Diagram Dashboard — Specification
+# Gantt Dashboard — Specification
 
 ## 1. Problem
 
@@ -12,9 +12,19 @@ not answer the practical questions:
 - How fast has the project actually been progressing?
 - When is completion likely, and how uncertain is that estimate?
 
-`gantt-diagram-dashboard` is a portable Agent Skill and local CLI. It creates a
+`gantt-dashboard` is a portable Agent Skill and local CLI. It creates a
 live, low-memory HTML dashboard from a project's goal, documents, source
 folders, Git history, and local AI-agent logs.
+
+### 1.1 Brand and identifiers
+
+- User-facing product, Skill display, dashboard, export, and repository
+  branding name: **Gantt Dashboard**.
+- Skill folder, package, repository slug, adapter ownership marker, and
+  invocation slug: `gantt-dashboard`.
+- Codex invocation: `$gantt-dashboard`. Natural-language examples:
+  `@gantt-dashboard`.
+- Project state remains under `.gantt-dashboard/` with no schema change.
 
 ## 2. Non-Goals
 
@@ -287,7 +297,7 @@ This version supports local shell/Node.js 20+ agents such as Codex, Claude
 Code, DeepSeek harness, and generic CLI agents. It does not provide MCP or a
 remote service.
 
-When an agent is invoked with `@gantt-diagram-dashboard` and a natural-language
+When an agent is invoked with `@gantt-dashboard` and a natural-language
 goal:
 
 1. Search conversation context, project documents, logs, and existing state for
@@ -654,7 +664,7 @@ lines are skipped with a diagnostic and never crash the run.
 
 ### 5.3 Skill interface
 
-`skills/gantt-diagram-dashboard/SKILL.md` describes:
+`skills/gantt-dashboard/SKILL.md` describes:
 
 - when to use the skill
 - how to initialize or refresh a project
@@ -820,6 +830,13 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 42. `plan inspect` is read-only, reports exact added stages/tasks and metadata
     updates, returns `notice` metadata for consistent Agent phrasing, and
     reports no pending confirmation when the tree matches current state.
+43. The user-facing product, Skill display, dashboard title, export author,
+    logos, README, and example screenshots consistently use `Gantt Dashboard`.
+44. The Skill folder, package, repository slug, installed links, and adapter
+    markers use `gantt-dashboard`; Codex metadata displays `Gantt Dashboard` and
+    invokes `$gantt-dashboard`.
+45. No tracked text file or path contains the retired product name, and
+    existing `.gantt-dashboard/` project data requires no migration.
 
 ## 9. Rollout, Rollback, and Migration
 
@@ -835,5 +852,7 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
   calls remain valid.
 - `server.json` is ephemeral and ignored by state reads; no migration is
   required for existing projects.
+- The branding rename updates repository links, package metadata, Skill paths,
+  hooks, logos, and examples, but leaves `.gantt-dashboard/` state unchanged.
 - Rollback by reverting the ticket commits; no state migration is required.
 

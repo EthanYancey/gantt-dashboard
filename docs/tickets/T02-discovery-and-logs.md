@@ -19,9 +19,9 @@ Implement bootstrap scanning and local evidence ingestion:
 
 ## Affected Modules
 
-- `skills/gantt-diagram-dashboard/scripts/lib/scanner.mjs`
-- `skills/gantt-diagram-dashboard/scripts/lib/bootstrap.mjs`
-- `skills/gantt-diagram-dashboard/scripts/lib/logs.mjs`
+- `skills/gantt-dashboard/scripts/lib/scanner.mjs`
+- `skills/gantt-dashboard/scripts/lib/bootstrap.mjs`
+- `skills/gantt-dashboard/scripts/lib/logs.mjs`
 - `test/discovery-*.test.mjs`
 - `test/logs-*.test.mjs`
 

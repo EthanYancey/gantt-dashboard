@@ -19,7 +19,7 @@
 
 ## Affected Modules
 
-- `skills/gantt-diagram-dashboard/assets/dashboard/styles.css`
+- `skills/gantt-dashboard/assets/dashboard/styles.css`
 - `test/dashboard-redesign.test.mjs`
 - `assets/dashboard-*.png`
 - `docs/RETRO.md`

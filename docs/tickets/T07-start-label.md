@@ -12,8 +12,8 @@ the project timer card instead of the unrelated "Target" copy.
 
 ## Affected Modules
 
-- `skills/gantt-diagram-dashboard/assets/dashboard/i18n.js`
-- `skills/gantt-diagram-dashboard/assets/dashboard/app.js`
+- `skills/gantt-dashboard/assets/dashboard/i18n.js`
+- `skills/gantt-dashboard/assets/dashboard/app.js`
 - `test/start-label.test.mjs`
 
 ## Acceptance Tests

@@ -9,26 +9,26 @@ import {
   buildPngDataUrl,
   computeLiveTimers,
   etaDisplay,
-} from '../skills/gantt-diagram-dashboard/assets/dashboard/app.js';
+} from '../skills/gantt-dashboard/assets/dashboard/app.js';
 import {
   barPercentages,
   buildPptxPresentation,
   buildSchedule,
-} from '../skills/gantt-diagram-dashboard/assets/dashboard/export-shared.js';
-import { formatDuration, resolveLanguage, statusLabel, translate } from '../skills/gantt-diagram-dashboard/assets/dashboard/i18n.js';
-import { runCli } from '../skills/gantt-diagram-dashboard/scripts/lib/cli.mjs';
+} from '../skills/gantt-dashboard/assets/dashboard/export-shared.js';
+import { formatDuration, resolveLanguage, statusLabel, translate } from '../skills/gantt-dashboard/assets/dashboard/i18n.js';
+import { runCli } from '../skills/gantt-dashboard/scripts/lib/cli.mjs';
 import {
   browserExportPlan,
   exportCurrentSnapshot,
   exportPptxFile,
   loadPptxConstructor,
-} from '../skills/gantt-diagram-dashboard/scripts/lib/export.mjs';
-import { recalculateState } from '../skills/gantt-diagram-dashboard/scripts/lib/progress.mjs';
-import { startServer } from '../skills/gantt-diagram-dashboard/scripts/lib/server.mjs';
-import { initWorkspace, readSnapshot, updateWorkspace } from '../skills/gantt-diagram-dashboard/scripts/lib/workspace.mjs';
+} from '../skills/gantt-dashboard/scripts/lib/export.mjs';
+import { recalculateState } from '../skills/gantt-dashboard/scripts/lib/progress.mjs';
+import { startServer } from '../skills/gantt-dashboard/scripts/lib/server.mjs';
+import { initWorkspace, readSnapshot, updateWorkspace } from '../skills/gantt-dashboard/scripts/lib/workspace.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const DASHBOARD_DIR = path.resolve(HERE, '..', 'skills', 'gantt-diagram-dashboard', 'assets', 'dashboard');
+const DASHBOARD_DIR = path.resolve(HERE, '..', 'skills', 'gantt-dashboard', 'assets', 'dashboard');
 
 function write(file, text) {
   fs.mkdirSync(path.dirname(file), { recursive: true });

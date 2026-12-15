@@ -668,13 +668,13 @@ function render(data, language = lang) {
   lang = language;
   renderStaticLabels();
   if (!data) {
-    setText('project-name', 'Gantt Diagram Dashboard');
+    setText('project-name', 'Gantt Dashboard');
     setText('hero-goal-text', translate(lang, 'empty'));
     setText('goal-scope-meta', '');
     setHtml('goal-scope-body', '');
     return;
   }
-  setText('project-name', data.project.name ?? 'Gantt Diagram Dashboard');
+  setText('project-name', data.project.name ?? 'Gantt Dashboard');
   renderGoalSummary(data);
   renderHero(data);
   renderKpis(data);

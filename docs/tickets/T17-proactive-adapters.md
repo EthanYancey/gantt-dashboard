@@ -21,12 +21,12 @@
 
 ## Affected Modules
 
-- `skills/gantt-diagram-dashboard/scripts/lib/adapter.mjs`
-- `skills/gantt-diagram-dashboard/scripts/lib/cli.mjs`
-- `skills/gantt-diagram-dashboard/scripts/install-adapters.mjs`
-- `skills/gantt-diagram-dashboard/adapters/README.md`
+- `skills/gantt-dashboard/scripts/lib/adapter.mjs`
+- `skills/gantt-dashboard/scripts/lib/cli.mjs`
+- `skills/gantt-dashboard/scripts/install-adapters.mjs`
+- `skills/gantt-dashboard/adapters/README.md`
 - `install.sh`
-- `skills/gantt-diagram-dashboard/SKILL.md`
+- `skills/gantt-dashboard/SKILL.md`
 - `README.md`
 - `SPEC.md`
 - `package.json`

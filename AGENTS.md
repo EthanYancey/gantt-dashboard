@@ -2,13 +2,20 @@
 
 ## Architecture
 
-- `skills/gantt-diagram-dashboard/` must remain self-contained and portable to
+- `skills/gantt-dashboard/` must remain self-contained and portable to
   `~/.agents/skills`, `~/.codex/skills`, and `~/.claude/skills`.
 - Runtime code uses Node.js 20+ and no npm runtime dependencies. Browser
   libraries are pinned and vendored with their licenses under
   `assets/dashboard/vendor/`.
 - Keep domain logic in `scripts/lib/` pure and testable. The CLI/workspace layer
   orchestrates; the browser layer owns only presentation and local exports.
+
+## Branding
+
+- Write the user-facing product and Skill display name as **Gantt Dashboard**.
+- Use `gantt-dashboard` for the Skill folder, package name, repository slug,
+  installed link name, adapter marker, and invocation slug.
+- Keep `.gantt-dashboard/` as the local project data directory.
 
 ## Safety and privacy
 
@@ -27,7 +34,7 @@
 - Add behavior tests under `test/` for every domain, CLI, server, or export
   change.
 - When the CLI, state schema, or user-facing dashboard changes, update
-  `SPEC.md`, `README.md`, and `skills/gantt-diagram-dashboard/SKILL.md`.
+  `SPEC.md`, `README.md`, and `skills/gantt-dashboard/SKILL.md`.
 
 ## GitHub release synchronization
 

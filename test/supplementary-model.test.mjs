@@ -4,12 +4,12 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { collectAgentEvidence } from '../skills/gantt-diagram-dashboard/scripts/lib/logs.mjs';
-import { createProjectManifest } from '../skills/gantt-diagram-dashboard/scripts/lib/manifest.mjs';
-import { createState, recalculateState } from '../skills/gantt-diagram-dashboard/scripts/lib/progress.mjs';
-import { scanProject } from '../skills/gantt-diagram-dashboard/scripts/lib/scanner.mjs';
-import { runCli } from '../skills/gantt-diagram-dashboard/scripts/lib/cli.mjs';
-import { readSnapshot } from '../skills/gantt-diagram-dashboard/scripts/lib/workspace.mjs';
+import { collectAgentEvidence } from '../skills/gantt-dashboard/scripts/lib/logs.mjs';
+import { createProjectManifest } from '../skills/gantt-dashboard/scripts/lib/manifest.mjs';
+import { createState, recalculateState } from '../skills/gantt-dashboard/scripts/lib/progress.mjs';
+import { scanProject } from '../skills/gantt-dashboard/scripts/lib/scanner.mjs';
+import { runCli } from '../skills/gantt-dashboard/scripts/lib/cli.mjs';
+import { readSnapshot } from '../skills/gantt-dashboard/scripts/lib/workspace.mjs';
 import {
   addSupplementaryItem,
   applyTestResults,
@@ -18,7 +18,7 @@ import {
   mergeTests,
   summarizeSupplementary,
   updateSupplementaryItem,
-} from '../skills/gantt-diagram-dashboard/scripts/lib/insights.mjs';
+} from '../skills/gantt-dashboard/scripts/lib/insights.mjs';
 
 function tempDir(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));

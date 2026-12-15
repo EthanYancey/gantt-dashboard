@@ -21,9 +21,9 @@ Implement the live static dashboard and exports:
 
 ## Affected Modules
 
-- `skills/gantt-diagram-dashboard/assets/dashboard/*`
-- `skills/gantt-diagram-dashboard/vendor/*`
-- `skills/gantt-diagram-dashboard/scripts/lib/export.mjs`
+- `skills/gantt-dashboard/assets/dashboard/*`
+- `skills/gantt-dashboard/vendor/*`
+- `skills/gantt-dashboard/scripts/lib/export.mjs`
 - `test/dashboard-*.test.mjs`
 - `test/export-*.test.mjs`
 

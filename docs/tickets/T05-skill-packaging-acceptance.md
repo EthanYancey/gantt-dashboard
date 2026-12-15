@@ -21,7 +21,7 @@
 
 ## Affected Modules
 
-- `skills/gantt-diagram-dashboard/SKILL.md`
+- `skills/gantt-dashboard/SKILL.md`
 - `install.sh`
 - `README.md`
 - `LICENSE`
@@ -40,7 +40,7 @@
   dashboard without source changes.
 - Full automated tests pass.
 - Commit history exists and `main` is pushed to
-  `git@github.com:YanCeyMichael/gantt-diagram-dashboard.git`.
+  `git@github.com:YanCeyMichael/gantt-dashboard.git`.
 
 ## Risk
 

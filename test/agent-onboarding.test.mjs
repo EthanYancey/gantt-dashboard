@@ -6,17 +6,17 @@ import { Readable } from 'node:stream';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { mergePlanIntoState } from '../skills/gantt-diagram-dashboard/scripts/lib/planner.mjs';
-import { runCli } from '../skills/gantt-diagram-dashboard/scripts/lib/cli.mjs';
-import { startServer } from '../skills/gantt-diagram-dashboard/scripts/lib/server.mjs';
+import { mergePlanIntoState } from '../skills/gantt-dashboard/scripts/lib/planner.mjs';
+import { runCli } from '../skills/gantt-dashboard/scripts/lib/cli.mjs';
+import { startServer } from '../skills/gantt-dashboard/scripts/lib/server.mjs';
 import {
   initWorkspace,
   readSnapshot,
   updateWorkspace,
-} from '../skills/gantt-diagram-dashboard/scripts/lib/workspace.mjs';
+} from '../skills/gantt-dashboard/scripts/lib/workspace.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const SKILL_DIR = path.resolve(HERE, '..', 'skills', 'gantt-diagram-dashboard');
+const SKILL_DIR = path.resolve(HERE, '..', 'skills', 'gantt-dashboard');
 const NOW = new Date('2026-12-15T00:00:00.000Z');
 
 function tempDir(prefix = 'gtd-agent-') {
@@ -656,7 +656,7 @@ test('event records activity and explicit test results for the live server', asy
 
 test('SKILL.md documents local natural-language onboarding without MCP', () => {
   const skill = fs.readFileSync(path.join(SKILL_DIR, 'SKILL.md'), 'utf8');
-  assert.match(skill, /@gantt-diagram-dashboard/);
+  assert.match(skill, /@gantt-dashboard/);
   assert.match(skill, /init --plan/);
   assert.match(skill, /plan merge/);
   assert.match(skill, /define-goal/);

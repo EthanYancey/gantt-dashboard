@@ -28,24 +28,24 @@
 
 ## Affected Modules
 
-- `skills/gantt-diagram-dashboard/scripts/lib/goal.mjs`
-- `skills/gantt-diagram-dashboard/scripts/lib/store.mjs`
-- `skills/gantt-diagram-dashboard/scripts/lib/manifest.mjs`
-- `skills/gantt-diagram-dashboard/scripts/lib/scanner.mjs`
-- `skills/gantt-diagram-dashboard/scripts/lib/bootstrap.mjs`
-- `skills/gantt-diagram-dashboard/scripts/lib/workspace.mjs`
-- `skills/gantt-diagram-dashboard/scripts/lib/cli.mjs`
-- `skills/gantt-diagram-dashboard/scripts/lib/adapter.mjs`
-- `skills/gantt-diagram-dashboard/scripts/lib/server.mjs`
-- `skills/gantt-diagram-dashboard/assets/dashboard/export-shared.js`
-- `skills/gantt-diagram-dashboard/assets/dashboard/app.js`
-- `skills/gantt-diagram-dashboard/assets/dashboard/i18n.js`
-- `skills/gantt-diagram-dashboard/assets/dashboard/styles.css`
+- `skills/gantt-dashboard/scripts/lib/goal.mjs`
+- `skills/gantt-dashboard/scripts/lib/store.mjs`
+- `skills/gantt-dashboard/scripts/lib/manifest.mjs`
+- `skills/gantt-dashboard/scripts/lib/scanner.mjs`
+- `skills/gantt-dashboard/scripts/lib/bootstrap.mjs`
+- `skills/gantt-dashboard/scripts/lib/workspace.mjs`
+- `skills/gantt-dashboard/scripts/lib/cli.mjs`
+- `skills/gantt-dashboard/scripts/lib/adapter.mjs`
+- `skills/gantt-dashboard/scripts/lib/server.mjs`
+- `skills/gantt-dashboard/assets/dashboard/export-shared.js`
+- `skills/gantt-dashboard/assets/dashboard/app.js`
+- `skills/gantt-dashboard/assets/dashboard/i18n.js`
+- `skills/gantt-dashboard/assets/dashboard/styles.css`
 - `test/confirmed-goal.test.mjs`
 - existing CLI, dashboard, export, adapter, and packaging tests
 - `README.md`
 - `SPEC.md`
-- `skills/gantt-diagram-dashboard/SKILL.md`
+- `skills/gantt-dashboard/SKILL.md`
 - `package.json`
 - `assets/dashboard-*.png`
 - `docs/RETRO.md`

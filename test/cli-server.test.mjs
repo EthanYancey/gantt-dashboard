@@ -5,9 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { runCli } from '../skills/gantt-diagram-dashboard/scripts/lib/cli.mjs';
-import { startServer } from '../skills/gantt-diagram-dashboard/scripts/lib/server.mjs';
-import { readSnapshot } from '../skills/gantt-diagram-dashboard/scripts/lib/workspace.mjs';
+import { runCli } from '../skills/gantt-dashboard/scripts/lib/cli.mjs';
+import { startServer } from '../skills/gantt-dashboard/scripts/lib/server.mjs';
+import { readSnapshot } from '../skills/gantt-dashboard/scripts/lib/workspace.mjs';
 
 function tempDir(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));

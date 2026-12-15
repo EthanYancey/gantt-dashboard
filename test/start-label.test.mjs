@@ -4,7 +4,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { translate } from '../skills/gantt-diagram-dashboard/assets/dashboard/i18n.js';
+import { translate } from '../skills/gantt-dashboard/assets/dashboard/i18n.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -12,11 +12,11 @@ test('project start label is localized and integrated into hero timing', () => {
   assert.equal(translate('en', 'started'), 'Started');
   assert.equal(translate('zh', 'started'), '开始');
   const html = fs.readFileSync(
-    path.resolve(HERE, '..', 'skills', 'gantt-diagram-dashboard', 'assets', 'dashboard', 'index.html'),
+    path.resolve(HERE, '..', 'skills', 'gantt-dashboard', 'assets', 'dashboard', 'index.html'),
     'utf8',
   );
   const app = fs.readFileSync(
-    path.resolve(HERE, '..', 'skills', 'gantt-diagram-dashboard', 'assets', 'dashboard', 'app.js'),
+    path.resolve(HERE, '..', 'skills', 'gantt-dashboard', 'assets', 'dashboard', 'app.js'),
     'utf8',
   );
   assert.match(html, /data-i18n="started"/);

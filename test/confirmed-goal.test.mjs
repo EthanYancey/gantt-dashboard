@@ -4,13 +4,13 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { goalDisplayText } from '../skills/gantt-diagram-dashboard/assets/dashboard/app.js';
+import { goalDisplayText } from '../skills/gantt-dashboard/assets/dashboard/app.js';
 import {
   goalContentHash,
   normalizeGoalDocument,
   parseGoalMarkdown,
   renderGoalMarkdown,
-} from '../skills/gantt-diagram-dashboard/scripts/lib/goal.mjs';
+} from '../skills/gantt-dashboard/scripts/lib/goal.mjs';
 import {
   closeWorkspaceGoal,
   confirmWorkspaceGoal,
@@ -19,8 +19,8 @@ import {
   readSnapshot,
   syncWorkspace,
   updateWorkspace,
-} from '../skills/gantt-diagram-dashboard/scripts/lib/workspace.mjs';
-import { runCli } from '../skills/gantt-diagram-dashboard/scripts/lib/cli.mjs';
+} from '../skills/gantt-dashboard/scripts/lib/workspace.mjs';
+import { runCli } from '../skills/gantt-dashboard/scripts/lib/cli.mjs';
 
 function tempDir(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));

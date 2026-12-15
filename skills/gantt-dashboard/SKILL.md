@@ -1,5 +1,5 @@
 ---
-name: gantt-diagram-dashboard
+name: gantt-dashboard
 description: >
   Use when the user starts a multi-step or outcome-based goal, asks how a
   project is progressing, wants a project status overview, roadmap dashboard,
@@ -7,7 +7,11 @@ description: >
   across folders, repositories, documents, and AI-agent logs.
 ---
 
-# Gantt Diagram Dashboard
+# Gantt Dashboard
+
+The user-facing display name is **Gantt Dashboard**. The portable Skill slug is
+`gantt-dashboard` (`$gantt-dashboard` in Codex; `@gantt-dashboard` in
+natural-language examples).
 
 Turn an existing project into a current, evidence-backed dashboard. The skill
 works at any project stage and is designed for Codex, Claude Code, DeepSeek
@@ -26,15 +30,15 @@ harness, and any agent that can read this file and run Node.js 20+.
 When this skill is installed through `install.sh`, the skill directory is
 usually one of:
 
-- `~/.agents/skills/gantt-diagram-dashboard`
-- `~/.codex/skills/gantt-diagram-dashboard`
-- `~/.claude/skills/gantt-diagram-dashboard`
+- `~/.agents/skills/gantt-dashboard`
+- `~/.codex/skills/gantt-dashboard`
+- `~/.claude/skills/gantt-dashboard`
 
 Throughout this file, `$GTD` means running the CLI from the installed skill
 directory:
 
 ```bash
-GTD="node /absolute/path/to/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs"
+GTD="node /absolute/path/to/gantt-dashboard/scripts/gantt-dashboard.mjs"
 $GTD --help
 ```
 
@@ -89,8 +93,8 @@ hooks. Codex/Claude hooks and project instruction blocks are opt-in through
 This version integrates with local shell/Node.js 20+ agents only. It does not
 provide MCP or a remote service.
 
-When a user invokes `@gantt-diagram-dashboard` with a natural-language goal, or
-when a host adapter has activated this skill for a multi-step goal:
+When a user invokes Gantt Dashboard (`@gantt-dashboard`) with a natural-language
+goal, or when a host adapter has activated this skill for a multi-step goal:
 
 1. Search the conversation, project documents, logs, Git context, and existing
    state for candidate goal, in-scope work, exclusions, and acceptance criteria.

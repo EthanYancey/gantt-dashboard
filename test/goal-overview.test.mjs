@@ -5,20 +5,20 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { buildGoalScopeMarkup } from '../skills/gantt-diagram-dashboard/assets/dashboard/app.js';
+import { buildGoalScopeMarkup } from '../skills/gantt-dashboard/assets/dashboard/app.js';
 import {
   goalScopeDisclosureText,
   goalScopeMetaText,
   goalSummary,
-} from '../skills/gantt-diagram-dashboard/assets/dashboard/export-shared.js';
+} from '../skills/gantt-dashboard/assets/dashboard/export-shared.js';
 import {
   initWorkspace,
   inspectWorkspaceGoal,
   readSnapshot,
-} from '../skills/gantt-diagram-dashboard/scripts/lib/workspace.mjs';
+} from '../skills/gantt-dashboard/scripts/lib/workspace.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const DASHBOARD_DIR = path.resolve(HERE, '..', 'skills', 'gantt-diagram-dashboard', 'assets', 'dashboard');
+const DASHBOARD_DIR = path.resolve(HERE, '..', 'skills', 'gantt-dashboard', 'assets', 'dashboard');
 
 function write(file, text) {
   fs.mkdirSync(path.dirname(file), { recursive: true });

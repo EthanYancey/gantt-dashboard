@@ -19,9 +19,9 @@ Implement the cross-agent CLI and localhost server:
 
 ## Affected Modules
 
-- `skills/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs`
-- `skills/gantt-diagram-dashboard/scripts/lib/server.mjs`
-- `skills/gantt-diagram-dashboard/scripts/lib/cli.mjs`
+- `skills/gantt-dashboard/scripts/gantt-dashboard.mjs`
+- `skills/gantt-dashboard/scripts/lib/server.mjs`
+- `skills/gantt-dashboard/scripts/lib/cli.mjs`
 - `test/cli-*.test.mjs`
 - `test/server-*.test.mjs`
 

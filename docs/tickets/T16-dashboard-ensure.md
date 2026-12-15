@@ -20,8 +20,8 @@
 
 ## Affected Modules
 
-- `skills/gantt-diagram-dashboard/scripts/lib/server.mjs`
-- `skills/gantt-diagram-dashboard/scripts/lib/cli.mjs`
+- `skills/gantt-dashboard/scripts/lib/server.mjs`
+- `skills/gantt-dashboard/scripts/lib/cli.mjs`
 - `test/cli-server.test.mjs`
 - `SPEC.md`
 

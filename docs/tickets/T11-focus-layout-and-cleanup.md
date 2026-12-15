@@ -17,16 +17,16 @@
 
 ## Affected Modules
 
-- `skills/gantt-diagram-dashboard/assets/dashboard/index.html`
-- `skills/gantt-diagram-dashboard/assets/dashboard/styles.css`
-- `skills/gantt-diagram-dashboard/assets/dashboard/app.js`
-- `skills/gantt-diagram-dashboard/assets/dashboard/i18n.js`
+- `skills/gantt-dashboard/assets/dashboard/index.html`
+- `skills/gantt-dashboard/assets/dashboard/styles.css`
+- `skills/gantt-dashboard/assets/dashboard/app.js`
+- `skills/gantt-dashboard/assets/dashboard/i18n.js`
 - `assets/dashboard-preview.png`
 - `test/dashboard-redesign.test.mjs`
 - `test/dashboard-exports.test.mjs`
 - `SPEC.md`
 - `README.md`
-- `skills/gantt-diagram-dashboard/SKILL.md`
+- `skills/gantt-dashboard/SKILL.md`
 
 ## Acceptance Tests
 

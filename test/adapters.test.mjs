@@ -16,9 +16,9 @@ import {
   mergeInstructionBlock,
   removeInstructionBlock,
   removeManagedHook,
-} from '../skills/gantt-diagram-dashboard/scripts/lib/adapter.mjs';
-import { runCli } from '../skills/gantt-diagram-dashboard/scripts/lib/cli.mjs';
-import { initWorkspace } from '../skills/gantt-diagram-dashboard/scripts/lib/workspace.mjs';
+} from '../skills/gantt-dashboard/scripts/lib/adapter.mjs';
+import { runCli } from '../skills/gantt-dashboard/scripts/lib/cli.mjs';
+import { initWorkspace } from '../skills/gantt-dashboard/scripts/lib/workspace.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
@@ -134,14 +134,14 @@ test('adapter errors are fail-open for host hooks', async () => {
   try {
     const io = memoryIo();
     assert.equal(await runCli([
-      'adapter', 'nope', '--fail-open', '--managed-by', 'gantt-diagram-dashboard',
+      'adapter', 'nope', '--fail-open', '--managed-by', 'gantt-dashboard',
     ], { cwd: root, ...io.io, now: () => NOW }), 0);
     assert.equal(io.out(), '');
     assert.equal(io.err(), '');
 
     const hookIo = memoryIo();
     assert.equal(await runCli([
-      'adapter', 'context', '--fail-open', '--managed-by', 'gantt-diagram-dashboard',
+      'adapter', 'context', '--fail-open', '--managed-by', 'gantt-dashboard',
     ], { cwd: root, ...hookIo.io, now: () => NOW }), 0, hookIo.err());
     assert.match(hookIo.out(), /NOT TRACKED/);
   } finally {
@@ -168,6 +168,19 @@ test('managed instruction blocks preserve existing text and are idempotent', () 
     () => mergeInstructionBlock(`${INSTRUCTION_START}\nbroken`, block),
     /Unmatched Gantt Dashboard instruction markers/,
   );
+
+  const retiredBlock = [
+    '<!-- prior-skill-adapter:start -->',
+    '## Gantt Dashboard proactive tracking',
+    '',
+    'old generated instructions',
+    '<!-- prior-skill-adapter:end -->',
+  ].join('\n');
+  const upgraded = mergeInstructionBlock(`# Existing rules\n\n${retiredBlock}\n`, block);
+  assert.match(upgraded, /^# Existing rules/);
+  assert.doesNotMatch(upgraded, /prior-skill-adapter/);
+  assert.equal((upgraded.match(new RegExp(INSTRUCTION_START, 'g')) ?? []).length, 1);
+  assert.equal((upgraded.match(/Gantt Dashboard proactive tracking/g) ?? []).length, 1);
 });
 
 test('managed hooks preserve unrelated hooks and remove only ours', () => {
@@ -175,16 +188,23 @@ test('managed hooks preserve unrelated hooks and remove only ours', () => {
     matcher: 'startup',
     hooks: [{ type: 'command', command: '/usr/bin/echo user' }],
   };
+  const retiredHook = {
+    matcher: 'startup',
+    hooks: [{
+      type: 'command',
+      command: 'node "/tmp/demo/skills/prior-skill/scripts/gantt-dashboard.mjs" adapter context --fail-open --managed-by prior-skill',
+    }],
+  };
   const config = {
     theme: 'dark',
     hooks: {
-      SessionStart: [userHook],
+      SessionStart: [userHook, retiredHook],
       Stop: [{ hooks: [{ type: 'command', command: '/usr/bin/echo stop' }] }],
     },
   };
   const options = {
     nodePath: '/opt/node/bin/node',
-    cliPath: '/tmp/gantt skill/scripts/gantt-dashboard.mjs',
+    cliPath: '/tmp/demo/skills/gantt-dashboard/scripts/gantt-dashboard.mjs',
   };
   const once = installManagedHook(config, options);
   const twice = installManagedHook(once, options);
@@ -193,11 +213,12 @@ test('managed hooks preserve unrelated hooks and remove only ours', () => {
   assert.equal(twice.theme, 'dark');
   assert.deepEqual(twice.hooks.SessionStart[0], userHook);
   assert.equal(twice.hooks.Stop[0].hooks[0].command, '/usr/bin/echo stop');
-  assert.match(twice.hooks.SessionStart[1].hooks[0].command, /"\/tmp\/gantt skill\/scripts\/gantt-dashboard\.mjs"/);
-  assert.match(twice.hooks.SessionStart[1].hooks[0].command, /--managed-by gantt-diagram-dashboard/);
+  assert.doesNotMatch(JSON.stringify(twice), /prior-skill/);
+  assert.match(twice.hooks.SessionStart[1].hooks[0].command, /"\/tmp\/demo\/skills\/gantt-dashboard\/scripts\/gantt-dashboard\.mjs"/);
+  assert.match(twice.hooks.SessionStart[1].hooks[0].command, /--managed-by gantt-dashboard/);
   assert.match(twice.hooks.SessionStart[1].hooks[0].command, /adapter context --fail-open/);
 
-  const removed = removeManagedHook(twice);
+  const removed = removeManagedHook(twice, { cliPath: options.cliPath });
   assert.equal(managedHookCount(removed), 0);
   assert.deepEqual(removed.hooks.SessionStart, [userHook]);
   assert.equal(removed.hooks.Stop[0].hooks[0].command, '/usr/bin/echo stop');
@@ -244,7 +265,7 @@ test('global installer adds and removes managed Codex/Claude hooks without touch
     const managed = codexAfter.hooks.SessionStart
       .flatMap((entry) => entry.hooks)
       .find((hook) => hook.command.includes(MANAGED_HOOK_MARKER));
-    assert.match(managed.command, /adapter context --fail-open --managed-by gantt-diagram-dashboard/);
+    assert.match(managed.command, /adapter context --fail-open --managed-by gantt-dashboard/);
     const hookProject = tempDir('gtd-adapter-hook-run-');
     try {
       const hookOutput = execFileSync('bash', ['-lc', managed.command], {
@@ -282,8 +303,8 @@ test('global installer adds and removes managed Codex/Claude hooks without touch
     assert.equal(codexRemoved.hooks.Stop[0].hooks[0].command, '/usr/bin/echo codex-stop');
     assert.equal(codexRemoved.hooks.SessionStart[0].hooks[0].command, '/usr/bin/echo user-codex');
     assert.equal(claudeRemoved.theme, 'dark');
-    assert.equal(fs.existsSync(path.join(home, '.codex/skills/gantt-diagram-dashboard')), false);
-    assert.equal(fs.existsSync(path.join(home, '.claude/skills/gantt-diagram-dashboard')), false);
+    assert.equal(fs.existsSync(path.join(home, '.codex/skills/gantt-dashboard')), false);
+    assert.equal(fs.existsSync(path.join(home, '.claude/skills/gantt-dashboard')), false);
   } finally {
     fs.rmSync(home, { recursive: true, force: true });
   }
@@ -327,7 +348,7 @@ test('project installer manages only existing AGENTS.md and CLAUDE.md files', ()
     assert.match(uninstalled, /Removed managed adapter: instructions agents/);
     assert.equal(fs.readFileSync(agents, 'utf8'), '# Project rules\n\nKeep existing guidance.\n');
     assert.equal(fs.readFileSync(claude, 'utf8'), '# Claude rules\n\nKeep this too.\n');
-    assert.equal(fs.existsSync(path.join(project, '.agents/skills/gantt-diagram-dashboard')), false);
+    assert.equal(fs.existsSync(path.join(project, '.agents/skills/gantt-dashboard')), false);
 
     const emptyProject = tempDir('gtd-adapter-empty-');
     try {
@@ -361,8 +382,8 @@ test('invalid host hook JSON is refused before links or adapter files change', (
       });
     });
     assert.equal(fs.readFileSync(hooksFile, 'utf8'), '{not json');
-    assert.equal(fs.existsSync(path.join(home, '.agents/skills/gantt-diagram-dashboard')), false);
-    assert.equal(fs.existsSync(path.join(home, '.codex/skills/gantt-diagram-dashboard')), false);
+    assert.equal(fs.existsSync(path.join(home, '.agents/skills/gantt-dashboard')), false);
+    assert.equal(fs.existsSync(path.join(home, '.codex/skills/gantt-dashboard')), false);
   } finally {
     fs.rmSync(home, { recursive: true, force: true });
   }

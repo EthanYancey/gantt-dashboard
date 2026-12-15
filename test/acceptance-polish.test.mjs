@@ -5,11 +5,11 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { buildGanttMarkup } from '../skills/gantt-diagram-dashboard/assets/dashboard/app.js';
-import { logSourcesSignature } from '../skills/gantt-diagram-dashboard/scripts/lib/logs.mjs';
+import { buildGanttMarkup } from '../skills/gantt-dashboard/assets/dashboard/app.js';
+import { logSourcesSignature } from '../skills/gantt-dashboard/scripts/lib/logs.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const STYLES = path.resolve(HERE, '..', 'skills', 'gantt-diagram-dashboard', 'assets', 'dashboard', 'styles.css');
+const STYLES = path.resolve(HERE, '..', 'skills', 'gantt-dashboard', 'assets', 'dashboard', 'styles.css');
 
 function tempDir(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));

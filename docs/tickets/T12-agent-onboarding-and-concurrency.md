@@ -11,7 +11,7 @@
 - Never auto-delete empty tasks; require confirmation and protect non-empty
   tasks behind `--force`.
 - Add immediate sync for `event` entries so the live dashboard refreshes.
-- Update `SKILL.md` for `@gantt-diagram-dashboard` natural-language
+- Update `SKILL.md` for `@gantt-dashboard` natural-language
   confirmation, preview-before-merge, incremental scope expansion, empty-task
   prompts, and local-only shell/Node support without MCP.
 - Add behavior tests for all new domain/CLI/server/export interactions.
@@ -22,14 +22,14 @@
 
 ## Affected Modules
 
-- `skills/gantt-diagram-dashboard/scripts/lib/planner.mjs` (new)
-- `skills/gantt-diagram-dashboard/scripts/lib/cli.mjs`
-- `skills/gantt-diagram-dashboard/scripts/lib/workspace.mjs`
-- `skills/gantt-diagram-dashboard/scripts/lib/evidence.mjs`
-- `skills/gantt-diagram-dashboard/scripts/lib/logs.mjs`
-- `skills/gantt-diagram-dashboard/scripts/lib/progress.mjs`
-- `skills/gantt-diagram-dashboard/scripts/lib/server.mjs`
-- `skills/gantt-diagram-dashboard/SKILL.md`
+- `skills/gantt-dashboard/scripts/lib/planner.mjs` (new)
+- `skills/gantt-dashboard/scripts/lib/cli.mjs`
+- `skills/gantt-dashboard/scripts/lib/workspace.mjs`
+- `skills/gantt-dashboard/scripts/lib/evidence.mjs`
+- `skills/gantt-dashboard/scripts/lib/logs.mjs`
+- `skills/gantt-dashboard/scripts/lib/progress.mjs`
+- `skills/gantt-dashboard/scripts/lib/server.mjs`
+- `skills/gantt-dashboard/SKILL.md`
 - `README.md`
 - `SPEC.md`
 - `test/agent-onboarding.test.mjs` (new)

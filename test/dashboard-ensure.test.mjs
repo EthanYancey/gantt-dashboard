@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { runCli } from '../skills/gantt-diagram-dashboard/scripts/lib/cli.mjs';
+import { runCli } from '../skills/gantt-dashboard/scripts/lib/cli.mjs';
 import {
   checkServerHealth,
   ensureServer,
@@ -13,7 +13,7 @@ import {
   serverRegistryPath,
   startServer,
   stopServer,
-} from '../skills/gantt-diagram-dashboard/scripts/lib/server.mjs';
+} from '../skills/gantt-dashboard/scripts/lib/server.mjs';
 
 const NOW = new Date('2026-12-15T00:00:00.000Z');
 

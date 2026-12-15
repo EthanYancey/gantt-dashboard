@@ -18,17 +18,17 @@
 
 ## Affected Modules
 
-- `skills/gantt-diagram-dashboard/assets/dashboard/index.html`
-- `skills/gantt-diagram-dashboard/assets/dashboard/styles.css`
-- `skills/gantt-diagram-dashboard/assets/dashboard/app.js`
-- `skills/gantt-diagram-dashboard/assets/dashboard/export-shared.js`
+- `skills/gantt-dashboard/assets/dashboard/index.html`
+- `skills/gantt-dashboard/assets/dashboard/styles.css`
+- `skills/gantt-dashboard/assets/dashboard/app.js`
+- `skills/gantt-dashboard/assets/dashboard/export-shared.js`
 - `test/start-label.test.mjs`
 - `test/dashboard-redesign.test.mjs`
 - `test/dashboard-exports.test.mjs`
 - `test/packaging.test.mjs`
 - `README.md`
 - `SPEC.md`
-- `skills/gantt-diagram-dashboard/SKILL.md`
+- `skills/gantt-dashboard/SKILL.md`
 - `package.json`
 - `assets/dashboard-*.png`
 - `docs/RETRO.md`

@@ -31,15 +31,15 @@
 
 ## Affected Modules
 
-- `skills/gantt-diagram-dashboard/assets/dashboard/index.html`
-- `skills/gantt-diagram-dashboard/assets/dashboard/styles.css`
-- `skills/gantt-diagram-dashboard/assets/dashboard/app.js`
-- `skills/gantt-diagram-dashboard/assets/dashboard/i18n.js`
-- `skills/gantt-diagram-dashboard/assets/dashboard/export-shared.js`
-- `skills/gantt-diagram-dashboard/scripts/lib/bootstrap.mjs`
-- `skills/gantt-diagram-dashboard/scripts/lib/scanner.mjs`
-- `skills/gantt-diagram-dashboard/scripts/lib/cli.mjs`
-- `skills/gantt-diagram-dashboard/scripts/lib/insights.mjs`
+- `skills/gantt-dashboard/assets/dashboard/index.html`
+- `skills/gantt-dashboard/assets/dashboard/styles.css`
+- `skills/gantt-dashboard/assets/dashboard/app.js`
+- `skills/gantt-dashboard/assets/dashboard/i18n.js`
+- `skills/gantt-dashboard/assets/dashboard/export-shared.js`
+- `skills/gantt-dashboard/scripts/lib/bootstrap.mjs`
+- `skills/gantt-dashboard/scripts/lib/scanner.mjs`
+- `skills/gantt-dashboard/scripts/lib/cli.mjs`
+- `skills/gantt-dashboard/scripts/lib/insights.mjs`
 - `test/goal-overview.test.mjs`
 - `test/dashboard-redesign.test.mjs`
 - `test/dashboard-exports.test.mjs`
@@ -47,7 +47,7 @@
 - `test/packaging.test.mjs`
 - `README.md`
 - `SPEC.md`
-- `skills/gantt-diagram-dashboard/SKILL.md`
+- `skills/gantt-dashboard/SKILL.md`
 - `package.json`
 - `assets/dashboard-*.png`
 - `docs/RETRO.md`

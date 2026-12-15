@@ -62,7 +62,7 @@
   `test/agent-onboarding.test.mjs`.
 - Repo-specific rules: `AGENTS.md`.
 - Product/architecture behavior: `SPEC.md` and `README.md`.
-- Agent workflow: `skills/gantt-diagram-dashboard/SKILL.md`.
+- Agent workflow: `skills/gantt-dashboard/SKILL.md`.
 
 ## 2026-12-15 — T14 Adaptive Overview
 
@@ -91,7 +91,7 @@
 - Behavior guardrails: `test/dashboard-redesign.test.mjs`,
   `test/dashboard-exports.test.mjs`, `test/packaging.test.mjs`.
 - Product/spec behavior: `SPEC.md`, `README.md`,
-  `skills/gantt-diagram-dashboard/SKILL.md`.
+  `skills/gantt-dashboard/SKILL.md`.
 - Visual examples: `assets/dashboard-*.png` generated from the synthetic demo.
 
 ## 2026-12-15 — T16/T17 Proactive Tracking and Adapters
@@ -121,8 +121,8 @@
 - Behavior guardrails: `test/dashboard-ensure.test.mjs`,
   `test/adapters.test.mjs`, `test/packaging.test.mjs`.
 - Product/spec behavior: `SPEC.md`, `README.md`,
-  `skills/gantt-diagram-dashboard/SKILL.md`,
-  `skills/gantt-diagram-dashboard/adapters/README.md`.
+  `skills/gantt-dashboard/SKILL.md`,
+  `skills/gantt-dashboard/adapters/README.md`.
 
 ## 2026-12-15 — T18 Major Module Spacing
 
@@ -179,7 +179,7 @@ and PPTX.
 - Behavior guardrails: `test/goal-overview.test.mjs`,
   `test/dashboard-exports.test.mjs`, `test/dashboard-redesign.test.mjs`.
 - Product/spec behavior: `SPEC.md`, `README.md`,
-  `skills/gantt-diagram-dashboard/SKILL.md`.
+  `skills/gantt-dashboard/SKILL.md`.
 - Visual result: `assets/dashboard-overview.png`,
   `assets/dashboard-goal-scope.png`, `assets/dashboard-preview.png`.
 
@@ -209,7 +209,7 @@ and PPTX.
 - Behavior guardrails: `test/confirmed-goal.test.mjs`,
   `test/dashboard-exports.test.mjs`, `test/cli-server.test.mjs`.
 - Product/spec behavior: `SPEC.md`, `README.md`,
-  `skills/gantt-diagram-dashboard/SKILL.md`, and adapter instructions.
+  `skills/gantt-dashboard/SKILL.md`, and adapter instructions.
 - Visual result: `assets/dashboard-overview.png`,
   `assets/dashboard-goal-scope.png`, `assets/dashboard-preview.png`.
 
@@ -237,7 +237,7 @@ and PPTX.
 - Behavior guardrails: `test/confirmed-goal.test.mjs`,
   `test/adapters.test.mjs`, `test/packaging.test.mjs`.
 - Product/spec behavior: `SPEC.md`, `README.md`,
-  `skills/gantt-diagram-dashboard/SKILL.md`.
+  `skills/gantt-dashboard/SKILL.md`.
 
 ## 2026-12-15 — T23 Task-Tree Change Explanations
 
@@ -266,4 +266,28 @@ and PPTX.
 - Behavior guardrails: `test/agent-onboarding.test.mjs`,
   `test/adapters.test.mjs`, `test/packaging.test.mjs`.
 - Product/spec behavior: `SPEC.md`, `README.md`,
-  `skills/gantt-diagram-dashboard/SKILL.md`, and adapter instructions.
+  `skills/gantt-dashboard/SKILL.md`, and adapter instructions.
+
+## 2026-12-15 — T24 Unified Gantt Dashboard Brand
+
+### Durable lessons
+
+1. **Separate display name from technical slug.** `Gantt Dashboard` is the
+   product and Skill display name; `gantt-dashboard` is the lowercase,
+   URL-safe slug used by the Skill folder, package, installed links, adapter
+   markers, and invocation syntax.
+2. **Rename every surface together.** Product copy, dashboard titles, CLI help,
+   PPTX author metadata, logos, screenshots, README links, package metadata,
+   tests, and docs must change in the same release.
+3. **Keep project data stable.** The `.gantt-dashboard/` directory and its
+   JSON/JSONL schema do not change during the branding rename.
+4. **Clean local installation artifacts.** Reinstall Skill links and host hooks
+   after renaming so no local command points at a retired path.
+5. **Verify with a repository-wide audit.** A packaging test must fail if any
+   tracked text file or path still contains the retired product name.
+
+### Where lessons live
+
+- Behavior guardrails: `test/packaging.test.mjs`, `test/adapters.test.mjs`.
+- Product/spec behavior: `SPEC.md`, `README.md`,
+  `skills/gantt-dashboard/SKILL.md`, and `skills/gantt-dashboard/agents/openai.yaml`.

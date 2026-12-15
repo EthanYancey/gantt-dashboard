@@ -2,7 +2,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="assets/logo-light.svg">
-    <img src="assets/logo-light.svg" alt="Gantt Diagram Dashboard" width="430">
+    <img src="assets/logo-light.svg" alt="Gantt Dashboard" width="430">
   </picture>
 </p>
 
@@ -10,12 +10,16 @@
 
 <p align="center">Local-only · Node.js 20+ · Zero runtime npm dependencies · MIT</p>
 
-Gantt Diagram Dashboard is a portable Agent Skill and local CLI that turns an
+Gantt Dashboard is a portable Agent Skill and local CLI that turns an
 outcome into an evidence-backed progress dashboard. It reads project documents,
 Git history, and local AI-agent logs, then shows the goal and its confirmed
 scope boundaries, the current stage, weighted progress, remaining work, timers,
 an adaptive completion forecast, requirements, tests, decisions, checks, and an
 interactive Gantt timeline.
+
+**Gantt Dashboard** is the user-facing name. The portable Skill slug is
+`gantt-dashboard`: use `$gantt-dashboard` in Codex or `@gantt-dashboard` in
+natural-language agent instructions.
 
 It works with Codex, Claude Code, DeepSeek harness, and any local agent that can
 read `SKILL.md` and run Node.js 20+. There is no MCP server, remote service,
@@ -83,7 +87,7 @@ board in the agent's browser, and keep it updated automatically.
 Paste this into a local coding agent:
 
 ```text
-Clone https://github.com/YanCeyMichael/gantt-diagram-dashboard.git into a local
+Clone https://github.com/YanCeyMichael/gantt-dashboard.git into a local
 folder, run ./install.sh from that checkout, and tell me when the skill links
 are ready. Do not install extra packages.
 ```
@@ -93,16 +97,16 @@ Then restart the agent session so it reloads its skills.
 ### From the terminal
 
 ```bash
-git clone https://github.com/YanCeyMichael/gantt-diagram-dashboard.git
-cd gantt-diagram-dashboard
+git clone https://github.com/YanCeyMichael/gantt-dashboard.git
+cd gantt-dashboard
 ./install.sh
 ```
 
 The default `--global` install links the self-contained skill into:
 
-- `~/.agents/skills/gantt-diagram-dashboard`
-- `~/.codex/skills/gantt-diagram-dashboard`
-- `~/.claude/skills/gantt-diagram-dashboard`
+- `~/.agents/skills/gantt-dashboard`
+- `~/.codex/skills/gantt-dashboard`
+- `~/.claude/skills/gantt-dashboard`
 
 Project-local installation:
 
@@ -126,13 +130,13 @@ Host adapter installation is explicit and opt-in:
 - Any other harness can install the same shared behavior with one command:
 
 ```bash
-node "/absolute/path/to/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs" \
+node "/absolute/path/to/gantt-dashboard/scripts/gantt-dashboard.mjs" \
   adapter context --fail-open
 ```
 
 Adapters are fail-open, read only tracking existence, and never inspect prompts
 or agent logs. Codex may ask you to trust the hook with `/hooks` before it runs.
-See [adapters/README.md](skills/gantt-diagram-dashboard/adapters/README.md) for
+See [adapters/README.md](skills/gantt-dashboard/adapters/README.md) for
 the generic hook contract.
 
 Clean removal (only links owned by this checkout):
@@ -166,7 +170,7 @@ separately.
 Open a local agent in the project folder and invoke the skill with an outcome:
 
 ```text
-@gantt-diagram-dashboard Track this outcome: ship the first working release
+@gantt-dashboard Track this outcome: ship the first working release
 and make the remaining validation work visible.
 ```
 
@@ -192,7 +196,7 @@ The agent should:
 Later, ask the same skill to add more scope:
 
 ```text
-@gantt-diagram-dashboard Add security review and release validation to the
+@gantt-dashboard Add security review and release validation to the
 tracked scope. Show me the new tasks before merging.
 ```
 
@@ -245,7 +249,7 @@ For a new project, `init --plan` writes the confirmed tree atomically without
 creating the `define-goal` placeholder:
 
 ```bash
-GTD="node skills/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs"
+GTD="node skills/gantt-dashboard/scripts/gantt-dashboard.mjs"
 
 $GTD init \
   --home "$PWD" \
@@ -329,7 +333,7 @@ $GTD adapter context --fail-open                    # host hook reminder text
 ```
 
 Run `$GTD --help` for every flag. `SPEC.md` and
-`skills/gantt-diagram-dashboard/SKILL.md` document the full state and workflow.
+`skills/gantt-dashboard/SKILL.md` document the full state and workflow.
 
 ## What the dashboard shows
 
@@ -376,7 +380,7 @@ loads with a warning and is never fixed automatically.
 | DeepSeek harness | Install the skill; use `adapter context` or a project instruction block; local CLI and generic events |
 | Any local shell/Node agent | Read `SKILL.md`; add the one-line `adapter context` hook where supported |
 
-`skills/gantt-diagram-dashboard/` is self-contained and portable. This version
+`skills/gantt-dashboard/` is self-contained and portable. This version
 is intentionally local-only and does not include MCP or a remote API.
 
 ## Privacy and boundaries
@@ -395,8 +399,9 @@ is intentionally local-only and does not include MCP or a remote API.
 ## Project files
 
 ```text
-skills/gantt-diagram-dashboard/
+skills/gantt-dashboard/
   SKILL.md                 portable agent instructions
+  agents/openai.yaml       Codex/UI display name and default prompt
   adapters/README.md       generic host hook contract
   scripts/gantt-dashboard.mjs
   scripts/install-adapters.mjs
@@ -439,7 +444,7 @@ channel. The browser export buttons need no extra package.
 ## Third-party notices
 
 - PptxGenJS 4.0.1 — MIT — vendored under
-  `skills/gantt-diagram-dashboard/assets/dashboard/vendor/pptxgenjs/`.
+  `skills/gantt-dashboard/assets/dashboard/vendor/pptxgenjs/`.
   Its license is included beside the bundle.
 
 ## License

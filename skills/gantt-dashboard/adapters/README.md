@@ -4,7 +4,7 @@ Host adapters make the proactive tracking offer appear when a session starts,
 using one shared command:
 
 ```bash
-node "/absolute/path/to/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs" \
+node "/absolute/path/to/gantt-dashboard/scripts/gantt-dashboard.mjs" \
   adapter context --fail-open
 ```
 

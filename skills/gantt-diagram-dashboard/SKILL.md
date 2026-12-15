@@ -318,13 +318,18 @@ $GTD serve \
 
 The server binds only `127.0.0.1`. It serves a responsive bilingual dashboard:
 
-- spacious blue hero with current stage, weighted completion summary,
-  ETA/confidence, and stage-progress strip
-- four KPI cards for requirements, tasks, tests, and working time
+- one unified overview shell: blue important summary on top and white
+  data-driven KPI band below, with one border, radius, and shadow
+- blue summary with current stage, weighted completion, ETA/confidence, and
+  vertical stage progress (one column up to six stages, two columns above six
+  on wide screens)
+- KPI band where tasks and working time always show, requirements and tests
+  appear only when present, and the visible count drives two to four columns
 - Progress view by default plus a Gantt toggle, status filters, collapsible
   stages, and an accessible task-detail dialog
 - secondary requirements, blockers/suggestions, decisions, derived checks, and
-  recent activity panels; empty panels stay hidden
+  recent activity panels; empty panels stay hidden and remaining cards flow
+  into a width-driven adaptive grid
 - PNG and PPTX browser exports, PDF via print dialog
 
 The page updates automatically when state changes (SSE, with polling fallback).
@@ -350,7 +355,8 @@ details, and language switching work offline from `file://`. Timers are frozen
 at snapshot time.
 
 PPTX generation is fully local using the pinned MIT PptxGenJS 4.0.1 bundle.
-Slides use the same hero, stage strip, KPI, task-lane, Gantt, and
+Slides use the same unified overview shell, vertical stage progress, KPI band,
+task-lane, Gantt, and
 requirements/checks hierarchy with editable text and shapes. PNG/PDF are
 generated in the browser by default. CLI PNG/PDF uses an installed Playwright
 or Chrome/Edge channel; if neither exists, it exits with code 3.

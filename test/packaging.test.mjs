@@ -134,6 +134,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(license, /^MIT License/);
   assert.match(license, /Copyright \(c\) 2026 YanCeyMichael/);
   assert.match(workflow, /node-version: \[20, 22\]/);
+  assert.equal(pkg.version, '0.2.0');
   assert.equal(pkg.bin['gantt-dashboard'], './skills/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs');
   assert.equal(fs.existsSync(path.join(ROOT, 'assets/dashboard-preview.png')), true);
   assert.ok(fs.statSync(path.join(ROOT, 'assets/dashboard-preview.png')).size > 30_000);

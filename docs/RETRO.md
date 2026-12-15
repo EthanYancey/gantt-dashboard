@@ -63,3 +63,31 @@
 - Repo-specific rules: `AGENTS.md`.
 - Product/architecture behavior: `SPEC.md` and `README.md`.
 - Agent workflow: `skills/gantt-diagram-dashboard/SKILL.md`.
+
+## 2026-12-15 — T14 Adaptive Overview
+
+### Durable lessons
+
+1. **Group the summary and its metrics under one shell.** A blue important
+   summary and white secondary KPI band belong to one bounded overview surface;
+   separate floating KPI cards read as competing blocks.
+2. **Let project data choose the layout.** Hide empty Requirements/Tests KPI
+   cells, derive KPI columns from the visible count, and switch stage progress
+   from one to two columns only when the stage count exceeds six.
+3. **Fill variable-height panels by content height.** CSS multi-column flow on
+   one `#lower-grid` avoids the large vertical gaps of equal-height grid rows
+   without restoring fixed left/right stacks.
+4. **Keep print sections intact.** The unified overview needs
+   `break-inside: avoid`, long task panels must be allowed to paginate, and a
+   task row plus its note must stay in the same `break-inside: avoid` group.
+5. **Do not let export surfaces drift.** Dashboard, browser PNG canvas, print
+   PDF, and editable PPTX all use the unified overview shell, vertical stage
+   rows, and data-driven KPI band.
+
+### Where lessons live
+
+- Behavior guardrails: `test/dashboard-redesign.test.mjs`,
+  `test/dashboard-exports.test.mjs`, `test/packaging.test.mjs`.
+- Product/spec behavior: `SPEC.md`, `README.md`,
+  `skills/gantt-diagram-dashboard/SKILL.md`.
+- Visual examples: `assets/dashboard-*.png` generated from the synthetic demo.

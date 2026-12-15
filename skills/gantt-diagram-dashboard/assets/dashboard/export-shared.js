@@ -53,6 +53,20 @@ export function flattenTasks(snapshot) {
   return items;
 }
 
+export function heroCopyText(snapshot, language = 'en') {
+  const tasks = flattenTasks(snapshot);
+  const inProgress = tasks.filter(({ task }) => task.status === 'in_progress');
+  const blocked = tasks.filter(({ task }) => task.status === 'blocked');
+  if (inProgress.length) {
+    const titles = inProgress.slice(0, 3).map(({ task }) => task.title).join(', ');
+    let copy = translate(language, 'hero_in_progress', { titles });
+    if (blocked.length) copy += ` · ${translate(language, 'hero_blocked', { count: blocked.length })}`;
+    return copy;
+  }
+  if (blocked.length) return translate(language, 'hero_blocked', { count: blocked.length });
+  return translate(language, 'hero_no_active');
+}
+
 function estimatedDays(task, velocity) {
   const effort = Number(task.effort);
   if (!Number.isFinite(effort) || effort <= 0) return 1;
@@ -235,6 +249,26 @@ function addHeroSlide(pptx, snapshot, lang) {
   const state = snapshot.state;
   const summary = state.summary;
   const stage = currentStageFor(snapshot);
+  const shellX = 0.45;
+  const shellY = 1.5;
+  const shellW = 12.43;
+  const stages = state.stages ?? [];
+  const stageColumns = stages.length > 6 ? 2 : 1;
+  const visibleStages = stages.slice(0, 18);
+  const hiddenStageCount = stages.length - visibleStages.length;
+  const stageRows = visibleStages.length ? Math.ceil(visibleStages.length / stageColumns) : 0;
+  const stageGap = 0.035;
+  const stageRowH = stageRows > 0
+    ? Math.min(0.27, (1.62 - Math.max(0, stageRows - 1) * stageGap) / stageRows)
+    : 0.27;
+  const stageStart = shellY + 1.76;
+  const stageHeight = stageRows > 0
+    ? stageRows * stageRowH + Math.max(0, stageRows - 1) * stageGap
+    : 0;
+  const heroH = stageRows > 0 ? 1.76 + stageHeight + 0.23 : 1.8;
+  const kpiH = 1.52;
+  const shellH = heroH + kpiH;
+
   addWordmark(pptx, slide);
   slide.addText(clip(project.name, 48), {
     x: 0.5, y: 0.64, w: 8.6, h: 0.45,
@@ -246,176 +280,219 @@ function addHeroSlide(pptx, snapshot, lang) {
   });
 
   slide.addShape(pptx.ShapeType.roundRect, {
-    x: 0.45, y: 1.5, w: 12.43, h: 3.2, rectRadius: 0.16,
+    x: shellX, y: shellY, w: shellW, h: shellH, rectRadius: 0.16,
+    fill: { color: 'FFFFFF' }, line: { color: 'E0E6EF', width: 1 },
+  });
+  slide.addShape(pptx.ShapeType.roundRect, {
+    x: shellX, y: shellY, w: shellW, h: heroH + 0.16, rectRadius: 0.16,
     fill: { color: '3157FF' }, line: { color: '3157FF', width: 0 },
   });
+  slide.addShape(pptx.ShapeType.rect, {
+    x: shellX, y: shellY + heroH, w: shellW, h: 0.18,
+    fill: { color: 'FFFFFF' }, line: { color: 'FFFFFF', width: 0 },
+  });
   slide.addShape(pptx.ShapeType.ellipse, {
-    x: 10.6, y: 1.55, w: 2.4, h: 2.4,
+    x: 10.65, y: shellY + 0.05, w: 2.25, h: 2.25,
     fill: { color: '4C6BFF' }, line: { color: '4C6BFF', width: 0 },
   });
-  addChip(pptx, slide, stage ? stage.title : '—', 0.75, 1.76, 2.1, '1E2F82', 'FFFFFF', 8.5);
+  addChip(pptx, slide, stage ? stage.title : '—', 0.78, shellY + 0.26, 2.55, '1E2F82', 'FFFFFF', 8.5);
   slide.addText(translate(lang, 'tasks_complete_summary', {
     done: summary.completedTasks ?? 0,
     total: summary.totalTasks ?? 0,
     remaining: summary.remainingTasks ?? 0,
   }), {
-    x: 0.75, y: 2.12, w: 8.2, h: 0.86,
-    fontFace: 'Aptos Display', fontSize: 24, bold: true, color: 'FFFFFF', fit: 'shrink',
+    x: 0.78, y: shellY + 0.62, w: 8.25, h: 0.62,
+    fontFace: 'Aptos Display', fontSize: 22, bold: true, color: 'FFFFFF', fit: 'shrink',
   });
-  const inProgress = flattenTasks(snapshot).filter(({ task }) => task.status === 'in_progress');
-  const blocked = flattenTasks(snapshot).filter(({ task }) => task.status === 'blocked');
-  let heroCopy = translate(lang, 'hero_no_active');
-  if (inProgress.length) {
-    heroCopy = translate(lang, 'hero_in_progress', {
-      titles: inProgress.slice(0, 3).map(({ task }) => task.title).join(', '),
-    });
-    if (blocked.length) heroCopy += ` · ${translate(lang, 'hero_blocked', { count: blocked.length })}`;
-  } else if (blocked.length) {
-    heroCopy = translate(lang, 'hero_blocked', { count: blocked.length });
-  }
-  slide.addText(clip(heroCopy, 105), {
-    x: 0.78, y: 3.04, w: 8.0, h: 0.32,
+  slide.addText(clip(heroCopyText(snapshot, lang), 105), {
+    x: 0.8, y: shellY + 1.32, w: 8.0, h: 0.28,
     fontFace: 'Aptos', fontSize: 10, color: 'E4E9FF',
   });
   slide.addText(translate(lang, 'expected_finish').toUpperCase(), {
-    x: 9.55, y: 1.8, w: 3.0, h: 0.24,
+    x: 9.4, y: shellY + 0.26, w: 3.05, h: 0.24,
     fontFace: 'Aptos', fontSize: 8.5, bold: true, color: 'E4E9FF', align: 'right',
   });
   slide.addText(forecastValue(snapshot, lang), {
-    x: 9.4, y: 2.08, w: 3.15, h: 0.55,
+    x: 9.25, y: shellY + 0.54, w: 3.2, h: 0.55,
     fontFace: 'Aptos Display', fontSize: 25, bold: true, color: 'FFFFFF', align: 'right', fit: 'shrink',
   });
   slide.addText(clip(forecastRange(snapshot, lang), 46), {
-    x: 9.25, y: 2.66, w: 3.3, h: 0.26,
+    x: 9.15, y: shellY + 1.1, w: 3.3, h: 0.26,
     fontFace: 'Aptos', fontSize: 8.5, color: 'E4E9FF', align: 'right',
   });
   addChip(
     pptx,
     slide,
     confidenceLabel(lang, snapshot.forecast?.confidence ?? 'low'),
-    11.3,
-    3.04,
-    1.2,
+    11.15,
+    shellY + 1.34,
+    1.3,
     snapshot.forecast?.confidence === 'high' ? '13975F' : snapshot.forecast?.confidence === 'medium' ? 'D98712' : 'C4433D',
     'FFFFFF',
     7.5,
   );
 
-  const stages = state.stages ?? [];
-  const stripW = 11.8 / Math.max(1, stages.length);
-  stages.forEach((stageItem, index) => {
-    const x = 0.75 + index * stripW;
-    slide.addShape(pptx.ShapeType.roundRect, {
-      x, y: 4.04, w: stripW - 0.1, h: 0.09, rectRadius: 0.05,
-      fill: { color: '8299FF' }, line: { color: '8299FF', width: 0 },
+  if (stageRows > 0) {
+    slide.addShape(pptx.ShapeType.line, {
+      x: 0.78, y: shellY + 1.64, w: 11.76, h: 0,
+      line: { color: '617CFF', width: 0.75 },
     });
-    slide.addShape(pptx.ShapeType.roundRect, {
-      x,
-      y: 4.04,
-      w: Math.max(0.04, (stripW - 0.1) * (Math.max(0, stageItem.progress ?? 0) / 100)),
-      h: 0.09,
-      rectRadius: 0.05,
-      fill: { color: stageItem.id === summary.activeStageId ? 'FF8A63' : 'FFFFFF' },
-      line: { color: stageItem.id === summary.activeStageId ? 'FF8A63' : 'FFFFFF', width: 0 },
+    const columnGap = 0.28;
+    const columnW = (11.76 - Math.max(0, stageColumns - 1) * columnGap) / stageColumns;
+    const nameW = stageColumns === 1 ? 2.65 : 1.65;
+    const barH = Math.max(0.035, Math.min(0.065, stageRowH * 0.24));
+    const stageFont = stageRowH >= 0.23 ? 7.8 : 6.8;
+    visibleStages.forEach((stageItem, index) => {
+      const row = Math.floor(index / stageColumns);
+      const column = index % stageColumns;
+      const x = 0.78 + column * (columnW + columnGap);
+      const y = stageStart + row * (stageRowH + stageGap);
+      const active = stageItem.id === summary.activeStageId;
+      const progress = Math.max(0, Math.min(100, Number(stageItem.progress) || 0));
+      slide.addShape(pptx.ShapeType.roundRect, {
+        x, y, w: columnW, h: stageRowH, rectRadius: 0.06,
+        fill: { color: active ? '2944D1' : '4160F4' },
+        line: { color: active ? '2944D1' : '4160F4', width: 0 },
+      });
+      if (active) {
+        slide.addShape(pptx.ShapeType.roundRect, {
+          x: x + 0.02, y: y + 0.035, w: 0.035, h: Math.max(0.05, stageRowH - 0.07), rectRadius: 0.02,
+          fill: { color: 'FF9A75' }, line: { color: 'FF9A75', width: 0 },
+        });
+      }
+      slide.addText(clip(stageItem.title, stageColumns === 1 ? 34 : 22), {
+        x: x + 0.12, y, w: nameW, h: stageRowH,
+        fontFace: 'Aptos', fontSize: stageFont, bold: true, color: 'FFFFFF', valign: 'middle', fit: 'shrink',
+      });
+      const barX = x + 0.12 + nameW;
+      const barW = Math.max(0.25, columnW - 0.12 - nameW - 0.56);
+      slide.addShape(pptx.ShapeType.roundRect, {
+        x: barX, y: y + (stageRowH - barH) / 2, w: barW, h: barH, rectRadius: barH / 2,
+        fill: { color: '6882FF' }, line: { color: '6882FF', width: 0 },
+      });
+      if (progress > 0) {
+        slide.addShape(pptx.ShapeType.roundRect, {
+          x: barX,
+          y: y + (stageRowH - barH) / 2,
+          w: Math.max(0.03, barW * (progress / 100)),
+          h: barH,
+          rectRadius: barH / 2,
+          fill: { color: active ? 'FF8A63' : 'FFFFFF' },
+          line: { color: active ? 'FF8A63' : 'FFFFFF', width: 0 },
+        });
+      }
+      slide.addText(`${formatNumber(lang, progress)}%`, {
+        x: x + columnW - 0.54, y, w: 0.44, h: stageRowH,
+        fontFace: 'Aptos', fontSize: stageFont - 0.5, bold: true, color: 'EFF2FF', align: 'right', valign: 'middle', fit: 'shrink',
+      });
     });
-    slide.addText(clip(stageItem.title, 26), {
-      x, y: 4.18, w: stripW - 0.1, h: 0.2,
-      fontFace: 'Aptos', fontSize: 8, bold: true, color: 'FFFFFF',
-    });
-    slide.addText(`${formatNumber(lang, stageItem.progress ?? 0)}%`, {
-      x, y: 4.37, w: stripW - 0.1, h: 0.18,
-      fontFace: 'Aptos', fontSize: 7.5, color: 'E4E9FF',
-    });
-  });
+    if (hiddenStageCount > 0) {
+      slide.addText(`+${hiddenStageCount}`, {
+        x: 12.0, y: stageStart + stageHeight + 0.02, w: 0.52, h: 0.2,
+        fontFace: 'Aptos', fontSize: 7.5, bold: true, color: 'E4E9FF', align: 'right',
+      });
+    }
+  }
 
-  const supplementary = summary.supplementary ?? {
-    requirements: { total: 0, done: 0, in_progress: 0, open: 0, deferred: 0 },
-    tests: { total: 0, passedCases: 0, failedCases: 0, pendingCases: 0, totalCases: 0 },
+  const supplementary = summary.supplementary ?? {};
+  const reqSummary = supplementary.requirements ?? {
+    total: 0, done: 0, in_progress: 0, open: 0, deferred: 0,
+  };
+  const testSummary = supplementary.tests ?? {
+    total: 0, passedCases: 0, failedCases: 0, pendingCases: 0, totalCases: 0,
   };
   const taskStatuses = flattenTasks(snapshot).reduce((counts, { task }) => {
     counts[task.status] = (counts[task.status] ?? 0) + 1;
     return counts;
   }, {});
-  const cards = [
-    {
+  const hasRequirements = (reqSummary.total ?? 0) > 0;
+  const hasTests = (testSummary.total ?? 0) > 0 || (testSummary.totalCases ?? 0) > 0;
+  const cards = [];
+  if (hasRequirements) {
+    cards.push({
       label: translate(lang, 'kpi_requirements'),
-      value: supplementary.requirements.total
-        ? translate(lang, 'kpi_req_value', { done: supplementary.requirements.done, total: supplementary.requirements.total })
+      value: reqSummary.total
+        ? translate(lang, 'kpi_req_value', { done: reqSummary.done, total: reqSummary.total })
         : '0',
-      note: supplementary.requirements.total
+      note: reqSummary.total
         ? translate(lang, 'kpi_req_note', {
-          done: supplementary.requirements.done,
-          in_progress: supplementary.requirements.in_progress,
-          open: supplementary.requirements.open,
-          deferred: supplementary.requirements.deferred,
+          done: reqSummary.done,
+          in_progress: reqSummary.in_progress,
+          open: reqSummary.open,
+          deferred: reqSummary.deferred,
         })
         : translate(lang, 'kpi_req_empty'),
       squares: [
-        ['13975F', supplementary.requirements.done],
-        ['8256E8', supplementary.requirements.in_progress],
-        ['94A3B8', supplementary.requirements.open],
-        ['D98712', supplementary.requirements.deferred],
+        ['13975F', reqSummary.done],
+        ['8256E8', reqSummary.in_progress],
+        ['94A3B8', reqSummary.open],
+        ['D98712', reqSummary.deferred],
       ],
-    },
-    {
-      label: translate(lang, 'kpi_tasks'),
-      value: translate(lang, 'kpi_tasks_value', { done: summary.completedTasks ?? 0, total: summary.totalTasks ?? 0 }),
-      note: translate(lang, 'kpi_tasks_summary', { in_progress: taskStatuses.in_progress ?? 0, blocked: taskStatuses.blocked ?? 0 }),
-      squares: [
-        ['13975F', taskStatuses.done ?? 0],
-        ['8256E8', taskStatuses.in_progress ?? 0],
-        ['D94B40', taskStatuses.blocked ?? 0],
-        ['94A3B8', taskStatuses.not_started ?? 0],
-      ],
-    },
-    {
-      label: translate(lang, 'kpi_tests'),
-      value: supplementary.tests.totalCases ? String(supplementary.tests.passedCases) : '—',
-      note: supplementary.tests.totalCases
-        ? translate(lang, 'kpi_tests_pending', { pending: supplementary.tests.pendingCases })
-        : translate(lang, 'kpi_tests_none'),
-      pill: supplementary.tests.failedCases > 0
-        ? translate(lang, 'kpi_tests_failed', { failed: supplementary.tests.failedCases })
-        : supplementary.tests.totalCases
-          ? translate(lang, 'kpi_tests_passed', { passed: supplementary.tests.passedCases })
-          : translate(lang, 'kpi_tests_none'),
-      pillColor: supplementary.tests.failedCases > 0 ? 'D94B40' : '13975F',
-    },
-    {
-      label: translate(lang, 'kpi_working_time'),
-      value: formatPreciseDuration(lang, snapshot.timers?.project?.elapsedSeconds ?? 0),
-      note: snapshot.timers?.activeTask?.title ?? translate(lang, 'kpi_time_no_task'),
-    },
-  ];
-  cards.forEach((card, index) => {
-    const x = 0.45 + index * 3.14;
-    const y = 4.95;
-    slide.addShape(pptx.ShapeType.roundRect, {
-      x, y, w: 3.0, h: 1.62, rectRadius: 0.14,
-      fill: { color: 'FFFFFF' }, line: { color: 'E0E6EF', width: 1 },
     });
+  }
+  cards.push({
+    label: translate(lang, 'kpi_tasks'),
+    value: translate(lang, 'kpi_tasks_value', { done: summary.completedTasks ?? 0, total: summary.totalTasks ?? 0 }),
+    note: translate(lang, 'kpi_tasks_summary', { in_progress: taskStatuses.in_progress ?? 0, blocked: taskStatuses.blocked ?? 0 }),
+    squares: [
+      ['13975F', taskStatuses.done ?? 0],
+      ['8256E8', taskStatuses.in_progress ?? 0],
+      ['D94B40', taskStatuses.blocked ?? 0],
+      ['94A3B8', taskStatuses.not_started ?? 0],
+    ],
+  });
+  if (hasTests) {
+    cards.push({
+      label: translate(lang, 'kpi_tests'),
+      value: testSummary.totalCases ? String(testSummary.passedCases) : '—',
+      note: testSummary.totalCases
+        ? translate(lang, 'kpi_tests_pending', { pending: testSummary.pendingCases })
+        : translate(lang, 'kpi_tests_none'),
+      pill: testSummary.failedCases > 0
+        ? translate(lang, 'kpi_tests_failed', { failed: testSummary.failedCases })
+        : testSummary.totalCases
+          ? translate(lang, 'kpi_tests_passed', { passed: testSummary.passedCases })
+          : translate(lang, 'kpi_tests_none'),
+      pillColor: testSummary.failedCases > 0 ? 'D94B40' : '13975F',
+    });
+  }
+  cards.push({
+    label: translate(lang, 'kpi_working_time'),
+    value: formatPreciseDuration(lang, snapshot.timers?.project?.elapsedSeconds ?? 0),
+    note: snapshot.timers?.activeTask?.title ?? translate(lang, 'kpi_time_no_task'),
+  });
+  const kpiY = shellY + heroH;
+  const cellW = shellW / cards.length;
+  cards.forEach((card, index) => {
+    const x = shellX + index * cellW;
+    if (index > 0) {
+      slide.addShape(pptx.ShapeType.line, {
+        x, y: kpiY + 0.2, w: 0, h: kpiH - 0.4,
+        line: { color: 'E0E6EF', width: 1 },
+      });
+    }
     slide.addText(card.label.toUpperCase(), {
-      x: x + 0.18, y: y + 0.14, w: 2.65, h: 0.22,
+      x: x + 0.22, y: kpiY + 0.16, w: cellW - 0.42, h: 0.22,
       fontFace: 'Aptos', fontSize: 8, bold: true, color: '64748B',
     });
     slide.addText(clip(card.value, 22), {
-      x: x + 0.18, y: y + 0.42, w: 2.65, h: 0.48,
-      fontFace: 'Aptos Display', fontSize: index === 3 ? 18 : 23, bold: true, color: '111827', fit: 'shrink',
+      x: x + 0.22, y: kpiY + 0.44, w: cellW - 0.42, h: 0.48,
+      fontFace: 'Aptos Display', fontSize: index === cards.length - 1 ? 18 : 22, bold: true, color: '111827', fit: 'shrink',
     });
     if (card.squares) {
       card.squares.forEach(([color, count], squareIndex) => {
         if (!count) return;
         slide.addShape(pptx.ShapeType.roundRect, {
-          x: x + 0.18 + squareIndex * 0.18, y: y + 0.98, w: 0.12, h: 0.12, rectRadius: 0.03,
+          x: x + 0.22 + squareIndex * 0.18, y: kpiY + 0.95, w: 0.12, h: 0.12, rectRadius: 0.03,
           fill: { color }, line: { color, width: 0 },
         });
       });
     }
     if (card.pill) {
-      addChip(pptx, slide, card.pill, x + 0.18, y + 0.92, 1.4, card.pillColor, 'FFFFFF', 7.5);
+      addChip(pptx, slide, card.pill, x + 0.22, kpiY + 0.9, 1.3, card.pillColor, 'FFFFFF', 7.5);
     }
     slide.addText(clip(card.note, 44), {
-      x: x + 0.18, y: y + 1.26, w: 2.65, h: 0.22,
+      x: x + 0.22, y: kpiY + 1.2, w: cellW - 0.42, h: 0.22,
       fontFace: 'Aptos', fontSize: 7.8, color: '64748B',
     });
   });

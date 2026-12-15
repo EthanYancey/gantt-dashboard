@@ -21,9 +21,9 @@ read `SKILL.md` and run Node.js 20+. There is no MCP server, remote service,
 CDN, telemetry, or upload.
 
 <p align="center">
-  <a href="assets/dashboard-overview.png"><img src="assets/dashboard-overview.png" width="260" alt="Dashboard overview: current stage, completion summary, forecast, and four KPI cards"></a>
+  <a href="assets/dashboard-overview.png"><img src="assets/dashboard-overview.png" width="260" alt="Unified overview: blue summary, vertical stage progress, forecast, and a white data-driven KPI band"></a>
   <a href="assets/dashboard-progress.png"><img src="assets/dashboard-progress.png" width="260" alt="Progress view with colored task lanes and status filters"></a>
-  <a href="assets/dashboard-details.png"><img src="assets/dashboard-details.png" width="260" alt="Requirements, checks, decisions, and activity panels"></a>
+  <a href="assets/dashboard-details.png"><img src="assets/dashboard-details.png" width="260" alt="Adaptive requirements, checks, decisions, and activity panels"></a>
 </p>
 
 <p align="center"><sub>Overview · task progress · requirements and checks — <a href="assets/dashboard-preview.png">open the full dashboard</a></sub></p>
@@ -44,7 +44,8 @@ CDN, telemetry, or upload.
 - **Safe concurrency.** At most five tasks can be `in_progress` at once. Empty
   tasks are reported for confirmation and are never deleted automatically.
 - **Live local dashboard.** A read-only page on `127.0.0.1` updates through
-  Server-Sent Events with polling fallback.
+  Server-Sent Events with polling fallback. The overview and lower panels adapt
+  to the project's actual data and available width.
 - **Offline exports.** Save an interactive single-file HTML snapshot, PNG, PDF,
   or editable PPTX using the same visual hierarchy.
 - **No lock-in.** State is plain JSON/JSONL inside `<project>/.gantt-dashboard/`.
@@ -223,16 +224,18 @@ Run `$GTD --help` for every flag. `SPEC.md` and
 
 | Block | What it shows |
 |---|---|
-| **Hero** | Current stage, weighted completion summary, ETA range, confidence, and stage strip |
-| **KPI cards** | Requirements, tasks, tests, and working time |
+| **Overview shell** | One bounded block: blue current-stage summary, weighted completion, ETA/confidence, and vertical stage progress |
+| **KPI band** | Tasks and working time always show; requirements and tests appear when present, reflowing the white band from two to four columns |
 | **Progress / Gantt** | Colored task lanes, status filters, collapsible stages, timeline axis, and task details |
 | **Requirements / Checks** | Documented requirements, task links, test health, evidence coverage, and forecast reliability |
 | **Attention / Decisions / Feed** | Blockers, unresolved suggestions, recorded decisions, and recent agent activity |
 | **Exports** | PNG, PDF, and editable PPTX with the same hierarchy |
 
-Empty secondary panels are hidden. Timers tick once per second in the live
-page; the static HTML snapshot freezes timers but keeps filters, Progress/Gantt
-switching, task details, and language switching interactive.
+Empty secondary panels are hidden, and remaining panels flow into one adaptive
+two/three-column grid instead of fixed left and right stacks. Timers tick once
+per second in the live page; the static HTML snapshot freezes timers but keeps
+filters, Progress/Gantt switching, task details, and language switching
+interactive.
 
 ## How it works
 

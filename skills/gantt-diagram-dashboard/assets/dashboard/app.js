@@ -18,6 +18,7 @@ import {
   diffDays,
   escapeHtml,
   flattenTasks,
+  heroCopyText,
   requirementStatusLabel,
   statusColor,
   taskProgress,
@@ -216,11 +217,11 @@ export function buildProgressMarkup(data, language = 'en', filter = 'all') {
           ? `◆ ${translate(language, 'milestone')}`
           : statusLabel(language, task.status);
         const toneClass = task.status === 'in_progress' && progress < 45 ? ' lane-dark-text' : '';
-        return `<button type="button" class="task-lane-row status-${status}${toneClass}" data-task-id="${escapeHtml(task.id)}" aria-label="${tooltip}">
+        return `<div class="task-lane-group"><button type="button" class="task-lane-row status-${status}${toneClass}" data-task-id="${escapeHtml(task.id)}" aria-label="${tooltip}">
           <span class="task-index">${String(index).padStart(2, '0')}</span>
           <span class="task-lane"><span class="task-lane-fill" style="width:${progress}%"></span><span class="task-lane-content"><span class="task-lane-title">${title}</span><span class="task-lane-badge">${escapeHtml(badge)}</span></span></span>
           <span class="task-lane-percent">${Math.round(progress)}%</span>
-        </button>${note}`;
+        </button>${note}</div>`;
       }).join('');
       if (!groupMarkup) return '';
       return `${showGroupLabels && group.title ? `<div class="progress-group-label">${escapeHtml(group.title)}</div>` : ''}${groupMarkup}`;
@@ -240,12 +241,36 @@ export function buildStageStripMarkup(data, language = 'en') {
   const activeStageId = data.state.summary?.activeStageId;
   return (data.state.stages ?? []).map((stage) => {
     const progress = Math.max(0, Math.min(100, Number(stage.progress) || 0));
-    return `<div class="stage-segment${stage.id === activeStageId ? ' is-active' : ''}" role="listitem">
-      <span class="stage-segment-name">${escapeHtml(stage.title)}</span>
-      <div class="stage-segment-bar"><span class="stage-segment-fill" style="width:${progress}%"></span></div>
-      <span class="stage-segment-time">${escapeHtml(translate(language, 'stage_progress', { percent: formatNumber(language, progress) }))}</span>
+    const active = stage.id === activeStageId;
+    const title = escapeHtml(stage.title);
+    const progressText = formatNumber(language, progress);
+    const label = escapeHtml(translate(language, 'stage_progress', { percent: progressText }));
+    return `<div class="stage-segment${active ? ' is-active' : ''}" role="listitem"${active ? ' aria-current="step"' : ''} title="${label}">
+      <span class="stage-segment-name">${title}</span>
+      <div class="stage-segment-bar" role="progressbar" aria-label="${title}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(progress)}"><span class="stage-segment-fill" style="width:${progress}%"></span></div>
+      <span class="stage-segment-time">${escapeHtml(progressText)}%</span>
     </div>`;
   }).join('');
+}
+
+export function stageLayoutForCount(count) {
+  const normalized = Math.max(0, Number(count) || 0);
+  return {
+    columns: normalized > 6 ? 2 : 1,
+    twoColumn: normalized > 6,
+  };
+}
+
+export function overviewMetricVisibility({ requirements = 0, tests = 0 } = {}) {
+  const showRequirements = Number(requirements) > 0;
+  const showTests = Number(tests) > 0;
+  return {
+    requirements: showRequirements,
+    tasks: true,
+    tests: showTests,
+    time: true,
+    count: 2 + Number(showRequirements) + Number(showTests),
+  };
 }
 
 export function suggestionText(item, language = 'en') {
@@ -274,17 +299,17 @@ export function secondaryPanelVisibility({
   const hasDecisions = decisions > 0;
   const hasChecks = checks > 0;
   const hasFeed = feed > 0;
-  const left = hasRequirements || hasNeeds || hasDecisions;
-  const right = hasChecks || hasFeed;
+  const panelCount = [hasRequirements, hasNeeds, hasDecisions, hasChecks, hasFeed]
+    .filter(Boolean)
+    .length;
   return {
     requirements: hasRequirements,
     needs: hasNeeds,
     decisions: hasDecisions,
     checks: hasChecks,
     feed: hasFeed,
-    left,
-    right,
-    lower: left || right,
+    panelCount,
+    lower: panelCount > 0,
   };
 }
 
@@ -332,9 +357,6 @@ function setConnection(next) {
 function renderHero(data) {
   const summary = data.state.summary ?? {};
   const stage = currentStageFor(data);
-  const tasks = flattenTasks(data);
-  const inProgress = tasks.filter(({ task }) => task.status === 'in_progress');
-  const blocked = tasks.filter(({ task }) => task.status === 'blocked');
   const startedAt = data.timers?.project?.startedAt ?? data.state.startedAt ?? data.project.startedAt;
   setText('hero-stage', stage ? stage.title : '—');
   setText('header-started-chip', startedAt
@@ -345,17 +367,7 @@ function renderHero(data) {
     total: summary.totalTasks ?? 0,
     remaining: summary.remainingTasks ?? 0,
   }));
-  let copy;
-  if (inProgress.length) {
-    const titles = inProgress.slice(0, 3).map(({ task }) => task.title).join(', ');
-    copy = translate(lang, 'hero_in_progress', { titles });
-    if (blocked.length) copy += ` · ${translate(lang, 'hero_blocked', { count: blocked.length })}`;
-  } else if (blocked.length) {
-    copy = translate(lang, 'hero_blocked', { count: blocked.length });
-  } else {
-    copy = translate(lang, 'hero_no_active');
-  }
-  setText('hero-copy', copy);
+  setText('hero-copy', heroCopyText(data, lang));
   const eta = etaDisplay(data, lang);
   setText('eta-value', eta.value);
   setText('eta-note', eta.note);
@@ -364,11 +376,13 @@ function renderHero(data) {
     badge.className = `confidence is-${eta.confidence}`;
     badge.textContent = confidenceLabel(lang, eta.confidence);
   }
+  const stages = data.state.stages ?? [];
+  const stageProgress = document.getElementById('stage-progress');
+  if (stageProgress) stageProgress.hidden = stages.length === 0;
   const strip = document.getElementById('stage-strip');
   if (strip) {
-    const count = Math.max(1, data.state.stages?.length ?? 1);
-    strip.style.setProperty('--stage-count', String(count));
     strip.innerHTML = buildStageStripMarkup(data, lang);
+    strip.classList.toggle('is-two-column', stageLayoutForCount(stages.length).twoColumn);
   }
 }
 
@@ -426,6 +440,18 @@ function renderKpis(data) {
   setText('kpi-tests-note', hasTests
     ? translate(lang, 'kpi_tests_pending', { pending: tests.pendingCases })
     : translate(lang, 'kpi_tests_none'));
+
+  const visibility = overviewMetricVisibility({
+    requirements: req.total,
+    tests: hasTests ? Math.max(1, tests.total) : 0,
+  });
+  setHidden('kpi-requirements', !visibility.requirements);
+  setHidden('kpi-tests', !visibility.tests);
+  const kpiBand = document.getElementById('overview-kpis');
+  if (kpiBand) {
+    kpiBand.style.setProperty('--kpi-count', String(visibility.count));
+    kpiBand.dataset.kpiCount = String(visibility.count);
+  }
 
   const activeTask = data.timers?.activeTask;
   setText('kpi-time-note', activeTask ? activeTask.title : translate(lang, 'kpi_time_no_task'));
@@ -510,14 +536,10 @@ function renderLowerPanels() {
   setHidden('decisions-panel', !visibility.decisions);
   setHidden('checks-panel', !visibility.checks);
   setHidden('feed-panel', !visibility.feed);
-  const leftStack = document.getElementById('left-stack');
-  const rightStack = document.getElementById('right-stack');
   const lowerGrid = document.getElementById('lower-grid');
-  if (leftStack) leftStack.hidden = !visibility.left;
-  if (rightStack) rightStack.hidden = !visibility.right;
   if (lowerGrid) {
     lowerGrid.hidden = !visibility.lower;
-    lowerGrid.classList.toggle('is-single', visibility.lower && (!visibility.left || !visibility.right));
+    lowerGrid.dataset.panelCount = String(visibility.panelCount);
   }
   setHtml('needs-list', needRows.length
     ? `<div class="needs-list">${needRows.slice(0, 8).map((row) => `<div class="need-row">
@@ -731,7 +753,27 @@ export function buildPngDataUrl(data, language = lang, documentRef = document) {
   const items = schedule.items.slice(0, 40);
   const width = 1600;
   const rowHeight = 34;
-  const height = 810 + Math.max(1, items.length) * rowHeight;
+  const shellX = 50;
+  const shellY = 120;
+  const shellW = 1500;
+  const contentX = 82;
+  const contentRight = shellX + shellW - 34;
+  const contentW = contentRight - contentX;
+  const stages = data.state.stages ?? [];
+  const stageLayout = stageLayoutForCount(stages.length);
+  const stageRows = stages.length ? Math.ceil(stages.length / stageLayout.columns) : 0;
+  const stageStart = shellY + 180;
+  const stageRowH = 28;
+  const stageGap = 6;
+  const stageBottom = stageRows
+    ? stageStart + stageRows * stageRowH + (stageRows - 1) * stageGap
+    : 0;
+  const heroH = stageRows ? stageBottom - shellY + 26 : 176;
+  const kpiH = 132;
+  const shellH = heroH + kpiH;
+  const workTitleY = shellY + shellH + 48;
+  const chartTop = workTitleY + 28;
+  const height = chartTop + Math.max(1, items.length) * rowHeight + 48;
   const canvas = documentRef.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -740,84 +782,178 @@ export function buildPngDataUrl(data, language = lang, documentRef = document) {
   ctx.fillStyle = '#f2f4f8';
   ctx.fillRect(0, 0, width, height);
 
-  const heroGradient = ctx.createLinearGradient(50, 0, 1550, 320);
+  ctx.fillStyle = '#ffffff';
+  roundedRect(ctx, shellX, shellY, shellW, shellH, 24);
+  ctx.fill();
+  const heroGradient = ctx.createLinearGradient(shellX, 0, shellX + shellW, 320);
   heroGradient.addColorStop(0, '#3157ff');
   heroGradient.addColorStop(1, '#4c6bff');
   ctx.fillStyle = heroGradient;
-  roundedRect(ctx, 50, 120, 1500, 300, 24);
+  roundedRect(ctx, shellX, shellY, shellW, heroH + 24, 24);
   ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(shellX, shellY + heroH, shellW, 24);
+
   ctx.fillStyle = '#111827';
   ctx.font = `800 34px ${font}`;
-  ctx.fillText(clipText(ctx, data.project.name, 1450), 50, 62);
+  ctx.fillText(clipText(ctx, data.project.name, 1450), shellX, 62);
   ctx.fillStyle = '#64748b';
   ctx.font = `400 15px ${font}`;
-  ctx.fillText(clipText(ctx, data.state.goal ?? data.project.goal, 1480), 50, 93);
+  ctx.fillText(clipText(ctx, data.state.goal ?? data.project.goal, 1480), shellX, 93);
   const stage = currentStageFor(data);
   const summary = data.state.summary ?? {};
+  const tasks = flattenTasks(data);
+  const heroCopy = heroCopyText(data, language);
+
   ctx.fillStyle = 'rgba(0,0,0,0.24)';
-  roundedRect(ctx, 80, 150, 220, 30, 15);
+  roundedRect(ctx, contentX - 2, shellY + 28, 300, 30, 15);
   ctx.fill();
   ctx.fillStyle = '#fff';
   ctx.font = `700 13px ${font}`;
-  ctx.fillText(translate(language, 'hero_stage'), 96, 171);
-  ctx.font = `800 32px ${font}`;
-  ctx.fillText(clipText(ctx, stage ? stage.title : '—', 880), 84, 224);
-  ctx.font = `700 29px ${font}`;
+  ctx.fillText(clipText(ctx, stage ? stage.title : '—', 268), contentX + 14, shellY + 48);
+  ctx.font = `800 31px ${font}`;
   ctx.fillText(translate(language, 'tasks_complete_summary', {
     done: summary.completedTasks ?? 0,
     total: summary.totalTasks ?? 0,
     remaining: summary.remainingTasks ?? 0,
-  }), 84, 275);
-  const eta = etaDisplay(data, language);
-  ctx.font = `800 42px ${font}`;
-  ctx.textAlign = 'right';
-  ctx.fillText(clipText(ctx, eta.value, 420), 1505, 235);
+  }), contentX, shellY + 104);
   ctx.font = `500 15px ${font}`;
   ctx.fillStyle = 'rgba(255,255,255,0.82)';
-  ctx.fillText(eta.note, 1505, 267);
+  ctx.fillText(clipText(ctx, heroCopy, 900), contentX, shellY + 136);
+
+  const eta = etaDisplay(data, language);
+  const etaX = shellX + shellW - 80;
+  ctx.font = `700 12px ${font}`;
+  ctx.fillStyle = 'rgba(255,255,255,0.74)';
+  ctx.textAlign = 'right';
+  ctx.fillText(translate(language, 'expected_finish').toUpperCase(), etaX, shellY + 50);
+  ctx.font = `800 40px ${font}`;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(clipText(ctx, eta.value, 410), etaX, shellY + 102);
+  ctx.font = `500 14px ${font}`;
+  ctx.fillStyle = 'rgba(255,255,255,0.82)';
+  ctx.fillText(clipText(ctx, eta.note, 420), etaX, shellY + 130);
   ctx.textAlign = 'left';
-  const stages = data.state.stages ?? [];
-  const segW = 1440 / Math.max(1, stages.length);
-  stages.forEach((stageItem, index) => {
-    const x = 80 + index * segW;
-    ctx.fillStyle = 'rgba(255,255,255,0.24)';
-    roundedRect(ctx, x, 326, segW - 12, 9, 5);
-    ctx.fill();
-    ctx.fillStyle = stageItem.id === summary.activeStageId ? '#ff8a63' : 'rgba(255,255,255,0.95)';
-    roundedRect(ctx, x, 326, Math.max(6, (segW - 12) * (Math.max(0, stageItem.progress) / 100)), 9, 5);
-    ctx.fill();
-    ctx.font = `600 12px ${font}`;
-    ctx.fillStyle = 'rgba(255,255,255,0.88)';
-    ctx.fillText(clipText(ctx, stageItem.title, segW - 18), x, 363);
+
+  if (stages.length) {
+    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    ctx.fillRect(contentX, stageStart - 14, contentW, 1);
+    const columnGap = 28;
+    const columnW = (contentW - (stageLayout.columns - 1) * columnGap) / stageLayout.columns;
+    const nameW = stageLayout.columns === 1 ? 300 : 190;
+    const percentW = 44;
+    stages.forEach((stageItem, index) => {
+      const row = Math.floor(index / stageLayout.columns);
+      const column = index % stageLayout.columns;
+      const x = contentX + column * (columnW + columnGap);
+      const y = stageStart + row * (stageRowH + stageGap);
+      const active = stageItem.id === summary.activeStageId;
+      const progress = Math.max(0, Math.min(100, Number(stageItem.progress) || 0));
+      ctx.fillStyle = active ? 'rgba(0,0,0,0.16)' : 'rgba(255,255,255,0.08)';
+      roundedRect(ctx, x, y, columnW, stageRowH, 8);
+      ctx.fill();
+      if (active) {
+        ctx.fillStyle = '#ff9a75';
+        roundedRect(ctx, x, y + 4, 3, stageRowH - 8, 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `700 12px ${font}`;
+      ctx.fillText(clipText(ctx, stageItem.title, nameW - 10), x + 13, y + 18);
+      const barX = x + 13 + nameW;
+      const barW = Math.max(48, columnW - 13 - nameW - percentW - 12);
+      ctx.fillStyle = 'rgba(255,255,255,0.22)';
+      roundedRect(ctx, barX, y + 10, barW, 7, 4);
+      ctx.fill();
+      if (progress > 0) {
+        ctx.fillStyle = active ? '#ff8a63' : 'rgba(255,255,255,0.94)';
+        roundedRect(ctx, barX, y + 10, Math.max(3, barW * (progress / 100)), 7, 4);
+        ctx.fill();
+      }
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      ctx.font = `750 11px ${font}`;
+      ctx.textAlign = 'right';
+      ctx.fillText(`${formatNumber(language, progress)}%`, x + columnW - 12, y + 18);
+      ctx.textAlign = 'left';
+    });
+  }
+
+  const supplementary = summary.supplementary ?? {
+    requirements: { total: 0, done: 0, in_progress: 0, open: 0, deferred: 0 },
+    tests: { passedCases: 0, failedCases: 0, totalCases: 0, total: 0 },
+  };
+  const req = supplementary.requirements ?? { total: 0, done: 0 };
+  const tests = supplementary.tests ?? { total: 0, totalCases: 0, passedCases: 0 };
+  const hasTests = (tests.total ?? 0) > 0 || (tests.totalCases ?? 0) > 0;
+  const metricVisibility = overviewMetricVisibility({
+    requirements: req.total ?? 0,
+    tests: hasTests ? 1 : 0,
+  });
+  const kpis = [];
+  if (metricVisibility.requirements) {
+    kpis.push({
+      label: translate(language, 'kpi_requirements'),
+      value: translate(language, 'kpi_req_value', { done: req.done ?? 0, total: req.total ?? 0 }),
+      note: translate(language, 'kpi_req_note', {
+        done: req.done ?? 0,
+        in_progress: req.in_progress ?? 0,
+        open: req.open ?? 0,
+        deferred: req.deferred ?? 0,
+      }),
+    });
+  }
+  kpis.push({
+    label: translate(language, 'kpi_tasks'),
+    value: translate(language, 'kpi_tasks_value', {
+      done: summary.completedTasks ?? 0,
+      total: summary.totalTasks ?? 0,
+    }),
+    note: translate(language, 'kpi_tasks_summary', {
+      in_progress: summary.inProgressTasks ?? tasks.filter(({ task }) => task.status === 'in_progress').length,
+      blocked: summary.blockedTasks ?? tasks.filter(({ task }) => task.status === 'blocked').length,
+    }),
+  });
+  if (metricVisibility.tests) {
+    kpis.push({
+      label: translate(language, 'kpi_tests'),
+      value: `${tests.passedCases ?? 0}`,
+      note: translate(language, 'kpi_tests_pending', { pending: tests.pendingCases ?? 0 }),
+    });
+  }
+  kpis.push({
+    label: translate(language, 'kpi_working_time'),
+    value: formatPreciseDuration(language, data.timers?.project?.elapsedSeconds ?? 0),
+    note: data.timers?.activeTask?.title ?? translate(language, 'kpi_time_no_task'),
   });
 
-  const supplementary = summary.supplementary ?? { requirements: { total: 0, done: 0 }, tests: { passedCases: 0, failedCases: 0, totalCases: 0 }, decisions: { total: 0 } };
-  const kpis = [
-    [translate(language, 'kpi_requirements'), translate(language, 'kpi_req_value', { done: supplementary.requirements.done ?? 0, total: supplementary.requirements.total ?? 0 })],
-    [translate(language, 'kpi_tasks'), translate(language, 'kpi_tasks_value', { done: summary.completedTasks ?? 0, total: summary.totalTasks ?? 0 })],
-    [translate(language, 'kpi_tests'), supplementary.tests.totalCases ? `${supplementary.tests.passedCases}` : '—'],
-    [translate(language, 'kpi_working_time'), formatPreciseDuration(language, data.timers?.project?.elapsedSeconds ?? 0)],
-  ];
-  kpis.forEach(([label, value], index) => {
-    const x = 50 + index * 380;
-    ctx.fillStyle = '#fff';
-    roundedRect(ctx, x, 440, 360, 120, 16);
-    ctx.fill();
+  const kpiY = shellY + heroH;
+  const cellW = shellW / kpis.length;
+  kpis.forEach((card, index) => {
+    const x = shellX + index * cellW;
+    if (index > 0) {
+      ctx.fillStyle = '#e0e6ef';
+      ctx.fillRect(x, kpiY + 20, 1, kpiH - 40);
+    }
     ctx.fillStyle = '#64748b';
     ctx.font = `700 12px ${font}`;
-    ctx.fillText(String(label).toUpperCase(), x + 18, 470);
+    ctx.fillText(String(card.label).toUpperCase(), x + 24, kpiY + 34);
     ctx.fillStyle = '#111827';
-    ctx.font = `800 28px ${font}`;
-    ctx.fillText(clipText(ctx, value, 320), x + 18, 520);
+    ctx.font = `800 ${index === kpis.length - 1 ? 24 : 29}px ${font}`;
+    ctx.fillText(clipText(ctx, card.value, cellW - 48), x + 24, kpiY + 78);
+    ctx.fillStyle = '#64748b';
+    ctx.font = `500 12px ${font}`;
+    ctx.fillText(clipText(ctx, card.note, cellW - 48), x + 24, kpiY + 106);
   });
+  ctx.strokeStyle = '#e0e6ef';
+  ctx.lineWidth = 1;
+  roundedRect(ctx, shellX, shellY, shellW, shellH, 24);
+  ctx.stroke();
 
   ctx.fillStyle = '#111827';
   ctx.font = `800 23px ${font}`;
-  ctx.fillText(translate(language, 'work_title'), 50, 605);
-  const chartTop = 632;
-  const labelWidth = 500;
-  const trackX = 50;
-  const trackW = 1500;
+  ctx.fillText(translate(language, 'work_title'), shellX, workTitleY);
+  const trackX = shellX;
+  const trackW = shellW;
   const ordered = flattenTasks(data);
   let drawIndex = 0;
   for (const { task } of ordered) {
@@ -825,20 +961,34 @@ export function buildPngDataUrl(data, language = lang, documentRef = document) {
     const y = chartTop + drawIndex * rowHeight;
     const pct = taskProgress(task) / 100;
     const color = `#${statusColor(task.status)}`;
-    ctx.fillStyle = task.status === 'not_started' ? '#e8edf4' : color;
+    const laneBackground = task.status === 'done'
+      ? '#13975f'
+      : task.status === 'in_progress'
+        ? '#eee8ff'
+        : task.status === 'blocked'
+          ? '#fdebe9'
+          : '#e8edf4';
+    ctx.fillStyle = laneBackground;
     roundedRect(ctx, trackX, y, trackW, 27, 8);
+    ctx.fill();
     if (task.status === 'not_started') {
-      ctx.fill();
       ctx.strokeStyle = '#cbd5e1';
       ctx.setLineDash([4, 4]);
       ctx.lineWidth = 1;
       ctx.stroke();
       ctx.setLineDash([]);
-    } else {
-      roundedRect(ctx, trackX, y, Math.max(6, trackW * Math.max(0.04, pct)), 27, 8);
+    } else if (task.status !== 'done' && pct > 0) {
+      ctx.fillStyle = task.status === 'blocked' ? 'rgba(217,75,64,0.22)' : color;
+      roundedRect(ctx, trackX, y, Math.max(4, trackW * pct), 27, 8);
       ctx.fill();
     }
-    ctx.fillStyle = task.status === 'done' || task.status === 'blocked' ? '#fff' : '#111827';
+    ctx.fillStyle = task.status === 'done'
+      ? '#fff'
+      : task.status === 'blocked'
+        ? '#b43b2f'
+        : task.status === 'in_progress' && pct >= 0.45
+          ? '#fff'
+          : '#111827';
     ctx.font = `700 13px ${font}`;
     ctx.fillText(clipText(ctx, task.title, trackW - 150), trackX + 14, y + 19);
     ctx.textAlign = 'right';

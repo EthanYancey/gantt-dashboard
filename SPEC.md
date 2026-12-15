@@ -142,13 +142,21 @@ Gantt Dashboard identity:
 
 - Top bar: original mark, single connection state, language switch, and
   PNG/PDF/PPTX export controls.
-- Blue hero panel: current stage pill, narrative completion summary
-  (`N of M tasks complete, K remaining`), ETA interval and confidence, and a
-  horizontal stage-progress strip. The hero is the only current-stage context
-  in the page header.
-- Four KPI cards: Requirements, Tasks, Tests, and Working time. Requirements
-  and Tasks include compact status squares; Working time includes current-stage
-  and active-task context. Decorative non-clickable arrows are not shown.
+- One unified overview shell: a blue important-summary section on top and a
+  white secondary KPI band below, sharing one border, radius, and shadow. The
+  blue section contains the current stage pill, narrative completion summary
+  (`N of M tasks complete, K remaining`), ETA interval and confidence, and
+  vertical stage progress. The hero is the only current-stage context in the
+  page header.
+- Vertical stage progress: each row shows the stage name, progress bar, and
+  percentage. Up to six stages use one column; more than six use two columns
+  on wide screens and one column on narrow screens.
+- Data-driven KPI band: Tasks and Working time always show. Requirements shows
+  only when requirements exist; Tests shows only when tests exist. Visible KPI
+  count drives a two-to-four-column desktop grid, collapsing on narrow
+  screens. Requirements and Tasks include compact status squares; Working time
+  includes current-stage and active-task context. Decorative non-clickable
+  arrows are not shown.
 - Main work panel: defaults to a reference-style vertical Progress view with
   full-width colored task lanes; a `Progress / Gantt` toggle preserves the
   date-axis Gantt view. Status filter chips filter both views. Completed stages
@@ -160,9 +168,14 @@ Gantt Dashboard identity:
 - Lower panels: Requirements with filter chips and show-all; Needs attention
   (blockers and suggestions); Decisions; derived Checks; and recent activity
   Feed. Empty secondary panels are hidden rather than rendered as empty cards.
-- Focus-first spacing uses a 4/8px rhythm: 24px major section gaps, 16px KPI
-  gaps, 20–24px secondary-card gaps, and 22–24px card padding. The layout
-  remains usable without horizontal scroll at 1440px, 1120px, and 390px.
+  Remaining panels share one adaptive multi-column grid: one panel spans full
+  width, two sit side by side, and three or more use width-driven two/three
+  columns filled by content height so short cards do not leave large vertical
+  gaps.
+- Focus-first spacing uses a 4/8px rhythm: 24px major section gaps, 1px
+  hairline dividers inside the unified KPI band, 24px secondary-card gaps, and
+  22–24px card padding. The layout remains usable without horizontal scroll at
+  1440px, 1120px, and 390px.
 - Light theme follows the blue/white reference palette; automatic dark mode is
   retained via `prefers-color-scheme`.
 - Auto-refresh over Server-Sent Events with polling fallback; timers tick once
@@ -179,12 +192,12 @@ The dashboard can export the current view:
   PPTX export. It works from `file://` without a server and supports filters,
   Progress/Gantt switching, task details, and language switching. Timers are
   frozen at snapshot time.
-- PNG: generated offline in the browser using the new hero, stage strip, KPI,
-  and task-lane visual language.
+- PNG: generated offline in the browser using the unified overview shell,
+  vertical stage progress, data-driven KPI band, and task-lane visual language.
 - PDF: print stylesheet browser export; optional Playwright fallback via CLI.
 - PPTX: local bundled generator producing editable text and shape slides:
-  hero overview, KPI/Progress lanes, Gantt timeline, and requirements/checks
-  detail.
+  unified overview shell, KPI/Progress lanes, Gantt timeline, and
+  requirements/checks detail.
 
 Export libraries are pinned, stored in the repository with licenses, and
 loaded only when an export starts. No CDN is used.
@@ -485,9 +498,10 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
    levels after completion events.
 6. Fewer than two completions shows plan date or insufficient data; later
    completions produce three ETA dates and confidence, recalculated on sync.
-7. Dashboard displays the new hero, stage strip, four KPI cards, Progress/Gantt
-   toggle, task filter chips, task detail dialog, requirements/decisions/checks,
-   feed, timers, and current stage/ETA.
+7. Dashboard displays one unified overview shell with blue summary and white
+   KPI band, vertical stage progress, data-driven KPIs, Progress/Gantt toggle,
+   task filter chips, task detail dialog, requirements/decisions/checks, feed,
+   timers, and current stage/ETA.
 8. A state change is reflected in an open dashboard within 2 seconds; timers
    tick once per second.
 9. PNG, PDF, and PPTX exports work offline; PPTX text/shapes are editable.
@@ -501,12 +515,14 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 14. Scanner and log adapters populate requirements/tests/decisions only from
     explicit evidence; unknown test status is `not_run`.
 15. Exported `*.html` is a single-file interactive snapshot usable offline.
-16. PNG/PPTX/PDF exports follow the redesigned visual hierarchy.
+16. PNG/PPTX/PDF exports follow the unified overview, vertical stage progress,
+    and data-driven KPI hierarchy.
 17. FluentTalk retains its release-level baseline and is enriched with
     requirements, tests, and decisions without resetting task progress.
 18. Dashboard uses Focus-first spacing without horizontal overflow at 1440px,
     1120px, and 390px; duplicate status/stage/count elements and fake arrows
-    are removed; empty secondary panels are hidden.
+    are removed; empty secondary panels are hidden; lower panels adapt to
+    available width and content height instead of fixed left/right stacks.
 19. `init --plan` creates a confirmed project tree atomically without a
     placeholder task.
 20. `add stage`, `add task`, and `plan merge` extend scope idempotently; matching

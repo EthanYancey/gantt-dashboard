@@ -11,7 +11,9 @@ import {
   buildStageStripMarkup,
   checkDisplay,
   filterSnapshotTasks,
+  overviewMetricVisibility,
   secondaryPanelVisibility,
+  stageLayoutForCount,
   suggestionText,
 } from '../skills/gantt-diagram-dashboard/assets/dashboard/app.js';
 import { exportHtmlFile } from '../skills/gantt-diagram-dashboard/scripts/lib/export.mjs';
@@ -65,6 +67,7 @@ test('progress and Gantt views preserve filters and active-stage focus', async (
     assert.equal(doneTasks[0].id, 'T01');
     const progress = buildProgressMarkup(snapshot, 'en', 'all');
     assert.match(progress, /class="task-lane-row/);
+    assert.match(progress, /class="task-lane-group"/);
     assert.match(progress, /data-task-id="T01"/);
     assert.match(progress, /class="progress-stage" open/);
     const filtered = buildProgressMarkup(snapshot, 'en', 'done');
@@ -76,9 +79,40 @@ test('progress and Gantt views preserve filters and active-stage focus', async (
     const strip = buildStageStripMarkup(snapshot, 'en');
     assert.match(strip, /class="stage-segment/);
     assert.match(strip, /stage-segment-fill/);
+    assert.match(strip, /role="progressbar"/);
+    assert.match(strip, /stage-segment-time">[^<]*%/);
+    assert.match(strip, /aria-current="step"/);
+    assert.equal(stageLayoutForCount(6).twoColumn, false);
+    assert.equal(stageLayoutForCount(7).twoColumn, true);
+    assert.equal(stageLayoutForCount(7).columns, 2);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('overview KPI visibility follows available project data', () => {
+  assert.deepEqual(overviewMetricVisibility(), {
+    requirements: false,
+    tasks: true,
+    tests: false,
+    time: true,
+    count: 2,
+  });
+  assert.deepEqual(overviewMetricVisibility({ requirements: 3 }), {
+    requirements: true,
+    tasks: true,
+    tests: false,
+    time: true,
+    count: 3,
+  });
+  assert.deepEqual(overviewMetricVisibility({ tests: 2 }), {
+    requirements: false,
+    tasks: true,
+    tests: true,
+    time: true,
+    count: 3,
+  });
+  assert.equal(overviewMetricVisibility({ requirements: 1, tests: 1 }).count, 4);
 });
 
 test('derived checks and suggestions map to bilingual copy', async () => {
@@ -108,8 +142,7 @@ test('secondary panels hide when empty and reflow when one column is empty', () 
     decisions: false,
     checks: false,
     feed: false,
-    left: false,
-    right: false,
+    panelCount: 0,
     lower: false,
   });
 
@@ -122,41 +155,58 @@ test('secondary panels hide when empty and reflow when one column is empty', () 
   });
   assert.equal(populated.requirements, true);
   assert.equal(populated.needs, true);
-  assert.equal(populated.left, true);
-  assert.equal(populated.right, true);
+  assert.equal(populated.checks, true);
+  assert.equal(populated.feed, true);
+  assert.equal(populated.panelCount, 4);
   assert.equal(populated.lower, true);
 
-  const leftOnly = secondaryPanelVisibility({ requirements: 1 });
-  assert.equal(leftOnly.left, true);
-  assert.equal(leftOnly.right, false);
+  const single = secondaryPanelVisibility({ requirements: 1 });
+  assert.equal(single.panelCount, 1);
+  assert.equal(single.lower, true);
+
+  const all = secondaryPanelVisibility({
+    requirements: 1,
+    needs: 1,
+    decisions: 1,
+    checks: 1,
+    feed: 1,
+  });
+  assert.equal(all.panelCount, 5);
 });
 
 test('dashboard assets use reference-inspired sections and no external resources', () => {
   const html = fs.readFileSync(path.join(DASHBOARD_DIR, 'index.html'), 'utf8');
   const css = fs.readFileSync(path.join(DASHBOARD_DIR, 'styles.css'), 'utf8');
   for (const id of [
-    'hero-title', 'stage-strip', 'kpi-requirements', 'kpi-tasks', 'kpi-tests', 'kpi-time',
+    'overview-shell', 'overview-hero', 'overview-kpis', 'hero-title', 'stage-progress', 'stage-strip',
+    'kpi-requirements', 'kpi-tasks', 'kpi-tests', 'kpi-time',
     'view-progress', 'view-gantt', 'task-filters', 'work-progress', 'work-gantt',
-    'lower-grid', 'left-stack', 'right-stack', 'requirements-panel', 'needs-panel',
+    'lower-grid', 'requirements-panel', 'needs-panel',
     'decisions-panel', 'checks-panel', 'feed-panel', 'requirements-list', 'needs-list',
     'decisions-list', 'checks-list', 'feed-list', 'task-dialog',
   ]) {
     assert.match(html, new RegExp(`id="${id}"`));
   }
-  assert.doesNotMatch(html, /id="header-stage-chip"/);
-  assert.doesNotMatch(html, /class="kpi-link"/);
-  assert.doesNotMatch(html, /id="footer-connection"/);
-  assert.doesNotMatch(html, /id="requirements-subtitle"/);
-  assert.doesNotMatch(html, /data-i18n="work_section"/);
-  assert.match(css, /\.hero-card/);
+  assert.doesNotMatch(html, /class="hero-card"|class="kpi-grid"|id="left-stack"|id="right-stack"/);
+  assert.doesNotMatch(html, /id="header-stage-chip"|class="kpi-link"|id="footer-connection"|id="requirements-subtitle"|data-i18n="work_section"/);
+  assert.match(css, /\.overview-shell\s*\{/);
+  assert.match(css, /\.overview-hero\s*\{/);
+  assert.match(css, /\.overview-kpis\s*\{[^}]*grid-template-columns:\s*repeat\(var\(--kpi-count/);
+  assert.match(css, /\.stage-strip\.is-two-column\s*\{[^}]*grid-template-columns:\s*repeat\(2/);
+  assert.match(css, /\.lower-grid\s*\{[^}]*column-count:\s*1/);
+  assert.match(css, /\.lower-grid\[data-panel-count="2"\]\s*\{\s*column-count:\s*2/);
+  assert.match(css, /\.lower-grid\[data-panel-count="3"\],[\s\S]*?\.lower-grid\[data-panel-count="5"\]\s*\{\s*column-count:\s*3/);
+  assert.match(css, /\.lower-grid > \.panel\s*\{[^}]*break-inside:\s*avoid/);
+  assert.doesNotMatch(css, /\.hero-card|\.kpi-grid|\.left-stack|\.right-stack/);
   assert.match(css, /\.task-lane-row/);
   assert.match(css, /\.check-row/);
   assert.match(css, /\.task-dialog/);
   assert.match(css, /--space-6:\s*24px/);
   assert.match(css, /--page-gap:\s*var\(--space-6\)/);
-  assert.match(css, /--kpi-gap:\s*var\(--space-4\)/);
+  assert.match(css, /--kpi-gap:\s*1px/);
   assert.match(css, /--panel-gap:\s*var\(--space-6\)/);
   assert.match(css, /\.kpi-card\s*\{[^}]*padding:\s*var\(--card-pad-y\) var\(--card-pad-x\)/);
+  assert.match(css, /\.kpi-card\s*\{[^}]*border:\s*0/);
   assert.match(css, /\.hero-title\s*\{[^}]*text-wrap:\s*balance/);
   assert.match(css, /\[hidden\]\s*\{\s*display:\s*none\s*!important/);
   assert.match(css, /prefers-color-scheme:\s*dark/);
@@ -164,8 +214,11 @@ test('dashboard assets use reference-inspired sections and no external resources
   const printCss = css.slice(css.indexOf('@media print'));
   assert.match(printCss, /print-color-adjust:\s*exact/);
   assert.match(printCss, /\.topbar-actions,\s*\.work-controls[^{]*\{\s*display:\s*none/);
-  assert.match(printCss, /\.kpi-grid\s*\{\s*grid-template-columns:\s*repeat\(4/);
-  assert.match(printCss, /\.panel,\s*\.kpi-card\s*\{[^}]*break-inside:\s*avoid/);
+  assert.match(printCss, /\.overview-shell\s*\{\s*box-shadow:\s*none/);
+  assert.match(printCss, /\.overview-kpis\s*\{\s*grid-template-columns:\s*repeat\(var\(--kpi-count/);
+  assert.match(printCss, /\.overview-shell\s*\{[\s\S]*?break-inside:\s*avoid/);
+  assert.match(printCss, /\.task-lane-group,[\s\S]*?\.task-lane-row[\s\S]*?break-inside:\s*avoid/);
+  assert.match(printCss, /\.work-panel\s*\{[^}]*break-inside:\s*auto/);
   assert.doesNotMatch(html, /(?:src|href)="https?:/);
 });
 

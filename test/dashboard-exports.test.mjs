@@ -23,6 +23,7 @@ import {
   exportPptxFile,
   loadPptxConstructor,
 } from '../skills/gantt-diagram-dashboard/scripts/lib/export.mjs';
+import { recalculateState } from '../skills/gantt-diagram-dashboard/scripts/lib/progress.mjs';
 import { startServer } from '../skills/gantt-diagram-dashboard/scripts/lib/server.mjs';
 import { initWorkspace, readSnapshot, updateWorkspace } from '../skills/gantt-diagram-dashboard/scripts/lib/workspace.mjs';
 
@@ -32,6 +33,41 @@ const DASHBOARD_DIR = path.resolve(HERE, '..', 'skills', 'gantt-diagram-dashboar
 function write(file, text) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, text, 'utf8');
+}
+
+function fakeCanvas() {
+  const record = {
+    texts: [],
+    painted: [],
+    fills: 0,
+    gradients: 0,
+  };
+  const ctx = {
+    measureText: (value) => ({ width: String(value).length * 8 }),
+    createLinearGradient: () => {
+      record.gradients += 1;
+      return { addColorStop() {} };
+    },
+    fillText: (value) => {
+      record.texts.push(String(value));
+      record.painted.push({ text: String(value), fillStyle: ctx.fillStyle });
+    },
+    fillRect: () => { record.fills += 1; },
+    beginPath() {},
+    moveTo() {},
+    arcTo() {},
+    closePath() {},
+    fill: () => { record.fills += 1; },
+    stroke() {},
+    setLineDash() {},
+  };
+  const canvas = {
+    width: 0,
+    height: 0,
+    getContext: () => ctx,
+    toDataURL: () => 'data:image/png;base64,stub',
+  };
+  return { canvas, record };
 }
 
 async function createDemoSnapshot(now = new Date('2026-12-15T00:00:00.000Z')) {
@@ -89,35 +125,61 @@ test('PPTX export loads the offline library and creates editable slides', async 
   assert.equal(typeof PptxGenJS, 'function');
   const { root, snapshot } = await createDemoSnapshot();
   try {
-    snapshot.state.requirements = [{ id: 'R01', text: 'Ship dashboard', status: 'done', linkedTasks: ['T01'] }];
     const slides = [];
     const shapeTypes = new PptxGenJS().ShapeType;
-    const deck = {
+    const makeDeck = (target) => ({
       ShapeType: shapeTypes,
       addSlide() {
         const texts = [];
         const shapes = [];
-        slides.push({ texts, shapes });
+        target.push({ texts, shapes });
         return {
           addText(text, options) { texts.push({ text, options }); },
           addShape(shape, options) { shapes.push({ shape, options }); },
         };
       },
-    };
+    });
+    const deck = makeDeck(slides);
     buildPptxPresentation(deck, snapshot, 'en');
     assert.equal(slides.length, 4);
     const slideText = (slide) => slide.texts.map((item) => item.text).join('\n');
     assert.match(slideText(slides[0]), /UI Demo/);
     assert.match(slideText(slides[0]), /TASKS/);
+    assert.match(slideText(slides[0]), /WORKING TIME/);
+    assert.doesNotMatch(slideText(slides[0]), /REQUIREMENTS/);
+    assert.doesNotMatch(slideText(slides[0]), /TESTS/);
     assert.match(slideText(slides[1]), /Task progress/);
     assert.doesNotMatch(slideText(slides[1]), /Build progress/);
     assert.match(slideText(slides[2]), /Timeline/);
     assert.match(slideText(slides[3]), /Checks/);
-    assert.match(slideText(slides[3]), /R01 .* · Done/);
     assert.ok(slides[0].shapes.length >= 5);
     const rowNumber = slides[1].texts.find((item) => item.text === '01');
     assert.ok(rowNumber);
     assert.equal(rowNumber.options.margin, 0);
+
+    const richSnapshot = structuredClone(snapshot);
+    richSnapshot.state.requirements = [{ id: 'R01', text: 'Ship dashboard', status: 'done', linkedTasks: ['T01'] }];
+    richSnapshot.state.tests = [{ id: 'TEST-01', name: 'unit tests', status: 'passed', passedCount: 5 }];
+    richSnapshot.state.stages = [
+      ...richSnapshot.state.stages,
+      ...['Phase 2', 'Phase 3', 'Phase 4', 'Phase 5', 'Phase 6', 'Phase 7'].map((title, index) => ({
+        id: `phase-${index + 2}`,
+        title,
+        tasks: [],
+        groups: [],
+      })),
+    ];
+    richSnapshot.state = recalculateState(richSnapshot.state);
+    const richSlides = [];
+    buildPptxPresentation(makeDeck(richSlides), richSnapshot, 'en');
+    const richHero = slideText(richSlides[0]);
+    assert.match(richHero, /REQUIREMENTS/);
+    assert.match(richHero, /TASKS/);
+    assert.match(richHero, /TESTS/);
+    assert.match(richHero, /WORKING TIME/);
+    for (const title of ['Phase 2', 'Phase 5', 'Phase 7']) assert.match(richHero, new RegExp(title));
+    assert.match(slideText(richSlides[3]), /R01 .* · Done/);
+
     const completeSnapshot = structuredClone(snapshot);
     completeSnapshot.forecast = {
       ...completeSnapshot.forecast,
@@ -198,55 +260,53 @@ test('browser PDF export dispatches the landscape print plan through the export 
   }
 });
 
-test('browser PNG canvas uses the redesigned hero, stage strip, KPIs, and task lanes', async () => {
+test('browser PNG canvas uses the unified overview, vertical stages, KPIs, and task lanes', async () => {
   const { root, snapshot } = await createDemoSnapshot();
   try {
-    const texts = [];
-    const painted = [];
-    let fills = 0;
-    let gradients = 0;
-    const ctx = {
-      measureText: (value) => ({ width: String(value).length * 8 }),
-      createLinearGradient: () => {
-        gradients += 1;
-        return { addColorStop() {} };
-      },
-      fillText: (value) => {
-        texts.push(String(value));
-        painted.push({ text: String(value), fillStyle: ctx.fillStyle });
-      },
-      fillRect: () => { fills += 1; },
-      beginPath() {},
-      moveTo() {},
-      arcTo() {},
-      closePath() {},
-      fill: () => { fills += 1; },
-      stroke() {},
-      setLineDash() {},
-    };
-    const canvas = {
-      width: 0,
-      height: 0,
-      getContext: () => ctx,
-      toDataURL: () => 'data:image/png;base64,stub',
-    };
+    const minimal = fakeCanvas();
     const dataUrl = buildPngDataUrl(snapshot, 'en', {
       createElement: (tag) => {
         assert.equal(tag, 'canvas');
-        return canvas;
+        return minimal.canvas;
       },
     });
     assert.equal(dataUrl, 'data:image/png;base64,stub');
-    assert.equal(canvas.width, 1600);
-    assert.ok(canvas.height > 900);
-    assert.ok(gradients >= 1);
-    assert.ok(fills > 10);
-    assert.ok(texts.includes('UI Demo'));
-    assert.equal(painted.find((item) => item.text === 'UI Demo')?.fillStyle, '#111827');
-    assert.ok(texts.some((text) => /TASKS/.test(text)));
-    assert.ok(texts.includes('Task progress'));
-    assert.ok(!texts.includes('Build progress'));
-    assert.ok(texts.some((text) => /%$/.test(text)));
+    assert.equal(minimal.canvas.width, 1600);
+    assert.ok(minimal.canvas.height > 600);
+    assert.ok(minimal.record.gradients >= 1);
+    assert.ok(minimal.record.fills > 10);
+    assert.ok(minimal.record.texts.includes('UI Demo'));
+    assert.equal(minimal.record.painted.find((item) => item.text === 'UI Demo')?.fillStyle, '#111827');
+    assert.ok(minimal.record.texts.some((text) => /TASKS/.test(text)));
+    assert.ok(minimal.record.texts.some((text) => /WORKING TIME/.test(text)));
+    assert.ok(!minimal.record.texts.some((text) => /REQUIREMENTS/.test(text)));
+    assert.ok(!minimal.record.texts.some((text) => /^TESTS$/.test(text)));
+    assert.ok(minimal.record.texts.includes('Task progress'));
+    assert.ok(minimal.record.texts.some((text) => /%$/.test(text)));
+
+    const richSnapshot = structuredClone(snapshot);
+    richSnapshot.state.requirements = [{ id: 'R01', text: 'Ship dashboard', status: 'done', linkedTasks: ['T01'] }];
+    richSnapshot.state.tests = [{ id: 'TEST-01', name: 'unit tests', status: 'passed', passedCount: 5 }];
+    richSnapshot.state.stages = [
+      ...richSnapshot.state.stages,
+      ...['Phase 2', 'Phase 3', 'Phase 4', 'Phase 5', 'Phase 6', 'Phase 7'].map((title, index) => ({
+        id: `phase-${index + 2}`,
+        title,
+        tasks: [],
+        groups: [],
+      })),
+    ];
+    richSnapshot.state = recalculateState(richSnapshot.state);
+    const rich = fakeCanvas();
+    buildPngDataUrl(richSnapshot, 'en', { createElement: () => rich.canvas });
+    assert.ok(rich.canvas.height > minimal.canvas.height);
+    assert.ok(rich.record.texts.some((text) => /REQUIREMENTS/.test(text)));
+    assert.ok(rich.record.texts.some((text) => /^TESTS$/.test(text)));
+    assert.ok(rich.record.texts.some((text) => /TASKS/.test(text)));
+    assert.ok(rich.record.texts.some((text) => /WORKING TIME/.test(text)));
+    for (const title of ['Phase 2', 'Phase 5', 'Phase 7']) {
+      assert.ok(rich.record.texts.some((text) => text.includes(title)));
+    }
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -279,7 +339,8 @@ test('CLI export command writes interactive HTML and PPTX and rejects bad format
 test('dashboard assets contain required controls and no external resources', () => {
   const html = fs.readFileSync(path.join(DASHBOARD_DIR, 'index.html'), 'utf8');
   for (const id of [
-    'project-name', 'hero-title', 'stage-strip', 'kpi-requirements', 'kpi-tasks', 'kpi-tests', 'kpi-time',
+    'project-name', 'overview-shell', 'overview-kpis', 'hero-title', 'stage-progress', 'stage-strip',
+    'kpi-requirements', 'kpi-tasks', 'kpi-tests', 'kpi-time',
     'view-progress', 'view-gantt', 'task-filters', 'task-dialog', 'requirements-list', 'checks-list', 'feed-list',
     'export-png', 'export-pdf', 'export-pptx',
   ]) {
@@ -294,6 +355,8 @@ test('server serves the redesigned dashboard assets', async () => {
   const handle = await startServer({ home: root, port: 0, idleMs: 0, syncIntervalMs: 0, now: () => new Date('2026-12-15T00:00:00.000Z') });
   try {
     const html = await (await fetch(handle.url)).text();
+    assert.match(html, /id="overview-shell"/);
+    assert.match(html, /id="overview-kpis"/);
     assert.match(html, /id="hero-title"/);
     assert.match(html, /id="stage-strip"/);
     const script = await fetch(`${handle.url}app.js`);

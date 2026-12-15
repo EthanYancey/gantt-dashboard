@@ -123,3 +123,16 @@
 - Product/spec behavior: `SPEC.md`, `README.md`,
   `skills/gantt-diagram-dashboard/SKILL.md`,
   `skills/gantt-diagram-dashboard/adapters/README.md`.
+
+## 2026-12-15 — T18 Major Module Spacing
+
+### Durable lesson
+
+CSS grid gaps on `.app` do not propagate to grandchildren. The dashboard's
+`<main>` needs its own responsive grid gap so the overview shell, task progress
+panel, and lower-panel grid remain visually separated at every viewport.
+
+### Where lessons live
+
+- Behavior guardrail: `test/dashboard-redesign.test.mjs`.
+- Visual result: `assets/dashboard-*.png`.

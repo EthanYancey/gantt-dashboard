@@ -191,6 +191,8 @@ test('dashboard assets use reference-inspired sections and no external resources
   assert.doesNotMatch(html, /id="header-stage-chip"|class="kpi-link"|id="footer-connection"|id="requirements-subtitle"|data-i18n="work_section"/);
   assert.match(css, /\.overview-shell\s*\{/);
   assert.match(css, /\.overview-hero\s*\{/);
+  assert.match(css, /main\s*\{[^}]*display:\s*grid/);
+  assert.match(css, /main\s*\{[^}]*gap:\s*var\(--page-gap\)/);
   assert.match(css, /\.overview-kpis\s*\{[^}]*grid-template-columns:\s*repeat\(var\(--kpi-count/);
   assert.match(css, /\.stage-strip\.is-two-column\s*\{[^}]*grid-template-columns:\s*repeat\(2/);
   assert.match(css, /\.lower-grid\s*\{[^}]*column-count:\s*1/);
@@ -216,6 +218,7 @@ test('dashboard assets use reference-inspired sections and no external resources
   assert.match(printCss, /print-color-adjust:\s*exact/);
   assert.match(printCss, /\.topbar-actions,\s*\.work-controls[^{]*\{\s*display:\s*none/);
   assert.match(printCss, /\.overview-shell\s*\{\s*box-shadow:\s*none/);
+  assert.match(printCss, /main\s*\{\s*gap:\s*12px/);
   assert.match(printCss, /\.overview-kpis\s*\{\s*grid-template-columns:\s*repeat\(var\(--kpi-count/);
   assert.match(printCss, /\.overview-shell\s*\{[\s\S]*?break-inside:\s*avoid/);
   assert.match(printCss, /\.task-lane-group,[\s\S]*?\.task-lane-row[\s\S]*?break-inside:\s*avoid/);

@@ -109,6 +109,12 @@ button {
   gap: var(--page-gap);
 }
 
+main {
+  display: grid;
+  gap: var(--page-gap);
+  min-width: 0;
+}
+
 .topbar {
   display: flex;
   align-items: center;
@@ -1502,6 +1508,7 @@ h1 {
 
 @media (max-width: 860px) {
   .app { padding: 20px; gap: var(--space-5); }
+  main { gap: var(--space-5); }
   .overview-hero { grid-template-columns: 1fr; padding: 24px; gap: 24px; }
   .hero-eta {
     align-items: flex-start;
@@ -1515,6 +1522,7 @@ h1 {
 
 @media (max-width: 620px) {
   .app { padding: 16px; gap: var(--space-4); }
+  main { gap: var(--space-4); }
   .topbar-actions { justify-content: flex-start; }
   .overview-shell { border-radius: 20px; }
   .overview-kpis,
@@ -1576,6 +1584,7 @@ h1 {
   }
 
   .app { width: 100%; padding: 0; gap: 12px; }
+  main { gap: 12px; }
   .topbar-actions, .work-controls, .toast { display: none !important; }
   .overview-shell {
     box-shadow: none;

@@ -136,17 +136,33 @@ The dashboard never fabricates a precise finish date:
 
 ### 3.7 Live dashboard
 
-The browser UI is one responsive page served on `127.0.0.1`:
+The browser UI is one responsive page served on `127.0.0.1`. Its visual
+hierarchy is inspired by modern agent dashboards while keeping an original
+Gantt Dashboard identity:
 
-- Header: project name, current stage, overall progress, remaining work,
-  project/stage/task timers, ETA interval and confidence.
-- Main view: stage-grouped Gantt timeline with a Today line, colored task bars
-  (done, in-progress, blocked, not-started), milestones, percent labels, and
-  optional dependency indicators.
-- Detail areas: blockers and risks, next actions, recent agent activity,
-  unresolved suggestions.
-- Collapsible stages/groups; keyboard accessible; reduced-motion support.
-- Auto-refresh over Server-Sent Events with polling fallback.
+- Top bar: original mark, project title, goal, connection state, language
+  switch, and PNG/PDF/PPTX export controls.
+- Blue hero panel: current stage pill, narrative completion summary
+  (`N of M tasks complete, K remaining`), goal context, ETA interval and
+  confidence, and a horizontal stage-progress strip.
+- Four KPI cards: Requirements, Tasks, Tests, and Working time. Requirements
+  and Tasks include compact status squares; Working time includes current-stage
+  and active-task context.
+- Main work panel: defaults to a reference-style vertical Progress view with
+  full-width colored task lanes; a `Progress / Gantt` toggle preserves the
+  date-axis Gantt view. Status filter chips filter both views. Completed stages
+  collapse by default; the active stage and stages with active or blocked work
+  open by default.
+- Clicking a task opens an accessible detail dialog with status, stage, dates,
+  effort, progress, dependencies, blocker, evidence, linked requirements, and
+  linked tests.
+- Lower panels: Requirements with filter chips and show-all; Needs attention
+  (blockers and suggestions); Decisions; derived Checks; and recent activity
+  Feed.
+- Light theme follows the blue/white reference palette; automatic dark mode is
+  retained via `prefers-color-scheme`.
+- Auto-refresh over Server-Sent Events with polling fallback; timers tick once
+  per second in the live page.
 - Chinese/English automatic selection, with `?lang=zh` or `?lang=en` override.
 - No frontend framework and no network resources.
 
@@ -154,13 +170,57 @@ The browser UI is one responsive page served on `127.0.0.1`:
 
 The dashboard can export the current view:
 
-- PNG: generated offline in the browser from the current summary/Gantt.
+- HTML: a self-contained interactive snapshot with embedded CSS, JavaScript,
+  PptxGenJS, and the current snapshot. It works from `file://` without a
+  server and supports filters, Progress/Gantt switching, task details, and
+  language switching. Timers are frozen at snapshot time.
+- PNG: generated offline in the browser using the new hero, stage strip, KPI,
+  and task-lane visual language.
 - PDF: print stylesheet browser export; optional Playwright fallback via CLI.
 - PPTX: local bundled generator producing editable text and shape slides:
-  overview, Gantt timeline, stage detail.
+  hero overview, KPI/Progress lanes, Gantt timeline, and requirements/checks
+  detail.
 
 Export libraries are pinned, stored in the repository with licenses, and
 loaded only when an export starts. No CDN is used.
+
+### 3.9 Requirements, tests, decisions, and checks
+
+State supports three optional arrays. Existing state files without these
+fields remain valid:
+
+- `requirements`: `id`, `text`, `status` (`open`, `in_progress`, `done`,
+  `deferred`), `sourceRefs`, `linkedTasks`, timestamps.
+- `tests`: `id`, `name`, `command`, `status` (`passed`, `failed`, `skipped`,
+  `running`, `not_run`), optional passed/failed/skipped counts, duration,
+  last run timestamp, linked task, and source references.
+- `decisions`: `id`, `text`, `status` (`open`, `made`), optional decision
+  timestamp, linked task, and source references.
+
+The scanner extracts requirements from SPEC/PRD/acceptance lists, decisions
+from ADR files and explicit `Decision:`/`决策：` lines, and test suites from
+explicit documented results. Codex/Claude logs may contribute test results only
+when a test command has an explicit pass/fail outcome. Unknown test results
+remain `not_run`; the scanner never invents pass status.
+
+The browser UI is read-only. New items are added or updated through:
+
+```text
+gantt-dashboard add requirement|test|decision ...
+gantt-dashboard set requirement|test|decision ID --status STATUS ...
+```
+
+Checks are derived, not manually edited:
+
+- goal defined
+- definition of done present
+- requirements linked to tasks
+- no failed tests / tests passing
+- completed tasks have evidence
+- forecast confidence
+
+`sync --docs` refreshes discovered requirements/tests/decisions while preserving
+existing curated records and statuses.
 
 ## 4. Architecture and Data Flow
 
@@ -210,7 +270,8 @@ manual CLI    ──────────────────────
 
 `.gantt-dashboard/state.json`
 
-- project metadata plus stages/groups/tasks/milestones and computed summary.
+- project metadata plus stages/groups/tasks/milestones, requirements, tests,
+  decisions, and computed summary.
 
 `.gantt-dashboard/activity.jsonl`
 
@@ -236,6 +297,11 @@ gantt-dashboard sync [--home DIR] [--log PATH ...]
 gantt-dashboard status [--home DIR] [--json]
 gantt-dashboard update --task ID --status STATUS [--progress N]
                        [--effort N] [--note TEXT]
+gantt-dashboard add requirement --text TEXT [--status STATUS] [--source PATH] [--task ID]
+gantt-dashboard add test --name NAME [--command CMD] [--status STATUS] [--task ID]
+gantt-dashboard add decision --text TEXT [--status open|made] [--task ID]
+gantt-dashboard set requirement|test|decision ID [--status STATUS] [--text TEXT] [--task ID]
+gantt-dashboard sync --docs [--home DIR]
 gantt-dashboard serve [--home DIR] [--port N] [--no-open]
                       [--idle-minutes N]
 gantt-dashboard export html --out PATH
@@ -317,8 +383,9 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
    levels after completion events.
 6. Fewer than two completions shows plan date or insufficient data; later
    completions produce three ETA dates and confidence, recalculated on sync.
-7. Dashboard displays current stage, remaining work, colored task bars,
-   project/stage/task timers, Gantt timeline, blockers, and recent activity.
+7. Dashboard displays the new hero, stage strip, four KPI cards, Progress/Gantt
+   toggle, task filter chips, task detail dialog, requirements/decisions/checks,
+   feed, timers, and current stage/ETA.
 8. A state change is reflected in an open dashboard within 2 seconds; timers
    tick once per second.
 9. PNG, PDF, and PPTX exports work offline; PPTX text/shapes are editable.
@@ -327,6 +394,14 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
     JSONL events work for other harnesses.
 12. Global installer links the skill into `.agents/skills`, `.codex/skills`,
     and `.claude/skills` and supports clean uninstall.
+13. Old state files without supplementary arrays load without migration errors;
+    new items can be added and updated through CLI.
+14. Scanner and log adapters populate requirements/tests/decisions only from
+    explicit evidence; unknown test status is `not_run`.
+15. Exported `*.html` is a single-file interactive snapshot usable offline.
+16. PNG/PPTX/PDF exports follow the redesigned visual hierarchy.
+17. FluentTalk retains its release-level baseline and is enriched with
+    requirements, tests, and decisions without resetting task progress.
 
 ## 9. Rollout, Rollback, and Migration
 

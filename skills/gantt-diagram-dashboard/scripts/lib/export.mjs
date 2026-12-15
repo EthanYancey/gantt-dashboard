@@ -5,7 +5,6 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   buildPptxPresentation,
-  renderStaticReportHtml,
 } from '../../assets/dashboard/export-shared.js';
 import { readSnapshot } from './workspace.mjs';
 import { startServer } from './server.mjs';
@@ -72,10 +71,52 @@ export async function exportPptxFile(snapshot, outPath, { lang = 'en' } = {}) {
   return { path: resolved, bytes: buffer.length };
 }
 
+function stripModuleSyntax(source) {
+  return source
+    .replace(/^import\s+[\s\S]*?from\s+['"][^'"]+['"];\s*/gm, '')
+    .replace(/^import\s+['"][^'"]+['"];\s*/gm, '')
+    .replace(/^export\s*\{[^}]*\};?\s*$/gm, '')
+    .replace(/^export\s+/gm, '');
+}
+
+function inlineScriptSafe(source) {
+  return source.replace(/<\/script/gi, '<\\/script');
+}
+
+function buildInteractiveSnapshotHtml(snapshot, lang = 'en') {
+  const read = (file) => fs.readFileSync(path.join(DASHBOARD_ASSETS, file), 'utf8');
+  const template = read('index.html');
+  const css = read('styles.css');
+  const favicon = read('favicon.svg');
+  const vendor = read('vendor/pptxgenjs/pptxgen.bundle.js');
+  const moduleSource = [
+    read('i18n.js'),
+    read('export-shared.js'),
+    read('app.js'),
+  ].map(stripModuleSyntax).join('\n');
+  const safeJson = JSON.stringify(snapshot)
+    .replace(/</g, '\\u003c')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+  const faviconUri = `data:image/svg+xml,${encodeURIComponent(favicon)}`;
+  const scripts = `  <script>
+    window.__GANTT_STATIC__ = true;
+    window.__GANTT_LANG__ = ${JSON.stringify(lang)};
+    window.GANTT_SNAPSHOT = ${safeJson};
+  </script>
+  <script>${inlineScriptSafe(vendor)}</script>
+  <script type="module">${inlineScriptSafe(moduleSource)}</script>`;
+
+  return template
+    .replace(/<link rel="icon"[^>]*>/, () => `<link rel="icon" type="image/svg+xml" href="${faviconUri}">`)
+    .replace(/<link rel="stylesheet"[^>]*>/, () => `<style>\n${css}\n</style>`)
+    .replace(/<script type="module" src="\/app\.js"><\/script>/, () => scripts);
+}
+
 export function exportHtmlFile(snapshot, outPath, { lang = 'en' } = {}) {
   const resolved = path.resolve(outPath);
   ensureParent(resolved);
-  const html = renderStaticReportHtml(snapshot, lang);
+  const html = buildInteractiveSnapshotHtml(snapshot, lang);
   fs.writeFileSync(resolved, html, 'utf8');
   return { path: resolved, bytes: Buffer.byteLength(html) };
 }

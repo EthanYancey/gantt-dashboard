@@ -11,14 +11,15 @@
 <body>
   <div class="app" id="app">
     <header class="topbar">
-      <div class="brand">
-        <p class="eyebrow" data-i18n="dashboard">Project dashboard</p>
-        <h1 id="project-name">Gantt Diagram Dashboard</h1>
-        <p class="goal" id="project-goal"></p>
+      <div class="wordmark" aria-label="Gantt Dashboard">
+        <span class="wordmark-mark" aria-hidden="true">
+          <i></i><i></i><i></i>
+        </span>
+        <span class="wordmark-text">Gantt<span>Dashboard</span></span>
       </div>
       <div class="topbar-actions">
         <span class="pill" id="connection-pill" data-i18n="reconnecting">Reconnecting</span>
-        <div class="segmented" role="group" aria-label="Language">
+        <div class="segmented language-switch" role="group" aria-label="Language">
           <button type="button" id="lang-en" aria-pressed="false">EN</button>
           <button type="button" id="lang-zh" aria-pressed="false">中文</button>
         </div>
@@ -30,92 +31,152 @@
       </div>
     </header>
 
+    <header class="project-head">
+      <div class="project-head-main">
+        <p class="eyebrow" data-i18n="project_overview">Project overview</p>
+        <h1 id="project-name">Gantt Diagram Dashboard</h1>
+        <p class="goal" id="project-goal"></p>
+      </div>
+      <div class="project-chips" aria-label="Project context">
+        <span class="chip chip-stage" id="header-stage-chip">—</span>
+        <span class="chip" id="header-started-chip">—</span>
+      </div>
+    </header>
+
     <main>
-      <section class="summary-grid" aria-label="Project summary">
-        <article class="card">
-          <p class="card-label" data-i18n="current_stage">Current stage</p>
-          <p class="card-value is-stage" id="current-stage">—</p>
-          <p class="card-note" id="current-stage-note"></p>
-        </article>
-        <article class="card">
-          <p class="card-label" data-i18n="overall_progress">Overall progress</p>
-          <p class="card-value" id="overall-progress">0%</p>
-          <div class="progress" role="progressbar" aria-label="Overall progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress-bar">
-            <div class="progress-fill" id="progress-fill"></div>
-          </div>
-          <p class="card-note" id="progress-note"></p>
-        </article>
-        <article class="card">
-          <p class="card-label" data-i18n="remaining_work">Remaining work</p>
-          <p class="card-value" id="remaining-work">—</p>
-          <p class="card-note" id="remaining-note"></p>
-        </article>
-        <article class="card">
-          <p class="card-label" data-i18n="expected_finish">Expected finish</p>
-          <p class="card-value" id="eta-value">—</p>
-          <p class="card-note" id="eta-note"></p>
+      <section class="hero-card" aria-labelledby="hero-title">
+        <div class="hero-main">
+          <span class="hero-stage-pill"><i aria-hidden="true"></i><span id="hero-stage">—</span></span>
+          <h2 id="hero-title" class="hero-title">—</h2>
+          <p class="hero-copy" id="hero-copy"></p>
+          <div class="stage-strip" id="stage-strip" role="list"></div>
+        </div>
+        <div class="hero-eta">
+          <span class="hero-eta-label" data-i18n="expected_finish">Expected finish</span>
+          <strong class="hero-eta-value" id="eta-value">—</strong>
+          <span class="hero-eta-note" id="eta-note"></span>
           <span class="confidence is-low" id="confidence-badge">—</span>
+        </div>
+      </section>
+
+      <section class="kpi-grid" aria-label="Key project metrics">
+        <article class="kpi-card" id="kpi-requirements">
+          <div class="kpi-head">
+            <span class="kpi-label" data-i18n="kpi_requirements">Requirements</span>
+            <span class="kpi-link" aria-hidden="true">↗</span>
+          </div>
+          <div class="kpi-value" id="kpi-req-value">0</div>
+          <div class="mini-squares" id="kpi-req-squares" aria-hidden="true"></div>
+          <p class="kpi-note" id="kpi-req-note"></p>
+        </article>
+        <article class="kpi-card" id="kpi-tasks">
+          <div class="kpi-head">
+            <span class="kpi-label" data-i18n="kpi_tasks">Tasks</span>
+            <span class="kpi-link" aria-hidden="true">↗</span>
+          </div>
+          <div class="kpi-value" id="kpi-tasks-value">0 of 0</div>
+          <div class="mini-squares" id="kpi-task-squares" aria-hidden="true"></div>
+          <p class="kpi-note" id="kpi-tasks-note"></p>
+        </article>
+        <article class="kpi-card" id="kpi-tests">
+          <div class="kpi-head">
+            <span class="kpi-label" data-i18n="kpi_tests">Tests</span>
+            <span class="kpi-link" aria-hidden="true">↗</span>
+          </div>
+          <div class="kpi-value" id="kpi-tests-value">—</div>
+          <span class="test-pill is-pass" id="kpi-tests-pill">—</span>
+          <p class="kpi-note" id="kpi-tests-note"></p>
+        </article>
+        <article class="kpi-card kpi-time-card" id="kpi-time">
+          <div class="kpi-head">
+            <span class="kpi-label" data-i18n="kpi_working_time">Working time</span>
+            <span class="timer-dot" aria-hidden="true"></span>
+          </div>
+          <div class="kpi-value kpi-time-value" id="timer-project">—</div>
+          <p class="kpi-note" id="kpi-time-note"></p>
+          <div class="time-breakdown">
+            <span data-i18n="stage_timer">Stage time</span><strong id="timer-stage">—</strong>
+            <span data-i18n="active_task_timer">Active task</span><strong id="timer-task">—</strong>
+          </div>
         </article>
       </section>
 
-      <section class="timer-grid" aria-label="Timers">
-        <div class="timer">
-          <span class="timer-label" data-i18n="project_timer">Project time</span>
-          <strong class="timer-value" id="timer-project">—</strong>
-          <span class="timer-note" id="timer-project-note"></span>
-        </div>
-        <div class="timer">
-          <span class="timer-label" data-i18n="stage_timer">Stage time</span>
-          <strong class="timer-value" id="timer-stage">—</strong>
-          <span class="timer-note" id="timer-stage-note"></span>
-        </div>
-        <div class="timer">
-          <span class="timer-label" data-i18n="active_task_timer">Active task</span>
-          <strong class="timer-value" id="timer-task">—</strong>
-          <span class="timer-note" id="timer-task-note"></span>
-        </div>
-        <div class="timer">
-          <span class="timer-label" data-i18n="last_activity">Last activity</span>
-          <strong class="timer-value" id="timer-activity">—</strong>
-          <span class="timer-note" id="timer-activity-note"></span>
-        </div>
-      </section>
-
-      <section class="panel gantt-panel" aria-labelledby="timeline-heading">
-        <div class="panel-head">
-          <h2 id="timeline-heading" data-i18n="timeline">Timeline</h2>
-          <div class="legend" aria-label="Status legend">
-            <span><i class="done"></i><span data-i18n="legend_done">Done</span></span>
-            <span><i class="in_progress"></i><span data-i18n="legend_in_progress">In progress</span></span>
-            <span><i class="blocked"></i><span data-i18n="legend_blocked">Blocked</span></span>
-            <span><i class="not_started"></i><span data-i18n="legend_not_started">Not started</span></span>
-            <span><i class="milestone"></i><span data-i18n="milestone">Milestone</span></span>
+      <section class="panel work-panel" aria-labelledby="work-heading">
+        <div class="work-head">
+          <div>
+            <p class="section-kicker" data-i18n="work_section">Build progress</p>
+            <h2 id="work-heading" data-i18n="work_title">Task progress</h2>
+          </div>
+          <div class="work-controls">
+            <div class="segmented view-toggle" id="view-toggle" role="tablist" aria-label="View">
+              <button type="button" role="tab" data-view="progress" id="view-progress" aria-selected="true" aria-controls="work-progress" data-i18n="view_progress">Progress</button>
+              <button type="button" role="tab" data-view="gantt" id="view-gantt" aria-selected="false" aria-controls="work-gantt" data-i18n="view_gantt">Gantt</button>
+            </div>
+            <div class="filter-chips" id="task-filters" role="group" aria-label="Filter tasks">
+              <button type="button" class="filter-chip is-active" data-task-filter="all" data-i18n="filter_all">All</button>
+              <button type="button" class="filter-chip" data-task-filter="in_progress" data-i18n="filter_in_progress">In progress</button>
+              <button type="button" class="filter-chip" data-task-filter="blocked" data-i18n="filter_blocked">Blocked</button>
+              <button type="button" class="filter-chip" data-task-filter="done" data-i18n="filter_done">Done</button>
+              <button type="button" class="filter-chip" data-task-filter="not_started" data-i18n="filter_not_started">Not started</button>
+            </div>
           </div>
         </div>
-        <div class="gantt" id="gantt" role="region" aria-live="polite"></div>
+        <div id="work-progress" class="work-view" role="tabpanel" aria-labelledby="view-progress"></div>
+        <div id="work-gantt" class="work-view" role="tabpanel" aria-labelledby="view-gantt" hidden></div>
       </section>
 
-      <div class="two-col">
-        <section class="panel" aria-labelledby="blockers-heading">
-          <div class="panel-head"><h2 id="blockers-heading" data-i18n="blockers">Blockers</h2></div>
-          <div id="blockers"></div>
-        </section>
-        <section class="panel" aria-labelledby="next-heading">
-          <div class="panel-head"><h2 id="next-heading" data-i18n="next_actions">Next actions</h2></div>
-          <div id="next-actions"></div>
-        </section>
-      </div>
+      <section class="lower-grid">
+        <div class="left-stack">
+          <section class="panel requirements-panel" aria-labelledby="requirements-heading">
+            <div class="panel-head">
+              <div>
+                <h2 id="requirements-heading" data-i18n="requirements_title">Your words</h2>
+                <p class="panel-subtitle" id="requirements-subtitle"></p>
+              </div>
+              <span class="panel-count" id="requirements-count"></span>
+            </div>
+            <div class="filter-chips" id="req-filters" role="group" aria-label="Filter requirements">
+              <button type="button" class="filter-chip is-active" data-req-filter="all" data-i18n="filter_all">All</button>
+              <button type="button" class="filter-chip" data-req-filter="done" data-i18n="status_done">Done</button>
+              <button type="button" class="filter-chip" data-req-filter="in_progress" data-i18n="status_in_progress">In progress</button>
+              <button type="button" class="filter-chip" data-req-filter="open" data-i18n="status_open">Open</button>
+              <button type="button" class="filter-chip" data-req-filter="deferred" data-i18n="status_deferred">Deferred</button>
+            </div>
+            <div id="requirements-list"></div>
+          </section>
 
-      <div class="two-col">
-        <section class="panel" aria-labelledby="activity-heading">
-          <div class="panel-head"><h2 id="activity-heading" data-i18n="recent_activity">Recent agent activity</h2></div>
-          <div id="recent-activity"></div>
-        </section>
-        <section class="panel" aria-labelledby="suggestions-heading">
-          <div class="panel-head"><h2 id="suggestions-heading" data-i18n="suggestions">Suggestions to confirm</h2></div>
-          <div id="suggestions"></div>
-        </section>
-      </div>
+          <section class="panel attention-panel" aria-labelledby="needs-heading">
+            <div class="panel-head"><h2 id="needs-heading" data-i18n="needs_title">Needed from you</h2></div>
+            <div id="needs-list"></div>
+          </section>
+
+          <section class="panel decisions-panel" aria-labelledby="decisions-heading">
+            <div class="panel-head">
+              <h2 id="decisions-heading" data-i18n="decisions_title">Decisions made for you</h2>
+              <span class="panel-count" id="decisions-count"></span>
+            </div>
+            <div id="decisions-list"></div>
+          </section>
+        </div>
+
+        <div class="right-stack">
+          <section class="panel checks-panel" aria-labelledby="checks-heading">
+            <div class="panel-head">
+              <h2 id="checks-heading" data-i18n="checks_title">Checks</h2>
+              <span class="panel-count" id="checks-count"></span>
+            </div>
+            <div id="checks-list"></div>
+          </section>
+
+          <section class="panel feed-panel" aria-labelledby="feed-heading">
+            <div class="panel-head">
+              <h2 id="feed-heading" data-i18n="feed_title">Feed</h2>
+              <span class="panel-count" id="feed-count"></span>
+            </div>
+            <div id="feed-list"></div>
+          </section>
+        </div>
+      </section>
     </main>
 
     <footer class="footer">
@@ -123,6 +184,18 @@
       <span class="connection-note" id="footer-connection"></span>
     </footer>
   </div>
+
+  <dialog class="task-dialog" id="task-dialog" aria-labelledby="task-dialog-title">
+    <div class="task-dialog-head">
+      <div>
+        <p class="section-kicker" data-i18n="task_details">Task details</p>
+        <h2 id="task-dialog-title"></h2>
+      </div>
+      <button type="button" class="icon-button" id="task-dialog-close" aria-label="Close">×</button>
+    </div>
+    <div id="task-dialog-body"></div>
+  </dialog>
+
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
   <script type="module" src="/app.js"></script>
 </body>

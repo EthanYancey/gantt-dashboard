@@ -35,9 +35,9 @@ export function createDraftState(manifest, scan, {
   });
   state.goal = scan.goal || manifest.goal;
   state.definitionOfDone = manifest.definitionOfDone ?? [];
-  state.requirements = scan.requirements ?? [];
-  state.tests = scan.tests ?? [];
-  state.decisions = scan.decisions ?? [];
+  state.requirements = mergeRequirements([], scan.requirements ?? []);
+  state.tests = mergeTests([], scan.tests ?? []);
+  state.decisions = mergeDecisions([], scan.decisions ?? []);
   state.bootstrap = {
     scannedAt: scan.scannedAt,
     documents: scan.documents.count,

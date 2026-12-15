@@ -55,6 +55,12 @@ Clean removal (only links owned by this checkout):
 ./install.sh --uninstall
 ```
 
+If installed with `--project`, remove those local links with:
+
+```bash
+./install.sh --project --uninstall
+```
+
 ## Quick start
 
 Initialize a project folder:

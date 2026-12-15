@@ -44,14 +44,20 @@ else
 fi
 
 if [ "$ACTION" = "install" ]; then
-  chmod +x "$ROOT/skills/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs"
+  DESTINATIONS=()
   for base in "${BASES[@]}"; do
-    mkdir -p "$base"
     dest="$base/gantt-diagram-dashboard"
+    DESTINATIONS+=("$dest")
     if [ -L "$dest" ]; then
       current="$(readlink "$dest")"
+      case "$current" in
+        /*) ;;
+        *) current="$(dirname "$dest")/$current" ;;
+      esac
+      if [ -d "$current" ]; then
+        current="$(cd "$current" && pwd -P)"
+      fi
       if [ "$current" = "$SKILL_SRC" ]; then
-        echo "Already linked: $dest"
         continue
       fi
       echo "Refusing to replace existing symlink: $dest -> $current" >&2
@@ -61,13 +67,39 @@ if [ "$ACTION" = "install" ]; then
       echo "Refusing to replace existing path: $dest" >&2
       exit 1
     fi
-    ln -s "$SKILL_SRC" "$dest"
+  done
+
+  CREATED=()
+  for dest in "${DESTINATIONS[@]}"; do
+    mkdir -p "$(dirname "$dest")"
+    if [ -L "$dest" ]; then
+      echo "Already linked: $dest"
+      continue
+    fi
+    if ! ln -s "$SKILL_SRC" "$dest"; then
+      for created in "${CREATED[@]}"; do
+        rm -f "$created"
+      done
+      exit 1
+    fi
+    CREATED+=("$dest")
     echo "Linked: $dest -> $SKILL_SRC"
   done
 else
   for base in "${BASES[@]}"; do
     dest="$base/gantt-diagram-dashboard"
-    if [ -L "$dest" ] && [ "$(readlink "$dest")" = "$SKILL_SRC" ]; then
+    current=""
+    if [ -L "$dest" ]; then
+      current="$(readlink "$dest")"
+      case "$current" in
+        /*) ;;
+        *) current="$(dirname "$dest")/$current" ;;
+      esac
+      if [ -d "$current" ]; then
+        current="$(cd "$current" && pwd -P)"
+      fi
+    fi
+    if [ -L "$dest" ] && [ "$current" = "$SKILL_SRC" ]; then
       rm "$dest"
       echo "Removed: $dest"
     elif [ -L "$dest" ]; then

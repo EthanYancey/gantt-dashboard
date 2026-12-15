@@ -79,7 +79,7 @@ test('project installer links into current directory without touching global ski
 test('installer refuses to replace an unrelated existing path', () => {
   const home = tempDir('gantt-conflict-install-');
   try {
-    const blocker = path.join(home, '.agents', 'skills', 'gantt-diagram-dashboard');
+    const blocker = path.join(home, '.codex', 'skills', 'gantt-diagram-dashboard');
     fs.mkdirSync(blocker, { recursive: true });
     assert.throws(() => {
       execFileSync('bash', [INSTALLER, '--global'], {
@@ -89,6 +89,30 @@ test('installer refuses to replace an unrelated existing path', () => {
       });
     });
     assert.equal(fs.statSync(blocker).isDirectory(), true);
+    assert.equal(fs.existsSync(path.join(home, '.agents/skills/gantt-diagram-dashboard')), false);
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('installer recognizes an equivalent relative symlink and uninstalls it', () => {
+  const home = tempDir('gantt-relative-install-');
+  try {
+    const base = path.join(home, '.agents/skills');
+    fs.mkdirSync(base, { recursive: true });
+    const relative = path.relative(fs.realpathSync(base), fs.realpathSync(SKILL_DIR));
+    fs.symlinkSync(relative, path.join(base, 'gantt-diagram-dashboard'), 'dir');
+    execFileSync('bash', [INSTALLER, '--global'], {
+      cwd: ROOT,
+      env: { ...process.env, HOME: home },
+      encoding: 'utf8',
+    });
+    execFileSync('bash', [INSTALLER, '--uninstall'], {
+      cwd: ROOT,
+      env: { ...process.env, HOME: home },
+      encoding: 'utf8',
+    });
+    assert.equal(fs.existsSync(path.join(base, 'gantt-diagram-dashboard')), false);
   } finally {
     fs.rmSync(home, { recursive: true, force: true });
   }

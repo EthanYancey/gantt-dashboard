@@ -196,6 +196,7 @@ test('dashboard assets use reference-inspired sections and no external resources
   assert.match(css, /\.lower-grid\s*\{[^}]*column-count:\s*1/);
   assert.match(css, /\.lower-grid\[data-panel-count="2"\]\s*\{\s*column-count:\s*2/);
   assert.match(css, /\.lower-grid\[data-panel-count="3"\],[\s\S]*?\.lower-grid\[data-panel-count="5"\]\s*\{\s*column-count:\s*3/);
+  assert.match(css, /\.lower-grid > \.panel\s*\{[^}]*display:\s*block/);
   assert.match(css, /\.lower-grid > \.panel\s*\{[^}]*break-inside:\s*avoid/);
   assert.doesNotMatch(css, /\.hero-card|\.kpi-grid|\.left-stack|\.right-stack/);
   assert.match(css, /\.task-lane-row/);

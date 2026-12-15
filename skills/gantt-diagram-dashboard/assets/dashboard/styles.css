@@ -937,11 +937,10 @@ h1 {
 }
 
 .lower-grid > .panel {
-  display: inline-block;
+  display: block;
   width: 100%;
   margin: 0 0 var(--panel-gap);
   break-inside: avoid;
-  vertical-align: top;
 }
 
 .requirement-row,

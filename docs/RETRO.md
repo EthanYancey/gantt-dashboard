@@ -77,6 +77,8 @@
 3. **Fill variable-height panels by content height.** CSS multi-column flow on
    one `#lower-grid` avoids the large vertical gaps of equal-height grid rows
    without restoring fixed left/right stacks.
+   Keep panels block-level with `break-inside: avoid`; `inline-block` can
+   prevent tall panels from balancing across all available columns.
 4. **Keep print sections intact.** The unified overview needs
    `break-inside: avoid`, long task panels must be allowed to paginate, and a
    task row plus its note must stay in the same `break-inside: avoid` group.

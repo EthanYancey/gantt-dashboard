@@ -29,6 +29,7 @@ import {
   detectEmptyTasks,
   mergePlanIntoState,
   normalizeWorkspaceEvent,
+  previewPlanMerge,
   removeTaskFromState,
 } from './planner.mjs';
 import {
@@ -915,6 +916,16 @@ export function mergeWorkspacePlan(home, plan, { now = new Date() } = {}) {
     summary: result.summary,
     event,
     snapshot: readSnapshot(home, { now }),
+  };
+}
+
+export function previewWorkspacePlan(home, plan, { now = new Date() } = {}) {
+  const { state: existingState } = requireProject(home);
+  const result = previewPlanMerge(existingState, plan, { now: nowIso(now) });
+  return {
+    home: path.resolve(home),
+    previewOnly: true,
+    ...result,
   };
 }
 

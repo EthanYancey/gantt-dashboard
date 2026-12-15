@@ -69,6 +69,10 @@ test('adapter context reports an untracked goal without creating files', async (
     assert.match(textIo.out(), /one stage per turn/i);
     assert.match(textIo.out(), /goal first/i);
     assert.match(textIo.out(), /task plan separately/i);
+    assert.match(textIo.out(), /why it appears/i);
+    assert.match(textIo.out(), /initial task tree/i);
+    assert.match(textIo.out(), /destination stage/i);
+    assert.match(textIo.out(), /continuation boundary/i);
     assert.equal(fs.existsSync(path.join(root, '.gantt-dashboard')), false);
 
     const jsonIo = memoryIo();
@@ -116,6 +120,9 @@ test('adapter context detects tracked projects from a nested folder without muta
     assert.match(context.instruction, /one stage per turn/i);
     assert.match(context.instruction, /goal first/i);
     assert.match(context.instruction, /task-tree changes separately/i);
+    assert.match(context.instruction, /plan inspect/);
+    assert.match(context.instruction, /destination stage/i);
+    assert.match(context.instruction, /cancellation changes nothing/i);
     assert.equal(fs.readFileSync(statePath, 'utf8'), before);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });

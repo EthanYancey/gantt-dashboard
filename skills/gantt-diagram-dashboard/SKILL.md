@@ -64,7 +64,10 @@ consent:
    all three stages, create `GOAL.md` with `init` or `goal confirm --confirm`
    before evaluating progress.
 5. After `GOAL.md` is confirmed, present task-tree changes separately and wait
-   for separate plan confirmation. After plan confirmation:
+   for separate plan confirmation. For an existing tracked project, run
+   `$GTD plan inspect --home "$PWD" --file plan.json --json` first and include
+   the explanation required by the task-tree change contract below. After
+   plan confirmation:
    - create or merge the confirmed plan;
    - run `$GTD ensure --home "$PWD" --json`;
    - open the returned `url` in the host's built-in browser or in-app browser
@@ -113,9 +116,12 @@ when a host adapter has activated this skill for a multi-step goal:
    setup). Do not write it earlier and do not make the user repeat these
    answers.
 4. After `GOAL.md` is confirmed, evaluate current progress and draft stage/task
-   changes. Present task-tree changes separately from goal confirmation and ask
-   for separate permission before `init`, `plan merge`, `add stage`, or
-   `add task`. Never combine “confirm goal and merge plan” into one prompt.
+   changes. Never show a bare task tree. For an existing tracked project, run
+   `$GTD plan inspect --home "$PWD" --file plan.json --json` and follow the
+   task-tree change contract below. Present task-tree changes separately from
+   goal confirmation and ask for separate permission before `init`,
+   `plan merge`, `add stage`, or `add task`. Never combine “confirm goal and
+   merge plan” into one prompt.
 5. If a project already has empty tasks, list them and ask separately whether
    to stop tracking and remove them. Never remove an empty task automatically.
 6. After any plan confirmation, run `ensure` and open the returned dashboard URL
@@ -132,6 +138,41 @@ For later scope additions, read `status --json`, preview the difference, and
 ask before merging. A user can skip the preview only by explicitly saying
 “直接合并” or equivalent. `define-goal` is an initialization placeholder, not a
 real project task; ask before abandoning it.
+
+## Task-tree change explanation contract
+
+Whenever you show a task tree, plan diff, merge preview, or task-list
+confirmation, precede it with a short explanation in the user's language:
+
+1. **Why it appears now.** State the concrete difference between the current
+   task tree and verified project evidence. For example: “当前任务树只覆盖到
+   V0.25，但代码和日志已推进到 V0.30，现有任务树没有包含新增的打包和验收工作。”
+   Do not show a bare tree without this reason.
+2. **What confirmation does.** Name the destination stage(s) or scope and the
+   continuation boundary. State that existing status, progress, evidence, and
+   timestamps are preserved, new tasks default to `not_started` unless
+   evidence says otherwise, and subsequent tracking uses the merged tree.
+   Example: “确认后，这些变更会并入 Delivery & Packaging 阶段，并从 V0.30
+   范围继续追踪；已有进度和证据保留。”
+3. **What cancellation does.** State that no files or board state change.
+4. **One explicit confirmation question.** Name the destination stage/scope and
+   continuation boundary. Example: “请确认：是否将这些变更统一并入 V0.30
+   阶段，并按该任务树继续追踪？” If the proposed plan creates multiple
+   stages, name them; if the user may expect one consolidated target stage,
+   ask that explicitly instead of assuming.
+
+For an existing tracked project, represent the proposed work as a plan JSON
+file and run:
+
+```bash
+$GTD plan inspect --home "$PWD" --file plan.json --json
+```
+
+`plan inspect` is read-only. It returns `summary`, `changes`, and `notice`.
+Use `notice.destinationStages`, `notice.effect`, `notice.cancellation`, and
+`notice.question`, and replace the structural reason with the concrete
+project-specific evidence gap. Do not run `plan merge` until the user confirms.
+If `summary.changed` is false, show no task-tree preview and do not ask again.
 
 ## Workflow
 
@@ -238,9 +279,15 @@ If `.gantt-dashboard/` already exists, run `sync` instead.
 Use a confirmed plan merge for multiple stages or tasks:
 
 ```bash
+$GTD plan inspect --home "$PWD" --file plan.json --json  # read-only preview
 $GTD plan merge --home "$PWD" --file plan.json
 $GTD plan merge --home "$PWD" --file -
 ```
+
+Run `plan inspect` first and apply the task-tree change explanation contract:
+show why the change appeared, what confirmation merges into which destination
+stage(s), what cancellation preserves, and one explicit confirmation question.
+Only run `plan merge` after the user confirms.
 
 Existing stages match by ID first and normalized title second. Existing tasks
 match by global ID first and normalized title within the stage second. Matching

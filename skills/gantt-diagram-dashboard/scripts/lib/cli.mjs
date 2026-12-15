@@ -18,6 +18,7 @@ import {
   initWorkspace,
   inspectWorkspaceGoal,
   mergeWorkspacePlan,
+  previewWorkspacePlan,
   ProjectNotInitializedError,
   readSnapshot,
   recordWorkspaceEvent,
@@ -73,6 +74,7 @@ Usage:
   gantt-dashboard add test --name NAME [--command CMD] [--status STATUS] [--task ID]
   gantt-dashboard add decision --text TEXT [--status open|made] [--task ID]
   gantt-dashboard set requirement|test|decision ID [--status STATUS] [--text TEXT] [--task ID]
+  gantt-dashboard plan inspect --file FILE|- [--home DIR] [--json]
   gantt-dashboard plan merge --file FILE|- [--home DIR] [--json]
   gantt-dashboard remove task ID --confirm [--force] [--home DIR] [--json]
   gantt-dashboard event --type activity|waiting|test.result
@@ -97,7 +99,7 @@ Commands:
   update  Update a task status, progress, effort, or note.
   add     Add a stage, task, requirement, test, or decision.
   set     Update a requirement, test, or decision.
-  plan    Merge a confirmed JSON plan into an existing project.
+  plan    Inspect a proposed plan or merge a confirmed plan into a project.
   remove  Remove an empty task after explicit confirmation.
   event   Record an activity, waiting state, or explicit test result.
   serve   Start the localhost live dashboard server.
@@ -483,16 +485,54 @@ function runSet(flags, positional, cwd, io, now) {
   outputSummary(io, flags, payload, `Updated ${kind} ${result.item.id}\n`);
 }
 
+function formatPlanPreview(result) {
+  const { summary, changes, notice } = result;
+  const lines = ['Plan preview (read-only; no files changed).'];
+  if (!summary.changed) {
+    lines.push(`Result: ${notice.reason}`);
+    return `${lines.join('\n')}\n`;
+  }
+  lines.push(`Why this appears: ${notice.reason}`);
+  lines.push(`If confirmed: ${notice.effect}`);
+  lines.push(`If cancelled: ${notice.cancellation}`);
+  if (changes.addedStages.length) {
+    lines.push(`New stages: ${changes.addedStages.map((stage) => stage.title).join(', ')}`);
+  }
+  if (changes.addedTasks.length) {
+    lines.push(`New tasks: ${changes.addedTasks.map((task) => `${task.id} (${task.stageTitle})`).join(', ')}`);
+  }
+  if (changes.updatedTasks.length) {
+    lines.push(`Updated tasks: ${changes.updatedTasks.map((task) => `${task.id} (${task.fields.join(', ')})`).join(', ')}`);
+  }
+  lines.push(`Question: ${notice.question}`);
+  return `${lines.join('\n')}\n`;
+}
+
 async function runPlan(flags, positional, cwd, io, now, stdin) {
-  if (positional.length !== 1 || positional[0] !== 'merge') {
-    throw new ValidationError('Usage: gantt-dashboard plan merge --file FILE|-', 'plan');
+  const action = positional[0];
+  if (positional.length !== 1 || !['inspect', 'merge'].includes(action)) {
+    throw new ValidationError('Usage: gantt-dashboard plan inspect|merge --file FILE|-', 'plan');
   }
   if (!flags.file) {
-    throw new ValidationError('--file FILE|- is required for plan merge.', 'file');
+    throw new ValidationError('--file FILE|- is required for plan inspect or merge.', 'file');
   }
   const home = findProjectHome(flags, cwd);
   requireProject(home);
   const plan = await readJsonInput(flags.file, { cwd, stdin });
+  if (action === 'inspect') {
+    const result = previewWorkspacePlan(home, plan, { now: now() });
+    const payload = {
+      ok: true,
+      home: result.home,
+      previewOnly: true,
+      requiresConfirmation: result.notice.requiresConfirmation,
+      summary: result.summary,
+      changes: result.changes,
+      notice: result.notice,
+    };
+    outputSummary(io, flags, payload, formatPlanPreview(result));
+    return;
+  }
   const result = mergeWorkspacePlan(home, plan, { now: now() });
   const payload = {
     ok: true,
@@ -839,8 +879,8 @@ export async function runCli(argv, {
         throw new ValidationError('Usage: gantt-dashboard set requirement|test|decision ID --status ...', 'id');
       }
     } else if (command === 'plan') {
-      if (positional.length !== 1 || positional[0] !== 'merge') {
-        throw new ValidationError('Usage: gantt-dashboard plan merge --file FILE|-', 'plan');
+      if (positional.length !== 1 || !['inspect', 'merge'].includes(positional[0])) {
+        throw new ValidationError('Usage: gantt-dashboard plan inspect|merge --file FILE|-', 'plan');
       }
     } else if (command === 'remove') {
       if (positional.length !== 2 || positional[0] !== 'task') {

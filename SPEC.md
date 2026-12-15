@@ -318,6 +318,83 @@ out-of-scope status, optional PRD coverage question, and a separate task-plan
 confirmation marker. Agents must follow this flow rather than dumping progress
 metrics, scope fields, and task-plan changes in one message.
 
+Any task-tree preview, plan diff, or merge confirmation must include a short
+explanation before the tree:
+
+- **Why it appears:** the existing task tree and latest verified project
+  evidence differ, with the concrete gap (for example, the current tree only
+  covers V0.25 while verified work reaches V0.30 and needs new tasks/stages or
+  corrections).
+- **Effect of confirmation:** the destination stage/scope, preservation of
+  existing status, progress, evidence, and timestamps, default `not_started`
+  status for new tasks, and the boundary used for subsequent tracking.
+- **Effect of cancellation:** no state files or board data change.
+- **Confirmation question:** ask explicitly whether to merge the listed changes
+  into the named destination stage/scope and continue tracking from there.
+
+For an existing tracked project, the agent represents proposed work as plan
+JSON and runs `gantt-dashboard plan inspect --home "$PWD" --file plan.json
+--json` before asking. `plan inspect` is read-only and returns `summary`,
+`changes`, and `notice`. The agent localizes and enriches `notice.reason` with
+the concrete project evidence, then shows `notice.effect`,
+`notice.cancellation`, the diff, and `notice.question`. Only after confirmation
+does it run `plan merge`. When `summary.changed` is false, it shows no task-tree
+preview and does not repeat the prompt.
+
+`plan inspect --json` returns the following contract (arrays are abbreviated):
+
+```json
+{
+  "ok": true,
+  "home": "/absolute/project/path",
+  "previewOnly": true,
+  "requiresConfirmation": true,
+  "summary": {
+    "addedStages": 1,
+    "addedTasks": 3,
+    "matchedTasks": 1,
+    "updatedTasks": 1,
+    "changed": true,
+    "emptyTasks": [],
+    "concurrency": {
+      "limit": 5,
+      "active": 0,
+      "overLimit": 0,
+      "activeTaskIds": []
+    }
+  },
+  "changes": {
+    "addedStages": [{ "id": "delivery", "title": "Delivery & Packaging" }],
+    "addedTasks": [{
+      "id": "V0-27",
+      "title": "Windows installer",
+      "stageId": "delivery",
+      "stageTitle": "Delivery & Packaging",
+      "status": "not_started"
+    }],
+    "updatedTasks": [{
+      "id": "V0-25",
+      "title": "Terminology baseline",
+      "stageId": "language",
+      "stageTitle": "Language & Terminology",
+      "fields": ["dueDate"],
+      "changes": {
+        "dueDate": { "from": null, "to": "2026-12-20" }
+      }
+    }]
+  },
+  "notice": {
+    "requiresConfirmation": true,
+    "reason": "The existing task tree differs from the proposed plan: 1 new stage(s), 3 new task(s), 1 metadata update(s).",
+    "effect": "Merge the listed changes into “Language & Terminology”, “Delivery & Packaging”. Existing status, progress, evidence, and timestamps are preserved; new tasks default to not_started unless the plan specifies otherwise. Continue tracking from the merged task tree.",
+    "cancellation": ".gantt-dashboard/state.json stays unchanged and the current board remains the tracking source.",
+    "question": "Confirm merging the listed changes into “Language & Terminology”, “Delivery & Packaging” and continuing tracking from the merged task tree.",
+    "destinationStages": ["Language & Terminology", "Delivery & Packaging"],
+    "guidance": "Localize this notice and add the concrete project evidence gap before showing the task tree. Example: the current tree only covers V0.25 while verified work reaches V0.30. Name the destination stage/scope and ask whether subsequent tracking should use it."
+  }
+}
+```
+
 Later scope additions use the same preview-then-merge flow. A user can skip the
 preview only by explicitly saying “直接合并” or equivalent.
 
@@ -343,8 +420,10 @@ Plan import format is a small JSON object:
 ```
 
 `init --plan FILE|-` creates a project and its confirmed task tree atomically
-without the default `define-goal` placeholder. `plan merge --file FILE|-`
-merges into an existing project without deleting or resetting existing work.
+without the default `define-goal` placeholder. `plan inspect --file FILE|-`
+is a read-only preview of a proposed merge and returns the change explanation
+notice. `plan merge --file FILE|-` merges into an existing project without
+deleting or resetting existing work.
 Existing tasks match by explicit ID first and normalized title within a stage
 second. Matching preserves status, progress, evidence, and timestamps, and only
 fills missing metadata.
@@ -533,7 +612,8 @@ gantt-dashboard add requirement --text TEXT [--status STATUS] [--source PATH] [-
 gantt-dashboard add test --name NAME [--command CMD] [--status STATUS] [--task ID]
 gantt-dashboard add decision --text TEXT [--status open|made] [--task ID]
 gantt-dashboard set requirement|test|decision ID [--status STATUS] [--text TEXT] [--task ID]
-gantt-dashboard plan merge --file FILE|- [--json]
+gantt-dashboard plan inspect --file FILE|- [--home DIR] [--json]
+gantt-dashboard plan merge --file FILE|- [--home DIR] [--json]
 gantt-dashboard remove task ID --confirm [--force] [--json]
 gantt-dashboard event --type activity|waiting|test.result
                       [--task ID] [--summary TEXT] [--source NAME]
@@ -734,6 +814,12 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 40. `goal inspect` exposes `confirmationFlow.nextStep` and stage statuses, and
     the dashboard displays a clear agent-confirmation prompt for unconfirmed,
     pending, or invalid GOAL.md states.
+41. Every task-tree preview states why it appeared, what confirmation will
+    merge and continue tracking, what cancellation preserves, and asks an
+    explicit confirmation question naming the destination stage/scope.
+42. `plan inspect` is read-only, reports exact added stages/tasks and metadata
+    updates, returns `notice` metadata for consistent Agent phrasing, and
+    reports no pending confirmation when the tree matches current state.
 
 ## 9. Rollout, Rollback, and Migration
 

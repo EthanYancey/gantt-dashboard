@@ -238,3 +238,32 @@ and PPTX.
   `test/adapters.test.mjs`, `test/packaging.test.mjs`.
 - Product/spec behavior: `SPEC.md`, `README.md`,
   `skills/gantt-diagram-dashboard/SKILL.md`.
+
+## 2026-12-15 — T23 Task-Tree Change Explanations
+
+### Durable lessons
+
+1. **A bare task tree is not a confirmation prompt.** Before showing a task
+   tree or merge preview, explain why it appeared, what the user's confirmation
+   will merge and continue tracking, and what cancellation preserves.
+2. **Use concrete project evidence in the reason.** Compare the current tree
+   boundary with verified project evidence, such as V0.25 versus V0.30, rather
+   than saying only “changes are available”.
+3. **Name the destination and continuation boundary.** The confirmation
+   question must say which stage(s)/scope receive the changes and what boundary
+   future tracking will use; ask explicitly if the user wants consolidation
+   into one target stage.
+4. **Make the preview deterministic and read-only.** `plan inspect` returns
+   added stages/tasks, metadata updates, destination stages, and a notice
+   object without touching state. `plan merge` remains a separate mutation
+   after user confirmation.
+5. **Idempotence prevents noisy prompts.** When the proposed plan matches
+   `state.json`, `summary.changed` is false and the agent shows no task-tree
+   prompt.
+
+### Where lessons live
+
+- Behavior guardrails: `test/agent-onboarding.test.mjs`,
+  `test/adapters.test.mjs`, `test/packaging.test.mjs`.
+- Product/spec behavior: `SPEC.md`, `README.md`,
+  `skills/gantt-diagram-dashboard/SKILL.md`, and adapter instructions.

@@ -57,7 +57,10 @@ board in the agent's browser, and keep it updated automatically.
 - **Outcome-scoped projects.** A project can span multiple folders,
   repositories, documents, agent sessions, and manual tasks.
 - **Incremental scope updates.** Add stages, tasks, or a full JSON plan later.
-  Matching tasks keep their status, progress, evidence, and timestamps.
+  Before showing a task tree, the agent explains why the change appeared, what
+  confirming will merge and continue tracking, and asks an explicit question
+  naming the destination stage/scope. Matching tasks keep their status,
+  progress, evidence, and timestamps.
 - **Evidence-gated tracking.** Explicit updates are applied. Ambiguous or
   unmatched agent activity stays in `suggestions.json` for review.
 - **Safe concurrency.** At most five tasks can be `in_progress` at once. Empty
@@ -176,8 +179,10 @@ The agent should:
 3. Confirm one stage per turn: goal first, then in-scope work, PRD coverage
    (only when PRD context exists), and exclusions, then acceptance criteria.
 4. After you confirm those stages, write `.gantt-dashboard/GOAL.md`.
-5. Evaluate progress afterwards, present task-tree changes separately, and wait
-   for separate confirmation before merging the plan.
+5. Evaluate progress afterwards. Before any task-tree preview, explain why it
+   appeared, what confirming will merge into which destination stage/scope, and
+   what cancellation preserves. For tracked projects, use read-only
+   `plan inspect`; wait for a separate confirmation before merging the plan.
 6. Create or merge the confirmed plan and run `gantt-dashboard ensure --home
    "$PWD" --json`, open the returned URL in
    the agent's built-in browser when available, or use `--open system` as the
@@ -191,7 +196,26 @@ Later, ask the same skill to add more scope:
 tracked scope. Show me the new tasks before merging.
 ```
 
-The agent previews the difference and uses `plan merge` or `add stage/task`.
+The agent runs read-only `plan inspect` and does not show a bare tree. It first
+explains why the change appeared, then what confirmation will merge, and asks
+one explicit question:
+
+```text
+为什么现在出现任务树
+现有看板只覆盖到 V0.25，但代码和日志显示工作已推进到 V0.30；现有任务树缺少
+新增阶段、任务和进度修正。
+
+确认后会怎样
+确认后，将上述变更并入 V0.30 相关阶段，并从合并后的任务树继续追踪。已有
+状态、进度、证据和时间保留；新增任务默认未开始。
+
+如果不确认
+不修改 .gantt-dashboard/state.json，当前看板保持不变。
+
+请确认：是否将这些变更统一并入 V0.30 阶段，并按该任务树继续追踪？
+```
+
+The agent then uses `plan merge` (or `add stage/task`) only after confirmation.
 Existing progress is preserved. If you explicitly say “直接合并”, the agent may
 skip the preview.
 
@@ -235,6 +259,7 @@ $GTD init \
 For an existing project:
 
 ```bash
+$GTD plan inspect --home "$PWD" --file more-work.json  # preview only; writes nothing
 $GTD plan merge --home "$PWD" --file more-work.json
 $GTD plan merge --home "$PWD" --file -   # read JSON from stdin
 ```
@@ -294,6 +319,7 @@ refreshes automatically; manual browser refresh is unnecessary.
 $GTD sync --home "$PWD"              # rescan Git and matching agent logs
 $GTD sync --home "$PWD" --docs       # refresh requirements, tests, decisions only
 $GTD goal inspect --home "$PWD" --json
+$GTD plan inspect --home "$PWD" --file plan.json --json  # read-only diff + notice
 $GTD goal confirm --home "$PWD" --goal "User-confirmed goal" \
   --scope "Core workflow" --acceptance "Tests pass" --confirm
 $GTD goal close --home "$PWD" --reason completed --confirm

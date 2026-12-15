@@ -429,6 +429,139 @@ export function mergePlanIntoState(inputState, inputPlan, {
   };
 }
 
+const TASK_PREVIEW_FIELDS = [
+  'title',
+  'kind',
+  'status',
+  'progress',
+  'effort',
+  'startDate',
+  'dueDate',
+  'dependencies',
+  'blocker',
+];
+
+function taskPreviewSnapshot(task) {
+  return {
+    title: task.title,
+    kind: task.kind,
+    status: task.status,
+    progress: task.progress,
+    effort: task.effort ?? null,
+    startDate: task.startDate ?? null,
+    dueDate: task.dueDate ?? null,
+    dependencies: [...(task.dependencies ?? [])],
+    blocker: task.blocker ?? null,
+  };
+}
+
+function indexedTaskLocations(state) {
+  const locations = new Map();
+  for (const stage of state.stages ?? []) {
+    for (const { task } of stageTaskEntries(stage)) {
+      locations.set(String(task.id).toLowerCase(), { task, stage });
+    }
+  }
+  return locations;
+}
+
+function diffTaskTrees(previousState, nextState) {
+  const previousStages = new Map(
+    (previousState.stages ?? []).map((stage) => [String(stage.id).toLowerCase(), stage]),
+  );
+  const addedStages = (nextState.stages ?? [])
+    .filter((stage) => !previousStages.has(String(stage.id).toLowerCase()))
+    .map((stage) => ({ id: stage.id, title: stage.title }));
+  const previousLocations = indexedTaskLocations(previousState);
+  const nextLocations = indexedTaskLocations(nextState);
+  const addedTasks = [];
+  const updatedTasks = [];
+  for (const [key, { task, stage }] of nextLocations) {
+    const previous = previousLocations.get(key);
+    if (!previous) {
+      addedTasks.push({
+        id: task.id,
+        title: task.title,
+        stageId: stage.id,
+        stageTitle: stage.title,
+        status: task.status,
+      });
+      continue;
+    }
+    const before = taskPreviewSnapshot(previous.task);
+    const after = taskPreviewSnapshot(task);
+    const fields = TASK_PREVIEW_FIELDS.filter(
+      (field) => JSON.stringify(before[field]) !== JSON.stringify(after[field]),
+    );
+    if (fields.length) {
+      updatedTasks.push({
+        id: task.id,
+        title: task.title,
+        stageId: stage.id,
+        stageTitle: stage.title,
+        fields,
+        changes: Object.fromEntries(
+          fields.map((field) => [field, { from: before[field], to: after[field] }]),
+        ),
+      });
+    }
+  }
+  return { addedStages, addedTasks, updatedTasks };
+}
+
+function destinationStageTitles(nextState, changes) {
+  const affectedStageIds = new Set([
+    ...changes.addedStages.map((stage) => String(stage.id).toLowerCase()),
+    ...changes.addedTasks.map((task) => String(task.stageId).toLowerCase()),
+    ...changes.updatedTasks.map((task) => String(task.stageId).toLowerCase()),
+  ]);
+  return (nextState.stages ?? [])
+    .filter((stage) => affectedStageIds.has(String(stage.id).toLowerCase()))
+    .map((stage) => stage.title);
+}
+
+function planChangeNotice({ summary, destinationStages }) {
+  const requiresConfirmation = Boolean(summary.changed);
+  const destinationList = destinationStages.map((title) => `“${title}”`).join(', ');
+  const destinationText = destinationList || 'the current task tree';
+  return {
+    requiresConfirmation,
+    reason: requiresConfirmation
+      ? `The existing task tree differs from the proposed plan: ${summary.addedStages} new stage(s), ${summary.addedTasks} new task(s), ${summary.updatedTasks} metadata update(s).`
+      : 'The proposed plan matches the existing task tree; no merge is needed.',
+    effect: requiresConfirmation
+      ? `Merge the listed changes into ${destinationText}. Existing status, progress, evidence, and timestamps are preserved; new tasks default to not_started unless the plan specifies otherwise. Continue tracking from the merged task tree.`
+      : 'No changes will be written.',
+    cancellation: requiresConfirmation
+      ? '.gantt-dashboard/state.json stays unchanged and the current board remains the tracking source.'
+      : 'No confirmation is required.',
+    question: requiresConfirmation
+      ? `Confirm merging the listed changes into ${destinationText} and continuing tracking from the merged task tree.`
+      : 'No task-tree changes to merge.',
+    destinationStages,
+    guidance: requiresConfirmation
+      ? 'Localize this notice and add the concrete project evidence gap before showing the task tree. Example: the current tree only covers V0.25 while verified work reaches V0.30. Name the destination stage/scope and ask whether subsequent tracking should use it.'
+      : null,
+  };
+}
+
+export function previewPlanMerge(inputState, inputPlan, {
+  now = new Date().toISOString(),
+} = {}) {
+  const previousState = recalculateState(inputState);
+  const merged = mergePlanIntoState(previousState, inputPlan, { now });
+  const changes = diffTaskTrees(previousState, merged.state);
+  const destinationStages = destinationStageTitles(merged.state, changes);
+  return {
+    summary: merged.summary,
+    changes,
+    notice: planChangeNotice({
+      summary: merged.summary,
+      destinationStages,
+    }),
+  };
+}
+
 export function addStageToState(inputState, input, { now = new Date().toISOString() } = {}) {
   const state = structuredClone(recalculateState(inputState));
   const title = cleanText(input?.title, 'title', 200);

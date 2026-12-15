@@ -207,6 +207,110 @@ test('plan merge is idempotent and preserves existing progress and evidence', as
   }
 });
 
+test('plan inspect explains task-tree changes without mutating state', async () => {
+  const root = tempDir('gtd-plan-inspect-');
+  try {
+    await initWorkspace(root, {
+      name: 'Plan Preview',
+      goal: 'Track release work',
+      collectEvidence: false,
+      now: NOW,
+      plan: {
+        stages: [{
+          id: 'language',
+          title: 'Language & Terminology',
+          tasks: [{
+            id: 'V0-25',
+            title: 'Terminology baseline',
+            status: 'done',
+            effort: 2,
+          }],
+        }],
+      },
+    });
+    const statePath = path.join(root, '.gantt-dashboard', 'state.json');
+    const beforeState = fs.readFileSync(statePath, 'utf8');
+    const planPath = path.join(root, 'proposed-plan.json');
+    write(planPath, JSON.stringify({
+      stages: [
+        {
+          id: 'language',
+          title: 'Language & Terminology',
+          tasks: [
+            { id: 'V0-25', title: 'Terminology baseline', dueDate: '2026-12-20' },
+            { id: 'V0-26', title: 'Reply-language manual switch', status: 'done' },
+          ],
+        },
+        {
+          id: 'delivery',
+          title: 'Delivery & Packaging',
+          tasks: [
+            { id: 'V0-27', title: 'Windows installer' },
+            { id: 'V0-28', title: 'Package self-check' },
+          ],
+        },
+      ],
+    }));
+
+    const previewIo = memoryIo();
+    assert.equal(await runCli([
+      'plan', 'inspect', '--home', root, '--file', planPath, '--json',
+    ], { cwd: root, ...previewIo, now: () => NOW }), 0, previewIo.err());
+    const preview = parseJsonOutput(previewIo);
+    assert.equal(preview.previewOnly, true);
+    assert.equal(preview.requiresConfirmation, true);
+    assert.equal(preview.summary.addedStages, 1);
+    assert.equal(preview.summary.addedTasks, 3);
+    assert.equal(preview.summary.matchedTasks, 1);
+    assert.equal(preview.summary.updatedTasks, 1);
+    assert.equal(preview.summary.changed, true);
+    assert.deepEqual(preview.changes.addedStages, [{ id: 'delivery', title: 'Delivery & Packaging' }]);
+    assert.deepEqual(preview.changes.addedTasks.map((task) => task.id), ['V0-26', 'V0-27', 'V0-28']);
+    assert.equal(preview.changes.updatedTasks[0].id, 'V0-25');
+    assert.deepEqual(preview.changes.updatedTasks[0].fields, ['dueDate']);
+    assert.deepEqual(preview.notice.destinationStages, ['Language & Terminology', 'Delivery & Packaging']);
+    assert.match(preview.notice.reason, /1 new stage\(s\), 3 new task\(s\), 1 metadata update\(s\)/);
+    assert.match(preview.notice.effect, /Language & Terminology.*Delivery & Packaging/);
+    assert.match(preview.notice.effect, /preserved/);
+    assert.match(preview.notice.cancellation, /state\.json stays unchanged/);
+    assert.match(preview.notice.question, /Confirm merging.*Language & Terminology.*Delivery & Packaging/);
+    assert.match(preview.notice.guidance, /V0\.25.*V0\.30/);
+    assert.equal(fs.readFileSync(statePath, 'utf8'), beforeState);
+
+    const humanIo = memoryIo();
+    assert.equal(await runCli([
+      'plan', 'inspect', '--home', root, '--file', planPath,
+    ], { cwd: root, ...humanIo, now: () => NOW }), 0, humanIo.err());
+    assert.match(humanIo.out(), /^Plan preview \(read-only; no files changed\)\./m);
+    assert.match(humanIo.out(), /Why this appears:/);
+    assert.match(humanIo.out(), /If confirmed:/);
+    assert.match(humanIo.out(), /If cancelled:/);
+    assert.match(humanIo.out(), /Question:/);
+    assert.doesNotMatch(humanIo.out(), /If confirmed: If confirmed/);
+    assert.doesNotMatch(humanIo.out(), /If cancelled: If not confirmed/);
+    assert.equal(fs.readFileSync(statePath, 'utf8'), beforeState);
+
+    const mergeIo = memoryIo();
+    assert.equal(await runCli([
+      'plan', 'merge', '--home', root, '--file', planPath, '--json',
+    ], { cwd: root, ...mergeIo, now: () => NOW }), 0, mergeIo.err());
+    assert.equal(parseJsonOutput(mergeIo).summary.addedTasks, 3);
+
+    const unchangedIo = memoryIo();
+    assert.equal(await runCli([
+      'plan', 'inspect', '--home', root, '--file', planPath, '--json',
+    ], { cwd: root, ...unchangedIo, now: () => NOW }), 0, unchangedIo.err());
+    const unchanged = parseJsonOutput(unchangedIo);
+    assert.equal(unchanged.summary.changed, false);
+    assert.equal(unchanged.requiresConfirmation, false);
+    assert.equal(unchanged.notice.requiresConfirmation, false);
+    assert.deepEqual(unchanged.notice.destinationStages, []);
+    assert.match(unchanged.notice.question, /No task-tree changes to merge/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('add stage/task extends a project and plan merge works through the CLI', async () => {
   const root = tempDir('gtd-add-task-');
   try {

@@ -13,6 +13,14 @@ import {
   deriveChecks,
   updateSupplementaryItem,
 } from './insights.mjs';
+import {
+  GOAL_FILENAME,
+  diffGoalDocuments,
+  goalContentHash,
+  normalizeGoalDocument,
+  parseGoalMarkdown,
+  renderGoalMarkdown,
+} from './goal.mjs';
 import { createProjectManifest, ValidationError } from './manifest.mjs';
 import {
   addStageToState,
@@ -43,7 +51,9 @@ import {
   saveProject,
   saveState,
   saveSuggestions,
+  writeTextAtomic,
 } from './store.mjs';
+import { scanProject } from './scanner.mjs';
 import { activeDayKeys, calculateTimers } from './timers.mjs';
 
 export class ProjectNotInitializedError extends Error {
@@ -82,6 +92,7 @@ export function stateSignature(state) {
   return JSON.stringify({
     stages: state.stages ?? [],
     goal: state.goal ?? null,
+    inScope: state.inScope ?? [],
     definitionOfDone: state.definitionOfDone ?? [],
     outOfScope: state.outOfScope ?? [],
     startedAt: state.startedAt ?? null,
@@ -119,10 +130,134 @@ export function requireProject(home) {
   };
 }
 
+function goalFilePath(home) {
+  return dashboardPath(home, GOAL_FILENAME);
+}
+
+function projectedGoalDocument(manifest) {
+  return normalizeGoalDocument({
+    goal: manifest.goal,
+    inScope: manifest.inScope,
+    outOfScope: manifest.outOfScope,
+    definitionOfDone: manifest.definitionOfDone,
+  });
+}
+
+function readGoalState(home, manifest) {
+  const filePath = goalFilePath(home);
+  const confirmation = manifest.goalConfirmation ?? null;
+  if (!fs.existsSync(filePath)) {
+    if (confirmation?.status === 'closed') {
+      return {
+        status: 'closed',
+        file: null,
+        confirmedAt: confirmation.confirmedAt ?? null,
+        revision: confirmation.revision ?? null,
+        closeReason: confirmation.closeReason ?? null,
+      };
+    }
+    return {
+      status: 'unconfirmed',
+      file: null,
+      needsConfirmation: true,
+      legacyProjection: Boolean(manifest.goal),
+    };
+  }
+  let parsed;
+  try {
+    parsed = parseGoalMarkdown(fs.readFileSync(filePath, 'utf8'));
+  } catch (error) {
+    return {
+      status: 'invalid',
+      file: `.gantt-dashboard/${GOAL_FILENAME}`,
+      error: error?.message ?? String(error),
+    };
+  }
+  if (!parsed.parseable) {
+    return {
+      status: 'invalid',
+      file: `.gantt-dashboard/${GOAL_FILENAME}`,
+      error: 'GOAL.md does not contain a confirmable Goal section.',
+    };
+  }
+  const expectedHash = confirmation?.status === 'confirmed' ? confirmation.contentSha256 : null;
+  if (!expectedHash || parsed.computedSha256 !== expectedHash) {
+    return {
+      status: 'pending_confirmation',
+      file: `.gantt-dashboard/${GOAL_FILENAME}`,
+      document: parsed.document,
+      contentSha256: parsed.computedSha256,
+      confirmedAt: confirmation?.confirmedAt ?? null,
+      revision: confirmation?.revision ?? null,
+    };
+  }
+  return {
+    status: 'confirmed',
+    file: `.gantt-dashboard/${GOAL_FILENAME}`,
+    document: parsed.document,
+    contentSha256: parsed.computedSha256,
+    confirmedAt: confirmation?.confirmedAt ?? parsed.metadata?.confirmedAt ?? null,
+    revision: confirmation?.revision ?? parsed.metadata?.revision ?? 1,
+  };
+}
+
+function projectForGoalState(manifest, goalFileState) {
+  if (goalFileState.status === 'confirmed') {
+    return {
+      ...manifest,
+      goal: goalFileState.document.goal,
+      inScope: goalFileState.document.inScope,
+      outOfScope: goalFileState.document.outOfScope,
+      definitionOfDone: goalFileState.document.definitionOfDone,
+    };
+  }
+  if (goalFileState.status === 'pending_confirmation' || goalFileState.status === 'closed') {
+    const projection = projectedGoalDocument(manifest);
+    return {
+      ...manifest,
+      goal: projection.goal,
+      inScope: projection.inScope,
+      outOfScope: projection.outOfScope,
+      definitionOfDone: projection.definitionOfDone,
+    };
+  }
+  return {
+    ...manifest,
+    goal: '',
+    inScope: [],
+    outOfScope: [],
+    definitionOfDone: [],
+  };
+}
+
+function goalStateForSnapshot(home, manifest, goalFileState, state) {
+  const allTasksDone = (state.summary?.totalTasks ?? 0) > 0
+    && state.summary?.completedTasks === state.summary?.totalTasks;
+  return {
+    status: goalFileState.status,
+    file: fs.existsSync(goalFilePath(home)) ? `.gantt-dashboard/${GOAL_FILENAME}` : null,
+    confirmedAt: goalFileState.confirmedAt ?? manifest.goalConfirmation?.confirmedAt ?? null,
+    revision: goalFileState.revision ?? manifest.goalConfirmation?.revision ?? null,
+    closeReason: manifest.goalConfirmation?.closeReason ?? null,
+    readyToClose: goalFileState.status === 'confirmed' && allTasksDone,
+    contentSha256: manifest.goalConfirmation?.contentSha256 ?? null,
+    ...(goalFileState.status === 'invalid' ? { error: goalFileState.error } : {}),
+  };
+}
+
 export function readSnapshot(home, { now = new Date() } = {}) {
   const createdAt = nowIso(now);
   const { manifest, state: rawState } = requireProject(home);
-  const state = recalculateState(rawState);
+  const goalFileState = readGoalState(home, manifest);
+  const project = projectForGoalState(manifest, goalFileState);
+  const recalculated = recalculateState(rawState);
+  const state = {
+    ...recalculated,
+    goal: project.goal,
+    inScope: project.inScope,
+    outOfScope: project.outOfScope,
+    definitionOfDone: project.definitionOfDone,
+  };
   const activity = loadActivity(home).entries;
   const history = loadHistory(home).entries;
   const suggestions = loadSuggestions(home);
@@ -133,13 +268,13 @@ export function readSnapshot(home, { now = new Date() } = {}) {
     plannedDueDate: plannedDueDateFromState(state),
   });
   const timers = calculateTimers(state, {
-    project: manifest,
+    project,
     activity,
     now,
   });
-  const checks = deriveChecks({ project: manifest, state, forecast });
+  const checks = deriveChecks({ project, state, forecast });
   return {
-    project: manifest,
+    project,
     state,
     forecast,
     timers,
@@ -149,6 +284,7 @@ export function readSnapshot(home, { now = new Date() } = {}) {
     recentActivity: activity.slice(-50).reverse(),
     recentHistory: history.slice(-200),
     suggestions,
+    goalState: goalStateForSnapshot(home, manifest, goalFileState, state),
     generatedAt: createdAt,
   };
 }
@@ -157,29 +293,55 @@ export async function initWorkspace(home, {
   name,
   goal,
   sources,
+  inScope = [],
   outOfScope = [],
   definitionOfDone = [],
+  contextRefs = [],
   effortUnit = 'hours',
   plan = null,
   collectEvidence = true,
   logOptions = {},
-  adoptDiscoveredGoal = goal == null,
   now = new Date(),
 } = {}) {
   const resolvedHome = path.resolve(home);
   if (fs.existsSync(dashboardPath(resolvedHome, 'project.json'))) {
     throw new ValidationError(`Project is already initialized in ${resolvedHome}. Use "sync" to refresh it.`, 'home');
   }
-  const manifest = createProjectManifest({
+  const confirmedGoal = normalizeGoalDocument({
+    goal,
+    inScope,
+    outOfScope,
+    definitionOfDone,
+    contextRefs,
+  });
+  if (!confirmedGoal.goal) {
+    throw new ValidationError(
+      'A user-confirmed goal is required before initialization. Run "goal inspect", ask the user, then pass the confirmed values to "init".',
+      'goal',
+    );
+  }
+  const baseManifest = createProjectManifest({
     home: resolvedHome,
     name: name ?? path.basename(resolvedHome) ?? 'Project',
-    goal: goal ?? name ?? path.basename(resolvedHome) ?? 'Project',
-    definitionOfDone,
-    outOfScope,
+    goal: confirmedGoal.goal,
+    inScope: confirmedGoal.inScope,
+    definitionOfDone: confirmedGoal.definitionOfDone,
+    outOfScope: confirmedGoal.outOfScope,
     effortUnit,
     sources,
   });
   const nowValue = nowIso(now);
+  const contentSha256 = goalContentHash(confirmedGoal);
+  const manifest = {
+    ...baseManifest,
+    goalConfirmation: {
+      file: GOAL_FILENAME,
+      status: 'confirmed',
+      revision: 1,
+      confirmedAt: nowValue,
+      contentSha256,
+    },
+  };
   let result;
   if (plan) {
     const baseState = createState(manifest, {
@@ -188,6 +350,7 @@ export async function initWorkspace(home, {
       now: nowValue,
     });
     baseState.goal = manifest.goal;
+    baseState.inScope = manifest.inScope;
     baseState.definitionOfDone = manifest.definitionOfDone;
     baseState.outOfScope = manifest.outOfScope;
     const merged = mergePlanIntoState(baseState, plan, { now: nowValue, requireTasks: true });
@@ -229,7 +392,6 @@ export async function initWorkspace(home, {
   } else {
     result = await bootstrapProject(manifest, {
       now: nowValue,
-      adoptDiscoveredGoal,
       collectEvidence,
       logOptions,
     });
@@ -240,6 +402,15 @@ export async function initWorkspace(home, {
     result.planSummary = null;
   }
   ensureDashboardDir(resolvedHome);
+  writeTextAtomic(
+    goalFilePath(resolvedHome),
+    renderGoalMarkdown({
+      projectId: manifest.id,
+      ...confirmedGoal,
+      confirmedAt: nowValue,
+      revision: 1,
+    }),
+  );
   saveProject(resolvedHome, result.manifest);
   saveState(resolvedHome, result.state);
   appendActivity(resolvedHome, result.events);
@@ -271,8 +442,6 @@ export async function syncWorkspace(home, {
     result.state.startedAt = result.git.firstCommitAt;
     result.state = recalculateState(result.state);
   }
-  const projectChanged = JSON.stringify(result.manifest) !== JSON.stringify(manifest);
-
   const previousActivity = loadActivity(home).entries;
   const newEvents = dedupeNewEvents(previousActivity, result.events);
   const stateChanged = stateSignature(result.state) !== stateSignature(existingState);
@@ -286,15 +455,255 @@ export async function syncWorkspace(home, {
     if (newEvents.length) appendActivity(home, newEvents);
     if (stateChanged || newEvents.length) appendHistory(home, [result.historyEntry]);
   }
-  if (projectChanged) saveProject(home, result.manifest);
   if (suggestionsChanged) saveSuggestions(home, suggestions);
 
   return {
     ...result,
-    projectChanged,
     newEvents,
     suggestions,
     snapshot: readSnapshot(home, { now }),
+  };
+}
+
+export function inspectWorkspaceGoal(home, { now = new Date() } = {}) {
+  const resolvedHome = path.resolve(home);
+  const nowValue = nowIso(now);
+  const tracked = fs.existsSync(dashboardPath(resolvedHome, 'project.json'))
+    && fs.existsSync(dashboardPath(resolvedHome, 'state.json'));
+  const manifest = tracked
+    ? loadProject(resolvedHome)
+    : createProjectManifest({
+      home: resolvedHome,
+      name: path.basename(resolvedHome) || 'Project',
+      goal: '__unconfirmed__',
+    });
+  const scan = scanProject(manifest, { now: nowValue });
+  const rawGoal = String(scan.goal ?? '').trim();
+  const candidateGoal = rawGoal
+    && rawGoal !== manifest.name
+    && rawGoal !== '__unconfirmed__'
+    && (scan.goalExplicit || !tracked || rawGoal !== manifest.goal)
+    ? rawGoal
+    : null;
+  const candidate = {
+    goal: candidateGoal,
+    inScope: scan.inScopeExplicit ? scan.inScope : [],
+    outOfScope: scan.outOfScopeExplicit ? scan.outOfScope : [],
+    definitionOfDone: scan.definitionOfDone ?? [],
+    contextRefs: scan.contextRefs ?? [],
+  };
+  const hasCandidate = Boolean(candidateGoal);
+  const goalFileState = tracked
+    ? readGoalState(resolvedHome, manifest)
+    : { status: 'unconfirmed', file: null, needsConfirmation: true };
+  const confirmedDocument = goalFileState.status === 'confirmed' ? goalFileState.document : null;
+  const legacyProjection = tracked && goalFileState.status === 'unconfirmed'
+    ? projectedGoalDocument(manifest)
+    : null;
+  let candidateChanges = {};
+  if (confirmedDocument && hasCandidate) {
+    candidateChanges = diffGoalDocuments(confirmedDocument, {
+      ...confirmedDocument,
+      goal: candidate.goal ?? confirmedDocument.goal,
+      ...(scan.inScopeExplicit ? { inScope: candidate.inScope } : {}),
+      ...(scan.outOfScopeExplicit ? { outOfScope: candidate.outOfScope } : {}),
+      ...((scan.definitionOfDone ?? []).length ? { definitionOfDone: candidate.definitionOfDone } : {}),
+    });
+  }
+  let pendingEdit = null;
+  let pendingEditChanges = {};
+  if (goalFileState.status === 'pending_confirmation') {
+    pendingEdit = goalFileState.document;
+    pendingEditChanges = diffGoalDocuments(projectedGoalDocument(manifest), goalFileState.document);
+  }
+  const state = tracked ? recalculateState(loadState(resolvedHome)) : null;
+  const goalState = tracked
+    ? goalStateForSnapshot(resolvedHome, manifest, goalFileState, state)
+    : {
+      status: 'unconfirmed',
+      file: null,
+      confirmedAt: null,
+      revision: null,
+      closeReason: null,
+      readyToClose: false,
+      contentSha256: null,
+    };
+  const requiresUserConfirmation = goalState.status === 'confirmed'
+    ? Object.keys(candidateChanges).length > 0 || Boolean(pendingEdit)
+    : goalState.status !== 'closed';
+  return {
+    ok: true,
+    home: resolvedHome,
+    tracked,
+    confirmed: confirmedDocument
+      ? {
+        ...confirmedDocument,
+        confirmedAt: goalState.confirmedAt,
+        revision: goalState.revision,
+        contentSha256: goalState.contentSha256,
+      }
+      : null,
+    goalState,
+    legacyProjection,
+    candidate,
+    hasCandidate,
+    goalExplicit: Boolean(scan.goalExplicit),
+    hasPrd: (scan.prdFiles ?? []).length > 0,
+    prdFiles: scan.prdFiles ?? [],
+    candidateChanges,
+    pendingEdit,
+    pendingEditChanges,
+    needsUserInput: !confirmedDocument
+      && !hasCandidate
+      && !legacyProjection?.goal
+      && goalState.status !== 'closed',
+    requiresUserConfirmation,
+  };
+}
+
+export function confirmWorkspaceGoal(home, {
+  goal,
+  inScope = [],
+  outOfScope = [],
+  definitionOfDone = [],
+  contextRefs = [],
+  fromFile = null,
+  confirm = false,
+  now = new Date(),
+} = {}) {
+  if (!confirm) {
+    throw new ValidationError(
+      'Goal confirmation requires explicit user approval. Re-run with --confirm only after the user confirms the goal, scope, and acceptance criteria.',
+      'confirm',
+    );
+  }
+  const resolvedHome = path.resolve(home);
+  const { manifest, state: existingState } = requireProject(resolvedHome);
+  let document;
+  if (fromFile) {
+    const sourcePath = path.resolve(fromFile);
+    if (!fs.existsSync(sourcePath)) {
+      throw new ValidationError(`Goal file not found: ${sourcePath}`, 'from-file');
+    }
+    const parsed = parseGoalMarkdown(fs.readFileSync(sourcePath, 'utf8'));
+    if (!parsed.parseable) {
+      throw new ValidationError('The goal file must contain a non-empty "Goal" section.', 'from-file');
+    }
+    document = parsed.document;
+  } else {
+    document = normalizeGoalDocument({ goal, inScope, outOfScope, definitionOfDone, contextRefs });
+    if (!document.goal) {
+      throw new ValidationError('A user-confirmed goal is required.', 'goal');
+    }
+  }
+  const nowValue = nowIso(now);
+  const revision = (Number(manifest.goalConfirmation?.revision) || 0) + 1;
+  const contentSha256 = goalContentHash(document);
+  const goalText = renderGoalMarkdown({
+    projectId: manifest.id,
+    ...document,
+    confirmedAt: nowValue,
+    revision,
+  });
+  writeTextAtomic(goalFilePath(resolvedHome), goalText);
+  const nextManifest = {
+    ...manifest,
+    goal: document.goal,
+    inScope: document.inScope,
+    outOfScope: document.outOfScope,
+    definitionOfDone: document.definitionOfDone,
+    goalConfirmation: {
+      file: GOAL_FILENAME,
+      status: 'confirmed',
+      revision,
+      confirmedAt: nowValue,
+      contentSha256,
+    },
+  };
+  const nextState = recalculateState({
+    ...existingState,
+    goal: document.goal,
+    inScope: document.inScope,
+    outOfScope: document.outOfScope,
+    definitionOfDone: document.definitionOfDone,
+    updatedAt: nowValue,
+  });
+  saveProject(resolvedHome, nextManifest);
+  saveState(resolvedHome, nextState);
+  appendActivity(resolvedHome, [{
+    ts: nowValue,
+    type: 'activity',
+    source: 'cli',
+    summary: `Confirmed project goal (revision ${revision})`,
+  }]);
+  return {
+    ok: true,
+    home: resolvedHome,
+    goalFile: `.gantt-dashboard/${GOAL_FILENAME}`,
+    revision,
+    contentSha256,
+    document,
+    snapshot: readSnapshot(resolvedHome, { now }),
+  };
+}
+
+export function closeWorkspaceGoal(home, {
+  reason,
+  confirm = false,
+  now = new Date(),
+} = {}) {
+  if (!confirm) {
+    throw new ValidationError(
+      'Closing the tracked goal requires explicit user approval. Re-run with --confirm only after the user confirms.',
+      'confirm',
+    );
+  }
+  const allowed = new Set(['completed', 'deleted', 'archived']);
+  if (!allowed.has(reason)) {
+    throw new ValidationError('--reason must be completed, deleted, or archived.', 'reason');
+  }
+  const resolvedHome = path.resolve(home);
+  const { manifest, state: rawState } = requireProject(resolvedHome);
+  const state = recalculateState(rawState);
+  if (reason === 'completed') {
+    const total = state.summary?.totalTasks ?? 0;
+    const done = state.summary?.completedTasks ?? 0;
+    if (total === 0 || done !== total) {
+      throw new ValidationError(
+        'All tasks must be complete before closing as completed. Use --reason archived or deleted instead.',
+        'reason',
+      );
+    }
+  }
+  const filePath = goalFilePath(resolvedHome);
+  const removed = fs.existsSync(filePath);
+  if (removed) fs.unlinkSync(filePath);
+  const nowValue = nowIso(now);
+  const nextManifest = {
+    ...manifest,
+    goalConfirmation: {
+      ...(manifest.goalConfirmation ?? {}),
+      file: GOAL_FILENAME,
+      status: 'closed',
+      closedAt: nowValue,
+      closeReason: reason,
+    },
+  };
+  saveProject(resolvedHome, nextManifest);
+  appendActivity(resolvedHome, [{
+    ts: nowValue,
+    type: 'activity',
+    source: 'cli',
+    summary: removed
+      ? `Closed tracked goal (${reason}); removed ${GOAL_FILENAME}`
+      : `Closed tracked goal (${reason}); no ${GOAL_FILENAME} to remove`,
+  }]);
+  return {
+    ok: true,
+    home: resolvedHome,
+    reason,
+    removed,
+    snapshot: readSnapshot(resolvedHome, { now }),
   };
 }
 

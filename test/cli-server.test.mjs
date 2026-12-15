@@ -60,12 +60,13 @@ test('CLI initializes, reports status, updates tasks, syncs logs, and dedupes ev
   const root = makeProject();
   try {
     const initIo = memoryIo();
-    assert.equal(await run(['init', '--home', root, '--no-logs', '--json'], root, initIo), 0);
+    assert.equal(await run(['init', '--home', root, '--goal', 'CLI confirmed goal', '--no-logs', '--json'], root, initIo), 0);
     const init = parseOutput(initIo);
     assert.equal(init.ok, true);
     assert.equal(init.snapshot.state.stages.length, 1);
     assert.equal(init.snapshot.state.summary.totalTasks, 3);
-    assert.match(init.project.goal, /long-running demonstration/);
+    assert.equal(init.project.goal, 'CLI confirmed goal');
+    assert.equal(init.snapshot.goalState.status, 'confirmed');
     for (const file of ['project.json', 'state.json', 'activity.jsonl', 'history.jsonl', 'suggestions.json']) {
       assert.equal(fs.existsSync(path.join(root, '.gantt-dashboard', file)), true, file);
     }
@@ -121,9 +122,9 @@ test('CLI returns exit code 2 for invalid or uninitialized input', async () => {
     assert.match(noProjectIo.error(), /No Gantt Dashboard project found/);
 
     const initIo = memoryIo();
-    assert.equal(await run(['init', '--home', root, '--no-logs', '--json'], root, initIo), 0);
+    assert.equal(await run(['init', '--home', root, '--goal', 'CLI confirmed goal', '--no-logs', '--json'], root, initIo), 0);
     const duplicateIo = memoryIo();
-    assert.equal(await run(['init', '--home', root, '--no-logs'], root, duplicateIo), 2);
+    assert.equal(await run(['init', '--home', root, '--goal', 'CLI confirmed goal', '--no-logs'], root, duplicateIo), 2);
 
     const badTaskIo = memoryIo();
     assert.equal(await run(['update', '--home', root, '--task', 'NOPE', '--status', 'done'], root, badTaskIo), 2);
@@ -146,7 +147,7 @@ test('CLI init supports multiple sources with one project home', async () => {
     write(path.join(docs, 'tickets/T01-extra.md'), '# T01 — Extra source work\n\n- [ ] Finish extra work\n');
     const io = memoryIo();
     assert.equal(
-      await run(['init', '--home', home, '--source', '.', '--source', docs, '--no-logs', '--json'], parent, io),
+      await run(['init', '--home', home, '--goal', 'Multi-source confirmed goal', '--source', '.', '--source', docs, '--no-logs', '--json'], parent, io),
       0,
     );
     const payload = parseOutput(io);
@@ -163,7 +164,7 @@ test('server serves state, streams updates within two seconds, and falls back fr
   const root = makeProject();
   try {
     const initIo = memoryIo();
-    assert.equal(await run(['init', '--home', root, '--no-logs'], root, initIo), 0);
+    assert.equal(await run(['init', '--home', root, '--goal', 'Server confirmed goal', '--no-logs'], root, initIo), 0);
     const handle = await startServer({
       home: root,
       port: 0,
@@ -238,7 +239,7 @@ test('server exits after the configured idle period', async () => {
   const root = makeProject();
   try {
     const initIo = memoryIo();
-    assert.equal(await run(['init', '--home', root, '--no-logs'], root, initIo), 0);
+    assert.equal(await run(['init', '--home', root, '--goal', 'Idle server goal', '--no-logs'], root, initIo), 0);
     const handle = await startServer({
       home: root,
       port: 0,
@@ -260,7 +261,7 @@ test('server background sync ingests log changes and updates state', async () =>
   const root = makeProject();
   try {
     const initIo = memoryIo();
-    assert.equal(await run(['init', '--home', root, '--no-logs'], root, initIo), 0);
+    assert.equal(await run(['init', '--home', root, '--goal', 'Background sync goal', '--no-logs'], root, initIo), 0);
     const eventsFile = path.join(root, 'agent-events.jsonl');
     write(eventsFile, `${JSON.stringify({
       ts: '2026-12-15T00:10:00.000Z',

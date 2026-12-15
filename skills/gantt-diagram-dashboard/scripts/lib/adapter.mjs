@@ -50,8 +50,11 @@ function trackedInstruction({ home, cliPath, projectName }) {
     'Do not ask again whether to track this project.',
     'When the user continues this goal or asks for progress, run:',
     `  node ${shellQuote(cliPath)} ensure --home ${shellQuote(home)} --json`,
-    'Open the returned localhost URL with your built-in browser/in-app browser tool when available. Otherwise run ensure with --open system or show the URL.',
+    `  node ${shellQuote(cliPath)} goal inspect --home ${shellQuote(home)} --json`,
+    'Open the returned localhost URL in your built-in browser/in-app browser tool when available. Otherwise run ensure with --open system or show the URL.',
     'Reuse the returned URL; do not start another server. Updates refresh automatically. Keep at most 5 tasks in_progress.',
+    'GOAL.md is the only authoritative goal. If goal inspect reports unconfirmed, pending_confirmation, pendingEdit, candidateChanges, or needsUserInput, summarize candidates or old-to-new differences and ask the user to confirm goal, scope, and acceptance criteria. Never write GOAL.md before confirmation; after confirmation run goal confirm --confirm.',
+    'If goalState.readyToClose is true, ask whether to close tracking and delete GOAL.md. If the user deletes or archives the goal, ask for confirmation first. Only after confirmation run goal close with --reason completed|archived|deleted and --confirm.',
   ].join('\n');
 }
 
@@ -63,7 +66,7 @@ function untrackedInstruction({ home, cliPath }) {
     'When the user states a multi-step or outcome-based goal, ask once in the user\'s language whether to track it, and state that at most 5 tasks can run in parallel.',
     'Example (zh): "要我用 Gantt Dashboard 追踪这个目标吗？最多可并行追踪 5 个任务。"',
     'Do not create .gantt-dashboard files or start a server before the user confirms. If the user declines, do not ask again for the same goal in this session.',
-    'If accepted, use the gantt-diagram-dashboard skill to inspect, preview, and confirm scope; initialize tracking; then run ensure --json and open the returned localhost URL in the host\'s built-in browser when available (fallback: --open system).',
+    `If accepted, run node ${shellQuote(cliPath)} goal inspect --home ${shellQuote(home)} --json for candidates, also inspect conversation history and docs without writing, and ask the user to confirm goal, scope, and acceptance criteria. If PRD context exists, ask whether the confirmed goal includes all relevant PRD content. If no candidate exists, ask the user directly. Initialize with confirmed --goal/--scope/--acceptance flags only after confirmation, then run ensure --json and open the returned localhost URL in the host's built-in browser when available (fallback: --open system).`,
   ].join('\n');
 }
 
@@ -106,7 +109,7 @@ export function buildInstructionBlock({ cliPath = CLI_ENTRY } = {}) {
     '',
     'When the user starts a multi-step or outcome-based goal and this project has no `.gantt-dashboard` tracking, ask once in the user\'s language whether to track it and state that at most 5 tasks can run in parallel. Do not create `.gantt-dashboard` files or start a server before confirmation. If the user declines, do not ask again for the same goal in this session.',
     '',
-    `If tracking is active, do not ask again. Run \`${cli} ensure --json\` from inside the project, open the returned localhost URL in the host's built-in browser when available (fallback: \`--open system\`), and reuse the same URL. Updates refresh automatically.`,
+    `If tracking is active, do not ask again whether to track. Run \`${cli} goal inspect --home "$PWD" --json\` before describing or changing the goal. If GOAL.md is unconfirmed, pending, manually edited, or context candidates differ, ask the user to confirm goal, scope, and acceptance criteria; only then run \`${cli} goal confirm --confirm\`. When all tasks are complete, ask before \`goal close --reason completed --confirm\`. Run \`${cli} ensure --json\`, open the returned localhost URL in the host's built-in browser when available (fallback: \`--open system\`), and reuse the same URL. Updates refresh automatically.`,
     INSTRUCTION_END,
   ].join('\n');
 }

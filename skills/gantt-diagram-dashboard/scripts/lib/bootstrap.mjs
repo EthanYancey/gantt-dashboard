@@ -11,22 +11,6 @@ import { createState, recalculateState } from './progress.mjs';
 import { scanGitRepositories, scanProject } from './scanner.mjs';
 import { latestIso } from './time.mjs';
 
-function discoveredManifest(manifest, scan, { adoptDiscovered = true } = {}) {
-  if (!adoptDiscovered) return manifest;
-  const autoGoal = !manifest.goal || manifest.goal === manifest.name;
-  return {
-    ...manifest,
-    goal: autoGoal && scan.goal ? scan.goal : manifest.goal,
-    definitionOfDone: manifest.definitionOfDone?.length
-      ? manifest.definitionOfDone
-      : (scan.definitionOfDone ?? []),
-    outOfScope: manifest.outOfScope?.length
-      ? manifest.outOfScope
-      : (scan.outOfScope ?? []),
-    startedAt: manifest.startedAt ?? scan.startedAt ?? null,
-  };
-}
-
 export function createDraftState(manifest, scan, {
   now = new Date().toISOString(),
   startedAt = null,
@@ -38,6 +22,7 @@ export function createDraftState(manifest, scan, {
   });
   state.goal = manifest.goal;
   state.definitionOfDone = manifest.definitionOfDone ?? [];
+  state.inScope = manifest.inScope ?? [];
   state.outOfScope = manifest.outOfScope ?? [];
   state.requirements = mergeRequirements([], scan.requirements ?? []);
   state.tests = mergeTests([], scan.tests ?? []);
@@ -67,14 +52,12 @@ export function mergeSuggestions(existing = [], incoming = []) {
 
 export async function bootstrapProject(manifest, {
   now = new Date().toISOString(),
-  adoptDiscoveredGoal = true,
   collectEvidence = true,
   scanOptions = {},
   logOptions = {},
 } = {}) {
   const scan = scanProject(manifest, { now, ...scanOptions });
-  const effectiveManifest = discoveredManifest(manifest, scan, { adoptDiscovered: adoptDiscoveredGoal });
-  let state = createDraftState(effectiveManifest, scan, { now });
+  let state = createDraftState(manifest, scan, { now });
 
   let evidence = {
     events: [],
@@ -84,7 +67,7 @@ export async function bootstrapProject(manifest, {
   };
   if (collectEvidence) {
     evidence = await collectAgentEvidence({
-      manifest: effectiveManifest,
+      manifest,
       state,
       now,
       ...logOptions,
@@ -111,7 +94,7 @@ export async function bootstrapProject(manifest, {
   ]);
 
   return {
-    manifest: effectiveManifest,
+    manifest,
     state,
     scan,
     evidence,
@@ -130,22 +113,9 @@ export async function syncProjectState(manifest, inputState, {
 } = {}) {
   const diagnostics = [];
   let baseState = structuredClone(inputState);
-  let effectiveManifest = manifest;
   let scan = null;
   if (rescanDocs) {
     scan = scanProject(manifest, { now, ...scanOptions });
-    if (scan.goalExplicit && scan.goal) {
-      effectiveManifest = { ...effectiveManifest, goal: scan.goal };
-    }
-    if (scan.outOfScopeExplicit) {
-      effectiveManifest = { ...effectiveManifest, outOfScope: scan.outOfScope ?? [] };
-    }
-    if (effectiveManifest.goal !== baseState.goal) {
-      baseState.goal = effectiveManifest.goal;
-    }
-    if (scan.outOfScopeExplicit) {
-      baseState.outOfScope = effectiveManifest.outOfScope ?? [];
-    }
     baseState.requirements = mergeRequirements(baseState.requirements, scan.requirements ?? []);
     baseState.tests = mergeTests(baseState.tests, scan.tests ?? []);
     baseState.decisions = mergeDecisions(baseState.decisions, scan.decisions ?? []);
@@ -175,7 +145,6 @@ export async function syncProjectState(manifest, inputState, {
   state = recalculateState(state);
 
   return {
-    manifest: effectiveManifest,
     state,
     scan,
     git,

@@ -184,6 +184,7 @@ function sectionLines(lines, predicate) {
 
 const GOAL_HEADING = /^(?:product goals?|project goals?|goals?|objectives?|产品目标|项目目标|项目目的)$/i;
 const NON_GOAL_HEADING = /^(?:non[- ]?goals?|out of scope|excluded scope|非目标|范围外)$/i;
+const IN_SCOPE_HEADING = /^(?:(?:in|included|product|project)\s+)?scope$|^(?:目标范围|项目范围|范围内|范围)$/i;
 
 function markdownListItems(lines) {
   const items = [];
@@ -240,6 +241,17 @@ function extractExplicitGoalFromText(text) {
 function extractExplicitOutOfScopeFromText(text) {
   const lines = String(text ?? '').split(/\r?\n/);
   const range = sectionLines(lines, (title) => NON_GOAL_HEADING.test(title));
+  if (!range) return null;
+  const body = lines.slice(range.start, range.end);
+  const items = markdownListItems(body);
+  if (items.length) return items;
+  const paragraph = firstParagraph(body);
+  return paragraph ? [firstSentence(stripInlineMarkdown(paragraph))] : [];
+}
+
+function extractExplicitInScopeFromText(text) {
+  const lines = String(text ?? '').split(/\r?\n/);
+  const range = sectionLines(lines, (title) => IN_SCOPE_HEADING.test(title));
   if (!range) return null;
   const body = lines.slice(range.start, range.end);
   const items = markdownListItems(body);
@@ -1038,6 +1050,16 @@ export function scanProject(manifest, {
       break;
     }
   }
+  let inScope = [];
+  let inScopeExplicit = false;
+  for (const document of primaryDocuments) {
+    const explicit = extractExplicitInScopeFromText(document.text);
+    if (explicit !== null) {
+      inScope = explicit;
+      inScopeExplicit = true;
+      break;
+    }
+  }
   const definitionOfDone = extractDefinitionOfDone(
     [spec, prd, readme].filter(Boolean),
   );
@@ -1052,14 +1074,21 @@ export function scanProject(manifest, {
   const taskCount = stages.reduce((total, stage) => (
     total + (stage.tasks?.length ?? 0) + (stage.groups ?? []).reduce((sum, group) => sum + (group.tasks?.length ?? 0), 0)
   ), 0);
+  const prdFiles = documents
+    .map((document) => document.relativePath)
+    .filter((relativePath) => /(?:^|\/)prd\.md$/i.test(relativePath));
 
   return {
     scannedAt: now,
     goal: discoveredGoal,
     goalExplicit,
-    definitionOfDone,
+    inScope,
+    inScopeExplicit,
     outOfScope,
     outOfScopeExplicit,
+    definitionOfDone,
+    contextRefs: primaryDocuments.map((document) => document.relativePath),
+    prdFiles,
     startedAt: git.firstCommitAt,
     stages,
     requirements,

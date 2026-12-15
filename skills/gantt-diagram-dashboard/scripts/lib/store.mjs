@@ -72,6 +72,21 @@ export function writeJsonAtomic(filePath, value) {
   }
 }
 
+export function writeTextAtomic(filePath, text) {
+  const dir = path.dirname(filePath);
+  fs.mkdirSync(dir, { recursive: true });
+  const tempPath = path.join(
+    dir,
+    `.${path.basename(filePath)}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`,
+  );
+  try {
+    fs.writeFileSync(tempPath, String(text ?? ''), 'utf8');
+    fs.renameSync(tempPath, filePath);
+  } finally {
+    if (fs.existsSync(tempPath)) fs.rmSync(tempPath, { force: true });
+  }
+}
+
 export function readJsonl(filePath) {
   let raw;
   try {

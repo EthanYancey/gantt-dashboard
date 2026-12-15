@@ -27,7 +27,7 @@ board in the agent's browser, and keep it updated automatically.
 
 <p align="center">
   <a href="assets/dashboard-overview.png"><img src="assets/dashboard-overview.png" width="260" alt="Unified overview with the project goal, collapsed scope summary, integrated timing, vertical stage progress, and KPI band"></a>
-  <a href="assets/dashboard-goal-scope.png"><img src="assets/dashboard-goal-scope.png" width="260" alt="Expanded goal scope showing completion conditions, out-of-scope boundaries, and tracked sources"></a>
+  <a href="assets/dashboard-goal-scope.png"><img src="assets/dashboard-goal-scope.png" width="260" alt="Expanded confirmed goal scope showing in-scope work, acceptance criteria, out-of-scope boundaries, and tracked sources"></a>
   <a href="assets/dashboard-progress.png"><img src="assets/dashboard-progress.png" width="260" alt="Progress view with colored task lanes and status filters"></a>
   <a href="assets/dashboard-details.png"><img src="assets/dashboard-details.png" width="260" alt="Adaptive requirements, checks, decisions, and activity panels"></a>
 </p>
@@ -41,14 +41,17 @@ board in the agent's browser, and keep it updated automatically.
 - **Proactive tracking offer.** With an opt-in host adapter, a new multi-step
   goal gets one short question asking whether to track it and mentions the
   five-task parallel limit. No state or server is created before confirmation;
-  tracked projects reuse the existing board without asking again.
+  tracked projects reuse the existing board without asking tracking permission
+  again, while goal confirmation is checked separately through `goal inspect`.
 - **Goal-first onboarding.** Give an agent a natural-language goal. It inspects
-  the project, drafts stages and tasks, and asks you to confirm the scope before
-  writing anything. The dashboard keeps the complete goal visible and folds
-  completion conditions, out-of-scope boundaries, and tracked sources directly
-  underneath it for review. When an explicit Goal or Non-Goals section changes,
-  `sync --docs` updates the dashboard; release notes and progress updates stay
-  in tasks, activity, and the feed.
+  the conversation, documents, and logs for candidates, asks you when context is
+  missing, and asks for explicit confirmation of the goal, in-scope work,
+  acceptance criteria, and exclusions before writing anything. Confirmed
+  information is stored in `.gantt-dashboard/GOAL.md`; `project.json` and
+  `state.json` are synchronized projections. Later candidate changes are
+  presented for confirmation and never overwrite `GOAL.md` automatically.
+  Completing, deleting, or archiving tracking removes `GOAL.md` only after user
+  confirmation.
 - **Outcome-scoped projects.** A project can span multiple folders,
   repositories, documents, agent sessions, and manual tasks.
 - **Incremental scope updates.** Add stages, tasks, or a full JSON plan later.
@@ -65,7 +68,8 @@ board in the agent's browser, and keep it updated automatically.
   width.
 - **Offline exports.** Save an interactive single-file HTML snapshot, PNG, PDF,
   or editable PPTX using the same visual hierarchy.
-- **No lock-in.** State is plain JSON/JSONL inside `<project>/.gantt-dashboard/`.
+- **No lock-in.** The confirmed goal is plain Markdown; state is plain
+  JSON/JSONL inside `<project>/.gantt-dashboard/`.
 
 ## Install
 
@@ -148,7 +152,9 @@ the agent session, for example:
 
 No tracking files or server start before confirmation. If you decline, the
 same goal is not prompted again in that session. If the project is already
-tracked, the agent reuses the board and opens it without asking again.
+tracked, the agent reuses the board and opens it without asking about tracking
+again. It still runs `goal inspect`; an unconfirmed, manually edited, or
+context-changed goal is presented for explicit user confirmation.
 
 Open a local agent in the project folder and invoke the skill with an outcome:
 
@@ -159,13 +165,17 @@ and make the remaining validation work visible.
 
 The agent should:
 
-1. Inspect the project, documents, and any existing `.gantt-dashboard` state
-   without changing them.
-2. Propose stages, tasks, effort, dates, dependencies, and at most five active
+1. Search the conversation, project documents, logs, and existing state for
+   goal, scope, and acceptance candidates without writing changes.
+2. If context has no candidate, ask you directly. If a PRD exists, ask whether
+   the confirmed goal includes all relevant PRD content.
+3. Propose the goal, in-scope work, out-of-scope boundaries, acceptance
+   criteria, stages, tasks, effort, dates, dependencies, and at most five active
    tasks.
-3. Show you the scope preview and wait for confirmation.
-4. Create or merge the confirmed plan.
-5. Run `gantt-dashboard ensure --home "$PWD" --json`, open the returned URL in
+4. Wait for explicit confirmation before writing `.gantt-dashboard/GOAL.md` or
+   initializing tracking.
+5. Create or merge the confirmed plan and run `gantt-dashboard ensure --home
+   "$PWD" --json`, open the returned URL in
    the agent's built-in browser when available, or use `--open system` as the
    fallback.
 6. List any empty tasks separately and ask whether to stop tracking them.
@@ -212,6 +222,9 @@ GTD="node skills/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs"
 $GTD init \
   --home "$PWD" \
   --goal "Ship the agreed outcome" \
+  --scope "Core workflow" \
+  --out-of-scope "Cloud sync" \
+  --acceptance "Acceptance tests pass" \
   --plan plan.json
 ```
 
@@ -275,10 +288,13 @@ refreshes automatically; manual browser refresh is unnecessary.
 
 ```bash
 $GTD sync --home "$PWD"              # rescan Git and matching agent logs
-$GTD sync --home "$PWD" --docs       # refresh goal, non-goals, requirements, tests, decisions
+$GTD sync --home "$PWD" --docs       # refresh requirements, tests, decisions only
+$GTD goal inspect --home "$PWD" --json
+$GTD goal confirm --home "$PWD" --goal "User-confirmed goal" \
+  --scope "Core workflow" --acceptance "Tests pass" --confirm
+$GTD goal close --home "$PWD" --reason completed --confirm
 $GTD add requirement --home "$PWD" --text "Export must work offline"
 $GTD set requirement R01 --home "$PWD" --status done
-$GTD init --home "$PWD" --source . --source ../shared-docs
 $GTD adapter context --fail-open                    # host hook reminder text
 ```
 
@@ -289,7 +305,7 @@ Run `$GTD --help` for every flag. `SPEC.md` and
 
 | Block | What it shows |
 |---|---|
-| **Overview shell** | One bounded block: blue goal summary with collapsed scope counts, current-stage summary, integrated start → expected-finish timing and confidence, weighted completion, and vertical stage progress |
+| **Overview shell** | One bounded block: blue confirmed-goal summary with collapsed in-scope, acceptance, out-of-scope, and source counts, plus current-stage summary, integrated timing, weighted completion, and vertical stage progress |
 | **KPI band** | Tasks and working time always show; requirements and tests appear when present, reflowing the white band from two to four columns |
 | **Progress / Gantt** | Colored task lanes, status filters, collapsible stages, timeline axis, and task details |
 | **Requirements / Checks** | Documented requirements, task links, test health, evidence coverage, and forecast reliability |
@@ -304,10 +320,12 @@ interactive.
 
 ## How it works
 
-1. **Scan.** Read configured sources, Git history, and matching Codex/Claude
-   sessions. Other agents can contribute through generic JSONL or `event`.
-2. **Confirm.** Turn the outcome into stages and tasks, review the draft, and
-   confirm the scope before committing it.
+1. **Inspect.** Search conversation context, configured sources, Git history,
+   and matching Codex/Claude sessions for candidate goal, scope, acceptance,
+   and work. Other agents can contribute through generic JSONL or `event`.
+2. **Confirm.** Ask the user when context is missing and confirm goal, scope,
+   acceptance criteria, and the task draft before committing anything. Confirmed
+   information is written to `GOAL.md`; projections follow it.
 3. **Track.** Weighted rollups recalculate after accepted evidence. Forecasts
    use recent active days and widen with blocked or unestimated work.
 4. **Review.** Ambiguous evidence becomes a suggestion. Unknown tests remain
@@ -362,6 +380,7 @@ Project state:
 
 ```text
 <home>/.gantt-dashboard/
+  GOAL.md                  # only user-confirmed authoritative goal
   project.json
   state.json
   events.jsonl
@@ -379,7 +398,8 @@ npm test
 
 Tests cover weighted progress, plan merge, concurrency limits, empty-task
 protection, document/Git/log scanning, CLI, live SSE server, bilingual
-dashboard goal/scope presentation, detached `ensure`/`stop`, host adapters, offline
+dashboard, confirmed `GOAL.md` synchronization, detached `ensure`/`stop`, host
+adapters, offline
 HTML/PNG/PDF/PPTX exports, installer, and packaging.
 
 CLI PNG/PDF requires Playwright and can fall back to an installed Chrome/Edge

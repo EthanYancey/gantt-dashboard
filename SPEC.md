@@ -31,21 +31,38 @@ folders, Git history, and local AI-agent logs.
 
 A project is defined by its intended outcome, not just a folder:
 
-- `goal`: outcome the project is trying to produce.
-- The goal is the current confirmed outcome. It updates only from an explicit
-  goal section or a confirmed user change. Latest version notes, release
-  summaries, and progress updates stay in tasks, activity, and the feed; they
-  must not replace the project goal.
-- `definition_of_done`: explicit completion conditions.
+- `.gantt-dashboard/GOAL.md`: the only authoritative record of the goal and
+  scope confirmed by the user. It contains the goal, in-scope work,
+  out-of-scope boundaries, acceptance criteria, confirmation metadata, content
+  hash, and optional context references.
+- `goal`: outcome the user explicitly confirmed.
+- `definition_of_done`: explicit acceptance criteria confirmed by the user.
+- `in_scope`: bounded work the user confirmed as part of the goal.
+- `out_of_scope`: work the user confirmed is excluded.
 - `sources`: one or more folders, files, Git repositories, agent sessions, or
   manual notes that may provide evidence.
-- `out_of_scope`: work intentionally excluded.
 - `home`: the folder that owns `.gantt-dashboard/`.
 
-Default initialization in a folder creates a single source `.`. A project that
-spans several folders or repositories selects one home folder and adds other
-sources explicitly. Manual work items are allowed even when they have no file
-source.
+Context discovery is candidate-only. Agents may inspect conversation history,
+README, PRD, SPEC, tickets, logs, and Git history to assemble a proposal. They
+must not promote that proposal to an authoritative goal without asking the
+user and receiving explicit confirmation. If context contains no goal
+candidate, the agent asks the user directly. PRD and similar documents are
+optional evidence, never required, and are not automatically copied into
+`GOAL.md`; when one exists, the agent asks whether the confirmed goal includes
+all relevant PRD content.
+
+`project.json` and `state.json` are required runtime projections, not goal
+authority. They mirror the confirmed goal and scope for compatibility with the
+dashboard, timers, checks, and exports. A manual edit to `GOAL.md` invalidates
+its content hash and becomes a pending confirmation instead of silently
+changing runtime projections.
+
+When all tasks are done, the dashboard reports a completion prompt and waits.
+Completing, deleting, or archiving the tracked goal requires explicit user
+confirmation. `goal close --confirm` then deletes `GOAL.md` and marks the
+confirmation closed. Merely marking an individual task `done` never deletes
+the goal file.
 
 ### 3.2 Bootstrap at any project stage
 
@@ -57,8 +74,12 @@ source.
 - Existing local Codex and Claude Code logs filtered to this project.
 - Explicitly provided generic JSONL events.
 
-The scan produces `project.json`, `state.json`, `activity.jsonl`,
-`history.jsonl`, and `suggestions.json` under `.gantt-dashboard/`.
+`init` requires an explicitly confirmed goal and writes `GOAL.md` alongside
+`project.json`, `state.json`, `activity.jsonl`, `history.jsonl`, and
+`suggestions.json` under `.gantt-dashboard/`. Scanned goal text is never adopted
+automatically. For an already-running project, the agent gathers candidates,
+asks the user to confirm goal, scope, and acceptance criteria, and only then
+initializes tracking.
 
 ### 3.3 Work model and progress
 
@@ -149,18 +170,19 @@ Gantt Dashboard identity:
 - One unified overview shell: a blue important-summary section on top and a
   white secondary KPI band below, sharing one border, radius, and shadow. The
   blue section starts with the complete confirmed project goal, followed by a
-  default-collapsed scope disclosure for completion conditions, out-of-scope
-  boundaries, and tracked sources. Its counts remain visible while collapsed.
+  default-collapsed scope disclosure for in-scope work, acceptance criteria,
+  out-of-scope boundaries, and tracked sources. Its counts remain visible while
+  collapsed.
   Below that, the blue section contains the current stage pill, narrative
   completion summary (`N of M tasks complete, K remaining`), an integrated
   timing block showing project start above expected finish/confidence, and
   vertical stage progress. The project header contains only identity; the goal
   and start time are not duplicated there.
-- The dashboard reads the confirmed `project.json` goal before compatibility
-  copies in `state.json`. Auto-discovery trims a README summary to its first
-  sentence, and initialization never lets a discovered paragraph overwrite an
-  explicitly supplied goal. `sync --docs` updates the goal and non-goals when
-  explicit Goal/Product Goals or Non-Goals sections change.
+- The dashboard displays the sealed `GOAL.md` content as authoritative and
+  treats `project.json`/`state.json` as projections. It displays legacy
+  projections only as unconfirmed compatibility data until the user runs the
+  confirmation flow. `goal inspect` reports candidate goal/scope/acceptance
+  changes from context and docs without writing them.
 - Vertical stage progress: each row shows the stage name, progress bar, and
   percentage. Up to six stages use one column; more than six use two columns
   on wide screens and one column on narrow screens.
@@ -252,9 +274,9 @@ Checks are derived, not manually edited:
 - completed tasks have evidence
 - forecast confidence
 
-`sync --docs` refreshes explicit goal/non-goal sections plus discovered
-requirements/tests/decisions while preserving existing curated statuses.
-Version prose without an explicit goal section never rewrites the goal.
+`sync --docs` refreshes discovered requirements/tests/decisions only. It never
+updates the confirmed goal, scope, or acceptance criteria. Goal and scope
+changes require `goal inspect` followed by explicit user confirmation.
 
 ### 3.10 Local agent onboarding and scope expansion
 
@@ -265,13 +287,23 @@ remote service.
 When an agent is invoked with `@gantt-diagram-dashboard` and a natural-language
 goal:
 
-1. Inspect the project and available documents without mutating state.
-2. Draft stages, tasks, initial progress, and active-task concurrency.
-3. Ask the user to confirm the scope before writing state. If existing empty
-   tasks are present, ask separately whether to stop tracking and remove them.
-4. Apply the confirmed plan with `init --plan`, `plan merge`, or `add`.
-5. During execution, record status changes with `update` and activity/waiting/
+1. Search conversation context, project documents, logs, and existing state for
+   candidate goal, scope, and acceptance information without mutating state.
+   `goal inspect` exposes document candidates without writing.
+2. If context has no candidate, ask the user directly. If a PRD or similar
+   document exists, ask whether the confirmed goal includes all relevant PRD
+   content. PRD files are optional and are not copied automatically.
+3. Draft stages, tasks, initial progress, and active-task concurrency.
+4. Present the candidate goal, in-scope work, exclusions, acceptance criteria,
+   and task plan, then wait for explicit user confirmation before writing
+   `GOAL.md` or initializing state. If existing empty tasks are present, ask
+   separately whether to stop tracking and remove them.
+5. Apply the confirmed goal and plan with `init` or `goal confirm --confirm`,
+   then `plan merge` or `add`.
+6. During execution, record status changes with `update` and activity/waiting/
    test results with `event`.
+7. When all tasks are complete, ask whether to close tracking and delete
+   `GOAL.md`. Deletion/archival also requires explicit confirmation.
 
 Later scope additions use the same preview-then-merge flow. A user can skip the
 preview only by explicitly saying “直接合并” or equivalent.
@@ -334,9 +366,10 @@ starting background work before consent:
   run in parallel. It must not create state or start a server before the user
   confirms. If the user declines, it does not ask again for the same goal in
   the current session.
-- If tracking already exists, the agent does not ask again. When the user
-  continues the goal or asks for progress, it reuses and opens the existing
-  dashboard.
+- If tracking already exists, the agent does not ask again about tracking. When
+  the user continues the goal or asks for progress, it runs `goal inspect`,
+  asks for confirmation when the goal is unconfirmed, pending, or differs from
+  context candidates, then reuses and opens the existing dashboard.
 - `gantt-dashboard ensure` checks `.gantt-dashboard/server.json` and
   `/api/health`. A healthy server for the same home is reused; otherwise one
   detached lightweight `serve` process is started. The command returns
@@ -422,7 +455,14 @@ manual CLI    ──────────────────────
 `.gantt-dashboard/project.json`
 
 - schema version, project id/name, goal, definition of done, home, effort unit,
-  sources, out-of-scope, created/started timestamps, locale preference.
+  sources, in-scope, out-of-scope, confirmation metadata, created/started
+  timestamps, locale preference.
+
+`.gantt-dashboard/GOAL.md`
+
+- sealed, user-confirmed goal, in-scope, out-of-scope, acceptance criteria,
+  optional context references, confirmation timestamp, revision, and content
+  hash.
 
 `.gantt-dashboard/state.json`
 
@@ -455,8 +495,17 @@ All writes are atomic (temporary file in the same directory then rename).
 
 ```text
 gantt-dashboard init [--home DIR] [--goal TEXT] [--source PATH ...]
+                    [--scope TEXT ...] [--out-of-scope TEXT ...]
+                    [--acceptance TEXT ...] [--context-ref PATH ...]
                     [--plan FILE|-]
 gantt-dashboard sync [--home DIR] [--log PATH ...]
+gantt-dashboard goal inspect [--home DIR] [--json]
+gantt-dashboard goal confirm [--home DIR] [--goal TEXT]
+                             [--scope TEXT ...] [--out-of-scope TEXT ...]
+                             [--acceptance TEXT ...] [--context-ref PATH ...]
+                             [--from-file FILE] --confirm [--json]
+gantt-dashboard goal close --reason completed|deleted|archived
+                          --confirm [--home DIR] [--json]
 gantt-dashboard status [--home DIR] [--json]
 gantt-dashboard update --task ID --status STATUS [--progress N]
                        [--effort N] [--note TEXT]
@@ -646,11 +695,30 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
     managed entries/blocks.
 31. Adapter hooks are fail-open, read no prompts or logs, and introduce no MCP
     server or always-on daemon.
+32. `GOAL.md` is the only authoritative goal record; `project.json` and
+    `state.json` are synchronized projections, and manual goal-file edits are
+    pending confirmation.
+33. `init` requires a confirmed goal and never adopts scanned README/PRD goal or
+    scope text automatically. `sync --docs` never mutates goal, scope, or
+    acceptance criteria.
+34. `goal inspect` is read-only, supports untracked projects, reports optional
+    PRD context, and distinguishes missing candidates from unconfirmed or
+    context-changed goals.
+35. `goal confirm --confirm` writes `GOAL.md`, increments its revision, updates
+    projections, and accepts reviewed manual edits with `--from-file`.
+36. All tasks complete reports `goalState.readyToClose=true` without deleting
+    `GOAL.md`; `goal close --confirm` with reason completed, deleted, or archived
+    deletes the file and marks the confirmation closed.
+37. Dashboard HTML, PNG, and PPTX show the same in-scope, acceptance,
+    out-of-scope, and source counts.
 
 ## 9. Rollout, Rollback, and Migration
 
 - Initial rollout is a new repository and local symlink installation.
-- No existing data migration is required; schema version starts at `1`.
+- Existing v0.4 workspaces without `GOAL.md` remain readable, but their
+  `project.json` goal is treated as an unconfirmed legacy projection and is not
+  displayed as authoritative until the user confirms it with
+  `goal confirm --confirm`.
 - Rollback removes global symlinks and `.gantt-dashboard/` from a project.
 - All state is plain JSON/JSONL, so users can back up, diff, or delete it
   without affecting source repositories.

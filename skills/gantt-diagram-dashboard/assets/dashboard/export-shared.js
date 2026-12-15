@@ -203,20 +203,24 @@ export function goalSummary(snapshot) {
   const state = snapshot?.state ?? {};
   const stateGoal = String(state.goal ?? '').trim();
   const projectGoal = String(project.goal ?? '').trim();
+  const stateInScope = goalStringList(state.inScope);
+  const projectInScope = goalStringList(project.inScope);
   const stateDone = goalStringList(state.definitionOfDone);
   const projectDone = goalStringList(project.definitionOfDone);
   const stateExcluded = goalStringList(state.outOfScope);
   const projectExcluded = goalStringList(project.outOfScope);
   return {
     goal: projectGoal || stateGoal,
-    definitionOfDone: projectDone.length ? projectDone : stateDone,
-    outOfScope: projectExcluded.length ? projectExcluded : stateExcluded,
+    inScope: Array.isArray(project.inScope) ? projectInScope : stateInScope,
+    definitionOfDone: Array.isArray(project.definitionOfDone) ? projectDone : stateDone,
+    outOfScope: Array.isArray(project.outOfScope) ? projectExcluded : stateExcluded,
     sources: goalSourceList(project.sources ?? state.sources),
   };
 }
 
 export function goalScopeMetaText(summary, lang = 'en') {
   return translate(lang, 'goal_scope_meta', {
+    scope: (summary.inScope ?? []).length,
     conditions: summary.definitionOfDone.length,
     excluded: summary.outOfScope.length,
     sources: summary.sources.length,

@@ -11,7 +11,11 @@ import {
   goalScopeMetaText,
   goalSummary,
 } from '../skills/gantt-diagram-dashboard/assets/dashboard/export-shared.js';
-import { initWorkspace, readSnapshot } from '../skills/gantt-diagram-dashboard/scripts/lib/workspace.mjs';
+import {
+  initWorkspace,
+  inspectWorkspaceGoal,
+  readSnapshot,
+} from '../skills/gantt-diagram-dashboard/scripts/lib/workspace.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DASHBOARD_DIR = path.resolve(HERE, '..', 'skills', 'gantt-diagram-dashboard', 'assets', 'dashboard');
@@ -25,29 +29,32 @@ test('goal summary keeps confirmed manifest scope ahead of derived state text', 
   const canonical = goalSummary({
     project: {
       goal: 'Original confirmed goal',
+      inScope: ['Local dashboard'],
       definitionOfDone: ['Dashboard renders', 'Exports work'],
       outOfScope: ['Cloud sync'],
       sources: [{ kind: 'folder', path: 'src', label: 'Source folder' }],
     },
     state: {
       goal: 'Latest progress update',
+      inScope: ['Derived drift scope'],
       definitionOfDone: ['Derived drift'],
       outOfScope: ['Derived drift boundary'],
     },
   });
   assert.deepEqual(canonical, {
     goal: 'Original confirmed goal',
+    inScope: ['Local dashboard'],
     definitionOfDone: ['Dashboard renders', 'Exports work'],
     outOfScope: ['Cloud sync'],
     sources: [{ kind: 'folder', path: 'src', label: 'Source folder' }],
   });
   assert.equal(
     goalScopeMetaText(canonical, 'en'),
-    'Completion conditions 2 · Out of scope 1 · Sources 1',
+    'In scope 1 · Acceptance 2 · Out of scope 1 · Sources 1',
   );
   assert.equal(
     goalScopeMetaText(canonical, 'zh'),
-    '完成条件 2 · 范围外 1 · 追踪来源 1',
+    '目标范围 1 · 验收条件 2 · 范围外 1 · 追踪来源 1',
   );
   assert.match(goalScopeDisclosureText(canonical, 'zh'), /^核对范围 · /);
 
@@ -61,12 +68,13 @@ test('goal summary keeps confirmed manifest scope ahead of derived state text', 
     },
   });
   assert.equal(fallback.goal, 'Legacy state goal');
-  assert.deepEqual(fallback.definitionOfDone, ['Scanned condition']);
-  assert.deepEqual(fallback.outOfScope, ['Scanned boundary']);
+  assert.deepEqual(fallback.inScope, []);
+  assert.deepEqual(fallback.definitionOfDone, []);
+  assert.deepEqual(fallback.outOfScope, []);
   assert.deepEqual(fallback.sources, [{ kind: 'manual', label: 'Manual work', path: '' }]);
 });
 
-test('initialization keeps confirmed goals stable and trims discovered goals to one sentence', async () => {
+test('initialization keeps confirmed goals stable and refuses unconfirmed scan candidates', async () => {
   const explicitRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gantt-goal-explicit-'));
   const discoveredRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gantt-goal-discovered-'));
   const readme = [
@@ -88,14 +96,20 @@ test('initialization keeps confirmed goals stable and trims discovered goals to 
     assert.equal(explicit.state.goal, explicit.project.goal);
 
     write(path.join(discoveredRoot, 'README.md'), readme);
-    await initWorkspace(discoveredRoot, {
-      name: 'FTFD',
-      collectEvidence: false,
+    await assert.rejects(
+      () => initWorkspace(discoveredRoot, {
+        name: 'FTFD',
+        collectEvidence: false,
+        now: new Date('2026-12-15T00:00:00.000Z'),
+      }),
+      /user-confirmed goal/i,
+    );
+    assert.equal(fs.existsSync(path.join(discoveredRoot, '.gantt-dashboard')), false);
+    const inspected = inspectWorkspaceGoal(discoveredRoot, {
       now: new Date('2026-12-15T00:00:00.000Z'),
     });
-    const discovered = readSnapshot(discoveredRoot);
-    assert.equal(discovered.project.goal, 'FTFD 是面向 Dota 2 跨服玩家的实时聊天翻译工具。');
-    assert.equal(discovered.state.goal, discovered.project.goal);
+    assert.equal(inspected.candidate.goal, 'FTFD 是面向 Dota 2 跨服玩家的实时聊天翻译工具。');
+    assert.equal(inspected.requiresUserConfirmation, true);
   } finally {
     fs.rmSync(explicitRoot, { recursive: true, force: true });
     fs.rmSync(discoveredRoot, { recursive: true, force: true });
@@ -108,7 +122,8 @@ test('scope disclosure escapes content and keeps explicit empty states', () => {
     outOfScope: [],
     sources: [{ kind: 'agent-log', label: 'Codex log', path: 'logs/<session>/' }],
   }, 'zh');
-  assert.match(markup, /完成条件/);
+  assert.match(markup, /目标范围/);
+  assert.match(markup, /验收条件/);
   assert.match(markup, /Requirement &lt;must&gt; ship/);
   assert.match(markup, /尚未确认范围外边界/);
   assert.match(markup, /Agent 日志/);
@@ -116,7 +131,8 @@ test('scope disclosure escapes content and keeps explicit empty states', () => {
   assert.match(markup, /goal-scope-grid/);
 
   const empty = buildGoalScopeMarkup({}, 'en');
-  assert.match(empty, /No completion conditions recorded/);
+  assert.match(empty, /No in-scope items confirmed/);
+  assert.match(empty, /No acceptance criteria confirmed/);
   assert.match(empty, /No out-of-scope boundaries recorded/);
   assert.match(empty, /No tracked sources recorded/);
 
@@ -142,6 +158,6 @@ test('dashboard keeps the complete goal inside the blue overview and collapses s
   assert.match(css, /\.hero-goal-text\s*\{[^}]*overflow-wrap:\s*anywhere/);
   assert.match(css, /\.hero-goal-text\s*\{[^}]*text-wrap:\s*pretty/);
   assert.doesNotMatch(css, /\.hero-goal-text\s*\{[^}]*line-clamp/);
-  assert.match(css, /\.goal-scope-grid\s*\{[^}]*grid-template-columns:\s*repeat\(3/);
+  assert.match(css, /\.goal-scope-grid\s*\{[^}]*grid-template-columns:\s*repeat\(4/);
   assert.match(css, /@media \(max-width: 860px\)[\s\S]*?\.goal-scope-grid\s*\{[^}]*grid-template-columns:\s*1fr/);
 });

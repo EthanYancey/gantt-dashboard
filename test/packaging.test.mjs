@@ -134,15 +134,21 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(license, /^MIT License/);
   assert.match(license, /Copyright \(c\) 2026 YanCeyMichael/);
   assert.match(workflow, /node-version: \[20, 22\]/);
-  assert.equal(pkg.version, '0.4.0');
+  assert.equal(pkg.version, '0.5.0');
   assert.equal(pkg.bin['gantt-dashboard'], './skills/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs');
   assert.match(readme, /--with-adapters/);
   assert.match(readme, /ensure --home/);
   assert.match(readme, /adapter context --fail-open/);
+  assert.match(readme, /GOAL\.md/);
+  assert.match(readme, /goal inspect/);
+  assert.match(readme, /goal confirm/);
   assert.match(skill, /Proactive tracking offer/);
   assert.match(skill, /最多可并行追踪 5 个任务/);
   assert.match(skill, /built-in browser/);
   assert.match(skill, /ensure --home/);
+  assert.match(skill, /GOAL\.md/);
+  assert.match(skill, /goal inspect/);
+  assert.match(skill, /goal close/);
   assert.equal(fs.existsSync(path.join(SKILL_DIR, 'adapters/README.md')), true);
   assert.equal(fs.existsSync(path.join(SKILL_DIR, 'scripts/install-adapters.mjs')), true);
   assert.equal(fs.existsSync(path.join(ROOT, 'assets/dashboard-preview.png')), true);
@@ -168,7 +174,7 @@ test('synthetic demo project initializes with mixed progress and milestones', as
   try {
     const stdout = [];
     const stderr = [];
-    const code = await runCli(['init', '--home', demo, '--no-logs', '--json'], {
+    const code = await runCli(['init', '--home', demo, '--goal', 'Deliver the synthetic demo project', '--no-logs', '--json'], {
       cwd: demo,
       stdout: { write: (chunk) => stdout.push(String(chunk)) },
       stderr: { write: (chunk) => stderr.push(String(chunk)) },

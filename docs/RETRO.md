@@ -182,3 +182,33 @@ and PPTX.
   `skills/gantt-diagram-dashboard/SKILL.md`.
 - Visual result: `assets/dashboard-overview.png`,
   `assets/dashboard-goal-scope.png`, `assets/dashboard-preview.png`.
+
+## 2026-12-15 — T21 User-Confirmed Goal File
+
+### Durable lessons
+
+1. **Scanned text is a candidate, never authority.** README, PRD, SPEC, logs,
+   and legacy projections may supply candidate goal, scope, and acceptance
+   information, but none may write the confirmed goal without asking the user.
+   When context has no candidate, ask the user directly; when PRD-like context
+   exists, ask whether the confirmed goal includes all relevant content.
+2. **Keep one authoritative record.** `GOAL.md` owns the confirmed goal,
+   in-scope work, out-of-scope boundaries, acceptance criteria, revision, and
+   content hash. `project.json` and `state.json` are projections only.
+3. **Make manual edits pending, not trusted.** Any drift between `GOAL.md`
+   content and the stored hash is surfaced for confirmation; only
+   `goal confirm --confirm` reseals the file and updates projections.
+4. **Do not auto-adopt discovered goals at init or sync.** `init` requires a
+   confirmed goal, and `sync --docs` refreshes only supplementary records.
+5. **Confirm lifecycle removal.** All tasks complete only sets
+   `goalState.readyToClose`; completed, deleted, and archived tracking remove
+   `GOAL.md` only after user confirmation through `goal close --confirm`.
+
+### Where lessons live
+
+- Behavior guardrails: `test/confirmed-goal.test.mjs`,
+  `test/dashboard-exports.test.mjs`, `test/cli-server.test.mjs`.
+- Product/spec behavior: `SPEC.md`, `README.md`,
+  `skills/gantt-diagram-dashboard/SKILL.md`, and adapter instructions.
+- Visual result: `assets/dashboard-overview.png`,
+  `assets/dashboard-goal-scope.png`, `assets/dashboard-preview.png`.

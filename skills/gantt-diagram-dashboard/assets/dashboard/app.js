@@ -265,6 +265,7 @@ function sourceKindLabel(kind, language) {
 }
 
 export function buildGoalScopeMarkup(summary = {}, language = 'en') {
+  const included = Array.isArray(summary.inScope) ? summary.inScope : [];
   const conditions = Array.isArray(summary.definitionOfDone) ? summary.definitionOfDone : [];
   const excluded = Array.isArray(summary.outOfScope) ? summary.outOfScope : [];
   const sources = Array.isArray(summary.sources) ? summary.sources : [];
@@ -291,6 +292,7 @@ export function buildGoalScopeMarkup(summary = {}, language = 'en') {
       : `<p class="goal-scope-empty">${escapeHtml(translate(language, 'goal_scope_no_sources'))}</p>`}
   </section>`;
   return `<div class="goal-scope-grid">
+    ${listGroup('goal_scope_in_scope', included, 'goal_scope_no_in_scope')}
     ${listGroup('goal_scope_conditions', conditions, 'goal_scope_no_conditions')}
     ${listGroup('goal_scope_out_of_scope', excluded, 'goal_scope_no_out_of_scope')}
     ${sourceGroup}

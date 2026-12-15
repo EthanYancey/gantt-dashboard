@@ -353,7 +353,7 @@ test('ambiguous plan titles become suggestions instead of changing a task', () =
   }
 });
 
-test('bootstrap adopts discovered goal and applies agent evidence', async () => {
+test('bootstrap keeps scanned goal candidates out of the confirmed goal and applies agent evidence', async () => {
   const root = createDocumentProject();
   const logs = tempDir('gantt-bootstrap-logs-');
   try {
@@ -375,8 +375,11 @@ test('bootstrap adopts discovered goal and applies agent evidence', async () => 
       now: '2026-12-15T00:00:00.000Z',
       logOptions: { codexRoots: [logs], claudeRoots: [] },
     });
-    assert.match(result.manifest.goal, /long-running example/);
-    assert.deepEqual(result.manifest.definitionOfDone, ['Dashboard runs offline', 'Exports work']);
+    assert.equal(result.manifest.goal, 'Demo Project');
+    assert.equal(result.state.goal, 'Demo Project');
+    assert.match(result.scan.goal, /long-running example/);
+    assert.deepEqual(result.scan.definitionOfDone, ['Dashboard runs offline', 'Exports work']);
+    assert.deepEqual(result.manifest.definitionOfDone, []);
     assert.equal(result.state.stages[0].groups[0].tasks.length, 3);
     assert.equal(findTask(result.state, 'T02').status, 'done');
     assert.equal(result.historyEntry.ts, '2026-12-15T00:00:00.000Z');

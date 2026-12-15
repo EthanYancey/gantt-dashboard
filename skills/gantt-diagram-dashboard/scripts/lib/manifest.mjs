@@ -101,6 +101,7 @@ export function validateProjectManifest(input) {
     : [{ kind: 'folder', path: '.', label: path.basename(home) || 'Project root' }];
   const sources = sourcesInput.map(normalizeSource);
 
+  const inScope = normalizeStringList(input.inScope, 'inScope');
   const outOfScope = normalizeStringList(input.outOfScope, 'outOfScope');
   const definitionOfDone = normalizeStringList(input.definitionOfDone, 'definitionOfDone');
 
@@ -123,6 +124,7 @@ export function validateProjectManifest(input) {
     home,
     effortUnit,
     sources,
+    inScope,
     outOfScope,
     locale: input.locale ?? 'auto',
     createdAt,

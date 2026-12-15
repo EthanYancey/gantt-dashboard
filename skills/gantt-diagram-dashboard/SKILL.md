@@ -55,10 +55,14 @@ consent:
    Do not create `.gantt-dashboard/`, call `init`, or start a server before the
    user confirms. If the user declines, do not ask again for the same goal in
    this session.
-3. If the project is already tracked, do not ask again. Reuse the existing
-   tracking and open the dashboard when the user continues the goal or asks
-   for progress.
-4. After confirmation, follow the scope-preview contract below. Then:
+3. If the project is already tracked, do not ask again whether to track it.
+   Run `$GTD goal inspect --home "$PWD" --json`. If `GOAL.md` is unconfirmed or
+   pending, or context candidates differ, show the user the candidate/diff and
+   ask for explicit confirmation of goal, scope, and acceptance criteria before
+   running `goal confirm --confirm`.
+4. After the user confirms both tracking and the goal details, follow the
+   scope-preview contract below. Then:
+   - create `GOAL.md` with `init` or `goal confirm --confirm`;
    - create or merge the confirmed plan;
    - run `$GTD ensure --home "$PWD" --json`;
    - open the returned `url` in the host's built-in browser or in-app browser
@@ -83,19 +87,32 @@ provide MCP or a remote service.
 When a user invokes `@gantt-diagram-dashboard` with a natural-language goal, or
 when a host adapter has activated this skill for a multi-step goal:
 
-1. Inspect the project, documents, and existing `.gantt-dashboard` state
-   without writing changes.
-2. Draft stages, tasks, initial status, dates, effort, dependencies, and up to
+1. Search the conversation, project documents, logs, Git context, and existing
+   state for candidate goal, in-scope work, exclusions, and acceptance criteria.
+   Run `$GTD goal inspect --home "$PWD" --json` for document candidates without
+   writing anything.
+2. If context has no goal candidate, ask the user directly. If a PRD or similar
+   document exists, ask whether the confirmed goal includes all relevant PRD
+   content. PRD files are optional evidence, never required, and are not
+   automatically copied into `GOAL.md`.
+3. Draft stages, tasks, initial status, dates, effort, dependencies, and up to
    five `in_progress` tasks.
-3. Show the user a concise scope preview and ask for confirmation. Do not call
-   `init --plan`, `plan merge`, `add stage`, or `add task` before confirmation.
-4. If a project already has empty tasks, list them and ask separately whether
+4. Present candidate goal, in-scope, out-of-scope, acceptance criteria, and the
+   task plan. Wait for explicit user confirmation. Do not call `init`,
+   `goal confirm`, `plan merge`, `add stage`, or `add task` before confirmation.
+5. If a project already has empty tasks, list them and ask separately whether
    to stop tracking and remove them. Never remove an empty task automatically.
-5. After confirmation, create a new project with `init --plan` or extend an
-   existing project with `plan merge`, then run `ensure` and open the returned
+6. After confirmation, create a new tracked project with
+   `init --goal ... --scope ... --acceptance ... --plan` or update an existing
+   project with `goal confirm --confirm`, then run `ensure` and open the returned
    dashboard URL when the user agreed to tracking.
-6. During execution, suggest which at most five tasks are active. Never start a
+7. During execution, suggest which at most five tasks are active. Never start a
    sixth `in_progress` task; ask the user which task to pause or finish first.
+8. When all tasks are complete, ask whether to close tracking and remove
+   `GOAL.md`. Only after confirmation run
+   `$GTD goal close --reason completed --home "$PWD" --confirm`. Before deleting
+   or archiving the tracked goal, ask for confirmation and use
+   `--reason deleted|archived --confirm`.
 
 For later scope additions, read `status --json`, preview the difference, and
 ask before merging. A user can skip the preview only by explicitly saying
@@ -127,26 +144,42 @@ For a goal-first project, agree the plan with the user and save it locally:
 }
 ```
 
-Create the project and confirmed task tree atomically, without a placeholder:
+First inspect candidates without writing. If context has no candidate, ask the
+user for the goal. If a PRD exists, ask whether the confirmed goal includes all
+relevant PRD content. Present the final goal, in-scope work, exclusions, and
+acceptance criteria for explicit confirmation.
+
+After confirmation, create `GOAL.md`, the runtime projections, and the
+confirmed task tree atomically without a placeholder:
 
 ```bash
 $GTD init \
   --home "$PWD" \
   --goal "Ship the agreed outcome" \
+  --scope "Core workflow" \
+  --out-of-scope "Cloud sync" \
+  --acceptance "Acceptance tests pass" \
   --plan plan.json
 
 # Or pass the same JSON through stdin:
-$GTD init --home "$PWD" --goal "Ship the agreed outcome" --plan -
+$GTD init --home "$PWD" --goal "Ship the agreed outcome" \
+  --scope "Core workflow" --acceptance "Acceptance tests pass" --plan -
 ```
 
-When no plan is supplied, `init` scans documents and creates a draft. If the
-scan has no tasks, it creates the `define-goal` placeholder. Ask the user
-before removing that placeholder; never delete it automatically.
+`init` refuses to run without a confirmed `--goal`. When no plan is supplied,
+it scans documents for a task draft but never adopts scanned goal or scope text
+automatically. If the scan has no tasks, it creates the `define-goal`
+placeholder. Ask the user before removing that placeholder; never delete it
+automatically.
 
 For a new dashboard in the current project folder:
 
 ```bash
-$GTD init --home "$PWD"
+$GTD goal inspect --home "$PWD" --json   # candidate-only; writes nothing
+$GTD init --home "$PWD" \
+  --goal "User-confirmed goal" \
+  --scope "Confirmed in-scope item" \
+  --acceptance "User-confirmed acceptance criterion"
 ```
 
 For a project spanning several folders, choose one home directory and add
@@ -155,7 +188,9 @@ sources explicitly:
 ```bash
 $GTD init \
   --home /path/to/project-home \
-  --goal "Ship the outcome described in the product docs" \
+  --goal "User-confirmed outcome" \
+  --scope "User-confirmed scope item" \
+  --acceptance "User-confirmed acceptance criterion" \
   --source . \
   --source ../shared-docs \
   --source ../other-repository
@@ -163,10 +198,12 @@ $GTD init \
 
 `init` scans README, SPEC, PRD, AGENTS/CLAUDE files, docs, tickets, plans,
 TODO/BACKLOG checklists, Git history, and local Codex/Claude sessions whose
-recorded working directory matches this project. It creates:
+recorded working directory matches this project. Scanned goal text is candidate
+input only. `init` creates:
 
 ```text
 <home>/.gantt-dashboard/
+  GOAL.md
   project.json
   state.json
   activity.jsonl
@@ -223,20 +260,34 @@ the user which tasks to pause; do not change them automatically.
 
 The scanner creates a draft. Before treating it as authoritative:
 
-1. Read `project.json` and confirm `goal`, `definition_of_done`, `sources`, and
-   `out_of_scope`.
-   Keep `goal` as the current confirmed intended outcome. Version notes,
-   release summaries, and current progress belong in tasks, activity, or
-   decisions; do not replace the goal with a latest-update paragraph. When the
-   project's explicit Goal or Non-Goals section changes, run `sync --docs` so
-   the manifest, state, and dashboard receive the latest values.
-2. Read `state.json`. Confirm stage names, task titles, weights, dates, and
+1. Run `$GTD goal inspect --home "$PWD" --json`. `GOAL.md` is the only
+   authoritative goal record; `project.json` and `state.json` are synchronized
+   projections. Never treat scanned README/PRD text or legacy projections as
+   confirmed.
+2. If `goalState.status` is not `confirmed`, or `goal inspect` reports
+   `pendingEdit`, `candidateChanges`, or `needsUserInput`, show the user the
+   candidate or old-to-new differences and ask for explicit confirmation of
+   goal, in-scope work, out-of-scope work, and acceptance criteria. Only after
+   confirmation update it:
+
+   ```bash
+   $GTD goal confirm --home "$PWD" \
+     --goal "User-confirmed goal" \
+     --scope "In-scope item" \
+     --out-of-scope "Excluded item" \
+     --acceptance "Acceptance criterion" \
+     --confirm
+   ```
+
+   For a reviewed edit already in `GOAL.md`, use
+   `$GTD goal confirm --home "$PWD" --from-file .gantt-dashboard/GOAL.md --confirm`.
+3. Read `state.json`. Confirm stage names, task titles, weights, dates, and
    dependencies make sense for the actual project.
-3. Fix or enrich the state by editing `state.json` or using the CLI. Keep only
+4. Fix or enrich task state by editing `state.json` or using the CLI. Keep only
    actions required to reach the outcome. Manual work items are allowed.
-4. If the user has not provided estimates, leave effort empty; the model uses
+5. If the user has not provided estimates, leave effort empty; the model uses
    equal weights and keeps confidence low rather than inventing precision.
-5. Review discovered `requirements`, `tests`, and `decisions`. Keep conservative
+6. Review discovered `requirements`, `tests`, and `decisions`. Keep conservative
    statuses when evidence is incomplete.
 
 Do not add speculative tasks or invent progress percentages. A reasonable
@@ -316,9 +367,10 @@ Refresh discovered records without resetting task progress:
 $GTD sync --home "$PWD" --docs
 ```
 
-`sync --docs` also reloads explicit Goal/Non-Goals sections and preserves
-existing curated statuses while adding only new requirement/test/decision
-scan findings.
+`sync --docs` refreshes only requirements, tests, and decisions. It never
+updates `GOAL.md`, goal projections, scope, or acceptance criteria. To check
+whether project documents suggest a goal change, run `goal inspect`, show the
+user the difference, and wait for confirmation.
 
 ### 6. Sync logs and Git history
 
@@ -375,11 +427,11 @@ The server binds only `127.0.0.1`. It serves a responsive bilingual dashboard:
 - one unified overview shell: blue important summary on top and white
   data-driven KPI band below, with one border, radius, and shadow
 - blue summary starts with the complete project goal and a collapsed
-  "Confirm scope" disclosure showing completion conditions, out-of-scope
-  boundaries, and tracked sources with counts; below it are the current stage,
-  weighted completion, integrated start/expected-finish timing and confidence,
-  and vertical stage progress (one column up to six stages, two columns above
-  six on wide screens)
+  "Confirm scope" disclosure showing in-scope work, acceptance criteria,
+  out-of-scope boundaries, and tracked sources with counts; below it are the
+  current stage, weighted completion, integrated start/expected-finish timing
+  and confidence, and vertical stage progress (one column up to six stages,
+  two columns above six on wide screens)
 - KPI band where tasks and working time always show, requirements and tests
   appear only when present, and the visible count drives two to four columns
 - Progress view by default plus a Gantt toggle, status filters, collapsible
@@ -422,7 +474,8 @@ or Chrome/Edge channel; if neither exists, it exits with code 3.
 ## State model
 
 ```text
-Project (goal + definition of done + sources)
+Confirmed GOAL.md (goal + in-scope + out-of-scope + acceptance criteria)
+  Synchronized projections in project.json and state.json
   Stage
     Optional group
       Task or milestone

@@ -79,6 +79,7 @@ async function createDemoSnapshot(now = new Date('2026-12-15T00:00:00.000Z')) {
   await initWorkspace(root, {
     name: 'UI Demo',
     goal: 'Ship a visual dashboard',
+    inScope: ['Live progress dashboard'],
     definitionOfDone: ['Dashboard renders', 'Exports work'],
     outOfScope: ['Cloud sync'],
     sources: [{ kind: 'folder', path: '.' }],
@@ -148,7 +149,8 @@ test('PPTX export loads the offline library and creates editable slides', async 
     assert.match(slideText(slides[0]), /UI Demo/);
     assert.match(slideText(slides[0]), /Ship a visual dashboard/);
     assert.match(slideText(slides[0]), /Confirm scope/);
-    assert.match(slideText(slides[0]), /Completion conditions 2/);
+    assert.match(slideText(slides[0]), /In scope 1/);
+    assert.match(slideText(slides[0]), /Acceptance 2/);
     assert.match(slideText(slides[0]), /Out of scope 1/);
     assert.match(slideText(slides[0]), /Sources 1/);
     assert.match(slideText(slides[0]), /TASKS/);
@@ -287,7 +289,8 @@ test('browser PNG canvas uses the unified overview, vertical stages, KPIs, and t
     assert.ok(minimal.record.texts.includes('UI Demo'));
     assert.ok(minimal.record.texts.includes('Ship a visual dashboard'));
     assert.ok(minimal.record.texts.some((text) => /Confirm scope/.test(text)));
-    assert.ok(minimal.record.texts.some((text) => /Completion conditions 2/.test(text)));
+    assert.ok(minimal.record.texts.some((text) => /In scope 1/.test(text)));
+    assert.ok(minimal.record.texts.some((text) => /Acceptance 2/.test(text)));
     assert.equal(minimal.record.painted.find((item) => item.text === 'UI Demo')?.fillStyle, '#111827');
     assert.ok(minimal.record.texts.some((text) => /TASKS/.test(text)));
     assert.ok(minimal.record.texts.some((text) => /WORKING TIME/.test(text)));
@@ -337,7 +340,7 @@ test('CLI export command writes interactive HTML and PPTX and rejects bad format
       stdout: { write: (chunk) => { out += String(chunk); } },
       stderr: { write: (chunk) => { err += String(chunk); } },
     });
-    assert.equal(await runCli(['init', '--home', root, '--no-logs'], { cwd: root, ...io(), now }), 0);
+    assert.equal(await runCli(['init', '--home', root, '--goal', 'Export confirmed goal', '--no-logs'], { cwd: root, ...io(), now }), 0);
     out = ''; err = '';
     assert.equal(await runCli(['export', 'html', '--home', root, '--out', 'out/report.html', '--lang', 'zh'], { cwd: root, ...io(), now }), 0, err);
     const html = fs.readFileSync(path.join(root, 'out/report.html'), 'utf8');

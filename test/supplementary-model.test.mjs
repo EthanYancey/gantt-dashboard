@@ -288,7 +288,7 @@ test('CLI add/set and sync --docs update supplementary data without resetting pr
     };
     const now = () => new Date('2026-12-15T00:00:00Z');
     let stream = io();
-    assert.equal(await runCli(['init', '--home', root, '--no-logs', '--json'], { cwd: root, stdout: stream.stdout, stderr: stream.stderr, now }), 0, stream.err());
+    assert.equal(await runCli(['init', '--home', root, '--goal', 'Confirmed supplementary model goal', '--no-logs', '--json'], { cwd: root, stdout: stream.stdout, stderr: stream.stderr, now }), 0, stream.err());
     stream = io();
     assert.equal(await runCli(['update', '--home', root, '--task', 'T01', '--status', 'done', '--json'], { cwd: root, stdout: stream.stdout, stderr: stream.stderr, now }), 0);
     stream = io();

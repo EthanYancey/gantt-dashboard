@@ -13,7 +13,10 @@ import {
   addWorkspaceStage,
   addWorkspaceTask,
   addWorkspaceItem,
+  closeWorkspaceGoal,
+  confirmWorkspaceGoal,
   initWorkspace,
+  inspectWorkspaceGoal,
   mergeWorkspacePlan,
   ProjectNotInitializedError,
   readSnapshot,
@@ -27,18 +30,37 @@ import {
 
 const LIB_DIR = path.dirname(fileURLToPath(import.meta.url));
 const BOOLEAN_FLAGS = new Set(['json', 'no-logs', 'no-open', 'help', 'version', 'docs', 'confirm', 'force', 'fail-open']);
-const REPEATABLE_FLAGS = new Set(['source', 'log', 'session', 'codex-root', 'claude-root']);
+const REPEATABLE_FLAGS = new Set([
+  'source',
+  'scope',
+  'out-of-scope',
+  'acceptance',
+  'context-ref',
+  'log',
+  'session',
+  'codex-root',
+  'claude-root',
+]);
 
 const HELP_TEXT = `Gantt Diagram Dashboard
 
 Usage:
   gantt-dashboard init [--home DIR] [--name NAME] [--goal TEXT]
+                       [--scope TEXT ...] [--out-of-scope TEXT ...]
+                       [--acceptance TEXT ...] [--context-ref PATH ...]
                        [--source PATH ...] [--effort-unit hours|points]
                        [--plan FILE|-]
                        [--no-logs] [--log FILE ...] [--session FILE ...]
                        [--codex-root DIR ...] [--claude-root DIR ...] [--json]
   gantt-dashboard sync [--home DIR] [--log FILE ...] [--session FILE ...]
                        [--codex-root DIR ...] [--claude-root DIR ...] [--docs] [--json]
+  gantt-dashboard goal inspect [--home DIR] [--json]
+  gantt-dashboard goal confirm [--home DIR] [--goal TEXT]
+                               [--scope TEXT ...] [--out-of-scope TEXT ...]
+                               [--acceptance TEXT ...] [--context-ref PATH ...]
+                               [--from-file FILE] --confirm [--json]
+  gantt-dashboard goal close --reason completed|deleted|archived
+                            --confirm [--home DIR] [--json]
   gantt-dashboard status [--home DIR] [--json]
   gantt-dashboard update --task ID --status STATUS [--progress N]
                          [--effort N] [--note TEXT] [--home DIR] [--json]
@@ -70,6 +92,7 @@ Usage:
 Commands:
   init    Bootstrap a project from docs, Git history, and local agent logs.
   sync    Rescan Git/logs and apply explicit evidence-gated updates.
+  goal    Inspect goal candidates, confirm GOAL.md, or close a tracked goal.
   status  Print the current snapshot or emit JSON.
   update  Update a task status, progress, effort, or note.
   add     Add a stage, task, requirement, test, or decision.
@@ -254,11 +277,16 @@ function formatSnapshot(snapshot) {
   const lines = [
     `Project: ${project.name}`,
     `Goal: ${project.goal || state.goal}`,
+    `Goal status: ${snapshot.goalState?.status ?? 'unconfirmed'}`,
     `Progress: ${state.summary.percent}% (${state.summary.completedTasks}/${state.summary.totalTasks} tasks, remaining weight ${state.summary.remainingWeight})`,
     `Current stage: ${stage ? stage.title : '—'}`,
     `Project timer: ${formatSeconds(timers.project.elapsedSeconds)}`,
     `ETA: ${formatForecast(forecast)}`,
   ];
+  if (snapshot.goalState?.file) lines.push(`Goal file: ${snapshot.goalState.file}`);
+  if (snapshot.goalState?.readyToClose) {
+    lines.push('Goal lifecycle: all tasks complete. Ask the user before running "goal close --reason completed --confirm".');
+  }
   if (state.summary.blockedTasks) lines.push(`Blocked: ${state.summary.blockedTasks}`);
   if (snapshot.suggestions?.length) lines.push(`Suggestions: ${snapshot.suggestions.length}`);
   if (snapshot.concurrency?.overLimit) {
@@ -285,18 +313,27 @@ function outputSummary(io, flags, payload, humanText) {
 async function runInit(flags, cwd, io, now, stdin) {
   const home = flags.home ? path.resolve(cwd, flags.home) : path.resolve(cwd);
   const name = flags.name ?? path.basename(home);
-  const goal = flags.goal ?? null;
+  const goal = String(flags.goal ?? '').trim();
+  if (!goal) {
+    throw new ValidationError(
+      'A user-confirmed goal is required. Run "goal inspect" for candidates, ask the user to confirm goal, scope, and acceptance criteria, then pass --goal (and the confirmed lists) to init.',
+      'goal',
+    );
+  }
   const effortUnit = flags['effort-unit'] ?? 'hours';
   const sources = flags.source?.length ? flags.source.map((raw) => sourceDescriptor(raw, home)) : undefined;
   const plan = flags.plan ? await readJsonInput(flags.plan, { cwd, stdin }) : null;
   const result = await initWorkspace(home, {
     name,
-    goal: goal ?? name,
+    goal,
+    inScope: flags.scope ?? [],
+    outOfScope: flags['out-of-scope'] ?? [],
+    definitionOfDone: flags.acceptance ?? [],
+    contextRefs: flags['context-ref'] ?? [],
     sources,
     effortUnit,
     plan,
     collectEvidence: !flags['no-logs'],
-    adoptDiscoveredGoal: goal == null,
     logOptions: logOptionsFromFlags(flags),
     now: now(),
   });
@@ -655,6 +692,93 @@ function runAdapter(flags, positional, cwd, io) {
   }
 }
 
+function runGoal(flags, positional, cwd, io, now) {
+  const action = positional[0];
+  const home = findProjectHome(flags, cwd);
+  if (action === 'inspect') {
+    const result = inspectWorkspaceGoal(home, { now: now() });
+    if (flags.json) {
+      io.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+      return;
+    }
+    const lines = [`Goal status: ${result.goalState.status}`];
+    if (result.confirmed?.goal) lines.push(`Confirmed goal: ${result.confirmed.goal}`);
+    if (result.legacyProjection?.goal) {
+      lines.push(`Legacy projection (not authoritative): ${result.legacyProjection.goal}`);
+    }
+    if (result.goalState.status === 'unconfirmed') {
+      lines.push('No confirmed GOAL.md exists. Ask the user to confirm goal, scope, and acceptance criteria before running "goal confirm --confirm".');
+    }
+    if (result.candidate.goal) lines.push(`Candidate goal: ${result.candidate.goal}`);
+    if (result.prdFiles.length) {
+      lines.push(`PRD context: ${result.prdFiles.join(', ')}`);
+      lines.push('Ask the user whether the confirmed goal includes all relevant PRD content.');
+    }
+    if (result.needsUserInput) {
+      lines.push('No goal candidate found in context. Ask the user for goal, scope, and acceptance criteria.');
+    }
+    if (result.pendingEdit) {
+      lines.push('GOAL.md has unconfirmed manual edits. Ask the user before confirming them.');
+    }
+    if (result.goalState?.readyToClose) {
+      lines.push('All tasks are complete. Ask the user before running "goal close --reason completed --confirm".');
+    }
+    if (Object.keys(result.candidateChanges ?? {}).length) {
+      lines.push(`Context goal changes: ${Object.keys(result.candidateChanges).join(', ')}`);
+    }
+    io.stdout.write(`${lines.join('\n')}\n`);
+    return;
+  }
+  if (action === 'confirm') {
+    requireProject(home);
+    if (flags['from-file'] && (
+      flags.goal
+      || flags.scope?.length
+      || flags['out-of-scope']?.length
+      || flags.acceptance?.length
+      || flags['context-ref']?.length
+    )) {
+      throw new ValidationError(
+        'Use --from-file alone when confirming a reviewed GOAL.md edit.',
+        'from-file',
+      );
+    }
+    const result = confirmWorkspaceGoal(home, {
+      goal: flags.goal,
+      inScope: flags.scope ?? [],
+      outOfScope: flags['out-of-scope'] ?? [],
+      definitionOfDone: flags.acceptance ?? [],
+      contextRefs: flags['context-ref'] ?? [],
+      fromFile: flags['from-file'] ? path.resolve(cwd, flags['from-file']) : null,
+      confirm: Boolean(flags.confirm),
+      now: now(),
+    });
+    outputSummary(
+      io,
+      flags,
+      result,
+      `Confirmed project goal in ${result.goalFile} (revision ${result.revision}).\n`,
+    );
+    return;
+  }
+  if (action === 'close') {
+    requireProject(home);
+    const result = closeWorkspaceGoal(home, {
+      reason: flags.reason,
+      confirm: Boolean(flags.confirm),
+      now: now(),
+    });
+    outputSummary(
+      io,
+      flags,
+      result,
+      `Closed tracked goal (${result.reason}); ${result.removed ? 'removed GOAL.md' : 'GOAL.md was already absent'}.\n`,
+    );
+    return;
+  }
+  throw new ValidationError('Usage: gantt-dashboard goal inspect|confirm|close ...', 'kind');
+}
+
 async function runExport(flags, positional, cwd, io, now) {
   if (positional.length !== 1) {
     throw new ValidationError('Usage: gantt-dashboard export FORMAT --out PATH', 'format');
@@ -721,6 +845,10 @@ export async function runCli(argv, {
       if (positional.length !== 1 || positional[0] !== 'context') {
         throw new ValidationError('Usage: gantt-dashboard adapter context [--home DIR] [--json]', 'kind');
       }
+    } else if (command === 'goal') {
+      if (positional.length !== 1 || !['inspect', 'confirm', 'close'].includes(positional[0])) {
+        throw new ValidationError('Usage: gantt-dashboard goal inspect|confirm|close ...', 'kind');
+      }
     } else if (positional.length) {
       throw new ValidationError(`Unexpected argument: ${positional[0]}`, 'arguments');
     }
@@ -731,6 +859,7 @@ export async function runCli(argv, {
     else if (command === 'serve') await runServe(flags, cwd, io, now);
     else if (command === 'ensure') await runEnsure(flags, cwd, io);
     else if (command === 'stop') await runStop(flags, cwd, io);
+    else if (command === 'goal') runGoal(flags, positional, cwd, io, now);
     else if (command === 'adapter') runAdapter(flags, positional, cwd, io);
     else if (command === 'export') await runExport(flags, positional, cwd, io, now);
     else if (command === 'add') runAdd(flags, positional, cwd, io, now);

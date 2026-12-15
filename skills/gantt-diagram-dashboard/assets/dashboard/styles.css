@@ -387,7 +387,7 @@ h1 {
 
 .goal-scope-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 18px;
   padding-top: 14px;
 }
@@ -1676,6 +1676,10 @@ h1 {
   }
 
   .overview-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .goal-scope-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 

@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import {
+  effectiveProgress,
   findTask,
   recalculateState,
   updateTaskProgress,
@@ -78,7 +79,7 @@ function pushTaskEvidence(task, event) {
 const TASK_HANDLERS = {
   'task.completed': {
     apply(state, task, event) {
-      if (task.status === 'done') return { changed: false };
+      if (task.status === 'done') return { changed: false, noop: true };
       return {
         state: updateTaskStatus(state, event.taskId, 'done', { now: event.ts }).state,
         changed: true,
@@ -88,6 +89,7 @@ const TASK_HANDLERS = {
   'task.started': {
     apply(state, task, event) {
       if (task.status === 'done') return { changed: false, suggestionReason: 'task_already_done' };
+      if (task.status === 'in_progress') return { changed: false, noop: true };
       return {
         state: updateTaskStatus(state, event.taskId, 'in_progress', { now: event.ts }).state,
         changed: true,
@@ -96,9 +98,11 @@ const TASK_HANDLERS = {
   },
   'task.blocked': {
     apply(state, task, event) {
+      const blocker = event.summary || event.reason || 'Blocked';
+      if (task.status === 'blocked' && task.blocker === blocker) return { changed: false, noop: true };
       const next = updateTaskStatus(state, event.taskId, 'blocked', { now: event.ts }).state;
       const updated = findTask(next, event.taskId);
-      updated.blocker = event.summary || event.reason || 'Blocked';
+      updated.blocker = blocker;
       return { state: next, changed: true };
     },
   },
@@ -107,6 +111,15 @@ const TASK_HANDLERS = {
       const progress = Number(event.progress);
       if (!Number.isFinite(progress)) {
         return { changed: false, suggestionReason: 'invalid_progress' };
+      }
+      const clamped = Math.max(0, Math.min(100, progress));
+      const nextStatus = clamped >= 100
+        ? 'done'
+        : clamped <= 0
+          ? 'not_started'
+          : task.status === 'blocked' ? 'blocked' : 'in_progress';
+      if (effectiveProgress(task) === clamped && task.status === nextStatus) {
+        return { changed: false, noop: true };
       }
       return {
         state: updateTaskProgress(state, event.taskId, progress, { now: event.ts }).state,
@@ -162,6 +175,15 @@ export function applyEvidenceEvent(inputState, inputEvent, { now = new Date().to
       applied: false,
       event,
       suggestion: suggestionFor(event, outcome.suggestionReason),
+    };
+  }
+  if (outcome.noop) {
+    return {
+      state,
+      changed: false,
+      applied: true,
+      event,
+      suggestion: null,
     };
   }
   state = outcome.state ?? state;

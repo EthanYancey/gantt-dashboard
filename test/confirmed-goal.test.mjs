@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
+import { goalDisplayText } from '../skills/gantt-diagram-dashboard/assets/dashboard/app.js';
 import {
   goalContentHash,
   normalizeGoalDocument,
@@ -57,6 +58,33 @@ test('GOAL.md round-trips confirmed fields and detects manual edits', () => {
   assert.equal(edited.document.goal, 'Ship an edited outcome');
 });
 
+test('dashboard goal copy directs unconfirmed and pending projects to agent confirmation', () => {
+  const base = {
+    project: { goal: 'Frozen projection', inScope: [], outOfScope: [], definitionOfDone: [], sources: [] },
+    state: { goal: 'Frozen projection' },
+  };
+  assert.match(
+    goalDisplayText({ ...base, goalState: { status: 'unconfirmed' } }, 'zh'),
+    /目标尚未确认.*Agent/,
+  );
+  assert.match(
+    goalDisplayText({ ...base, goalState: { status: 'pending_confirmation' } }, 'en'),
+    /waiting for your confirmation/i,
+  );
+  assert.equal(
+    goalDisplayText({
+      ...base,
+      project: { ...base.project, goal: 'Confirmed outcome' },
+      goalState: { status: 'confirmed' },
+    }, 'en'),
+    'Confirmed outcome',
+  );
+  assert.equal(
+    goalDisplayText({ ...base, goalState: { status: 'closed' } }, 'en'),
+    'Frozen projection',
+  );
+});
+
 test('goal inspect is candidate-only before initialization and does not write state', () => {
   const root = tempDir('gantt-goal-inspect-');
   try {
@@ -94,6 +122,11 @@ test('goal inspect is candidate-only before initialization and does not write st
     assert.deepEqual(result.prdFiles, ['docs/product/PRD.md']);
     assert.equal(result.hasPrd, true);
     assert.equal(result.requiresUserConfirmation, true);
+    assert.equal(result.confirmationFlow.nextStep, 'goal');
+    assert.equal(result.confirmationFlow.stages.goal, 'candidate');
+    assert.equal(result.confirmationFlow.stages.scope, 'missing');
+    assert.equal(result.confirmationFlow.prdQuestionRequired, true);
+    assert.equal(result.confirmationFlow.taskPlanConfirmation, 'separate');
     assert.equal(fs.existsSync(path.join(root, '.gantt-dashboard')), false);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
@@ -108,6 +141,32 @@ test('goal inspect marks empty context as needing a direct user question', () =>
     assert.equal(result.hasCandidate, false);
     assert.equal(result.needsUserInput, true);
     assert.equal(result.requiresUserConfirmation, true);
+    assert.equal(result.confirmationFlow.nextStep, 'goal');
+    assert.equal(result.confirmationFlow.stages.goal, 'missing');
+    assert.equal(result.confirmationFlow.prdQuestionRequired, false);
+    assert.equal(fs.existsSync(path.join(root, '.gantt-dashboard')), false);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('human goal inspect output starts with one goal question instead of a status dump', async () => {
+  const root = tempDir('gantt-goal-human-flow-');
+  try {
+    let out = '';
+    let err = '';
+    const code = await runCli(['goal', 'inspect', '--home', root], {
+      cwd: root,
+      stdout: { write: (chunk) => { out += String(chunk); } },
+      stderr: { write: (chunk) => { err += String(chunk); } },
+      now: () => NOW,
+    });
+    assert.equal(code, 0, err);
+    assert.match(out, /^Goal status: unconfirmed$/m);
+    assert.match(out, /Next step: Ask only about the project goal first\./);
+    assert.match(out, /Do not report progress, ETA, or task-plan changes yet\./);
+    assert.match(out, /Ask the user what outcome the project should produce\./);
+    assert.doesNotMatch(out, /(^|\n)(Progress|ETA|Stages|Tasks):/);
     assert.equal(fs.existsSync(path.join(root, '.gantt-dashboard')), false);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
@@ -157,6 +216,28 @@ test('init requires a confirmed goal and writes GOAL.md plus synchronized projec
   }
 });
 
+test('missing GOAL.md removes confirmation metadata from runtime state', async () => {
+  const root = tempDir('gantt-goal-missing-');
+  try {
+    await initWorkspace(root, {
+      name: 'Missing Goal File',
+      goal: 'Previously confirmed goal',
+      collectEvidence: false,
+      now: NOW,
+    });
+    fs.unlinkSync(path.join(root, '.gantt-dashboard', 'GOAL.md'));
+    const snapshot = readSnapshot(root, { now: NOW });
+    assert.equal(snapshot.goalState.status, 'unconfirmed');
+    assert.equal(snapshot.goalState.confirmedAt, null);
+    assert.equal(snapshot.goalState.revision, null);
+    assert.equal(snapshot.goalState.contentSha256, null);
+    assert.equal(snapshot.project.goal, '');
+    assert.match(goalDisplayText(snapshot, 'zh'), /目标尚未确认/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('manual GOAL.md edits stay pending until confirmed, then lifecycle closes and removes the file', async () => {
   const root = tempDir('gantt-goal-lifecycle-');
   try {
@@ -185,6 +266,7 @@ test('manual GOAL.md edits stay pending until confirmed, then lifecycle closes a
     assert.equal(pending.project.goal, 'Original confirmed goal');
     const inspected = inspectWorkspaceGoal(root, { now: NOW });
     assert.equal(inspected.goalState.status, 'pending_confirmation');
+    assert.equal(inspected.confirmationFlow.nextStep, 'review_manual_edit');
     assert.equal(inspected.pendingEdit.goal, 'Edited goal awaiting confirmation');
     assert.equal(inspected.pendingEditChanges.goal.from, 'Original confirmed goal');
     assert.equal(inspected.pendingEditChanges.goal.to, 'Edited goal awaiting confirmation');
@@ -202,6 +284,7 @@ test('manual GOAL.md edits stay pending until confirmed, then lifecycle closes a
     assert.equal(confirmed.snapshot.goalState.status, 'confirmed');
     assert.equal(confirmed.snapshot.project.goal, 'Edited goal awaiting confirmation');
     assert.equal(confirmed.snapshot.state.goal, 'Edited goal awaiting confirmation');
+    assert.equal(inspectWorkspaceGoal(root, { now: NOW }).confirmationFlow.nextStep, null);
 
     assert.equal(readSnapshot(root, { now: NOW }).goalState.readyToClose, false);
     updateWorkspace(root, {
@@ -212,6 +295,7 @@ test('manual GOAL.md edits stay pending until confirmed, then lifecycle closes a
     });
     const finished = readSnapshot(root, { now: new Date('2026-12-15T02:00:00.000Z') });
     assert.equal(finished.goalState.readyToClose, true);
+    assert.equal(inspectWorkspaceGoal(root, { now: NOW }).confirmationFlow.nextStep, 'confirm_close');
     assert.equal(fs.existsSync(goalPath), true);
 
     assert.throws(
@@ -229,6 +313,14 @@ test('manual GOAL.md edits stay pending until confirmed, then lifecycle closes a
     assert.equal(closed.snapshot.goalState.closeReason, 'completed');
     assert.equal(closed.snapshot.goalState.file, null);
     assert.equal(closed.snapshot.project.goal, 'Edited goal awaiting confirmation');
+    const closedFlow = inspectWorkspaceGoal(root, { now: NOW }).confirmationFlow;
+    assert.equal(closedFlow.nextStep, null);
+    assert.deepEqual(closedFlow.stages, {
+      goal: 'closed',
+      scope: 'closed',
+      acceptance: 'closed',
+      outOfScope: 'closed',
+    });
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -280,6 +372,74 @@ test('sync --docs never mutates confirmed goal data; changes remain candidates',
     assert.equal(inspected.candidateChanges.goal.from, 'User-confirmed goal');
     assert.equal(inspected.candidateChanges.goal.to, '新目标 A；新目标 B。');
     assert.equal(inspected.requiresUserConfirmation, true);
+    assert.equal(inspected.confirmationFlow.nextStep, 'goal');
+    assert.equal(inspected.confirmationFlow.mode, 'guided');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('confirmation flow maps scope, exclusions, and acceptance changes to ordered stages', async () => {
+  const root = tempDir('gantt-goal-stage-order-');
+  const prdPath = path.join(root, 'docs', 'product', 'PRD.md');
+  const prd = ({ scope = 'Original scope', acceptance = 'Original acceptance', excluded = 'Original exclusion' } = {}) => [
+    '# PRD',
+    '',
+    '## Goal',
+    '',
+    'User-confirmed goal',
+    '',
+    '## Scope',
+    '',
+    `- ${scope}`,
+    '',
+    '## Acceptance Criteria',
+    '',
+    `- ${acceptance}`,
+    '',
+    '## Non-goals',
+    '',
+    `- ${excluded}`,
+    '',
+  ].join('\n');
+  try {
+    write(prdPath, prd());
+    await initWorkspace(root, {
+      name: 'Stage order',
+      goal: 'User-confirmed goal',
+      inScope: ['Original scope'],
+      outOfScope: ['Original exclusion'],
+      definitionOfDone: ['Original acceptance'],
+      collectEvidence: false,
+      now: NOW,
+      plan: {
+        stages: [{ id: 'build', title: 'Build', tasks: [{ id: 'T01', title: 'Work' }] }],
+      },
+    });
+
+    write(prdPath, prd({ scope: 'Updated scope' }));
+    const scopeChange = inspectWorkspaceGoal(root, { now: NOW });
+    assert.equal(scopeChange.confirmationFlow.stageOrder.join(','), 'goal,scope,acceptance');
+    assert.equal(scopeChange.confirmationFlow.nextStep, 'scope');
+    assert.equal(scopeChange.confirmationFlow.stages.scope, 'changed');
+    assert.equal(scopeChange.confirmationFlow.stages.acceptance, 'confirmed');
+    assert.equal(scopeChange.confirmationFlow.prdQuestionRequired, true);
+
+    write(prdPath, prd({ acceptance: 'Updated acceptance' }));
+    const acceptanceChange = inspectWorkspaceGoal(root, { now: NOW });
+    assert.equal(acceptanceChange.confirmationFlow.nextStep, 'acceptance');
+    assert.equal(acceptanceChange.confirmationFlow.stages.acceptance, 'changed');
+    assert.equal(acceptanceChange.confirmationFlow.prdQuestionRequired, false);
+
+    write(prdPath, prd({
+      acceptance: 'Updated acceptance',
+      excluded: 'Updated exclusion',
+    }));
+    const scopeAndAcceptanceChange = inspectWorkspaceGoal(root, { now: NOW });
+    assert.equal(scopeAndAcceptanceChange.confirmationFlow.nextStep, 'scope');
+    assert.equal(scopeAndAcceptanceChange.confirmationFlow.stages.outOfScope, 'changed');
+    assert.equal(scopeAndAcceptanceChange.confirmationFlow.stages.acceptance, 'changed');
+    assert.equal(scopeAndAcceptanceChange.confirmationFlow.prdQuestionRequired, true);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

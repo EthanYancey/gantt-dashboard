@@ -1,6 +1,6 @@
 {
   "name": "gantt-diagram-dashboard",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Local-first project progress dashboard skill for Codex, Claude Code, DeepSeek harness, and other shell-capable AI agents.",
   "type": "module",
   "license": "MIT",

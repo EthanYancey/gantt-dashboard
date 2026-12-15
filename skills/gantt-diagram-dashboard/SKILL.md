@@ -57,23 +57,25 @@ consent:
    this session.
 3. If the project is already tracked, do not ask again whether to track it.
    Run `$GTD goal inspect --home "$PWD" --json`. If `GOAL.md` is unconfirmed or
-   pending, or context candidates differ, show the user the candidate/diff and
-   ask for explicit confirmation of goal, scope, and acceptance criteria before
-   running `goal confirm --confirm`.
-4. After the user confirms both tracking and the goal details, follow the
-   scope-preview contract below. Then:
-   - create `GOAL.md` with `init` or `goal confirm --confirm`;
+   pending, or context candidates differ, start the guided goal confirmation
+   immediately instead of reporting progress metrics first.
+4. Confirm one stage at a time: goal first, then scope (including optional PRD
+   coverage and exclusions), then acceptance criteria. After the user confirms
+   all three stages, create `GOAL.md` with `init` or `goal confirm --confirm`
+   before evaluating progress.
+5. After `GOAL.md` is confirmed, present task-tree changes separately and wait
+   for separate plan confirmation. After plan confirmation:
    - create or merge the confirmed plan;
    - run `$GTD ensure --home "$PWD" --json`;
    - open the returned `url` in the host's built-in browser or in-app browser
      tool when available;
    - if no browser tool exists, run `ensure` with `--open system` or give the
      URL to the user.
-5. `ensure` reuses a healthy server for the same project and returns the same
+6. `ensure` reuses a healthy server for the same project and returns the same
    URL. Do not start a second server. Updates refresh automatically through
    SSE/polling; do not manually refresh or restart after each update. Use
    `$GTD stop --home "$PWD"` only when the user wants to stop the server early.
-6. At most five tasks can be `in_progress`; include that limit in the offer.
+7. At most five tasks can be `in_progress`; include that limit in the offer.
 
 `gantt-dashboard adapter context` emits the same short reminder from host
 hooks. Codex/Claude hooks and project instruction blocks are opt-in through
@@ -91,21 +93,33 @@ when a host adapter has activated this skill for a multi-step goal:
    state for candidate goal, in-scope work, exclusions, and acceptance criteria.
    Run `$GTD goal inspect --home "$PWD" --json` for document candidates without
    writing anything.
-2. If context has no goal candidate, ask the user directly. If a PRD or similar
-   document exists, ask whether the confirmed goal includes all relevant PRD
-   content. PRD files are optional evidence, never required, and are not
-   automatically copied into `GOAL.md`.
-3. Draft stages, tasks, initial status, dates, effort, dependencies, and up to
-   five `in_progress` tasks.
-4. Present candidate goal, in-scope, out-of-scope, acceptance criteria, and the
-   task plan. Wait for explicit user confirmation. Do not call `init`,
-   `goal confirm`, `plan merge`, `add stage`, or `add task` before confirmation.
+2. If `goalState.status` is not `confirmed`, or `confirmationFlow.nextStep` is
+   present, do not begin with percentages, forecasts, or task-plan changes.
+   Start a short guided goal confirmation immediately. Ask only one stage per
+   turn in the user's language:
+   - **Goal:** show the candidate goal if one exists; if not, ask the user what
+     outcome the project should produce. Ask whether the candidate is correct
+     and what needs revision.
+   - **Scope:** only after the goal is confirmed, ask about in-scope work,
+     exclusions, and—when PRD/SPEC context exists—whether the confirmed goal
+     includes all relevant PRD content. PRD files are optional evidence, never
+     required, and are not copied automatically into `GOAL.md`.
+   - **Acceptance:** after scope, ask the user to confirm or revise the
+     acceptance criteria.
+   Do not stop at “the goal is unconfirmed” and ask whether you should start a
+   confirmation. Start with the first short goal question in the same turn.
+3. When the user has explicitly confirmed goal, scope, and acceptance criteria,
+   write `GOAL.md` with `goal confirm --confirm` (or `init` for first-time
+   setup). Do not write it earlier and do not make the user repeat these
+   answers.
+4. After `GOAL.md` is confirmed, evaluate current progress and draft stage/task
+   changes. Present task-tree changes separately from goal confirmation and ask
+   for separate permission before `init`, `plan merge`, `add stage`, or
+   `add task`. Never combine “confirm goal and merge plan” into one prompt.
 5. If a project already has empty tasks, list them and ask separately whether
    to stop tracking and remove them. Never remove an empty task automatically.
-6. After confirmation, create a new tracked project with
-   `init --goal ... --scope ... --acceptance ... --plan` or update an existing
-   project with `goal confirm --confirm`, then run `ensure` and open the returned
-   dashboard URL when the user agreed to tracking.
+6. After any plan confirmation, run `ensure` and open the returned dashboard URL
+   when the user agreed to tracking.
 7. During execution, suggest which at most five tasks are active. Never start a
    sixth `in_progress` task; ask the user which task to pause or finish first.
 8. When all tasks are complete, ask whether to close tracking and remove
@@ -145,9 +159,10 @@ For a goal-first project, agree the plan with the user and save it locally:
 ```
 
 First inspect candidates without writing. If context has no candidate, ask the
-user for the goal. If a PRD exists, ask whether the confirmed goal includes all
-relevant PRD content. Present the final goal, in-scope work, exclusions, and
-acceptance criteria for explicit confirmation.
+user for the goal. Confirm in order: goal first, then in-scope work, optional
+PRD coverage, and exclusions, then acceptance criteria. If a PRD exists, ask
+whether the confirmed goal includes all relevant PRD content during the scope
+step. Do not include the task plan in these goal-confirmation prompts.
 
 After confirmation, create `GOAL.md`, the runtime projections, and the
 confirmed task tree atomically without a placeholder:
@@ -265,10 +280,11 @@ The scanner creates a draft. Before treating it as authoritative:
    projections. Never treat scanned README/PRD text or legacy projections as
    confirmed.
 2. If `goalState.status` is not `confirmed`, or `goal inspect` reports
-   `pendingEdit`, `candidateChanges`, or `needsUserInput`, show the user the
-   candidate or old-to-new differences and ask for explicit confirmation of
-   goal, in-scope work, out-of-scope work, and acceptance criteria. Only after
-   confirmation update it:
+   `pendingEdit`, `candidateChanges`, or `needsUserInput`, start the guided
+   confirmation immediately. Do not lead with progress metrics or the task
+   plan. Ask one stage per turn: goal first, then scope (including optional PRD
+   coverage and exclusions), then acceptance criteria. After all three are
+   confirmed, update `GOAL.md`:
 
    ```bash
    $GTD goal confirm --home "$PWD" \
@@ -369,8 +385,10 @@ $GTD sync --home "$PWD" --docs
 
 `sync --docs` refreshes only requirements, tests, and decisions. It never
 updates `GOAL.md`, goal projections, scope, or acceptance criteria. To check
-whether project documents suggest a goal change, run `goal inspect`, show the
-user the difference, and wait for confirmation.
+whether project documents suggest a goal change, run `goal inspect` and follow
+the guided confirmation flow: one stage per turn, goal first, then scope, then
+acceptance. Do not lead with progress or task-plan changes; confirm any task
+tree updates separately.
 
 ### 6. Sync logs and Git history
 

@@ -299,6 +299,14 @@ export function buildGoalScopeMarkup(summary = {}, language = 'en') {
   </div>`;
 }
 
+export function goalDisplayText(data, language = 'en', summary = goalSummary(data)) {
+  const status = data?.goalState?.status;
+  if (status === 'pending_confirmation') return translate(language, 'goal_pending_confirmation');
+  if (status === 'invalid') return translate(language, 'goal_invalid');
+  if (status === 'unconfirmed') return translate(language, 'goal_unconfirmed');
+  return summary.goal || translate(language, 'goal_empty');
+}
+
 export function stageLayoutForCount(count) {
   const normalized = Math.max(0, Number(count) || 0);
   return {
@@ -432,7 +440,7 @@ function renderHero(data) {
 
 function renderGoalSummary(data) {
   const summary = goalSummary(data);
-  setText('hero-goal-text', summary.goal || translate(lang, 'goal_empty'));
+  setText('hero-goal-text', goalDisplayText(data, lang, summary));
   setText('goal-scope-meta', goalScopeMetaText(summary, lang));
   setHtml('goal-scope-body', buildGoalScopeMarkup(summary, lang));
 }

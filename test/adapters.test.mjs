@@ -66,6 +66,9 @@ test('adapter context reports an untracked goal without creating files', async (
     assert.match(textIo.out(), /要我用 Gantt Dashboard 追踪这个目标吗/);
     assert.match(textIo.out(), /Do not create \.gantt-dashboard/);
     assert.match(textIo.out(), /built-in browser/);
+    assert.match(textIo.out(), /one stage per turn/i);
+    assert.match(textIo.out(), /goal first/i);
+    assert.match(textIo.out(), /task plan separately/i);
     assert.equal(fs.existsSync(path.join(root, '.gantt-dashboard')), false);
 
     const jsonIo = memoryIo();
@@ -110,6 +113,9 @@ test('adapter context detects tracked projects from a nested folder without muta
     assert.match(context.instruction, /built-in browser/);
     assert.match(context.instruction, /at most 5 tasks/i);
     assert.match(context.instruction, /refresh automatically/i);
+    assert.match(context.instruction, /one stage per turn/i);
+    assert.match(context.instruction, /goal first/i);
+    assert.match(context.instruction, /task-tree changes separately/i);
     assert.equal(fs.readFileSync(statePath, 'utf8'), before);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });

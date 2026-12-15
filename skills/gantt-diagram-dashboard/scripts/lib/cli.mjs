@@ -316,7 +316,7 @@ async function runInit(flags, cwd, io, now, stdin) {
   const goal = String(flags.goal ?? '').trim();
   if (!goal) {
     throw new ValidationError(
-      'A user-confirmed goal is required. Run "goal inspect" for candidates, ask the user to confirm goal, scope, and acceptance criteria, then pass --goal (and the confirmed lists) to init.',
+      'A user-confirmed goal is required. Run "goal inspect", guide the user through goal, scope, and acceptance confirmation, then pass --goal (and the confirmed lists) to init.',
       'goal',
     );
   }
@@ -702,29 +702,34 @@ function runGoal(flags, positional, cwd, io, now) {
       return;
     }
     const lines = [`Goal status: ${result.goalState.status}`];
-    if (result.confirmed?.goal) lines.push(`Confirmed goal: ${result.confirmed.goal}`);
-    if (result.legacyProjection?.goal) {
-      lines.push(`Legacy projection (not authoritative): ${result.legacyProjection.goal}`);
+    const nextStep = result.confirmationFlow?.nextStep ?? null;
+    const nextStepHints = {
+      goal: 'Ask only about the project goal first. Do not report progress, ETA, or task-plan changes yet.',
+      scope: 'Ask the user to confirm in-scope work, PRD coverage if relevant, and exclusions.',
+      acceptance: 'Ask the user to confirm or revise acceptance criteria.',
+      review_manual_edit: 'Show the old-to-new GOAL.md differences and ask the user to confirm them.',
+      confirm_close: 'All tasks are complete. Ask before closing tracking and deleting GOAL.md.',
+    };
+    if (nextStep) lines.push(`Next step: ${nextStepHints[nextStep] ?? nextStep}`);
+    if (result.confirmed?.goal && nextStep !== 'review_manual_edit') {
+      lines.push(`Confirmed goal: ${result.confirmed.goal}`);
     }
-    if (result.goalState.status === 'unconfirmed') {
-      lines.push('No confirmed GOAL.md exists. Ask the user to confirm goal, scope, and acceptance criteria before running "goal confirm --confirm".');
-    }
-    if (result.candidate.goal) lines.push(`Candidate goal: ${result.candidate.goal}`);
-    if (result.prdFiles.length) {
-      lines.push(`PRD context: ${result.prdFiles.join(', ')}`);
-      lines.push('Ask the user whether the confirmed goal includes all relevant PRD content.');
-    }
-    if (result.needsUserInput) {
-      lines.push('No goal candidate found in context. Ask the user for goal, scope, and acceptance criteria.');
-    }
-    if (result.pendingEdit) {
-      lines.push('GOAL.md has unconfirmed manual edits. Ask the user before confirming them.');
-    }
-    if (result.goalState?.readyToClose) {
-      lines.push('All tasks are complete. Ask the user before running "goal close --reason completed --confirm".');
-    }
-    if (Object.keys(result.candidateChanges ?? {}).length) {
-      lines.push(`Context goal changes: ${Object.keys(result.candidateChanges).join(', ')}`);
+    if (nextStep === 'goal') {
+      if (result.candidate.goal) {
+        lines.push(`Candidate goal: ${result.candidate.goal}`);
+      } else if (result.legacyProjection?.goal) {
+        lines.push(`Legacy candidate (unconfirmed): ${result.legacyProjection.goal}`);
+      } else {
+        lines.push('No goal candidate found. Ask the user what outcome the project should produce.');
+      }
+      if (result.prdFiles.length) {
+        lines.push(`PRD context: ${result.prdFiles.join(', ')}`);
+        lines.push('Ask whether the confirmed goal includes all relevant PRD content during the scope step.');
+      }
+    } else if (Object.keys(result.candidateChanges ?? {}).length) {
+      lines.push(`Context changes: ${Object.keys(result.candidateChanges).join(', ')}`);
+    } else if (result.pendingEdit) {
+      lines.push(`Unconfirmed GOAL.md edits: ${Object.keys(result.pendingEditChanges ?? {}).join(', ') || 'content'}`);
     }
     io.stdout.write(`${lines.join('\n')}\n`);
     return;

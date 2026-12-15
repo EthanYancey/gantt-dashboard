@@ -233,14 +233,19 @@ function projectForGoalState(manifest, goalFileState) {
 function goalStateForSnapshot(home, manifest, goalFileState, state) {
   const allTasksDone = (state.summary?.totalTasks ?? 0) > 0
     && state.summary?.completedTasks === state.summary?.totalTasks;
+  const inactive = goalFileState.status === 'unconfirmed' || goalFileState.status === 'invalid';
   return {
     status: goalFileState.status,
     file: fs.existsSync(goalFilePath(home)) ? `.gantt-dashboard/${GOAL_FILENAME}` : null,
-    confirmedAt: goalFileState.confirmedAt ?? manifest.goalConfirmation?.confirmedAt ?? null,
-    revision: goalFileState.revision ?? manifest.goalConfirmation?.revision ?? null,
+    confirmedAt: inactive
+      ? null
+      : (goalFileState.confirmedAt ?? manifest.goalConfirmation?.confirmedAt ?? null),
+    revision: inactive
+      ? null
+      : (goalFileState.revision ?? manifest.goalConfirmation?.revision ?? null),
     closeReason: manifest.goalConfirmation?.closeReason ?? null,
     readyToClose: goalFileState.status === 'confirmed' && allTasksDone,
-    contentSha256: manifest.goalConfirmation?.contentSha256 ?? null,
+    contentSha256: inactive ? null : (manifest.goalConfirmation?.contentSha256 ?? null),
     ...(goalFileState.status === 'invalid' ? { error: goalFileState.error } : {}),
   };
 }
@@ -316,7 +321,7 @@ export async function initWorkspace(home, {
   });
   if (!confirmedGoal.goal) {
     throw new ValidationError(
-      'A user-confirmed goal is required before initialization. Run "goal inspect", ask the user, then pass the confirmed values to "init".',
+      'A user-confirmed goal is required before initialization. Run "goal inspect", guide the user through goal, scope, and acceptance confirmation, then pass the confirmed values to "init".',
       'goal',
     );
   }
@@ -465,6 +470,115 @@ export async function syncWorkspace(home, {
   };
 }
 
+const CONFIRMATION_STAGE_ORDER = ['goal', 'scope', 'acceptance'];
+const CONFIRMATION_STAGE_KEYS = ['goal', 'scope', 'acceptance', 'outOfScope'];
+const FIELD_TO_CONFIRMATION_STAGE = {
+  goal: 'goal',
+  inScope: 'scope',
+  outOfScope: 'scope',
+  definitionOfDone: 'acceptance',
+};
+
+function confirmationStageStatuses(changedFields = []) {
+  const changed = new Set(changedFields);
+  return {
+    goal: changed.has('goal') ? 'changed' : 'confirmed',
+    scope: changed.has('inScope') || changed.has('outOfScope') ? 'changed' : 'confirmed',
+    acceptance: changed.has('definitionOfDone') ? 'changed' : 'confirmed',
+    outOfScope: changed.has('outOfScope') ? 'changed' : 'confirmed',
+  };
+}
+
+function changedConfirmationStages(changedFields = []) {
+  return new Set(
+    changedFields.map((field) => FIELD_TO_CONFIRMATION_STAGE[field]).filter(Boolean),
+  );
+}
+
+function nextConfirmationStage(changedStages) {
+  return CONFIRMATION_STAGE_ORDER.find((stage) => changedStages.has(stage)) ?? null;
+}
+
+function buildGoalConfirmationFlow({
+  goalState,
+  confirmedDocument,
+  candidate,
+  candidateChanges,
+  pendingEdit,
+  pendingEditChanges,
+  legacyProjection,
+  hasPrd,
+}) {
+  const stageOrder = CONFIRMATION_STAGE_ORDER;
+  if (goalState.status === 'closed') {
+    return {
+      mode: 'none',
+      nextStep: null,
+      stageOrder,
+      stages: Object.fromEntries(CONFIRMATION_STAGE_KEYS.map((stage) => [stage, 'closed'])),
+      prdQuestionRequired: false,
+      taskPlanConfirmation: 'separate',
+    };
+  }
+  if (pendingEdit) {
+    const changedFields = Object.keys(pendingEditChanges ?? {});
+    return {
+      mode: 'guided',
+      nextStep: 'review_manual_edit',
+      stageOrder,
+      stages: confirmationStageStatuses(changedFields),
+      prdQuestionRequired: false,
+      taskPlanConfirmation: 'separate',
+    };
+  }
+  if (confirmedDocument) {
+    const changedFields = Object.keys(candidateChanges ?? {});
+    const changedStages = changedConfirmationStages(changedFields);
+    const nextStep = nextConfirmationStage(changedStages);
+    if (!nextStep && goalState.readyToClose) {
+      return {
+        mode: 'lifecycle',
+        nextStep: 'confirm_close',
+        stageOrder,
+        stages: confirmationStageStatuses(),
+        prdQuestionRequired: false,
+        taskPlanConfirmation: 'separate',
+      };
+    }
+    return {
+      mode: nextStep ? 'guided' : 'none',
+      nextStep,
+      stageOrder,
+      stages: confirmationStageStatuses(changedFields),
+      prdQuestionRequired: Boolean(hasPrd && (
+        changedStages.has('goal') || changedStages.has('scope')
+      )),
+      taskPlanConfirmation: 'separate',
+    };
+  }
+  const candidateStatus = (field, value) => {
+    const hasValue = Array.isArray(value) ? value.length > 0 : Boolean(value);
+    if (hasValue) return 'candidate';
+    const legacyValue = legacyProjection?.[field];
+    const hasLegacy = Array.isArray(legacyValue) ? legacyValue.length > 0 : Boolean(legacyValue);
+    return hasLegacy ? 'legacy_candidate' : 'missing';
+  };
+  const outOfScopeStatus = candidateStatus('outOfScope', candidate.outOfScope);
+  return {
+    mode: 'guided',
+    nextStep: 'goal',
+    stageOrder,
+    stages: {
+      goal: candidateStatus('goal', candidate.goal),
+      scope: candidateStatus('inScope', candidate.inScope),
+      acceptance: candidateStatus('definitionOfDone', candidate.definitionOfDone),
+      outOfScope: outOfScopeStatus,
+    },
+    prdQuestionRequired: Boolean(hasPrd),
+    taskPlanConfirmation: 'separate',
+  };
+}
+
 export function inspectWorkspaceGoal(home, { now = new Date() } = {}) {
   const resolvedHome = path.resolve(home);
   const nowValue = nowIso(now);
@@ -501,7 +615,13 @@ export function inspectWorkspaceGoal(home, { now = new Date() } = {}) {
     ? projectedGoalDocument(manifest)
     : null;
   let candidateChanges = {};
-  if (confirmedDocument && hasCandidate) {
+  const hasAnyCandidate = Boolean(
+    candidate.goal
+    || candidate.inScope.length
+    || candidate.outOfScope.length
+    || candidate.definitionOfDone.length
+  );
+  if (confirmedDocument && hasAnyCandidate) {
     candidateChanges = diffGoalDocuments(confirmedDocument, {
       ...confirmedDocument,
       goal: candidate.goal ?? confirmedDocument.goal,
@@ -531,6 +651,16 @@ export function inspectWorkspaceGoal(home, { now = new Date() } = {}) {
   const requiresUserConfirmation = goalState.status === 'confirmed'
     ? Object.keys(candidateChanges).length > 0 || Boolean(pendingEdit)
     : goalState.status !== 'closed';
+  const confirmationFlow = buildGoalConfirmationFlow({
+    goalState,
+    confirmedDocument,
+    candidate,
+    candidateChanges,
+    pendingEdit,
+    pendingEditChanges,
+    legacyProjection,
+    hasPrd: (scan.prdFiles ?? []).length > 0,
+  });
   return {
     ok: true,
     home: resolvedHome,
@@ -553,6 +683,7 @@ export function inspectWorkspaceGoal(home, { now = new Date() } = {}) {
     candidateChanges,
     pendingEdit,
     pendingEditChanges,
+    confirmationFlow,
     needsUserInput: !confirmedDocument
       && !hasCandidate
       && !legacyProjection?.goal

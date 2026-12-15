@@ -45,8 +45,10 @@ board in the agent's browser, and keep it updated automatically.
   again, while goal confirmation is checked separately through `goal inspect`.
 - **Goal-first onboarding.** Give an agent a natural-language goal. It inspects
   the conversation, documents, and logs for candidates, asks you when context is
-  missing, and asks for explicit confirmation of the goal, in-scope work,
-  acceptance criteria, and exclusions before writing anything. Confirmed
+  missing, and immediately starts a short guided confirmation: goal first, then
+  scope and exclusions, then acceptance criteria. Progress metrics and task-plan
+  changes wait until the goal is confirmed and never appear as one combined
+  confirmation dump. Confirmed
   information is stored in `.gantt-dashboard/GOAL.md`; `project.json` and
   `state.json` are synchronized projections. Later candidate changes are
   presented for confirmation and never overwrite `GOAL.md` automatically.
@@ -154,7 +156,9 @@ No tracking files or server start before confirmation. If you decline, the
 same goal is not prompted again in that session. If the project is already
 tracked, the agent reuses the board and opens it without asking about tracking
 again. It still runs `goal inspect`; an unconfirmed, manually edited, or
-context-changed goal is presented for explicit user confirmation.
+context-changed goal immediately starts staged confirmation: goal first, then
+scope/exclusions, then acceptance criteria, with task-plan changes confirmed
+separately.
 
 Open a local agent in the project folder and invoke the skill with an outcome:
 
@@ -167,18 +171,18 @@ The agent should:
 
 1. Search the conversation, project documents, logs, and existing state for
    goal, scope, and acceptance candidates without writing changes.
-2. If context has no candidate, ask you directly. If a PRD exists, ask whether
-   the confirmed goal includes all relevant PRD content.
-3. Propose the goal, in-scope work, out-of-scope boundaries, acceptance
-   criteria, stages, tasks, effort, dates, dependencies, and at most five active
-   tasks.
-4. Wait for explicit confirmation before writing `.gantt-dashboard/GOAL.md` or
-   initializing tracking.
-5. Create or merge the confirmed plan and run `gantt-dashboard ensure --home
+2. If the goal is unconfirmed, begin the guided confirmation immediately rather
+   than reporting progress or asking whether you want to start confirming.
+3. Confirm one stage per turn: goal first, then in-scope work, PRD coverage
+   (only when PRD context exists), and exclusions, then acceptance criteria.
+4. After you confirm those stages, write `.gantt-dashboard/GOAL.md`.
+5. Evaluate progress afterwards, present task-tree changes separately, and wait
+   for separate confirmation before merging the plan.
+6. Create or merge the confirmed plan and run `gantt-dashboard ensure --home
    "$PWD" --json`, open the returned URL in
    the agent's built-in browser when available, or use `--open system` as the
    fallback.
-6. List any empty tasks separately and ask whether to stop tracking them.
+7. List any empty tasks separately and ask whether to stop tracking them.
 
 Later, ask the same skill to add more scope:
 
@@ -323,9 +327,10 @@ interactive.
 1. **Inspect.** Search conversation context, configured sources, Git history,
    and matching Codex/Claude sessions for candidate goal, scope, acceptance,
    and work. Other agents can contribute through generic JSONL or `event`.
-2. **Confirm.** Ask the user when context is missing and confirm goal, scope,
-   acceptance criteria, and the task draft before committing anything. Confirmed
-   information is written to `GOAL.md`; projections follow it.
+2. **Confirm.** Ask the user when context is missing and run a staged goal
+   confirmation: goal, then scope/exclusions, then acceptance criteria. Confirmed
+   information is written to `GOAL.md`; task-tree changes are confirmed
+   separately after that.
 3. **Track.** Weighted rollups recalculate after accepted evidence. Forecasts
    use recent active days and widen with blocked or unestimated work.
 4. **Review.** Ambiguous evidence becomes a suggestion. Unknown tests remain

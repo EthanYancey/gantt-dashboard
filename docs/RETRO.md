@@ -212,3 +212,29 @@ and PPTX.
   `skills/gantt-diagram-dashboard/SKILL.md`, and adapter instructions.
 - Visual result: `assets/dashboard-overview.png`,
   `assets/dashboard-goal-scope.png`, `assets/dashboard-preview.png`.
+
+## 2026-12-15 — T22 Guided Goal Confirmation
+
+### Durable lessons
+
+1. **An unconfirmed goal is an invitation to start a conversation, not a status
+   report.** The Agent must immediately ask the first short goal question rather
+   than saying the goal is missing or asking whether it should start confirming.
+2. **Confirm in stages.** Ask for the goal first, then scope (including optional
+   PRD coverage and exclusions), then acceptance criteria. Do not dump progress
+   percentages, forecasts, and the task plan into one wall of text.
+3. **Keep plan confirmation separate.** Once `GOAL.md` is confirmed, propose
+   task-tree changes and ask for a second, independent confirmation before any
+   plan merge.
+4. **Expose the next step in structured data.** `goal inspect` includes
+   `confirmationFlow.nextStep` and stage statuses so Codex, Claude, DeepSeek,
+   and generic harnesses follow the same UX.
+5. **Use explicit dashboard copy for unconfirmed state.** Show “目标尚未确认 — 请在
+   Agent 对话中确认…” instead of an empty goal field that looks like broken data.
+
+### Where lessons live
+
+- Behavior guardrails: `test/confirmed-goal.test.mjs`,
+  `test/adapters.test.mjs`, `test/packaging.test.mjs`.
+- Product/spec behavior: `SPEC.md`, `README.md`,
+  `skills/gantt-diagram-dashboard/SKILL.md`.

@@ -78,8 +78,8 @@ the goal file.
 `project.json`, `state.json`, `activity.jsonl`, `history.jsonl`, and
 `suggestions.json` under `.gantt-dashboard/`. Scanned goal text is never adopted
 automatically. For an already-running project, the agent gathers candidates,
-asks the user to confirm goal, scope, and acceptance criteria, and only then
-initializes tracking.
+confirms one stage at a time (goal, then scope, then acceptance criteria), and
+only then initializes tracking.
 
 ### 3.3 Work model and progress
 
@@ -181,8 +181,11 @@ Gantt Dashboard identity:
 - The dashboard displays the sealed `GOAL.md` content as authoritative and
   treats `project.json`/`state.json` as projections. It displays legacy
   projections only as unconfirmed compatibility data until the user runs the
-  confirmation flow. `goal inspect` reports candidate goal/scope/acceptance
-  changes from context and docs without writing them.
+  confirmation flow. For unconfirmed, pending, or invalid goal states, the goal
+  field shows a concise call-to-action that tells the user to confirm with the
+  Agent instead of presenting stale data as authoritative. `goal inspect`
+  reports candidate goal/scope/acceptance changes from context and docs without
+  writing them.
 - Vertical stage progress: each row shows the stage name, progress bar, and
   percentage. Up to six stages use one column; more than six use two columns
   on wide screens and one column on narrow screens.
@@ -293,17 +296,27 @@ goal:
 2. If context has no candidate, ask the user directly. If a PRD or similar
    document exists, ask whether the confirmed goal includes all relevant PRD
    content. PRD files are optional and are not copied automatically.
-3. Draft stages, tasks, initial progress, and active-task concurrency.
-4. Present the candidate goal, in-scope work, exclusions, acceptance criteria,
-   and task plan, then wait for explicit user confirmation before writing
-   `GOAL.md` or initializing state. If existing empty tasks are present, ask
-   separately whether to stop tracking and remove them.
-5. Apply the confirmed goal and plan with `init` or `goal confirm --confirm`,
-   then `plan merge` or `add`.
-6. During execution, record status changes with `update` and activity/waiting/
+3. If the dashboard goal is unconfirmed, start with a short goal question
+   immediately. Do not lead with progress percentages, forecasts, or the task
+   plan.
+4. Progress through one confirmation stage at a time: goal, then scope
+   (including PRD coverage and exclusions), then acceptance criteria. If
+   existing empty tasks are present, handle them separately.
+5. After the user confirms goal, scope, and acceptance criteria, write
+   `GOAL.md` with `init` or `goal confirm --confirm`.
+6. Evaluate progress only after the goal is confirmed. Present task-tree
+   changes separately and wait for a separate plan confirmation before
+   `plan merge` or `add`.
+7. During execution, record status changes with `update` and activity/waiting/
    test results with `event`.
-7. When all tasks are complete, ask whether to close tracking and delete
+8. When all tasks are complete, ask whether to close tracking and delete
    `GOAL.md`. Deletion/archival also requires explicit confirmation.
+
+`goal inspect` includes a machine-readable `confirmationFlow` with `mode`,
+`nextStep`, a user-facing stage order of goal, scope, acceptance, detailed
+out-of-scope status, optional PRD coverage question, and a separate task-plan
+confirmation marker. Agents must follow this flow rather than dumping progress
+metrics, scope fields, and task-plan changes in one message.
 
 Later scope additions use the same preview-then-merge flow. A user can skip the
 preview only by explicitly saying “直接合并” or equivalent.
@@ -368,8 +381,10 @@ starting background work before consent:
   the current session.
 - If tracking already exists, the agent does not ask again about tracking. When
   the user continues the goal or asks for progress, it runs `goal inspect`,
-  asks for confirmation when the goal is unconfirmed, pending, or differs from
-  context candidates, then reuses and opens the existing dashboard.
+  starts the guided goal confirmation immediately when the goal is unconfirmed,
+  pending, or differs from context candidates, then reuses and opens the
+  existing dashboard. It asks one stage per turn and does not lead with
+  progress metrics or task-plan changes.
 - `gantt-dashboard ensure` checks `.gantt-dashboard/server.json` and
   `/api/health`. A healthy server for the same home is reused; otherwise one
   detached lightweight `serve` process is started. The command returns
@@ -711,6 +726,14 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
     deletes the file and marks the confirmation closed.
 37. Dashboard HTML, PNG, and PPTX show the same in-scope, acceptance,
     out-of-scope, and source counts.
+38. When a tracked project has an unconfirmed or stale goal, the agent starts a
+    short guided confirmation immediately instead of reporting progress first.
+    It asks one stage per turn: goal, scope/PRD/exclusions, then acceptance.
+39. Task-tree changes are proposed and confirmed separately after `GOAL.md` is
+    confirmed; goal confirmation and plan merge are never one combined prompt.
+40. `goal inspect` exposes `confirmationFlow.nextStep` and stage statuses, and
+    the dashboard displays a clear agent-confirmation prompt for unconfirmed,
+    pending, or invalid GOAL.md states.
 
 ## 9. Rollout, Rollback, and Migration
 

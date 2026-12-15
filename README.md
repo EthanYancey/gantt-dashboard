@@ -1,49 +1,77 @@
-# Gantt Diagram Dashboard
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="assets/logo-light.svg">
+    <img src="assets/logo-light.svg" alt="Gantt Diagram Dashboard" width="430">
+  </picture>
+</p>
 
-A portable Agent Skill and local CLI that turns an existing project into a
-live project-progress dashboard. It reads project documents, Git history, and
-local AI-agent logs, then shows current stage, weighted progress, remaining
-work, timers, an adaptive completion forecast, requirements, checks, and an
-interactive Progress/Gantt timeline.
+<p align="center"><strong>Describe the outcome. Confirm the work. Watch progress move.</strong></p>
 
-Built for Codex, Claude Code, DeepSeek harness, and any shell-capable agent.
-Runtime is local-only and uses Node.js 20+ with zero npm runtime dependencies.
+<p align="center">Local-only · Node.js 20+ · Zero runtime npm dependencies · MIT</p>
 
-![Gantt Diagram Dashboard preview](assets/dashboard-preview.png)
+Gantt Diagram Dashboard is a portable Agent Skill and local CLI that turns an
+outcome into an evidence-backed progress dashboard. It reads project documents,
+Git history, and local AI-agent logs, then shows the current stage, weighted
+progress, remaining work, timers, an adaptive completion forecast,
+requirements, tests, decisions, checks, and an interactive Gantt timeline.
 
-## What it does
+It works with Codex, Claude Code, DeepSeek harness, and any local agent that can
+read `SKILL.md` and run Node.js 20+. There is no MCP server, remote service,
+CDN, telemetry, or upload.
 
-- Defines a project by its **goal, definition of done, and sources** — not only
-  a folder. A project can include multiple folders, repositories, files, agent
-  sessions, and manual work items.
-- Bootstraps at any project stage from README, SPEC, PRD, AGENTS/CLAUDE,
-  tickets, plans, checklists, Git history, and matching agent logs.
-- Tracks weighted progress across tasks, groups, stages, and the whole project.
-- Applies progress updates only from explicit evidence; ambiguous log matches
-  become review suggestions instead of silently changing state.
-- Tracks supplementary requirements, tests, and decisions with derived checks
-  for goal clarity, requirement linkage, test health, and evidence coverage.
-- Shows project, current-stage, and active-task timers with idle time separated.
-- Forecasts optimistic/expected/pessimistic completion dates with confidence
-  once at least two weighted items are complete. Planned dates remain visible.
-- Serves a low-memory bilingual live dashboard on `127.0.0.1` with SSE updates
-  and polling fallback. The focused reference-inspired UI has a spacious hero
-  summary, four KPI cards, Progress/Gantt views, filters, task details, and
-  secondary requirements, decisions, checks, and activity panels that appear
-  only when they contain useful data.
-- Exports a single-file interactive offline HTML snapshot, plus PNG, PDF, and
-  editable PPTX with the same visual hierarchy. PPTX uses the vendored MIT
-  PptxGenJS 4.0.1 bundle; no CDN or network resource is used.
+<p align="center">
+  <a href="assets/dashboard-overview.png"><img src="assets/dashboard-overview.png" width="260" alt="Dashboard overview: current stage, completion summary, forecast, and four KPI cards"></a>
+  <a href="assets/dashboard-progress.png"><img src="assets/dashboard-progress.png" width="260" alt="Progress view with colored task lanes and status filters"></a>
+  <a href="assets/dashboard-details.png"><img src="assets/dashboard-details.png" width="260" alt="Requirements, checks, decisions, and activity panels"></a>
+</p>
+
+<p align="center"><sub>Overview · task progress · requirements and checks — <a href="assets/dashboard-preview.png">open the full dashboard</a></sub></p>
+
+---
+
+## What it gives you
+
+- **Goal-first onboarding.** Give an agent a natural-language goal. It inspects
+  the project, drafts stages and tasks, and asks you to confirm the scope before
+  writing anything.
+- **Outcome-scoped projects.** A project can span multiple folders,
+  repositories, documents, agent sessions, and manual tasks.
+- **Incremental scope updates.** Add stages, tasks, or a full JSON plan later.
+  Matching tasks keep their status, progress, evidence, and timestamps.
+- **Evidence-gated tracking.** Explicit updates are applied. Ambiguous or
+  unmatched agent activity stays in `suggestions.json` for review.
+- **Safe concurrency.** At most five tasks can be `in_progress` at once. Empty
+  tasks are reported for confirmation and are never deleted automatically.
+- **Live local dashboard.** A read-only page on `127.0.0.1` updates through
+  Server-Sent Events with polling fallback.
+- **Offline exports.** Save an interactive single-file HTML snapshot, PNG, PDF,
+  or editable PPTX using the same visual hierarchy.
+- **No lock-in.** State is plain JSON/JSONL inside `<project>/.gantt-dashboard/`.
 
 ## Install
 
+### Let your agent install it
+
+Paste this into a local coding agent:
+
+```text
+Clone https://github.com/YanCeyMichael/gantt-diagram-dashboard.git into a local
+folder, run ./install.sh from that checkout, and tell me when the skill links
+are ready. Do not install extra packages.
+```
+
+Then restart the agent session so it reloads its skills.
+
+### From the terminal
+
 ```bash
-git clone git@github.com:YanCeyMichael/gantt-diagram-dashboard.git
+git clone https://github.com/YanCeyMichael/gantt-diagram-dashboard.git
 cd gantt-diagram-dashboard
 ./install.sh
 ```
 
-The default `--global` mode creates symlinks in:
+The default `--global` install links the self-contained skill into:
 
 - `~/.agents/skills/gantt-diagram-dashboard`
 - `~/.codex/skills/gantt-diagram-dashboard`
@@ -59,211 +87,233 @@ Clean removal (only links owned by this checkout):
 
 ```bash
 ./install.sh --uninstall
+./install.sh --project --uninstall   # if installed locally
 ```
 
-If installed with `--project`, remove those local links with:
+**Requires:** Node.js 20 or newer. No npm packages are needed at runtime.
 
-```bash
-./install.sh --project --uninstall
+## Use it
+
+Open a local agent in the project folder and invoke the skill with an outcome:
+
+```text
+@gantt-diagram-dashboard Track this outcome: ship the first working release
+and make the remaining validation work visible.
 ```
 
-## Quick start
+The agent should:
 
-### Start from a confirmed agent plan
+1. Inspect the project, documents, and any existing `.gantt-dashboard` state
+   without changing them.
+2. Propose stages, tasks, effort, dates, dependencies, and at most five active
+   tasks.
+3. Show you the scope preview and wait for confirmation.
+4. Create or merge the confirmed plan.
+5. List any empty tasks separately and ask whether to stop tracking them.
 
-An agent with local shell/Node access can turn a natural-language goal into a
-confirmed task tree in one command:
+Later, ask the same skill to add more scope:
+
+```text
+@gantt-diagram-dashboard Add security review and release validation to the
+tracked scope. Show me the new tasks before merging.
+```
+
+The agent previews the difference and uses `plan merge` or `add stage/task`.
+Existing progress is preserved. If you explicitly say “直接合并”, the agent may
+skip the preview.
+
+### Plan format
+
+```json
+{
+  "stages": [
+    {
+      "id": "build",
+      "title": "Build",
+      "tasks": [
+        {
+          "id": "T01",
+          "title": "Implement the core flow",
+          "effort": 3,
+          "startDate": "2026-12-15",
+          "dueDate": "2026-12-18"
+        }
+      ]
+    }
+  ]
+}
+```
+
+For a new project, `init --plan` writes the confirmed tree atomically without
+creating the `define-goal` placeholder:
 
 ```bash
-node skills/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs init \
+GTD="node skills/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs"
+
+$GTD init \
   --home "$PWD" \
   --goal "Ship the agreed outcome" \
   --plan plan.json
 ```
 
-Merge later scope changes without resetting existing progress:
+For an existing project:
 
 ```bash
-node skills/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs plan merge \
-  --home "$PWD" --file more-work.json
+$GTD plan merge --home "$PWD" --file more-work.json
+$GTD plan merge --home "$PWD" --file -   # read JSON from stdin
 ```
 
-Add one stage or task, record process events, or remove a confirmed empty task:
+### Track progress
 
 ```bash
-node skills/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs add stage \
-  --home "$PWD" --title "Validation"
-node skills/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs add task \
-  --home "$PWD" --title "Run device checks" --stage Validation --effort 2
-node skills/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs event \
-  --home "$PWD" --type activity --task T01 --summary "Updated parser"
-node skills/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs event \
-  --home "$PWD" --type test.result --name "unit tests" \
+$GTD update --home "$PWD" --task T01 --status in_progress --progress 60 \
+  --note "Core flow implemented"
+$GTD update --home "$PWD" --task T01 --status done \
+  --note "Merged core flow"
+
+$GTD add stage --home "$PWD" --title "Validation"
+$GTD add task --home "$PWD" --title "Run device checks" \
+  --stage Validation --effort 2 --due 2026-12-18
+
+$GTD event --home "$PWD" --type activity --task T01 \
+  --source deepseek-harness --summary "Inspected parser"
+$GTD event --home "$PWD" --type test.result --name "unit tests" \
   --command "npm test" --status passed --passed-count 18 --failed-count 0
-node skills/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs remove task T01 \
-  --home "$PWD" --confirm
 ```
 
-The default plan schema is `{ "stages": [{ "title", "tasks": [...] }] }`. At
-most five tasks can be `in_progress`; empty tasks are never auto-deleted.
+Other harnesses can pass events through `--log FILE` or append generic JSONL
+to `.gantt-dashboard/events.jsonl`.
 
-Initialize a project folder:
+Remove an empty task only after confirming with the user:
 
 ```bash
-node skills/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs init --home "$PWD"
+$GTD remove task define-goal --home "$PWD" --confirm
 ```
 
-Start the live dashboard:
+Non-empty tasks require `--force` in addition to `--confirm`.
+
+### Open and export
 
 ```bash
-node skills/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs serve --home "$PWD"
+$GTD serve --home "$PWD"
+
+$GTD export html --home "$PWD" --out reports/status.html --lang zh
+$GTD export png  --home "$PWD" --out reports/status.png
+$GTD export pdf  --home "$PWD" --out reports/status.pdf
+$GTD export pptx --home "$PWD" --out reports/status.pptx --lang zh
 ```
 
-Update a task:
+The server binds only `127.0.0.1`. The exported HTML embeds CSS, JavaScript,
+the snapshot, and inert PptxGenJS source, and works offline from `file://`.
+
+### More commands
 
 ```bash
-node skills/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs update \
-  --home "$PWD" --task T01 --status done --note "Merged parser implementation"
+$GTD sync --home "$PWD"              # rescan Git and matching agent logs
+$GTD sync --home "$PWD" --docs       # refresh requirements, tests, decisions
+$GTD add requirement --home "$PWD" --text "Export must work offline"
+$GTD set requirement R01 --home "$PWD" --status done
+$GTD init --home "$PWD" --source . --source ../shared-docs
 ```
 
-Sync Git and agent logs:
+Run `$GTD --help` for every flag. `SPEC.md` and
+`skills/gantt-diagram-dashboard/SKILL.md` document the full state and workflow.
 
-```bash
-node skills/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs sync --home "$PWD"
-```
+## What the dashboard shows
 
-Refresh requirements, test suites, and decisions discovered in project docs:
+| Block | What it shows |
+|---|---|
+| **Hero** | Current stage, weighted completion summary, ETA range, confidence, and stage strip |
+| **KPI cards** | Requirements, tasks, tests, and working time |
+| **Progress / Gantt** | Colored task lanes, status filters, collapsible stages, timeline axis, and task details |
+| **Requirements / Checks** | Documented requirements, task links, test health, evidence coverage, and forecast reliability |
+| **Attention / Decisions / Feed** | Blockers, unresolved suggestions, recorded decisions, and recent agent activity |
+| **Exports** | PNG, PDF, and editable PPTX with the same hierarchy |
 
-```bash
-node skills/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs sync \
-  --home "$PWD" --docs
-```
+Empty secondary panels are hidden. Timers tick once per second in the live
+page; the static HTML snapshot freezes timers but keeps filters, Progress/Gantt
+switching, task details, and language switching interactive.
 
-Add or update supplementary items:
+## How it works
 
-```bash
-node skills/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs add requirement \
-  --home "$PWD" --text "Export must work offline" --task T04
-node skills/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs add test \
-  --home "$PWD" --name "npm test" --command "npm test" --status passed
-node skills/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs add decision \
-  --home "$PWD" --text "Keep runtime local" --status made
-node skills/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs set \
-  requirement R01 --home "$PWD" --status done
-```
+1. **Scan.** Read configured sources, Git history, and matching Codex/Claude
+   sessions. Other agents can contribute through generic JSONL or `event`.
+2. **Confirm.** Turn the outcome into stages and tasks, review the draft, and
+   confirm the scope before committing it.
+3. **Track.** Weighted rollups recalculate after accepted evidence. Forecasts
+   use recent active days and widen with blocked or unestimated work.
+4. **Review.** Ambiguous evidence becomes a suggestion. Unknown tests remain
+   `not_run`. Empty tasks wait for user confirmation.
+5. **Visualize.** Serve the local dashboard or export a portable artifact.
 
-Export:
+At most five tasks can be `in_progress`. A sixth start through the CLI or plan
+import returns exit code 2 without changing state. Existing over-limit state
+loads with a warning and is never fixed automatically.
 
-```bash
-node skills/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs export pptx \
-  --home "$PWD" --out reports/status.pptx --lang zh
-node skills/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs export html \
-  --home "$PWD" --out reports/status.html --lang zh
-node skills/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs export png \
-  --home "$PWD" --out reports/status.png
-node skills/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs export pdf \
-  --home "$PWD" --out reports/status.pdf
-```
+## Supported agents
 
-## Multi-source project
+| Agent | Integration |
+|---|---|
+| Codex | Install the skill; run the local CLI |
+| Claude Code | Install the skill; run the local CLI |
+| DeepSeek harness | Install the skill; use the CLI and generic events |
+| Any local shell/Node agent | Read `SKILL.md` and run the CLI |
 
-```bash
-node skills/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs init \
-  --home /path/to/project-home \
-  --goal "Ship the product outcome" \
-  --source . \
-  --source ../shared-docs \
-  --source ../other-repository
-```
+`skills/gantt-diagram-dashboard/` is self-contained and portable. This version
+is intentionally local-only and does not include MCP or a remote API.
 
-The selected `--home` owns `.gantt-dashboard/`. Every other source is explicit
-in `project.json`.
+## Privacy and boundaries
 
-## Supported agent logs
+- Runtime binds `127.0.0.1` only; no CDN, telemetry, or external requests.
+- The browser is read-only; mutate state through the CLI, Agent, or local files.
+- Only `<home>/.gantt-dashboard/` is written by normal use.
+- Source documents and Git history are never overwritten.
+- Evidence with ambiguous matches stays in `suggestions.json`.
+- Empty tasks are never deleted automatically.
+- Public examples remain synthetic. A real project's state stays local.
+- Not a SaaS or replacement for Jira, Linear, or GitHub Projects.
 
-`sync` reads local logs without uploading them:
-
-- Codex: `~/.codex/sessions`, `~/.codex/archived_sessions`
-- Claude Code: `~/.claude/projects`
-- Generic: `.gantt-dashboard/events.jsonl` and any `--log FILE`
-
-Sessions from Codex/Claude are included only when their recorded working
-directory matches the project home or a configured source directory.
-
-Other harnesses, including DeepSeek harness, can append or supply JSONL:
-
-```json
-{"ts":"2026-12-15T12:00:00Z","type":"activity","source":"deepseek-harness","summary":"Working on dashboard"}
-{"ts":"2026-12-15T12:05:00Z","type":"task.completed","source":"deepseek-harness","taskId":"T04"}
-```
-
-Test results are accepted only from explicit pass/fail evidence. Unmatched tests
-remain `not_run`; undocumented status is never guessed.
-
-## Supplementary project model
-
-The state can include:
-
-- `requirements`: `open`, `in_progress`, `done`, or `deferred`
-- `tests`: `passed`, `failed`, `skipped`, `running`, or `not_run`
-- `decisions`: `open` or `made`
-- derived `checks`: goal, definition of done, requirement linkage, tests,
-  evidence coverage, and forecast confidence
-
-`sync --docs` adds newly discovered records without resetting task progress or
-overwriting curated statuses. `add` and `set` manage records explicitly from
-any agent harness. The browser remains read-only.
-
-Discovery reads requirements from SPEC/PRD/acceptance lists, decisions from
-ADRs, explicit decision lines, and `Decision`/`决策` sections, and tests from
-test files or documented pass/fail results.
-
-## State files
+## Project files
 
 ```text
-<project>/.gantt-dashboard/
-  project.json      goal, definition of done, sources, effort unit
-  state.json        stages, groups, tasks, milestones, requirements, tests,
-                    decisions, and computed summary/checks
-  activity.jsonl    append-only normalized evidence and activity
-  history.jsonl     progress snapshots used for velocity
-  suggestions.json  ambiguous or unmatched log items for review
+skills/gantt-diagram-dashboard/
+  SKILL.md                 portable agent instructions
+  scripts/gantt-dashboard.mjs
+  scripts/lib/             scanner, planner, evidence, forecast, server, export
+  assets/dashboard/        local UI and pinned PptxGenJS bundle
+examples/demo-project/     synthetic demo
+SPEC.md                    product and engineering spec
+docs/tickets/              implementation tickets
 ```
 
-State writes are atomic. Corrupt JSON is preserved as
-`*.corrupt-<timestamp>` instead of being overwritten.
+Project state:
 
-## Design boundaries
-
-- Local-only: server binds `127.0.0.1`, no telemetry, no external runtime assets.
-- Not a SaaS or replacement for Jira/Linear/GitHub Projects.
-- No MCP server in v1; the CLI and `SKILL.md` are the cross-agent interface.
-- The browser dashboard is read-only; mutate state through the CLI or files.
-- Unmatched or ambiguous agent entries are never auto-applied.
-- Public examples are synthetic. Real project data stays in the local project.
-- Exported HTML embeds its CSS, JavaScript, snapshot, and PPTX library so it
-  remains interactive from `file://` without a server or network.
+```text
+<home>/.gantt-dashboard/
+  project.json
+  state.json
+  events.jsonl
+  activity.jsonl
+  history.jsonl
+  suggestions.json
+```
 
 ## Development
-
-Requires Node.js 20 or newer. No npm dependencies are needed to run the skill.
 
 ```bash
 npm test
 ```
 
-Tests cover the weighted state engine, supplementary model and checks,
-document/Git/log scanning, CLI, live SSE server, bilingual redesigned
-dashboard, PNG canvas output, offline interactive HTML/PPTX export, and static
-asset integrity. CLI PNG/PDF uses Playwright or a local Chrome/Edge channel
-when available; the browser buttons work without Playwright.
+Tests cover weighted progress, plan merge, concurrency limits, empty-task
+protection, document/Git/log scanning, CLI, live SSE server, bilingual
+dashboard, offline HTML/PNG/PDF/PPTX exports, installer, and packaging.
 
-The dashboard preview is generated from the synthetic demo project in
-`examples/demo-project`.
+CLI PNG/PDF requires Playwright and can fall back to an installed Chrome/Edge
+channel. The browser export buttons need no extra package.
 
 ## Third-party notices
 
-- PptxGenJS 4.0.1 — MIT — vendored at
+- PptxGenJS 4.0.1 — MIT — vendored under
   `skills/gantt-diagram-dashboard/assets/dashboard/vendor/pptxgenjs/`.
   Its license is included beside the bundle.
 

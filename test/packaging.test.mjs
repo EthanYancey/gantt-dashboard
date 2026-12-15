@@ -128,11 +128,25 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(skill, /Codex, Claude Code, DeepSeek\s+harness/);
   assert.match(readme, /Gantt Diagram Dashboard/);
   assert.match(readme, /examples\/demo-project/);
+  assert.match(readme, /init --plan/);
+  assert.match(readme, /@gantt-diagram-dashboard/);
+  assert.doesNotMatch(readme, /<img[^>]+src="https?:/);
   assert.match(license, /^MIT License/);
+  assert.match(license, /Copyright \(c\) 2026 YanCeyMichael/);
   assert.match(workflow, /node-version: \[20, 22\]/);
   assert.equal(pkg.bin['gantt-dashboard'], './skills/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs');
   assert.equal(fs.existsSync(path.join(ROOT, 'assets/dashboard-preview.png')), true);
   assert.ok(fs.statSync(path.join(ROOT, 'assets/dashboard-preview.png')).size > 30_000);
+  for (const asset of [
+    'assets/logo-light.svg',
+    'assets/logo-dark.svg',
+    'assets/dashboard-overview.png',
+    'assets/dashboard-progress.png',
+    'assets/dashboard-details.png',
+  ]) {
+    assert.equal(fs.existsSync(path.join(ROOT, asset)), true, asset);
+    assert.ok(fs.statSync(path.join(ROOT, asset)).size > 500, asset);
+  }
   assert.equal(fs.existsSync(path.join(SKILL_DIR, 'assets/dashboard/vendor/pptxgenjs/LICENSE')), true);
 });
 

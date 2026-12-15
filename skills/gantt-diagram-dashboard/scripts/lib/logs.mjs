@@ -6,6 +6,7 @@ import readline from 'node:readline';
 import { normalizeEvent } from './evidence.mjs';
 import { resolveSourcePath } from './manifest.mjs';
 import { allTasks } from './progress.mjs';
+import { dayKey } from './time.mjs';
 
 const DEFAULT_CODEX_ROOTS = [
   path.join(os.homedir(), '.codex', 'sessions'),
@@ -125,11 +126,6 @@ async function detectCodexCwd(filePath) {
   return cwd;
 }
 
-function activityMessagesForTool(name) {
-  const normalized = String(name ?? '').toLowerCase();
-  return normalized.length > 0;
-}
-
 function statusFromPlan(value) {
   const normalized = String(value ?? '').trim().toLowerCase().replace(/[\s_-]+/g, '_');
   if (['completed', 'complete', 'done'].includes(normalized)) return 'completed';
@@ -189,7 +185,7 @@ function planItemsFromCodexPayload(payload) {
   return [...seen.values()];
 }
 
-function compressActivityTimestamps(entries, { source, date }) {
+function compressActivityTimestamps(entries, { source }) {
   const valid = entries
     .map((entry) => ({ ...entry, ms: Date.parse(entry.ts) }))
     .filter((entry) => Number.isFinite(entry.ms))
@@ -207,14 +203,14 @@ function compressActivityTimestamps(entries, { source, date }) {
       endedAt: end.ts,
       type: 'activity',
       source,
-      summary: `${source} activity (${block.length} event${block.length === 1 ? '' : 's'}${date ? `, ${date}` : ''})`,
+      summary: `${source} activity (${block.length} event${block.length === 1 ? '' : 's'})`,
       activeSeconds,
     });
   };
   for (let index = 1; index < valid.length; index += 1) {
     const previous = block.at(-1);
     const current = valid[index];
-    const sameDay = new Date(previous.ms).toISOString().slice(0, 10) === new Date(current.ms).toISOString().slice(0, 10);
+    const sameDay = dayKey(previous.ms) === dayKey(current.ms);
     if (!sameDay || current.ms - previous.ms > 10 * 60 * 1000) {
       flush();
       block = [current];
@@ -325,7 +321,7 @@ async function parseCodexSession(filePath, { state, explicit = false, projectDir
     }
     if (entry.type === 'response_item') {
       if (['function_call', 'custom_tool_call'].includes(payload.type)) {
-        if (ts && activityMessagesForTool(payload.name)) activity.push({ ts });
+        if (ts && payload.name) activity.push({ ts });
         const items = planItemsFromCodexPayload(payload);
         for (const item of items) {
           planItems.push({

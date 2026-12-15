@@ -55,6 +55,8 @@ function createDocumentProject() {
     '',
     'Status: In Progress',
     'Effort: 4',
+    'Start: 2026-12-02',
+    'Milestone: 2026-12-20 — Parser release',
     '',
     '- [x] Parse headings',
     '- [ ] Handle malformed input',
@@ -125,8 +127,13 @@ test('scanner extracts goal, definition of done, tickets, and git history', () =
     assert.equal(tasks.find((task) => task.id === 'T01').status, 'in_progress');
     assert.equal(tasks.find((task) => task.id === 'T01').progress, 50);
     assert.equal(tasks.find((task) => task.id === 'T01').effort, 4);
+    assert.equal(tasks.find((task) => task.id === 'T01').startDate, '2026-12-02');
     assert.equal(tasks.find((task) => task.id === 'T02').status, 'done');
     assert.equal(tasks.find((task) => task.id === 'T03').status, 'not_started');
+    const milestone = tasks.find((task) => task.kind === 'milestone');
+    assert.equal(milestone.title, 'Parser release');
+    assert.equal(milestone.dueDate, '2026-12-20');
+    assert.equal(milestone.effort, 0);
     assert.equal(scan.git.repositories.length, 1);
     assert.equal(scan.git.repositories[0].commitCount, 2);
     assert.equal(scan.git.firstCommitAt, '2026-12-01T10:00:00Z');
@@ -316,6 +323,36 @@ test('plan item matching requires exact normalized titles', () => {
   }
 });
 
+test('ambiguous plan titles become suggestions instead of changing a task', () => {
+  const root = tempDir('gantt-ambiguous-');
+  try {
+    const manifest = manifestFor(root);
+    const state = createState(manifest, {
+      stages: [{
+        id: 'one',
+        title: 'One',
+        groups: [{
+          id: 'parser',
+          title: 'Parser',
+          tasks: [
+            { id: 'A1', title: 'Parser', effort: 2 },
+            { id: 'A2', title: 'Parser', effort: 2 },
+          ],
+        }],
+      }],
+    });
+    const mapped = mapPlanItemsToTasks(state, [
+      { title: 'Parser', status: 'completed', ts: '2026-12-14T08:00:00.000Z' },
+    ], 'test');
+    assert.equal(mapped.events.length, 0);
+    assert.equal(mapped.suggestions.length, 1);
+    assert.equal(mapped.suggestions[0].reason, 'ambiguous_task_match');
+    assert.deepEqual(mapped.suggestions[0].candidates, ['A1', 'A2']);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('bootstrap adopts discovered goal and applies agent evidence', async () => {
   const root = createDocumentProject();
   const logs = tempDir('gantt-bootstrap-logs-');
@@ -340,7 +377,7 @@ test('bootstrap adopts discovered goal and applies agent evidence', async () => 
     });
     assert.match(result.manifest.goal, /long-running example/);
     assert.deepEqual(result.manifest.definitionOfDone, ['Dashboard runs offline', 'Exports work']);
-    assert.equal(result.state.stages[0].groups[0].tasks.length, 2);
+    assert.equal(result.state.stages[0].groups[0].tasks.length, 3);
     assert.equal(findTask(result.state, 'T02').status, 'done');
     assert.equal(result.historyEntry.ts, '2026-12-15T00:00:00.000Z');
     assert.ok(result.diagnostics.length === 0);

@@ -259,6 +259,40 @@ function parseDueDate(text) {
   return match ? match[1] : null;
 }
 
+function parseStartDate(text) {
+  const match = text.match(/^\s*(?:start|starts|开始|启动)\s*[:：]\s*(\d{4}-\d{2}-\d{2})/im);
+  return match ? match[1] : null;
+}
+
+function parseMilestoneTasks(text, filePath, manifest) {
+  const fileId = slugify(path.basename(filePath, path.extname(filePath)));
+  const relativePath = relativeForHome(manifest.home, filePath);
+  const milestones = [];
+  const pattern = /^\s*(?:[-*]\s+)?(?:milestone|里程碑)\s*[:：]\s*(?:(\d{4}-\d{2}-\d{2})\s*[—–:-]?\s*)?(.+)$/gim;
+  let match;
+  let index = 0;
+  while ((match = pattern.exec(text)) !== null) {
+    index += 1;
+    const title = stripInlineMarkdown(match[2]);
+    if (!title) continue;
+    const done = /^\s*[-*]\s+\[[xX]\]/.test(match[0]);
+    milestones.push({
+      id: `${fileId}-milestone-${index}`,
+      title,
+      kind: 'milestone',
+      status: done ? 'done' : 'not_started',
+      progress: done ? 100 : 0,
+      effort: 0,
+      dueDate: match[1] ?? null,
+      dependencies: [],
+      evidence: [],
+      sourceRefs: [{ path: relativePath, label: title }],
+      updatedAt: null,
+    });
+  }
+  return milestones;
+}
+
 function ticketIdentity(filePath, text) {
   const basename = path.basename(filePath, path.extname(filePath));
   const fromFile = basename.match(/^([A-Za-z]+[-_]?\d+)(?:[-_.]|$)/);
@@ -305,6 +339,7 @@ function parseTicketFile(filePath, text, manifest) {
     status,
     progress,
     effort: parseEffort(text),
+    startDate: parseStartDate(text),
     dueDate: parseDueDate(text),
     dependencies: [],
     evidence: [],
@@ -383,7 +418,11 @@ function dedupeTaskIds(tasks) {
 }
 
 function stagesFromTickets(ticketFiles, manifest) {
-  const tasks = ticketFiles.map(({ file, text }) => parseTicketFile(file, text, manifest));
+  const tasks = [];
+  for (const { file, text } of ticketFiles) {
+    tasks.push(parseTicketFile(file, text, manifest));
+    tasks.push(...parseMilestoneTasks(text, file, manifest));
+  }
   dedupeTaskIds(tasks);
   if (tasks.length <= 12) {
     return [{
@@ -413,7 +452,10 @@ function stagesFromTickets(ticketFiles, manifest) {
 function stagesFromChecklists(files, manifest) {
   const stages = [];
   for (const { file, text } of files) {
-    const tasks = parseChecklistTasks(file, text, manifest);
+    const tasks = [
+      ...parseChecklistTasks(file, text, manifest),
+      ...parseMilestoneTasks(text, file, manifest),
+    ];
     if (!tasks.length) continue;
     const title = extractFirstHeading(text, path.basename(file, path.extname(file)));
     stages.push({

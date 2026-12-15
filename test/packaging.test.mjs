@@ -134,7 +134,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(license, /^MIT License/);
   assert.match(license, /Copyright \(c\) 2026 YanCeyMichael/);
   assert.match(workflow, /node-version: \[20, 22\]/);
-  assert.equal(pkg.version, '0.3.1');
+  assert.equal(pkg.version, '0.4.0');
   assert.equal(pkg.bin['gantt-dashboard'], './skills/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs');
   assert.match(readme, /--with-adapters/);
   assert.match(readme, /ensure --home/);
@@ -151,6 +151,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
     'assets/logo-light.svg',
     'assets/logo-dark.svg',
     'assets/dashboard-overview.png',
+    'assets/dashboard-goal-scope.png',
     'assets/dashboard-progress.png',
     'assets/dashboard-details.png',
   ]) {

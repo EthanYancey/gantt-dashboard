@@ -178,13 +178,15 @@ export function summarizeSupplementary(state) {
 
 export function deriveChecks({ project, state, forecast }) {
   const checks = [];
-  const goal = state.goal ?? project.goal ?? '';
+  const goal = project.goal || state.goal || '';
   checks.push({
     id: 'goal',
     status: goal.trim() ? 'pass' : 'fail',
     meta: {},
   });
-  const dod = state.definitionOfDone ?? project.definitionOfDone ?? [];
+  const projectDod = project.definitionOfDone ?? [];
+  const stateDod = state.definitionOfDone ?? [];
+  const dod = projectDod.length ? projectDod : stateDod;
   checks.push({
     id: 'definition_of_done',
     status: dod.length ? 'pass' : 'pending',

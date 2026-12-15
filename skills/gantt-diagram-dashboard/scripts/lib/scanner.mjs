@@ -147,6 +147,107 @@ function stripInlineMarkdown(text) {
     .trim();
 }
 
+function firstSentence(text) {
+  const value = String(text ?? '').trim();
+  if (!value) return '';
+  const cjk = value.match(/^(.+?[。！？])/u);
+  if (cjk) return cjk[1].trim();
+  const latin = value.match(/^(.+?[.!?])(?:\s+(?=[A-Z"“'（(])|$)/);
+  return (latin ? latin[1] : value).trim();
+}
+
+function markdownHeading(line) {
+  const match = line.match(/^(#{1,6})\s+(.+?)\s*#*$/);
+  if (!match) return null;
+  return {
+    level: match[1].length,
+    title: match[2].replace(/^\d+(?:\.\d+)*\.?\s*/, '').trim(),
+  };
+}
+
+function sectionLines(lines, predicate) {
+  for (let index = 0; index < lines.length; index += 1) {
+    const heading = markdownHeading(lines[index]);
+    if (!heading || !predicate(heading.title)) continue;
+    let end = lines.length;
+    for (let cursor = index + 1; cursor < lines.length; cursor += 1) {
+      const next = markdownHeading(lines[cursor]);
+      if (next && next.level <= heading.level) {
+        end = cursor;
+        break;
+      }
+    }
+    return { start: index + 1, end };
+  }
+  return null;
+}
+
+const GOAL_HEADING = /^(?:product goals?|project goals?|goals?|objectives?|产品目标|项目目标|项目目的)$/i;
+const NON_GOAL_HEADING = /^(?:non[- ]?goals?|out of scope|excluded scope|非目标|范围外)$/i;
+
+function markdownListItems(lines) {
+  const items = [];
+  for (const line of lines) {
+    const match = line.match(/^\s*(?:[-*]|\d+[.)])\s+(?:\[[ xX]\]\s*)?(.+)$/);
+    if (!match) continue;
+    const item = stripInlineMarkdown(match[1]);
+    if (item) items.push(item);
+  }
+  return items;
+}
+
+function firstParagraph(lines) {
+  let current = [];
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed) {
+      if (current.length) return current.join(' ');
+      continue;
+    }
+    if (markdownHeading(trimmed) || /^```/.test(trimmed) || /^>\s?/.test(trimmed) || /^!\[/.test(trimmed)) {
+      if (current.length) return current.join(' ');
+      continue;
+    }
+    current.push(trimmed);
+  }
+  return current.length ? current.join(' ') : '';
+}
+
+function joinGoalItems(items) {
+  const cleaned = items
+    .map((item) => String(item).trim().replace(/[。.!?；;]+$/u, ''))
+    .filter(Boolean);
+  if (!cleaned.length) return '';
+  const cjk = cleaned.some((item) => /[\u3400-\u9fff]/u.test(item));
+  return cjk ? `${cleaned.join('；')}。` : `${cleaned.join('; ')}.`;
+}
+
+function extractExplicitGoalFromText(text) {
+  const lines = String(text ?? '').split(/\r?\n/);
+  const range = sectionLines(lines, (title) => GOAL_HEADING.test(title));
+  if (!range) return null;
+  let body = lines.slice(range.start, range.end);
+  const nested = sectionLines(body, (title) => (
+    /(?:目标|goals?|objectives?)$/i.test(title) && !NON_GOAL_HEADING.test(title)
+  ));
+  if (nested) body = body.slice(nested.start, nested.end);
+  const items = markdownListItems(body);
+  if (items.length) return joinGoalItems(items);
+  const paragraph = firstParagraph(body);
+  return paragraph ? firstSentence(stripInlineMarkdown(paragraph)) : null;
+}
+
+function extractExplicitOutOfScopeFromText(text) {
+  const lines = String(text ?? '').split(/\r?\n/);
+  const range = sectionLines(lines, (title) => NON_GOAL_HEADING.test(title));
+  if (!range) return null;
+  const body = lines.slice(range.start, range.end);
+  const items = markdownListItems(body);
+  if (items.length) return items;
+  const paragraph = firstParagraph(body);
+  return paragraph ? [firstSentence(stripInlineMarkdown(paragraph))] : [];
+}
+
 function extractGoalFromText(text, fallback) {
   if (!text) return fallback;
   const withoutFrontmatter = text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '');
@@ -179,7 +280,7 @@ function extractGoalFromText(text, fallback) {
     if (candidate.length < 30) continue;
     if (/^(\*\*)?[^*]{1,60}(\*\*)$/.test(raw.trim())) continue;
     if (/^https?:\/\//.test(candidate)) continue;
-    return candidate.slice(0, 600);
+    return firstSentence(candidate).slice(0, 600);
   }
   return fallback;
 }
@@ -911,9 +1012,32 @@ export function scanProject(manifest, {
   const prd = documents.find(({ relativePath }) => /(?:^|\/)prd\.md$/i.test(relativePath));
   const spec = documents.find(({ relativePath }) => /(?:^|\/)spec\.md$/i.test(relativePath));
   const goalSource = readme ?? prd ?? spec ?? documents[0];
-  const discoveredGoal = goalSource
-    ? extractGoalFromText(goalSource.text, manifest.goal)
-    : manifest.goal;
+  const primaryDocuments = [prd, spec, readme].filter(Boolean);
+  let discoveredGoal = null;
+  let goalExplicit = false;
+  for (const document of primaryDocuments) {
+    const explicit = extractExplicitGoalFromText(document.text);
+    if (explicit) {
+      discoveredGoal = explicit;
+      goalExplicit = true;
+      break;
+    }
+  }
+  if (!discoveredGoal) {
+    discoveredGoal = goalSource
+      ? extractGoalFromText(goalSource.text, manifest.goal)
+      : manifest.goal;
+  }
+  let outOfScope = [];
+  let outOfScopeExplicit = false;
+  for (const document of primaryDocuments) {
+    const explicit = extractExplicitOutOfScopeFromText(document.text);
+    if (explicit !== null) {
+      outOfScope = explicit;
+      outOfScopeExplicit = true;
+      break;
+    }
+  }
   const definitionOfDone = extractDefinitionOfDone(
     [spec, prd, readme].filter(Boolean),
   );
@@ -932,7 +1056,10 @@ export function scanProject(manifest, {
   return {
     scannedAt: now,
     goal: discoveredGoal,
+    goalExplicit,
     definitionOfDone,
+    outOfScope,
+    outOfScopeExplicit,
     startedAt: git.firstCommitAt,
     stages,
     requirements,

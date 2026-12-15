@@ -179,6 +179,7 @@ test('dashboard assets use reference-inspired sections and no external resources
   const css = fs.readFileSync(path.join(DASHBOARD_DIR, 'styles.css'), 'utf8');
   for (const id of [
     'overview-shell', 'overview-hero', 'overview-kpis', 'hero-title', 'hero-started', 'stage-progress', 'stage-strip',
+    'hero-goal-summary', 'hero-goal-text', 'goal-scope', 'goal-scope-meta', 'goal-scope-body',
     'kpi-requirements', 'kpi-tasks', 'kpi-tests', 'kpi-time',
     'view-progress', 'view-gantt', 'task-filters', 'work-progress', 'work-gantt',
     'lower-grid', 'requirements-panel', 'needs-panel',
@@ -191,6 +192,8 @@ test('dashboard assets use reference-inspired sections and no external resources
   assert.doesNotMatch(html, /id="header-started-chip"|class="project-chips"|id="header-stage-chip"|class="kpi-link"|id="footer-connection"|id="requirements-subtitle"|data-i18n="work_section"/);
   assert.match(css, /\.overview-shell\s*\{/);
   assert.match(css, /\.overview-hero\s*\{/);
+  assert.match(css, /\.hero-goal-summary\s*\{/);
+  assert.match(css, /\.goal-scope-grid\s*\{/);
   assert.match(css, /\.hero-start-row\s*\{[^}]*border-bottom/);
   assert.match(css, /main\s*\{[^}]*display:\s*grid/);
   assert.match(css, /main\s*\{[^}]*gap:\s*var\(--page-gap\)/);

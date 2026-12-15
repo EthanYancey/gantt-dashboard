@@ -35,13 +35,24 @@
       <div class="project-head-main">
         <p class="eyebrow" data-i18n="project_overview">Project overview</p>
         <h1 id="project-name">Gantt Diagram Dashboard</h1>
-        <p class="goal" id="project-goal"></p>
       </div>
     </header>
 
     <main>
       <section class="overview-shell" id="overview-shell" aria-labelledby="hero-title">
         <div class="overview-hero" id="overview-hero">
+          <div class="hero-goal-summary" id="hero-goal-summary">
+            <h2 class="hero-goal-label" data-i18n="goal_label">Project goal</h2>
+            <p class="hero-goal-text" id="hero-goal-text"></p>
+            <details class="goal-scope" id="goal-scope">
+              <summary>
+                <span class="goal-scope-label" data-i18n="goal_scope_toggle">Confirm scope</span>
+                <span class="goal-scope-meta" id="goal-scope-meta"></span>
+                <span class="goal-scope-chevron" aria-hidden="true"></span>
+              </summary>
+              <div class="goal-scope-body" id="goal-scope-body"></div>
+            </details>
+          </div>
           <div class="hero-main">
             <span class="hero-stage-pill"><i aria-hidden="true"></i><span id="hero-stage">—</span></span>
             <h2 id="hero-title" class="hero-title">—</h2>

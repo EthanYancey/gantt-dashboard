@@ -18,6 +18,9 @@ import {
   diffDays,
   escapeHtml,
   flattenTasks,
+  goalScopeDisclosureText,
+  goalScopeMetaText,
+  goalSummary,
   heroCopyText,
   projectStartedAt,
   requirementStatusLabel,
@@ -254,6 +257,46 @@ export function buildStageStripMarkup(data, language = 'en') {
   }).join('');
 }
 
+function sourceKindLabel(kind, language) {
+  const normalized = String(kind || 'folder').replace(/[^a-z0-9]+/gi, '_').toLowerCase();
+  const key = `source_kind_${normalized}`;
+  const translated = translate(language, key);
+  return translated === key ? String(kind || '') : translated;
+}
+
+export function buildGoalScopeMarkup(summary = {}, language = 'en') {
+  const conditions = Array.isArray(summary.definitionOfDone) ? summary.definitionOfDone : [];
+  const excluded = Array.isArray(summary.outOfScope) ? summary.outOfScope : [];
+  const sources = Array.isArray(summary.sources) ? summary.sources : [];
+  const listGroup = (titleKey, items, emptyKey) => `<section class="goal-scope-group">
+    <h3><span>${escapeHtml(translate(language, titleKey))}</span><span class="goal-scope-count">${items.length}</span></h3>
+    ${items.length
+      ? `<ul class="goal-scope-list">${items.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>`
+      : `<p class="goal-scope-empty">${escapeHtml(translate(language, emptyKey))}</p>`}
+  </section>`;
+  const sourceRows = sources.map((source) => {
+    const label = String(source?.label ?? source?.path ?? translate(language, 'unknown'));
+    const sourcePath = String(source?.path ?? '').trim();
+    const absolutePath = /^(?:[/~]|[A-Za-z]:[\\/]|\\\\)/.test(sourcePath);
+    const showPath = sourcePath && !absolutePath && sourcePath !== '.' && sourcePath !== label;
+    return `<li class="goal-source-row">
+      <span class="goal-source-kind">${escapeHtml(sourceKindLabel(source?.kind, language))}</span>
+      <span class="goal-source-copy"><strong>${escapeHtml(label)}</strong>${showPath ? `<span class="goal-source-path">${escapeHtml(sourcePath)}</span>` : ''}</span>
+    </li>`;
+  }).join('');
+  const sourceGroup = `<section class="goal-scope-group">
+    <h3><span>${escapeHtml(translate(language, 'goal_scope_sources'))}</span><span class="goal-scope-count">${sources.length}</span></h3>
+    ${sources.length
+      ? `<ul class="goal-scope-list goal-source-list">${sourceRows}</ul>`
+      : `<p class="goal-scope-empty">${escapeHtml(translate(language, 'goal_scope_no_sources'))}</p>`}
+  </section>`;
+  return `<div class="goal-scope-grid">
+    ${listGroup('goal_scope_conditions', conditions, 'goal_scope_no_conditions')}
+    ${listGroup('goal_scope_out_of_scope', excluded, 'goal_scope_no_out_of_scope')}
+    ${sourceGroup}
+  </div>`;
+}
+
 export function stageLayoutForCount(count) {
   const normalized = Math.max(0, Number(count) || 0);
   return {
@@ -383,6 +426,13 @@ function renderHero(data) {
     strip.innerHTML = buildStageStripMarkup(data, lang);
     strip.classList.toggle('is-two-column', stageLayoutForCount(stages.length).twoColumn);
   }
+}
+
+function renderGoalSummary(data) {
+  const summary = goalSummary(data);
+  setText('hero-goal-text', summary.goal || translate(lang, 'goal_empty'));
+  setText('goal-scope-meta', goalScopeMetaText(summary, lang));
+  setHtml('goal-scope-body', buildGoalScopeMarkup(summary, lang));
 }
 
 function renderKpis(data) {
@@ -609,16 +659,13 @@ function render(data, language = lang) {
   renderStaticLabels();
   if (!data) {
     setText('project-name', 'Gantt Diagram Dashboard');
-    setText('project-goal', translate(lang, 'empty'));
+    setText('hero-goal-text', translate(lang, 'empty'));
+    setText('goal-scope-meta', '');
+    setHtml('goal-scope-body', '');
     return;
   }
   setText('project-name', data.project.name ?? 'Gantt Diagram Dashboard');
-  const goalText = data.state.goal ?? data.project.goal ?? '';
-  const goalEl = document.getElementById('project-goal');
-  if (goalEl) {
-    goalEl.textContent = goalText;
-    goalEl.setAttribute('title', goalText);
-  }
+  renderGoalSummary(data);
   renderHero(data);
   renderKpis(data);
   renderWork();
@@ -747,6 +794,34 @@ function clipText(ctx, text, maxWidth) {
   return `${cut}…`;
 }
 
+function wrapCanvasText(ctx, text, maxWidth, maxLines = 2) {
+  const value = String(text ?? '').trim();
+  if (!value) return [''];
+  const rawTokens = value.match(
+    /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]|[^\s\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]+|\s+/gu,
+  ) ?? [value];
+  const tokens = rawTokens.flatMap((token) => (
+    ctx.measureText(token).width > maxWidth ? [...token] : [token]
+  ));
+  const lines = [];
+  let current = '';
+  for (const token of tokens) {
+    const candidate = current + token;
+    if (current.trim() && ctx.measureText(candidate.trimEnd()).width > maxWidth) {
+      lines.push(current.trimEnd());
+      current = token.trimStart();
+    } else {
+      current = candidate;
+    }
+  }
+  if (current.trim()) lines.push(current.trim());
+  if (!lines.length) lines.push('');
+  if (lines.length <= maxLines) return lines;
+  const kept = lines.slice(0, maxLines);
+  kept[kept.length - 1] = clipText(ctx, `${kept[kept.length - 1]}…`, maxWidth);
+  return kept;
+}
+
 export function buildPngDataUrl(data, language = lang, documentRef = document) {
   const schedule = buildSchedule(data);
   const items = schedule.items.slice(0, 40);
@@ -758,26 +833,39 @@ export function buildPngDataUrl(data, language = lang, documentRef = document) {
   const contentX = 82;
   const contentRight = shellX + shellW - 34;
   const contentW = contentRight - contentX;
+  const canvas = documentRef.createElement('canvas');
+  canvas.width = width;
+  const ctx = canvas.getContext('2d');
+  const font = '"Avenir Next", "Helvetica Neue", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
+  const goal = goalSummary(data);
+  const goalLabelY = shellY + 32;
+  const goalTextY = shellY + 59;
+  const goalLineH = 22;
+  ctx.font = `700 22px ${font}`;
+  const goalLines = wrapCanvasText(ctx, goal.goal || translate(language, 'goal_empty'), contentW - 28, 2);
+  const goalBottom = goalTextY + (goalLines.length - 1) * goalLineH + 8;
+  const scopeY = goalBottom + 12;
+  const scopeW = Math.min(720, contentW);
+  const scopeH = 34;
+  const dividerY = scopeY + scopeH + 16;
+  const mainTop = dividerY + 18;
+  const stageStart = mainTop + 152;
   const stages = data.state.stages ?? [];
   const stageLayout = stageLayoutForCount(stages.length);
   const stageRows = stages.length ? Math.ceil(stages.length / stageLayout.columns) : 0;
-  const stageStart = shellY + 180;
   const stageRowH = 28;
   const stageGap = 6;
   const stageBottom = stageRows
     ? stageStart + stageRows * stageRowH + (stageRows - 1) * stageGap
     : 0;
-  const heroH = stageRows ? stageBottom - shellY + 26 : 176;
+  const heroBottom = stageRows ? stageBottom + 18 : mainTop + 144;
+  const heroH = heroBottom - shellY;
   const kpiH = 132;
   const shellH = heroH + kpiH;
   const workTitleY = shellY + shellH + 48;
   const chartTop = workTitleY + 28;
   const height = chartTop + Math.max(1, items.length) * rowHeight + 48;
-  const canvas = documentRef.createElement('canvas');
-  canvas.width = width;
   canvas.height = height;
-  const ctx = canvas.getContext('2d');
-  const font = '"Avenir Next", "Helvetica Neue", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
   ctx.fillStyle = '#f2f4f8';
   ctx.fillRect(0, 0, width, height);
 
@@ -796,9 +884,28 @@ export function buildPngDataUrl(data, language = lang, documentRef = document) {
   ctx.fillStyle = '#111827';
   ctx.font = `800 34px ${font}`;
   ctx.fillText(clipText(ctx, data.project.name, 1450), shellX, 62);
-  ctx.fillStyle = '#64748b';
-  ctx.font = `400 15px ${font}`;
-  ctx.fillText(clipText(ctx, data.state.goal ?? data.project.goal, 1480), shellX, 93);
+
+  ctx.fillStyle = 'rgba(255,255,255,0.74)';
+  ctx.font = `800 12px ${font}`;
+  ctx.fillText(translate(language, 'goal_label').toUpperCase(), contentX, goalLabelY);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `700 22px ${font}`;
+  goalLines.forEach((line, index) => {
+    ctx.fillText(line, contentX, goalTextY + index * goalLineH);
+  });
+  ctx.fillStyle = 'rgba(0,0,0,0.16)';
+  roundedRect(ctx, contentX, scopeY, scopeW, scopeH, 10);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.88)';
+  ctx.font = `700 13px ${font}`;
+  ctx.fillText(
+    clipText(ctx, goalScopeDisclosureText(goal, language), scopeW - 28),
+    contentX + 14,
+    scopeY + 22,
+  );
+  ctx.fillStyle = 'rgba(255,255,255,0.18)';
+  ctx.fillRect(contentX, dividerY, contentW, 1);
+
   const stage = currentStageFor(data);
   const summary = data.state.summary ?? {};
   const startedAt = projectStartedAt(data);
@@ -806,20 +913,20 @@ export function buildPngDataUrl(data, language = lang, documentRef = document) {
   const heroCopy = heroCopyText(data, language);
 
   ctx.fillStyle = 'rgba(0,0,0,0.24)';
-  roundedRect(ctx, contentX - 2, shellY + 28, 300, 30, 15);
+  roundedRect(ctx, contentX - 2, mainTop, 300, 30, 15);
   ctx.fill();
   ctx.fillStyle = '#fff';
   ctx.font = `700 13px ${font}`;
-  ctx.fillText(clipText(ctx, stage ? stage.title : '—', 268), contentX + 14, shellY + 48);
+  ctx.fillText(clipText(ctx, stage ? stage.title : '—', 268), contentX + 14, mainTop + 20);
   ctx.font = `800 31px ${font}`;
   ctx.fillText(translate(language, 'tasks_complete_summary', {
     done: summary.completedTasks ?? 0,
     total: summary.totalTasks ?? 0,
     remaining: summary.remainingTasks ?? 0,
-  }), contentX, shellY + 104);
+  }), contentX, mainTop + 78);
   ctx.font = `500 15px ${font}`;
   ctx.fillStyle = 'rgba(255,255,255,0.82)';
-  ctx.fillText(clipText(ctx, heroCopy, 900), contentX, shellY + 136);
+  ctx.fillText(clipText(ctx, heroCopy, 900), contentX, mainTop + 110);
 
   const eta = etaDisplay(data, language);
   const etaX = shellX + shellW - 80;
@@ -833,24 +940,22 @@ export function buildPngDataUrl(data, language = lang, documentRef = document) {
       330,
     ),
     etaX,
-    shellY + 44,
+    mainTop + 16,
   );
   ctx.fillStyle = 'rgba(255,255,255,0.2)';
-  ctx.fillRect(etaX - 330, shellY + 56, 330, 1);
+  ctx.fillRect(etaX - 330, mainTop + 28, 330, 1);
   ctx.font = `700 12px ${font}`;
   ctx.fillStyle = 'rgba(255,255,255,0.74)';
-  ctx.fillText(translate(language, 'expected_finish').toUpperCase(), etaX, shellY + 82);
+  ctx.fillText(translate(language, 'expected_finish').toUpperCase(), etaX, mainTop + 54);
   ctx.font = `800 40px ${font}`;
   ctx.fillStyle = '#ffffff';
-  ctx.fillText(clipText(ctx, eta.value, 410), etaX, shellY + 124);
+  ctx.fillText(clipText(ctx, eta.value, 410), etaX, mainTop + 96);
   ctx.font = `500 14px ${font}`;
   ctx.fillStyle = 'rgba(255,255,255,0.82)';
-  ctx.fillText(clipText(ctx, eta.note, 420), etaX, shellY + 148);
+  ctx.fillText(clipText(ctx, eta.note, 420), etaX, mainTop + 120);
   ctx.textAlign = 'left';
 
   if (stages.length) {
-    ctx.fillStyle = 'rgba(255,255,255,0.18)';
-    ctx.fillRect(contentX, stageStart - 14, contentW, 1);
     const columnGap = 28;
     const columnW = (contentW - (stageLayout.columns - 1) * columnGap) / stageLayout.columns;
     const nameW = stageLayout.columns === 1 ? 300 : 190;

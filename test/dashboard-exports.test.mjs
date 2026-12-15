@@ -79,6 +79,8 @@ async function createDemoSnapshot(now = new Date('2026-12-15T00:00:00.000Z')) {
   await initWorkspace(root, {
     name: 'UI Demo',
     goal: 'Ship a visual dashboard',
+    definitionOfDone: ['Dashboard renders', 'Exports work'],
+    outOfScope: ['Cloud sync'],
     sources: [{ kind: 'folder', path: '.' }],
     collectEvidence: false,
     now,
@@ -144,6 +146,11 @@ test('PPTX export loads the offline library and creates editable slides', async 
     assert.equal(slides.length, 4);
     const slideText = (slide) => slide.texts.map((item) => item.text).join('\n');
     assert.match(slideText(slides[0]), /UI Demo/);
+    assert.match(slideText(slides[0]), /Ship a visual dashboard/);
+    assert.match(slideText(slides[0]), /Confirm scope/);
+    assert.match(slideText(slides[0]), /Completion conditions 2/);
+    assert.match(slideText(slides[0]), /Out of scope 1/);
+    assert.match(slideText(slides[0]), /Sources 1/);
     assert.match(slideText(slides[0]), /TASKS/);
     assert.match(slideText(slides[0]), /WORKING TIME/);
     assert.match(slideText(slides[0]), /STARTED · /);
@@ -278,6 +285,9 @@ test('browser PNG canvas uses the unified overview, vertical stages, KPIs, and t
     assert.ok(minimal.record.gradients >= 1);
     assert.ok(minimal.record.fills > 10);
     assert.ok(minimal.record.texts.includes('UI Demo'));
+    assert.ok(minimal.record.texts.includes('Ship a visual dashboard'));
+    assert.ok(minimal.record.texts.some((text) => /Confirm scope/.test(text)));
+    assert.ok(minimal.record.texts.some((text) => /Completion conditions 2/.test(text)));
     assert.equal(minimal.record.painted.find((item) => item.text === 'UI Demo')?.fillStyle, '#111827');
     assert.ok(minimal.record.texts.some((text) => /TASKS/.test(text)));
     assert.ok(minimal.record.texts.some((text) => /WORKING TIME/.test(text)));
@@ -344,6 +354,7 @@ test('dashboard assets contain required controls and no external resources', () 
   const html = fs.readFileSync(path.join(DASHBOARD_DIR, 'index.html'), 'utf8');
   for (const id of [
     'project-name', 'overview-shell', 'overview-kpis', 'hero-title', 'stage-progress', 'stage-strip',
+    'hero-goal-summary', 'hero-goal-text', 'goal-scope', 'goal-scope-body',
     'kpi-requirements', 'kpi-tasks', 'kpi-tests', 'kpi-time',
     'view-progress', 'view-gantt', 'task-filters', 'task-dialog', 'requirements-list', 'checks-list', 'feed-list',
     'export-png', 'export-pdf', 'export-pptx',

@@ -173,6 +173,60 @@ export function projectStartedAt(snapshot) {
     ?? null;
 }
 
+function goalStringList(value) {
+  if (value == null) return [];
+  const list = Array.isArray(value) ? value : [value];
+  return list.map((item) => String(item ?? '').trim()).filter(Boolean);
+}
+
+function goalSourceList(value) {
+  if (value == null) return [];
+  const list = Array.isArray(value) ? value : [value];
+  return list.map((source) => {
+    if (typeof source === 'string') {
+      const sourcePath = source.trim();
+      if (!sourcePath) return null;
+      const label = sourcePath.split(/[\\/]/).filter(Boolean).at(-1) ?? sourcePath;
+      return { kind: 'folder', label, path: sourcePath };
+    }
+    if (!source || typeof source !== 'object') return null;
+    const sourcePath = String(source.path ?? '').trim();
+    const fallbackLabel = sourcePath.split(/[\\/]/).filter(Boolean).at(-1) ?? '';
+    const kind = String(source.kind ?? 'folder').trim() || 'folder';
+    const label = String(source.label ?? '').trim() || fallbackLabel || kind;
+    return { kind, label, path: sourcePath };
+  }).filter(Boolean);
+}
+
+export function goalSummary(snapshot) {
+  const project = snapshot?.project ?? {};
+  const state = snapshot?.state ?? {};
+  const stateGoal = String(state.goal ?? '').trim();
+  const projectGoal = String(project.goal ?? '').trim();
+  const stateDone = goalStringList(state.definitionOfDone);
+  const projectDone = goalStringList(project.definitionOfDone);
+  const stateExcluded = goalStringList(state.outOfScope);
+  const projectExcluded = goalStringList(project.outOfScope);
+  return {
+    goal: projectGoal || stateGoal,
+    definitionOfDone: projectDone.length ? projectDone : stateDone,
+    outOfScope: projectExcluded.length ? projectExcluded : stateExcluded,
+    sources: goalSourceList(project.sources ?? state.sources),
+  };
+}
+
+export function goalScopeMetaText(summary, lang = 'en') {
+  return translate(lang, 'goal_scope_meta', {
+    conditions: summary.definitionOfDone.length,
+    excluded: summary.outOfScope.length,
+    sources: summary.sources.length,
+  });
+}
+
+export function goalScopeDisclosureText(summary, lang = 'en') {
+  return `${translate(lang, 'goal_scope_toggle')} · ${goalScopeMetaText(summary, lang)}`;
+}
+
 function forecastValue(snapshot, lang) {
   const forecast = snapshot.forecast;
   if (!forecast || forecast.status === 'insufficient_data') return translate(lang, 'insufficient_data');
@@ -258,8 +312,9 @@ function addHeroSlide(pptx, snapshot, lang) {
   const summary = state.summary;
   const stage = currentStageFor(snapshot);
   const startedAt = projectStartedAt(snapshot);
+  const goal = goalSummary(snapshot);
   const shellX = 0.45;
-  const shellY = 1.5;
+  const shellY = 1.05;
   const shellW = 12.43;
   const stages = state.stages ?? [];
   const stageColumns = stages.length > 6 ? 2 : 1;
@@ -267,14 +322,17 @@ function addHeroSlide(pptx, snapshot, lang) {
   const hiddenStageCount = stages.length - visibleStages.length;
   const stageRows = visibleStages.length ? Math.ceil(visibleStages.length / stageColumns) : 0;
   const stageGap = 0.035;
+  const maxStageHeight = 1.35;
   const stageRowH = stageRows > 0
-    ? Math.min(0.27, (1.62 - Math.max(0, stageRows - 1) * stageGap) / stageRows)
+    ? Math.min(0.27, (maxStageHeight - Math.max(0, stageRows - 1) * stageGap) / stageRows)
     : 0.27;
-  const stageStart = shellY + 2.02;
+  const mainOffset = 1.3;
+  const mainTop = shellY + mainOffset;
+  const stageStart = mainTop + 1.76;
   const stageHeight = stageRows > 0
     ? stageRows * stageRowH + Math.max(0, stageRows - 1) * stageGap
     : 0;
-  const heroH = stageRows > 0 ? 2.02 + stageHeight + 0.23 : 2.06;
+  const heroH = stageRows > 0 ? mainOffset + 1.76 + stageHeight + 0.23 : mainOffset + 1.78;
   const kpiH = 1.52;
   const shellH = heroH + kpiH;
 
@@ -282,10 +340,6 @@ function addHeroSlide(pptx, snapshot, lang) {
   slide.addText(clip(project.name, 48), {
     x: 0.5, y: 0.64, w: 8.6, h: 0.45,
     fontFace: 'Aptos Display', fontSize: 25, bold: true, color: '111827',
-  });
-  slide.addText(clip(state.goal ?? project.goal, 110), {
-    x: 0.52, y: 1.1, w: 9.3, h: 0.28,
-    fontFace: 'Aptos', fontSize: 9.5, color: '64748B',
   });
 
   slide.addShape(pptx.ShapeType.roundRect, {
@@ -301,40 +355,61 @@ function addHeroSlide(pptx, snapshot, lang) {
     fill: { color: 'FFFFFF' }, line: { color: 'FFFFFF', width: 0 },
   });
   slide.addShape(pptx.ShapeType.ellipse, {
-    x: 10.65, y: shellY + 0.05, w: 2.25, h: 2.25,
+    x: 10.65, y: mainTop - 0.08, w: 2.25, h: 2.25,
     fill: { color: '4C6BFF' }, line: { color: '4C6BFF', width: 0 },
   });
-  addChip(pptx, slide, stage ? stage.title : '—', 0.78, shellY + 0.26, 2.55, '1E2F82', 'FFFFFF', 8.5);
+  slide.addText(translate(lang, 'goal_label').toUpperCase(), {
+    x: 0.78, y: shellY + 0.15, w: 4.2, h: 0.2,
+    fontFace: 'Aptos', fontSize: 8, bold: true, color: 'E4E9FF',
+  });
+  slide.addText(clip(goal.goal || translate(lang, 'goal_empty'), 220), {
+    x: 0.78, y: shellY + 0.35, w: 11.76, h: 0.38,
+    fontFace: 'Aptos Display', fontSize: 11.5, bold: true, color: 'FFFFFF', fit: 'shrink',
+  });
+  slide.addShape(pptx.ShapeType.roundRect, {
+    x: 0.78, y: shellY + 0.79, w: 6.45, h: 0.26, rectRadius: 0.08,
+    fill: { color: '2945C8' }, line: { color: '6D84FF', width: 0.5 },
+  });
+  slide.addText(clip(`${goalScopeDisclosureText(goal, lang)}  ▾`, 120), {
+    x: 0.9, y: shellY + 0.835, w: 6.2, h: 0.18,
+    fontFace: 'Aptos', fontSize: 7.6, bold: true, color: 'F1F4FF', fit: 'shrink',
+  });
+  slide.addShape(pptx.ShapeType.line, {
+    x: 0.78, y: shellY + 1.19, w: 11.76, h: 0,
+    line: { color: '617CFF', width: 0.75 },
+  });
+
+  addChip(pptx, slide, stage ? stage.title : '—', 0.78, mainTop, 2.55, '1E2F82', 'FFFFFF', 8.5);
   slide.addText(translate(lang, 'tasks_complete_summary', {
     done: summary.completedTasks ?? 0,
     total: summary.totalTasks ?? 0,
     remaining: summary.remainingTasks ?? 0,
   }), {
-    x: 0.78, y: shellY + 0.62, w: 8.25, h: 0.62,
+    x: 0.78, y: mainTop + 0.36, w: 8.25, h: 0.62,
     fontFace: 'Aptos Display', fontSize: 22, bold: true, color: 'FFFFFF', fit: 'shrink',
   });
   slide.addText(clip(heroCopyText(snapshot, lang), 105), {
-    x: 0.8, y: shellY + 1.32, w: 8.0, h: 0.28,
+    x: 0.8, y: mainTop + 1.06, w: 8.0, h: 0.28,
     fontFace: 'Aptos', fontSize: 10, color: 'E4E9FF',
   });
   slide.addText(`${translate(lang, 'started').toUpperCase()} · ${startedAt ? formatShortDate(lang, startedAt) : '—'}`, {
-    x: 9.15, y: shellY + 0.18, w: 3.3, h: 0.24,
+    x: 9.15, y: mainTop + 0.02, w: 3.3, h: 0.24,
     fontFace: 'Aptos', fontSize: 8.5, bold: true, color: 'E4E9FF', align: 'right',
   });
   slide.addShape(pptx.ShapeType.line, {
-    x: 9.3, y: shellY + 0.52, w: 3.15, h: 0,
+    x: 9.3, y: mainTop + 0.36, w: 3.15, h: 0,
     line: { color: '6B83FF', width: 0.75 },
   });
   slide.addText(translate(lang, 'expected_finish').toUpperCase(), {
-    x: 9.4, y: shellY + 0.64, w: 3.05, h: 0.22,
+    x: 9.4, y: mainTop + 0.42, w: 3.05, h: 0.22,
     fontFace: 'Aptos', fontSize: 8.5, bold: true, color: 'E4E9FF', align: 'right',
   });
   slide.addText(forecastValue(snapshot, lang), {
-    x: 9.25, y: shellY + 0.86, w: 3.2, h: 0.5,
+    x: 9.25, y: mainTop + 0.62, w: 3.2, h: 0.46,
     fontFace: 'Aptos Display', fontSize: 23, bold: true, color: 'FFFFFF', align: 'right', fit: 'shrink',
   });
   slide.addText(clip(forecastRange(snapshot, lang), 46), {
-    x: 9.15, y: shellY + 1.34, w: 3.3, h: 0.22,
+    x: 9.15, y: mainTop + 1.08, w: 3.3, h: 0.2,
     fontFace: 'Aptos', fontSize: 8.5, color: 'E4E9FF', align: 'right',
   });
   addChip(
@@ -342,7 +417,7 @@ function addHeroSlide(pptx, snapshot, lang) {
     slide,
     confidenceLabel(lang, snapshot.forecast?.confidence ?? 'low'),
     11.15,
-    shellY + 1.52,
+    mainTop + 1.32,
     1.3,
     snapshot.forecast?.confidence === 'high' ? '13975F' : snapshot.forecast?.confidence === 'medium' ? 'D98712' : 'C4433D',
     'FFFFFF',
@@ -351,14 +426,14 @@ function addHeroSlide(pptx, snapshot, lang) {
 
   if (stageRows > 0) {
     slide.addShape(pptx.ShapeType.line, {
-      x: 0.78, y: shellY + 1.92, w: 11.76, h: 0,
+      x: 0.78, y: mainTop + 1.66, w: 11.76, h: 0,
       line: { color: '617CFF', width: 0.75 },
     });
     const columnGap = 0.28;
     const columnW = (11.76 - Math.max(0, stageColumns - 1) * columnGap) / stageColumns;
     const nameW = stageColumns === 1 ? 2.65 : 1.65;
     const barH = Math.max(0.035, Math.min(0.065, stageRowH * 0.24));
-    const stageFont = stageRowH >= 0.23 ? 7.8 : 6.8;
+    const stageFont = stageRowH >= 0.2 ? 7.8 : 6.4;
     visibleStages.forEach((stageItem, index) => {
       const row = Math.floor(index / stageColumns);
       const column = index % stageColumns;
@@ -771,7 +846,7 @@ export function buildPptxPresentation(pptx, snapshot, lang = 'en') {
   pptx.layout = 'LAYOUT_WIDE';
   pptx.author = 'Gantt Diagram Dashboard';
   pptx.company = project.name;
-  pptx.subject = state.goal ?? project.goal;
+  pptx.subject = project.goal || state.goal;
   pptx.title = `${project.name} — ${translate(lang, 'dashboard')}`;
   pptx.lang = lang === 'zh' ? 'zh-CN' : 'en-US';
   pptx.theme = {

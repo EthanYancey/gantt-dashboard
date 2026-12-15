@@ -81,6 +81,9 @@ export function dedupeNewEvents(existingEntries, incomingEntries) {
 export function stateSignature(state) {
   return JSON.stringify({
     stages: state.stages ?? [],
+    goal: state.goal ?? null,
+    definitionOfDone: state.definitionOfDone ?? [],
+    outOfScope: state.outOfScope ?? [],
     startedAt: state.startedAt ?? null,
     lastActivityAt: state.lastActivityAt ?? null,
   });
@@ -186,6 +189,7 @@ export async function initWorkspace(home, {
     });
     baseState.goal = manifest.goal;
     baseState.definitionOfDone = manifest.definitionOfDone;
+    baseState.outOfScope = manifest.outOfScope;
     const merged = mergePlanIntoState(baseState, plan, { now: nowValue, requireTasks: true });
     const state = recalculateState({
       ...merged.state,
@@ -267,6 +271,7 @@ export async function syncWorkspace(home, {
     result.state.startedAt = result.git.firstCommitAt;
     result.state = recalculateState(result.state);
   }
+  const projectChanged = JSON.stringify(result.manifest) !== JSON.stringify(manifest);
 
   const previousActivity = loadActivity(home).entries;
   const newEvents = dedupeNewEvents(previousActivity, result.events);
@@ -281,10 +286,12 @@ export async function syncWorkspace(home, {
     if (newEvents.length) appendActivity(home, newEvents);
     if (stateChanged || newEvents.length) appendHistory(home, [result.historyEntry]);
   }
+  if (projectChanged) saveProject(home, result.manifest);
   if (suggestionsChanged) saveSuggestions(home, suggestions);
 
   return {
     ...result,
+    projectChanged,
     newEvents,
     suggestions,
     snapshot: readSnapshot(home, { now }),

@@ -12,9 +12,10 @@
 
 Gantt Diagram Dashboard is a portable Agent Skill and local CLI that turns an
 outcome into an evidence-backed progress dashboard. It reads project documents,
-Git history, and local AI-agent logs, then shows the current stage, weighted
-progress, remaining work, timers, an adaptive completion forecast,
-requirements, tests, decisions, checks, and an interactive Gantt timeline.
+Git history, and local AI-agent logs, then shows the goal and its confirmed
+scope boundaries, the current stage, weighted progress, remaining work, timers,
+an adaptive completion forecast, requirements, tests, decisions, checks, and an
+interactive Gantt timeline.
 
 It works with Codex, Claude Code, DeepSeek harness, and any local agent that can
 read `SKILL.md` and run Node.js 20+. There is no MCP server, remote service,
@@ -25,12 +26,13 @@ a multi-step goal starts, reuse one lightweight localhost server, open the
 board in the agent's browser, and keep it updated automatically.
 
 <p align="center">
-  <a href="assets/dashboard-overview.png"><img src="assets/dashboard-overview.png" width="260" alt="Unified overview: blue summary, integrated start and expected-finish timing, vertical stage progress, and a white data-driven KPI band"></a>
+  <a href="assets/dashboard-overview.png"><img src="assets/dashboard-overview.png" width="260" alt="Unified overview with the project goal, collapsed scope summary, integrated timing, vertical stage progress, and KPI band"></a>
+  <a href="assets/dashboard-goal-scope.png"><img src="assets/dashboard-goal-scope.png" width="260" alt="Expanded goal scope showing completion conditions, out-of-scope boundaries, and tracked sources"></a>
   <a href="assets/dashboard-progress.png"><img src="assets/dashboard-progress.png" width="260" alt="Progress view with colored task lanes and status filters"></a>
   <a href="assets/dashboard-details.png"><img src="assets/dashboard-details.png" width="260" alt="Adaptive requirements, checks, decisions, and activity panels"></a>
 </p>
 
-<p align="center"><sub>Overview · task progress · requirements and checks — <a href="assets/dashboard-preview.png">open the full dashboard</a></sub></p>
+<p align="center"><sub>Overview · goal scope · task progress · requirements and checks — <a href="assets/dashboard-preview.png">open the full dashboard</a></sub></p>
 
 ---
 
@@ -42,7 +44,11 @@ board in the agent's browser, and keep it updated automatically.
   tracked projects reuse the existing board without asking again.
 - **Goal-first onboarding.** Give an agent a natural-language goal. It inspects
   the project, drafts stages and tasks, and asks you to confirm the scope before
-  writing anything.
+  writing anything. The dashboard keeps the complete goal visible and folds
+  completion conditions, out-of-scope boundaries, and tracked sources directly
+  underneath it for review. When an explicit Goal or Non-Goals section changes,
+  `sync --docs` updates the dashboard; release notes and progress updates stay
+  in tasks, activity, and the feed.
 - **Outcome-scoped projects.** A project can span multiple folders,
   repositories, documents, agent sessions, and manual tasks.
 - **Incremental scope updates.** Add stages, tasks, or a full JSON plan later.
@@ -269,7 +275,7 @@ refreshes automatically; manual browser refresh is unnecessary.
 
 ```bash
 $GTD sync --home "$PWD"              # rescan Git and matching agent logs
-$GTD sync --home "$PWD" --docs       # refresh requirements, tests, decisions
+$GTD sync --home "$PWD" --docs       # refresh goal, non-goals, requirements, tests, decisions
 $GTD add requirement --home "$PWD" --text "Export must work offline"
 $GTD set requirement R01 --home "$PWD" --status done
 $GTD init --home "$PWD" --source . --source ../shared-docs
@@ -283,12 +289,12 @@ Run `$GTD --help` for every flag. `SPEC.md` and
 
 | Block | What it shows |
 |---|---|
-| **Overview shell** | One bounded block: blue current-stage summary, integrated start → expected-finish timing and confidence, weighted completion, and vertical stage progress |
+| **Overview shell** | One bounded block: blue goal summary with collapsed scope counts, current-stage summary, integrated start → expected-finish timing and confidence, weighted completion, and vertical stage progress |
 | **KPI band** | Tasks and working time always show; requirements and tests appear when present, reflowing the white band from two to four columns |
 | **Progress / Gantt** | Colored task lanes, status filters, collapsible stages, timeline axis, and task details |
 | **Requirements / Checks** | Documented requirements, task links, test health, evidence coverage, and forecast reliability |
 | **Attention / Decisions / Feed** | Blockers, unresolved suggestions, recorded decisions, and recent agent activity |
-| **Exports** | PNG, PDF, and editable PPTX with the same hierarchy |
+| **Exports** | PNG, PDF, and editable PPTX with the same goal/scope, timing, progress, and task hierarchy |
 
 Empty secondary panels are hidden, and remaining panels flow into one adaptive
 two/three-column grid instead of fixed left and right stacks. Timers tick once
@@ -373,7 +379,7 @@ npm test
 
 Tests cover weighted progress, plan merge, concurrency limits, empty-task
 protection, document/Git/log scanning, CLI, live SSE server, bilingual
-dashboard, detached `ensure`/`stop`, host adapters, offline
+dashboard goal/scope presentation, detached `ensure`/`stop`, host adapters, offline
 HTML/PNG/PDF/PPTX exports, installer, and packaging.
 
 CLI PNG/PDF requires Playwright and can fall back to an installed Chrome/Edge

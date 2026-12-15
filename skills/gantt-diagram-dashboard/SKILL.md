@@ -225,6 +225,11 @@ The scanner creates a draft. Before treating it as authoritative:
 
 1. Read `project.json` and confirm `goal`, `definition_of_done`, `sources`, and
    `out_of_scope`.
+   Keep `goal` as the current confirmed intended outcome. Version notes,
+   release summaries, and current progress belong in tasks, activity, or
+   decisions; do not replace the goal with a latest-update paragraph. When the
+   project's explicit Goal or Non-Goals section changes, run `sync --docs` so
+   the manifest, state, and dashboard receive the latest values.
 2. Read `state.json`. Confirm stage names, task titles, weights, dates, and
    dependencies make sense for the actual project.
 3. Fix or enrich the state by editing `state.json` or using the CLI. Keep only
@@ -311,8 +316,9 @@ Refresh discovered records without resetting task progress:
 $GTD sync --home "$PWD" --docs
 ```
 
-`sync --docs` preserves existing curated statuses and adds only new scan
-findings.
+`sync --docs` also reloads explicit Goal/Non-Goals sections and preserves
+existing curated statuses while adding only new requirement/test/decision
+scan findings.
 
 ### 6. Sync logs and Git history
 
@@ -368,9 +374,12 @@ The server binds only `127.0.0.1`. It serves a responsive bilingual dashboard:
 
 - one unified overview shell: blue important summary on top and white
   data-driven KPI band below, with one border, radius, and shadow
-- blue summary with current stage, weighted completion, integrated
-  start/expected-finish timing and confidence, and vertical stage progress
-  (one column up to six stages, two columns above six on wide screens)
+- blue summary starts with the complete project goal and a collapsed
+  "Confirm scope" disclosure showing completion conditions, out-of-scope
+  boundaries, and tracked sources with counts; below it are the current stage,
+  weighted completion, integrated start/expected-finish timing and confidence,
+  and vertical stage progress (one column up to six stages, two columns above
+  six on wide screens)
 - KPI band where tasks and working time always show, requirements and tests
   appear only when present, and the visible count drives two to four columns
 - Progress view by default plus a Gantt toggle, status filters, collapsible
@@ -378,7 +387,8 @@ The server binds only `127.0.0.1`. It serves a responsive bilingual dashboard:
 - secondary requirements, blockers/suggestions, decisions, derived checks, and
   recent activity panels; empty panels stay hidden and remaining cards flow
   into a width-driven adaptive grid
-- PNG and PPTX browser exports, PDF via print dialog
+- PNG and PPTX browser exports, PDF via print dialog; the goal and scope-count
+  summary stays aligned across HTML, PNG, and PPTX
 
 The page updates automatically when state changes (SSE, with polling fallback).
 State changes normally appear within two seconds. The server stops after 60
@@ -403,8 +413,8 @@ details, and language switching work offline from `file://`. Timers are frozen
 at snapshot time.
 
 PPTX generation is fully local using the pinned MIT PptxGenJS 4.0.1 bundle.
-Slides use the same unified overview shell, vertical stage progress, KPI band,
-task-lane, Gantt, and
+Slides use the same unified overview shell with goal and scope-count summary,
+vertical stage progress, KPI band, task-lane, Gantt, and
 requirements/checks hierarchy with editable text and shapes. PNG/PDF are
 generated in the browser by default. CLI PNG/PDF uses an installed Playwright
 or Chrome/Edge channel; if neither exists, it exits with code 3.

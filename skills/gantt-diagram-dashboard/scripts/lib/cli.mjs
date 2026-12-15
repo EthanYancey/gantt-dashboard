@@ -253,7 +253,7 @@ function formatSnapshot(snapshot) {
   const stage = state.stages.find((item) => item.id === state.summary.activeStageId);
   const lines = [
     `Project: ${project.name}`,
-    `Goal: ${state.goal ?? project.goal}`,
+    `Goal: ${project.goal || state.goal}`,
     `Progress: ${state.summary.percent}% (${state.summary.completedTasks}/${state.summary.totalTasks} tasks, remaining weight ${state.summary.remainingWeight})`,
     `Current stage: ${stage ? stage.title : '—'}`,
     `Project timer: ${formatSeconds(timers.project.elapsedSeconds)}`,

@@ -20,6 +20,9 @@ function discoveredManifest(manifest, scan, { adoptDiscovered = true } = {}) {
     definitionOfDone: manifest.definitionOfDone?.length
       ? manifest.definitionOfDone
       : (scan.definitionOfDone ?? []),
+    outOfScope: manifest.outOfScope?.length
+      ? manifest.outOfScope
+      : (scan.outOfScope ?? []),
     startedAt: manifest.startedAt ?? scan.startedAt ?? null,
   };
 }
@@ -33,8 +36,9 @@ export function createDraftState(manifest, scan, {
     startedAt: startedAt ?? scan.startedAt ?? manifest.startedAt ?? now,
     now,
   });
-  state.goal = scan.goal || manifest.goal;
+  state.goal = manifest.goal;
   state.definitionOfDone = manifest.definitionOfDone ?? [];
+  state.outOfScope = manifest.outOfScope ?? [];
   state.requirements = mergeRequirements([], scan.requirements ?? []);
   state.tests = mergeTests([], scan.tests ?? []);
   state.decisions = mergeDecisions([], scan.decisions ?? []);
@@ -126,9 +130,22 @@ export async function syncProjectState(manifest, inputState, {
 } = {}) {
   const diagnostics = [];
   let baseState = structuredClone(inputState);
+  let effectiveManifest = manifest;
   let scan = null;
   if (rescanDocs) {
     scan = scanProject(manifest, { now, ...scanOptions });
+    if (scan.goalExplicit && scan.goal) {
+      effectiveManifest = { ...effectiveManifest, goal: scan.goal };
+    }
+    if (scan.outOfScopeExplicit) {
+      effectiveManifest = { ...effectiveManifest, outOfScope: scan.outOfScope ?? [] };
+    }
+    if (effectiveManifest.goal !== baseState.goal) {
+      baseState.goal = effectiveManifest.goal;
+    }
+    if (scan.outOfScopeExplicit) {
+      baseState.outOfScope = effectiveManifest.outOfScope ?? [];
+    }
     baseState.requirements = mergeRequirements(baseState.requirements, scan.requirements ?? []);
     baseState.tests = mergeTests(baseState.tests, scan.tests ?? []);
     baseState.decisions = mergeDecisions(baseState.decisions, scan.decisions ?? []);
@@ -158,6 +175,7 @@ export async function syncProjectState(manifest, inputState, {
   state = recalculateState(state);
 
   return {
+    manifest: effectiveManifest,
     state,
     scan,
     git,

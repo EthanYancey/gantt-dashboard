@@ -70,7 +70,9 @@ test('completed stages collapse while the active stage remains open', () => {
   assert.match(html, /<details class="stage" open>\s*<summary>[\s\S]*?Validation/);
 });
 
-test('long project goals are visually clamped without removing their accessible text', () => {
+test('project goals render in full inside the overview without line clamping', () => {
   const css = fs.readFileSync(STYLES, 'utf8');
-  assert.match(css, /\.goal\s*\{[\s\S]*?-webkit-line-clamp:\s*2/);
+  assert.match(css, /\.hero-goal-text\s*\{[^}]*overflow-wrap:\s*anywhere/);
+  assert.doesNotMatch(css, /\.hero-goal-text\s*\{[^}]*line-clamp/);
+  assert.match(css, /\.goal-scope\s*\{/);
 });

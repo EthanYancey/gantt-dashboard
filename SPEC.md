@@ -32,6 +32,10 @@ folders, Git history, and local AI-agent logs.
 A project is defined by its intended outcome, not just a folder:
 
 - `goal`: outcome the project is trying to produce.
+- The goal is the current confirmed outcome. It updates only from an explicit
+  goal section or a confirmed user change. Latest version notes, release
+  summaries, and progress updates stay in tasks, activity, and the feed; they
+  must not replace the project goal.
 - `definition_of_done`: explicit completion conditions.
 - `sources`: one or more folders, files, Git repositories, agent sessions, or
   manual notes that may provide evidence.
@@ -144,11 +148,19 @@ Gantt Dashboard identity:
   PNG/PDF/PPTX export controls.
 - One unified overview shell: a blue important-summary section on top and a
   white secondary KPI band below, sharing one border, radius, and shadow. The
-  blue section contains the current stage pill, narrative completion summary
-  (`N of M tasks complete, K remaining`), an integrated timing block showing
-  project start above expected finish/confidence, and vertical stage progress.
-  The project header contains only identity and goal; start time is not
-  duplicated there.
+  blue section starts with the complete confirmed project goal, followed by a
+  default-collapsed scope disclosure for completion conditions, out-of-scope
+  boundaries, and tracked sources. Its counts remain visible while collapsed.
+  Below that, the blue section contains the current stage pill, narrative
+  completion summary (`N of M tasks complete, K remaining`), an integrated
+  timing block showing project start above expected finish/confidence, and
+  vertical stage progress. The project header contains only identity; the goal
+  and start time are not duplicated there.
+- The dashboard reads the confirmed `project.json` goal before compatibility
+  copies in `state.json`. Auto-discovery trims a README summary to its first
+  sentence, and initialization never lets a discovered paragraph overwrite an
+  explicitly supplied goal. `sync --docs` updates the goal and non-goals when
+  explicit Goal/Product Goals or Non-Goals sections change.
 - Vertical stage progress: each row shows the stage name, progress bar, and
   percentage. Up to six stages use one column; more than six use two columns
   on wide screens and one column on narrow screens.
@@ -194,11 +206,12 @@ The dashboard can export the current view:
   Progress/Gantt switching, task details, and language switching. Timers are
   frozen at snapshot time.
 - PNG: generated offline in the browser using the unified overview shell,
-  vertical stage progress, data-driven KPI band, and task-lane visual language.
+  goal and scope summary, vertical stage progress, data-driven KPI band, and
+  task-lane visual language.
 - PDF: print stylesheet browser export; optional Playwright fallback via CLI.
 - PPTX: local bundled generator producing editable text and shape slides:
-  unified overview shell, KPI/Progress lanes, Gantt timeline, and
-  requirements/checks detail.
+  unified overview shell with goal/scope summary, KPI/Progress lanes, Gantt
+  timeline, and requirements/checks detail.
 
 Export libraries are pinned, stored in the repository with licenses, and
 loaded only when an export starts. No CDN is used.
@@ -239,8 +252,9 @@ Checks are derived, not manually edited:
 - completed tasks have evidence
 - forecast confidence
 
-`sync --docs` refreshes discovered requirements/tests/decisions while preserving
-existing curated records and statuses.
+`sync --docs` refreshes explicit goal/non-goal sections plus discovered
+requirements/tests/decisions while preserving existing curated statuses.
+Version prose without an explicit goal section never rewrites the goal.
 
 ### 3.10 Local agent onboarding and scope expansion
 

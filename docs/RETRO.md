@@ -151,3 +151,34 @@ and PPTX.
 - Behavior guardrails: `test/start-label.test.mjs`,
   `test/dashboard-redesign.test.mjs`, `test/dashboard-exports.test.mjs`.
 - Visual result: `assets/dashboard-*.png`.
+
+## 2026-12-15 — T20 Goal Summary and Scope Disclosure
+
+### Durable lessons
+
+1. **Keep the outcome and its boundaries together.** A one-goal dashboard should
+   show the complete goal inside the important Hero, not as truncated header
+   copy. Put completion conditions, out-of-scope boundaries, and tracked
+   sources in a default-collapsed disclosure directly beneath it.
+   The goal itself is the current confirmed intended outcome, never the latest
+   release summary. Prefer the confirmed manifest value over derived state
+   copies, extract explicit Goal/Non-Goals sections for `sync --docs`, and trim
+   auto-discovered README prose to its first sentence.
+2. **Use native disclosure semantics.** `<details>/<summary>` preserves keyboard
+   and screen-reader behavior, and because live renders only replace the inner
+   body, the user's expanded state survives automatic refreshes.
+3. **Do not expose absolute source paths in the UI.** Keep the source label and
+   relative path; raw home-directory paths should not leak into screenshots or
+   exported artifacts.
+4. **Keep export surfaces aligned.** The browser PNG canvas and editable PPTX
+   overview must show the same goal and scope counts as HTML, without adding a
+   second summary card.
+
+### Where lessons live
+
+- Behavior guardrails: `test/goal-overview.test.mjs`,
+  `test/dashboard-exports.test.mjs`, `test/dashboard-redesign.test.mjs`.
+- Product/spec behavior: `SPEC.md`, `README.md`,
+  `skills/gantt-diagram-dashboard/SKILL.md`.
+- Visual result: `assets/dashboard-overview.png`,
+  `assets/dashboard-goal-scope.png`, `assets/dashboard-preview.png`.

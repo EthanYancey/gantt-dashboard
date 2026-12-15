@@ -36,13 +36,30 @@
     white-on-white PNG title and wrapped PPTX row numbers; behavior tests now
     cover the canvas, print plan, lazy static vendor loading, and editable
     deck structure.
+11. **Whitespace and empty-state pruning improve dashboards more than extra
+    cards.** Focus-first gaps, removed duplicate chrome, and hidden empty
+    secondary panels made the page calmer without dropping useful data.
+    Viewport measurements now guard 1440/1120/390 layouts.
+12. **Goal-first agents must confirm before writing state.** `init --plan`
+    creates the agreed tree without a placeholder; later `plan merge` calls
+    preview the delta and preserve existing status, progress, evidence, and
+    timestamps.
+13. **Safety limits belong in the domain layer.** The five-active-task cap and
+    conservative empty-task detection are enforced in `planner.mjs` and reused
+    by CLI, plan import, updates, and log evidence rather than duplicated in
+    each command.
+14. **Public README assets stay original and local.** The refreshed README uses
+    original logos, synthetic dashboard screenshots, local links, and current
+    CLI examples instead of copying reference branding or exposing a private
+    project's state.
 
 ### Where lessons live
 
 - Behavior guardrails: `test/core-domain.test.mjs`,
   `test/cli-server.test.mjs`, `test/acceptance-polish.test.mjs`,
   `test/packaging.test.mjs`, `test/dashboard-exports.test.mjs`,
-  `test/dashboard-redesign.test.mjs`, `test/supplementary-model.test.mjs`.
+  `test/dashboard-redesign.test.mjs`, `test/supplementary-model.test.mjs`,
+  `test/agent-onboarding.test.mjs`.
 - Repo-specific rules: `AGENTS.md`.
 - Product/architecture behavior: `SPEC.md` and `README.md`.
 - Agent workflow: `skills/gantt-diagram-dashboard/SKILL.md`.

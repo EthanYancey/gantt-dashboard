@@ -11,6 +11,7 @@ import {
   buildStageStripMarkup,
   checkDisplay,
   filterSnapshotTasks,
+  secondaryPanelVisibility,
   suggestionText,
 } from '../skills/gantt-diagram-dashboard/assets/dashboard/app.js';
 import { exportHtmlFile } from '../skills/gantt-diagram-dashboard/scripts/lib/export.mjs';
@@ -99,20 +100,65 @@ test('derived checks and suggestions map to bilingual copy', async () => {
   }
 });
 
+test('secondary panels hide when empty and reflow when one column is empty', () => {
+  const empty = secondaryPanelVisibility();
+  assert.deepEqual(empty, {
+    requirements: false,
+    needs: false,
+    decisions: false,
+    checks: false,
+    feed: false,
+    left: false,
+    right: false,
+    lower: false,
+  });
+
+  const populated = secondaryPanelVisibility({
+    requirements: 1,
+    needs: 1,
+    decisions: 0,
+    checks: 1,
+    feed: 1,
+  });
+  assert.equal(populated.requirements, true);
+  assert.equal(populated.needs, true);
+  assert.equal(populated.left, true);
+  assert.equal(populated.right, true);
+  assert.equal(populated.lower, true);
+
+  const leftOnly = secondaryPanelVisibility({ requirements: 1 });
+  assert.equal(leftOnly.left, true);
+  assert.equal(leftOnly.right, false);
+});
+
 test('dashboard assets use reference-inspired sections and no external resources', () => {
   const html = fs.readFileSync(path.join(DASHBOARD_DIR, 'index.html'), 'utf8');
   const css = fs.readFileSync(path.join(DASHBOARD_DIR, 'styles.css'), 'utf8');
   for (const id of [
     'hero-title', 'stage-strip', 'kpi-requirements', 'kpi-tasks', 'kpi-tests', 'kpi-time',
     'view-progress', 'view-gantt', 'task-filters', 'work-progress', 'work-gantt',
-    'requirements-list', 'needs-list', 'decisions-list', 'checks-list', 'feed-list', 'task-dialog',
+    'lower-grid', 'left-stack', 'right-stack', 'requirements-panel', 'needs-panel',
+    'decisions-panel', 'checks-panel', 'feed-panel', 'requirements-list', 'needs-list',
+    'decisions-list', 'checks-list', 'feed-list', 'task-dialog',
   ]) {
     assert.match(html, new RegExp(`id="${id}"`));
   }
+  assert.doesNotMatch(html, /id="header-stage-chip"/);
+  assert.doesNotMatch(html, /class="kpi-link"/);
+  assert.doesNotMatch(html, /id="footer-connection"/);
+  assert.doesNotMatch(html, /id="requirements-subtitle"/);
+  assert.doesNotMatch(html, /data-i18n="work_section"/);
   assert.match(css, /\.hero-card/);
   assert.match(css, /\.task-lane-row/);
   assert.match(css, /\.check-row/);
   assert.match(css, /\.task-dialog/);
+  assert.match(css, /--space-6:\s*24px/);
+  assert.match(css, /--page-gap:\s*var\(--space-6\)/);
+  assert.match(css, /--kpi-gap:\s*var\(--space-4\)/);
+  assert.match(css, /--panel-gap:\s*var\(--space-6\)/);
+  assert.match(css, /\.kpi-card\s*\{[^}]*padding:\s*var\(--card-pad-y\) var\(--card-pad-x\)/);
+  assert.match(css, /\.hero-title\s*\{[^}]*text-wrap:\s*balance/);
+  assert.match(css, /\[hidden\]\s*\{\s*display:\s*none\s*!important/);
   assert.match(css, /prefers-color-scheme:\s*dark/);
   assert.match(css, /prefers-reduced-motion/);
   const printCss = css.slice(css.indexOf('@media print'));

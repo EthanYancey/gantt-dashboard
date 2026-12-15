@@ -433,7 +433,7 @@ function addProgressSlides(pptx, snapshot, lang) {
     const slide = addSlideBase(
       pptx,
       translate(lang, 'work_title'),
-      `${translate(lang, 'work_section')}${chunks.length > 1 ? ` (${pageIndex + 1}/${chunks.length})` : ''}`,
+      chunks.length > 1 ? `${pageIndex + 1}/${chunks.length}` : '',
     );
     slide.addShape(pptx.ShapeType.roundRect, {
       x: 0.45, y: 1.28, w: 12.43, h: 5.95, rectRadius: 0.14,

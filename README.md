@@ -27,9 +27,10 @@ Runtime is local-only and uses Node.js 20+ with zero npm runtime dependencies.
 - Forecasts optimistic/expected/pessimistic completion dates with confidence
   once at least two weighted items are complete. Planned dates remain visible.
 - Serves a low-memory bilingual live dashboard on `127.0.0.1` with SSE updates
-  and polling fallback. The reference-inspired UI has a hero summary, stage
-  strip, four KPI cards, Progress/Gantt views, filters, task details,
-  requirements, decisions, checks, and an activity feed.
+  and polling fallback. The focused reference-inspired UI has a spacious hero
+  summary, four KPI cards, Progress/Gantt views, filters, task details, and
+  secondary requirements, decisions, checks, and activity panels that appear
+  only when they contain useful data.
 - Exports a single-file interactive offline HTML snapshot, plus PNG, PDF, and
   editable PPTX with the same visual hierarchy. PPTX uses the vendored MIT
   PptxGenJS 4.0.1 bundle; no CDN or network resource is used.

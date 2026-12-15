@@ -262,6 +262,32 @@ function squaresMarkup(entries) {
     .join('');
 }
 
+export function secondaryPanelVisibility({
+  requirements = 0,
+  needs = 0,
+  decisions = 0,
+  checks = 0,
+  feed = 0,
+} = {}) {
+  const hasRequirements = requirements > 0;
+  const hasNeeds = needs > 0;
+  const hasDecisions = decisions > 0;
+  const hasChecks = checks > 0;
+  const hasFeed = feed > 0;
+  const left = hasRequirements || hasNeeds || hasDecisions;
+  const right = hasChecks || hasFeed;
+  return {
+    requirements: hasRequirements,
+    needs: hasNeeds,
+    decisions: hasDecisions,
+    checks: hasChecks,
+    feed: hasFeed,
+    left,
+    right,
+    lower: left || right,
+  };
+}
+
 function renderStaticLabels() {
   document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
   for (const element of document.querySelectorAll('[data-i18n]')) {
@@ -288,6 +314,11 @@ function setHtml(id, html) {
   if (el) el.innerHTML = html;
 }
 
+function setHidden(id, hidden) {
+  const el = document.getElementById(id);
+  if (el) el.hidden = hidden;
+}
+
 function setConnection(next) {
   connectionState = next;
   const pill = document.getElementById('connection-pill');
@@ -296,7 +327,6 @@ function setConnection(next) {
   pill.classList.add(`is-${next}`);
   const key = next === 'live' ? 'live' : next === 'static' ? 'static_view' : 'reconnecting';
   pill.textContent = translate(lang, key);
-  setText('footer-connection', translate(lang, key));
 }
 
 function renderHero(data) {
@@ -307,7 +337,6 @@ function renderHero(data) {
   const blocked = tasks.filter(({ task }) => task.status === 'blocked');
   const startedAt = data.timers?.project?.startedAt ?? data.state.startedAt ?? data.project.startedAt;
   setText('hero-stage', stage ? stage.title : '—');
-  setText('header-stage-chip', stage ? `${translate(lang, 'hero_stage')}: ${stage.title}` : '—');
   setText('header-started-chip', startedAt
     ? `${translate(lang, 'started')}: ${formatShortDate(lang, startedAt)}`
     : '');
@@ -424,7 +453,7 @@ function renderRequirements() {
   if (!snapshot) return;
   const requirements = snapshot.state.requirements ?? [];
   const filtered = requirements.filter((item) => requirementFilter === 'all' || item.status === requirementFilter);
-  setText('requirements-subtitle', translate(lang, 'requirements_subtitle', { total: requirements.length }));
+  setHidden('requirements-panel', requirements.length === 0);
   setText('requirements-count', translate(lang, 'requirements_count', { count: requirements.length }));
   for (const button of document.querySelectorAll('#req-filters [data-req-filter]')) {
     button.classList.toggle('is-active', button.getAttribute('data-req-filter') === requirementFilter);
@@ -467,6 +496,29 @@ function renderLowerPanels() {
       label: translate(lang, 'status_open'),
     })),
   ];
+  const decisions = snapshot.state.decisions ?? [];
+  const checks = snapshot.checks ?? [];
+  const activity = snapshot.recentActivity ?? [];
+  const visibility = secondaryPanelVisibility({
+    requirements: (snapshot.state.requirements ?? []).length,
+    needs: needRows.length,
+    decisions: decisions.length,
+    checks: checks.length,
+    feed: activity.length,
+  });
+  setHidden('needs-panel', !visibility.needs);
+  setHidden('decisions-panel', !visibility.decisions);
+  setHidden('checks-panel', !visibility.checks);
+  setHidden('feed-panel', !visibility.feed);
+  const leftStack = document.getElementById('left-stack');
+  const rightStack = document.getElementById('right-stack');
+  const lowerGrid = document.getElementById('lower-grid');
+  if (leftStack) leftStack.hidden = !visibility.left;
+  if (rightStack) rightStack.hidden = !visibility.right;
+  if (lowerGrid) {
+    lowerGrid.hidden = !visibility.lower;
+    lowerGrid.classList.toggle('is-single', visibility.lower && (!visibility.left || !visibility.right));
+  }
   setHtml('needs-list', needRows.length
     ? `<div class="needs-list">${needRows.slice(0, 8).map((row) => `<div class="need-row">
       <span class="item-id">${escapeHtml(row.id)}</span>
@@ -475,7 +527,6 @@ function renderLowerPanels() {
     </div>`).join('')}</div>`
     : `<p class="empty">${escapeHtml(translate(lang, 'needs_empty'))}</p>`);
 
-  const decisions = snapshot.state.decisions ?? [];
   setText('decisions-count', String(decisions.length));
   setHtml('decisions-list', decisions.length
     ? `<div class="decision-list">${decisions.slice(0, 8).map((item) => `<div class="decision-row">
@@ -485,7 +536,6 @@ function renderLowerPanels() {
     </div>`).join('')}</div>`
     : `<p class="empty">${escapeHtml(translate(lang, 'decisions_empty'))}</p>`);
 
-  const checks = snapshot.checks ?? [];
   const passCount = checks.filter((check) => check.status === 'pass').length;
   setText('checks-count', `${passCount}/${checks.length}`);
   setHtml('checks-list', checks.length
@@ -499,7 +549,6 @@ function renderLowerPanels() {
     }).join('')}</div>`
     : `<p class="empty">${escapeHtml(translate(lang, 'no_checks'))}</p>`);
 
-  const activity = snapshot.recentActivity ?? [];
   setText('feed-count', activity.length ? `${activity.length}` : '');
   setHtml('feed-list', activity.length
     ? `<div class="feed-list">${activity.slice(0, 8).map((event) => `<div class="feed-row">
@@ -764,7 +813,7 @@ export function buildPngDataUrl(data, language = lang, documentRef = document) {
 
   ctx.fillStyle = '#111827';
   ctx.font = `800 23px ${font}`;
-  ctx.fillText(translate(language, 'work_section'), 50, 605);
+  ctx.fillText(translate(language, 'work_title'), 50, 605);
   const chartTop = 632;
   const labelWidth = 500;
   const trackX = 50;

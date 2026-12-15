@@ -38,7 +38,6 @@
         <p class="goal" id="project-goal"></p>
       </div>
       <div class="project-chips" aria-label="Project context">
-        <span class="chip chip-stage" id="header-stage-chip">—</span>
         <span class="chip" id="header-started-chip">—</span>
       </div>
     </header>
@@ -63,7 +62,6 @@
         <article class="kpi-card" id="kpi-requirements">
           <div class="kpi-head">
             <span class="kpi-label" data-i18n="kpi_requirements">Requirements</span>
-            <span class="kpi-link" aria-hidden="true">↗</span>
           </div>
           <div class="kpi-value" id="kpi-req-value">0</div>
           <div class="mini-squares" id="kpi-req-squares" aria-hidden="true"></div>
@@ -72,7 +70,6 @@
         <article class="kpi-card" id="kpi-tasks">
           <div class="kpi-head">
             <span class="kpi-label" data-i18n="kpi_tasks">Tasks</span>
-            <span class="kpi-link" aria-hidden="true">↗</span>
           </div>
           <div class="kpi-value" id="kpi-tasks-value">0 of 0</div>
           <div class="mini-squares" id="kpi-task-squares" aria-hidden="true"></div>
@@ -81,7 +78,6 @@
         <article class="kpi-card" id="kpi-tests">
           <div class="kpi-head">
             <span class="kpi-label" data-i18n="kpi_tests">Tests</span>
-            <span class="kpi-link" aria-hidden="true">↗</span>
           </div>
           <div class="kpi-value" id="kpi-tests-value">—</div>
           <span class="test-pill is-pass" id="kpi-tests-pill">—</span>
@@ -103,10 +99,7 @@
 
       <section class="panel work-panel" aria-labelledby="work-heading">
         <div class="work-head">
-          <div>
-            <p class="section-kicker" data-i18n="work_section">Build progress</p>
-            <h2 id="work-heading" data-i18n="work_title">Task progress</h2>
-          </div>
+          <h2 id="work-heading" data-i18n="work_title">Task progress</h2>
           <div class="work-controls">
             <div class="segmented view-toggle" id="view-toggle" role="tablist" aria-label="View">
               <button type="button" role="tab" data-view="progress" id="view-progress" aria-selected="true" aria-controls="work-progress" data-i18n="view_progress">Progress</button>
@@ -125,14 +118,11 @@
         <div id="work-gantt" class="work-view" role="tabpanel" aria-labelledby="view-gantt" hidden></div>
       </section>
 
-      <section class="lower-grid">
-        <div class="left-stack">
-          <section class="panel requirements-panel" aria-labelledby="requirements-heading">
+      <section class="lower-grid" id="lower-grid">
+        <div class="left-stack" id="left-stack">
+          <section class="panel requirements-panel" id="requirements-panel" aria-labelledby="requirements-heading">
             <div class="panel-head">
-              <div>
-                <h2 id="requirements-heading" data-i18n="requirements_title">Your words</h2>
-                <p class="panel-subtitle" id="requirements-subtitle"></p>
-              </div>
+              <h2 id="requirements-heading" data-i18n="requirements_title">Your words</h2>
               <span class="panel-count" id="requirements-count"></span>
             </div>
             <div class="filter-chips" id="req-filters" role="group" aria-label="Filter requirements">
@@ -145,12 +135,12 @@
             <div id="requirements-list"></div>
           </section>
 
-          <section class="panel attention-panel" aria-labelledby="needs-heading">
+          <section class="panel attention-panel" id="needs-panel" aria-labelledby="needs-heading">
             <div class="panel-head"><h2 id="needs-heading" data-i18n="needs_title">Needed from you</h2></div>
             <div id="needs-list"></div>
           </section>
 
-          <section class="panel decisions-panel" aria-labelledby="decisions-heading">
+          <section class="panel decisions-panel" id="decisions-panel" aria-labelledby="decisions-heading">
             <div class="panel-head">
               <h2 id="decisions-heading" data-i18n="decisions_title">Decisions made for you</h2>
               <span class="panel-count" id="decisions-count"></span>
@@ -159,8 +149,8 @@
           </section>
         </div>
 
-        <div class="right-stack">
-          <section class="panel checks-panel" aria-labelledby="checks-heading">
+        <div class="right-stack" id="right-stack">
+          <section class="panel checks-panel" id="checks-panel" aria-labelledby="checks-heading">
             <div class="panel-head">
               <h2 id="checks-heading" data-i18n="checks_title">Checks</h2>
               <span class="panel-count" id="checks-count"></span>
@@ -168,7 +158,7 @@
             <div id="checks-list"></div>
           </section>
 
-          <section class="panel feed-panel" aria-labelledby="feed-heading">
+          <section class="panel feed-panel" id="feed-panel" aria-labelledby="feed-heading">
             <div class="panel-head">
               <h2 id="feed-heading" data-i18n="feed_title">Feed</h2>
               <span class="panel-count" id="feed-count"></span>
@@ -181,7 +171,6 @@
 
     <footer class="footer">
       <span id="footer-updated"></span>
-      <span class="connection-note" id="footer-connection"></span>
     </footer>
   </div>
 

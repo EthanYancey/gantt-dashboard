@@ -203,13 +203,13 @@ $GTD serve \
 
 The server binds only `127.0.0.1`. It serves a responsive bilingual dashboard:
 
-- blue hero with current stage, weighted completion summary, ETA/confidence,
-  and stage-progress strip
+- spacious blue hero with current stage, weighted completion summary,
+  ETA/confidence, and stage-progress strip
 - four KPI cards for requirements, tasks, tests, and working time
 - Progress view by default plus a Gantt toggle, status filters, collapsible
   stages, and an accessible task-detail dialog
-- requirements, blockers/suggestions, decisions, derived checks, and recent
-  activity feed
+- secondary requirements, blockers/suggestions, decisions, derived checks, and
+  recent activity panels; empty panels stay hidden
 - PNG and PPTX browser exports, PDF via print dialog
 
 The page updates automatically when state changes (SSE, with polling fallback).

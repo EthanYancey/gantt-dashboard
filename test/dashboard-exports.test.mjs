@@ -110,6 +110,7 @@ test('PPTX export loads the offline library and creates editable slides', async 
     assert.match(slideText(slides[0]), /UI Demo/);
     assert.match(slideText(slides[0]), /TASKS/);
     assert.match(slideText(slides[1]), /Task progress/);
+    assert.doesNotMatch(slideText(slides[1]), /Build progress/);
     assert.match(slideText(slides[2]), /Timeline/);
     assert.match(slideText(slides[3]), /Checks/);
     assert.match(slideText(slides[3]), /R01 .* · Done/);
@@ -243,7 +244,8 @@ test('browser PNG canvas uses the redesigned hero, stage strip, KPIs, and task l
     assert.ok(texts.includes('UI Demo'));
     assert.equal(painted.find((item) => item.text === 'UI Demo')?.fillStyle, '#111827');
     assert.ok(texts.some((text) => /TASKS/.test(text)));
-    assert.ok(texts.some((text) => /Task progress|Build progress/.test(text)));
+    assert.ok(texts.includes('Task progress'));
+    assert.ok(!texts.includes('Build progress'));
     assert.ok(texts.some((text) => /%$/.test(text)));
   } finally {
     fs.rmSync(root, { recursive: true, force: true });

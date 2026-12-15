@@ -140,14 +140,15 @@ The browser UI is one responsive page served on `127.0.0.1`. Its visual
 hierarchy is inspired by modern agent dashboards while keeping an original
 Gantt Dashboard identity:
 
-- Top bar: original mark, project title, goal, connection state, language
-  switch, and PNG/PDF/PPTX export controls.
+- Top bar: original mark, single connection state, language switch, and
+  PNG/PDF/PPTX export controls.
 - Blue hero panel: current stage pill, narrative completion summary
-  (`N of M tasks complete, K remaining`), goal context, ETA interval and
-  confidence, and a horizontal stage-progress strip.
+  (`N of M tasks complete, K remaining`), ETA interval and confidence, and a
+  horizontal stage-progress strip. The hero is the only current-stage context
+  in the page header.
 - Four KPI cards: Requirements, Tasks, Tests, and Working time. Requirements
   and Tasks include compact status squares; Working time includes current-stage
-  and active-task context.
+  and active-task context. Decorative non-clickable arrows are not shown.
 - Main work panel: defaults to a reference-style vertical Progress view with
   full-width colored task lanes; a `Progress / Gantt` toggle preserves the
   date-axis Gantt view. Status filter chips filter both views. Completed stages
@@ -158,7 +159,10 @@ Gantt Dashboard identity:
   linked tests.
 - Lower panels: Requirements with filter chips and show-all; Needs attention
   (blockers and suggestions); Decisions; derived Checks; and recent activity
-  Feed.
+  Feed. Empty secondary panels are hidden rather than rendered as empty cards.
+- Focus-first spacing uses a 4/8px rhythm: 24px major section gaps, 16px KPI
+  gaps, 20–24px secondary-card gaps, and 22–24px card padding. The layout
+  remains usable without horizontal scroll at 1440px, 1120px, and 390px.
 - Light theme follows the blue/white reference palette; automatic dark mode is
   retained via `prefers-color-scheme`.
 - Auto-refresh over Server-Sent Events with polling fallback; timers tick once
@@ -224,6 +228,73 @@ Checks are derived, not manually edited:
 `sync --docs` refreshes discovered requirements/tests/decisions while preserving
 existing curated records and statuses.
 
+### 3.10 Local agent onboarding and scope expansion
+
+This version supports local shell/Node.js 20+ agents such as Codex, Claude
+Code, DeepSeek harness, and generic CLI agents. It does not provide MCP or a
+remote service.
+
+When an agent is invoked with `@gantt-diagram-dashboard` and a natural-language
+goal:
+
+1. Inspect the project and available documents without mutating state.
+2. Draft stages, tasks, initial progress, and active-task concurrency.
+3. Ask the user to confirm the scope before writing state. If existing empty
+   tasks are present, ask separately whether to stop tracking and remove them.
+4. Apply the confirmed plan with `init --plan`, `plan merge`, or `add`.
+5. During execution, record status changes with `update` and activity/waiting/
+   test results with `event`.
+
+Later scope additions use the same preview-then-merge flow. A user can skip the
+preview only by explicitly saying “直接合并” or equivalent.
+
+Plan import format is a small JSON object:
+
+```json
+{
+  "stages": [
+    {
+      "id": "build",
+      "title": "Build",
+      "tasks": [
+        {
+          "id": "T01",
+          "title": "Implement the core flow",
+          "effort": 3,
+          "status": "not_started"
+        }
+      ]
+    }
+  ]
+}
+```
+
+`init --plan FILE|-` creates a project and its confirmed task tree atomically
+without the default `define-goal` placeholder. `plan merge --file FILE|-`
+merges into an existing project without deleting or resetting existing work.
+Existing tasks match by explicit ID first and normalized title within a stage
+second. Matching preserves status, progress, evidence, and timestamps, and only
+fills missing metadata.
+
+At most five tasks may be `in_progress` at once. Any mutation, plan import, or
+event that would start a sixth active task exits with code 2 and leaves state
+unchanged. Existing state files with more than five active tasks remain
+readable and show a warning, but are not mutated automatically. Sync from
+untrusted logs stores an over-limit start as a suggestion rather than applying
+it.
+
+Empty-task detection is conservative:
+
+- the untouched generated `define-goal` placeholder, or
+- a task whose title is empty or equals its ID, with no dates, dependencies,
+  effort, evidence, blocker, linked requirements/tests, and status
+  `not_started`.
+
+Empty tasks are reported for confirmation and never removed automatically.
+`remove task ID --confirm` removes only empty tasks; non-empty tasks require
+the explicit `--force` flag. Ordinary unstarted tasks with real titles are not
+empty.
+
 ## 4. Architecture and Data Flow
 
 ```text
@@ -259,6 +330,8 @@ manual CLI    ──────────────────────
 - `progress`: weighted rollups across tasks, groups, stages, and project.
 - `timers`: elapsed project/stage/task time and active intervals.
 - `forecast`: deterministic ETA range and confidence.
+- `planner`: plan validation, merge rules, empty-task detection, and
+  concurrency-limit checks.
 - `server`: localhost static/API/SSE server, file watching, idle shutdown.
 - `export`: offline PNG/PDF/PPTX export adapters.
 - `cli`: small command interface used by any agent harness.
@@ -295,14 +368,25 @@ All writes are atomic (temporary file in the same directory then rename).
 
 ```text
 gantt-dashboard init [--home DIR] [--goal TEXT] [--source PATH ...]
+                    [--plan FILE|-]
 gantt-dashboard sync [--home DIR] [--log PATH ...]
 gantt-dashboard status [--home DIR] [--json]
 gantt-dashboard update --task ID --status STATUS [--progress N]
                        [--effort N] [--note TEXT]
+gantt-dashboard add stage --title TEXT [--id ID]
+gantt-dashboard add task --title TEXT [--stage STAGE] [--id ID]
+                         [--effort N] [--status STATUS] [--progress N]
+                         [--start DATE] [--due DATE] [--depends ID,ID]
+                         [--kind task|milestone]
 gantt-dashboard add requirement --text TEXT [--status STATUS] [--source PATH] [--task ID]
 gantt-dashboard add test --name NAME [--command CMD] [--status STATUS] [--task ID]
 gantt-dashboard add decision --text TEXT [--status open|made] [--task ID]
 gantt-dashboard set requirement|test|decision ID [--status STATUS] [--text TEXT] [--task ID]
+gantt-dashboard plan merge --file FILE|- [--json]
+gantt-dashboard remove task ID --confirm [--force] [--json]
+gantt-dashboard event --type activity|waiting|test.result
+                      [--task ID] [--summary TEXT] [--source NAME]
+                      [--command CMD] [--status STATUS] [--json]
 gantt-dashboard sync --docs [--home DIR]
 gantt-dashboard serve [--home DIR] [--port N] [--no-open]
                       [--idle-minutes N]
@@ -314,6 +398,8 @@ gantt-dashboard export pptx --out PATH [--lang zh|en]
 
 Exit codes: `0` success, `2` invalid input/state, `3` unsupported environment
 (for example PDF/Png CLI without a browser), `1` unexpected failure.
+Plan validation errors, concurrency-limit violations, and invalid empty-task
+removals return `2` without partial writes.
 
 ### 5.2 Generic JSONL events
 
@@ -352,6 +438,13 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 - Browser disconnected: keep serving until idle timeout, then exit cleanly.
 - No forecast history: show insufficient data, never zero/negative dates.
 - Ambiguous log suggestion: store in `suggestions.json`, do not mutate tasks.
+- Invalid plan: reject the entire merge, report field and stage/task context,
+  and leave state untouched.
+- Sixth concurrent task: reject with the active task IDs listed and leave state
+  untouched.
+- Empty-task removal: require `--confirm`; reject non-empty tasks unless
+  `--force` is also supplied.
+- Invalid event: reject before appending to `events.jsonl`.
 
 ## 7. Security and Privacy Boundaries
 
@@ -369,6 +462,10 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 - Export libraries execute locally and are loaded only on demand.
 - The public repository contains synthetic examples only; real project data
   from FluentTalk is never committed.
+- Plan imports and events are local CLI inputs only; no MCP, remote service, or
+  network mutation endpoint is added.
+- Empty tasks are never silently deleted; task removal requires explicit
+  confirmation.
 
 ## 8. Acceptance Criteria
 
@@ -404,6 +501,26 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 16. PNG/PPTX/PDF exports follow the redesigned visual hierarchy.
 17. FluentTalk retains its release-level baseline and is enriched with
     requirements, tests, and decisions without resetting task progress.
+18. Dashboard uses Focus-first spacing without horizontal overflow at 1440px,
+    1120px, and 390px; duplicate status/stage/count elements and fake arrows
+    are removed; empty secondary panels are hidden.
+19. `init --plan` creates a confirmed project tree atomically without a
+    placeholder task.
+20. `add stage`, `add task`, and `plan merge` extend scope idempotently; matching
+    tasks preserve status, progress, evidence, and timestamps.
+21. At most five tasks are `in_progress`; a sixth start returns exit code 2
+    without partial mutation. Legacy over-limit states only warn.
+22. Empty tasks are detected conservatively, reported for confirmation, never
+    auto-deleted, and removable only through `remove task ID --confirm`;
+    non-empty removal requires `--force`.
+23. `event` records activity, waiting, and test-result entries and updates the
+    live dashboard without hand-written JSONL.
+24. `SKILL.md` implements goal-first confirmation, preview-before-merge, scope
+    expansion, concurrency guidance, and empty-task prompts for local
+    shell/Node agents without MCP.
+25. README and GitHub presentation clearly explain installation, usage,
+    dashboard capabilities, agent compatibility, privacy, and exports, with
+    current visual examples and MIT license.
 
 ## 9. Rollout, Rollback, and Migration
 
@@ -412,4 +529,7 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 - Rollback removes global symlinks and `.gantt-dashboard/` from a project.
 - All state is plain JSON/JSONL, so users can back up, diff, or delete it
   without affecting source repositories.
+- New plan/event/remove commands are additive; existing state schemas and CLI
+  calls remain valid.
+- Rollback by reverting the ticket commits; no state migration is required.
 

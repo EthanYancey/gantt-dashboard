@@ -145,9 +145,10 @@ Gantt Dashboard identity:
 - One unified overview shell: a blue important-summary section on top and a
   white secondary KPI band below, sharing one border, radius, and shadow. The
   blue section contains the current stage pill, narrative completion summary
-  (`N of M tasks complete, K remaining`), ETA interval and confidence, and
-  vertical stage progress. The hero is the only current-stage context in the
-  page header.
+  (`N of M tasks complete, K remaining`), an integrated timing block showing
+  project start above expected finish/confidence, and vertical stage progress.
+  The project header contains only identity and goal; start time is not
+  duplicated there.
 - Vertical stage progress: each row shows the stage name, progress bar, and
   percentage. Up to six stages use one column; more than six use two columns
   on wide screens and one column on narrow screens.
@@ -574,9 +575,10 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 6. Fewer than two completions shows plan date or insufficient data; later
    completions produce three ETA dates and confidence, recalculated on sync.
 7. Dashboard displays one unified overview shell with blue summary and white
-   KPI band, vertical stage progress, data-driven KPIs, Progress/Gantt toggle,
-   task filter chips, task detail dialog, requirements/decisions/checks, feed,
-   timers, and current stage/ETA.
+   KPI band, integrated project start and ETA/confidence timing, vertical stage
+   progress, data-driven KPIs, Progress/Gantt toggle, task filter chips, task
+   detail dialog, requirements/decisions/checks, feed, timers, and current
+   stage.
 8. A state change is reflected in an open dashboard within 2 seconds; timers
    tick once per second.
 9. PNG, PDF, and PPTX exports work offline; PPTX text/shapes are editable.

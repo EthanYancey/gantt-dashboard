@@ -136,3 +136,18 @@ panel, and lower-panel grid remain visually separated at every viewport.
 
 - Behavior guardrail: `test/dashboard-redesign.test.mjs`.
 - Visual result: `assets/dashboard-*.png`.
+
+## 2026-12-15 — T19 Integrated Start/Finish Timing
+
+### Durable lesson
+
+Project identity belongs in the page header; temporal context belongs together
+in the Hero. Keep project start date directly above expected finish and
+confidence so the schedule reads as one progression, aligned across HTML, PNG,
+and PPTX.
+
+### Where lessons live
+
+- Behavior guardrails: `test/start-label.test.mjs`,
+  `test/dashboard-redesign.test.mjs`, `test/dashboard-exports.test.mjs`.
+- Visual result: `assets/dashboard-*.png`.

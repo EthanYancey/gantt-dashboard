@@ -19,6 +19,7 @@ import {
   escapeHtml,
   flattenTasks,
   heroCopyText,
+  projectStartedAt,
   requirementStatusLabel,
   statusColor,
   taskProgress,
@@ -357,11 +358,9 @@ function setConnection(next) {
 function renderHero(data) {
   const summary = data.state.summary ?? {};
   const stage = currentStageFor(data);
-  const startedAt = data.timers?.project?.startedAt ?? data.state.startedAt ?? data.project.startedAt;
+  const startedAt = projectStartedAt(data);
   setText('hero-stage', stage ? stage.title : '—');
-  setText('header-started-chip', startedAt
-    ? `${translate(lang, 'started')}: ${formatShortDate(lang, startedAt)}`
-    : '');
+  setText('hero-started', startedAt ? formatShortDate(lang, startedAt) : '—');
   setText('hero-title', translate(lang, 'tasks_complete_summary', {
     done: summary.completedTasks ?? 0,
     total: summary.totalTasks ?? 0,
@@ -802,6 +801,7 @@ export function buildPngDataUrl(data, language = lang, documentRef = document) {
   ctx.fillText(clipText(ctx, data.state.goal ?? data.project.goal, 1480), shellX, 93);
   const stage = currentStageFor(data);
   const summary = data.state.summary ?? {};
+  const startedAt = projectStartedAt(data);
   const tasks = flattenTasks(data);
   const heroCopy = heroCopyText(data, language);
 
@@ -826,13 +826,26 @@ export function buildPngDataUrl(data, language = lang, documentRef = document) {
   ctx.font = `700 12px ${font}`;
   ctx.fillStyle = 'rgba(255,255,255,0.74)';
   ctx.textAlign = 'right';
-  ctx.fillText(translate(language, 'expected_finish').toUpperCase(), etaX, shellY + 50);
+  ctx.fillText(
+    clipText(
+      ctx,
+      `${translate(language, 'started').toUpperCase()} · ${startedAt ? formatShortDate(language, startedAt) : '—'}`,
+      330,
+    ),
+    etaX,
+    shellY + 44,
+  );
+  ctx.fillStyle = 'rgba(255,255,255,0.2)';
+  ctx.fillRect(etaX - 330, shellY + 56, 330, 1);
+  ctx.font = `700 12px ${font}`;
+  ctx.fillStyle = 'rgba(255,255,255,0.74)';
+  ctx.fillText(translate(language, 'expected_finish').toUpperCase(), etaX, shellY + 82);
   ctx.font = `800 40px ${font}`;
   ctx.fillStyle = '#ffffff';
-  ctx.fillText(clipText(ctx, eta.value, 410), etaX, shellY + 102);
+  ctx.fillText(clipText(ctx, eta.value, 410), etaX, shellY + 124);
   ctx.font = `500 14px ${font}`;
   ctx.fillStyle = 'rgba(255,255,255,0.82)';
-  ctx.fillText(clipText(ctx, eta.note, 420), etaX, shellY + 130);
+  ctx.fillText(clipText(ctx, eta.note, 420), etaX, shellY + 148);
   ctx.textAlign = 'left';
 
   if (stages.length) {

@@ -37,9 +37,6 @@
         <h1 id="project-name">Gantt Diagram Dashboard</h1>
         <p class="goal" id="project-goal"></p>
       </div>
-      <div class="project-chips" aria-label="Project context">
-        <span class="chip" id="header-started-chip">—</span>
-      </div>
     </header>
 
     <main>
@@ -51,6 +48,10 @@
             <p class="hero-copy" id="hero-copy"></p>
           </div>
           <div class="hero-eta">
+            <div class="hero-start-row">
+              <span class="hero-eta-label" data-i18n="started">Started</span>
+              <strong class="hero-start-value" id="hero-started">—</strong>
+            </div>
             <span class="hero-eta-label" data-i18n="expected_finish">Expected finish</span>
             <strong class="hero-eta-value" id="eta-value">—</strong>
             <span class="hero-eta-note" id="eta-note"></span>

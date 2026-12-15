@@ -368,9 +368,9 @@ The server binds only `127.0.0.1`. It serves a responsive bilingual dashboard:
 
 - one unified overview shell: blue important summary on top and white
   data-driven KPI band below, with one border, radius, and shadow
-- blue summary with current stage, weighted completion, ETA/confidence, and
-  vertical stage progress (one column up to six stages, two columns above six
-  on wide screens)
+- blue summary with current stage, weighted completion, integrated
+  start/expected-finish timing and confidence, and vertical stage progress
+  (one column up to six stages, two columns above six on wide screens)
 - KPI band where tasks and working time always show, requirements and tests
   appear only when present, and the visible count drives two to four columns
 - Progress view by default plus a Gantt toggle, status filters, collapsible

@@ -3,6 +3,7 @@ import {
   formatDateTime,
   formatNumber,
   formatPreciseDuration,
+  formatShortDate,
   statusLabel,
   translate,
 } from './i18n.js';
@@ -165,6 +166,13 @@ export function currentStageFor(snapshot) {
     ?? null;
 }
 
+export function projectStartedAt(snapshot) {
+  return snapshot.timers?.project?.startedAt
+    ?? snapshot.state?.startedAt
+    ?? snapshot.project?.startedAt
+    ?? null;
+}
+
 function forecastValue(snapshot, lang) {
   const forecast = snapshot.forecast;
   if (!forecast || forecast.status === 'insufficient_data') return translate(lang, 'insufficient_data');
@@ -249,6 +257,7 @@ function addHeroSlide(pptx, snapshot, lang) {
   const state = snapshot.state;
   const summary = state.summary;
   const stage = currentStageFor(snapshot);
+  const startedAt = projectStartedAt(snapshot);
   const shellX = 0.45;
   const shellY = 1.5;
   const shellW = 12.43;
@@ -261,11 +270,11 @@ function addHeroSlide(pptx, snapshot, lang) {
   const stageRowH = stageRows > 0
     ? Math.min(0.27, (1.62 - Math.max(0, stageRows - 1) * stageGap) / stageRows)
     : 0.27;
-  const stageStart = shellY + 1.76;
+  const stageStart = shellY + 2.02;
   const stageHeight = stageRows > 0
     ? stageRows * stageRowH + Math.max(0, stageRows - 1) * stageGap
     : 0;
-  const heroH = stageRows > 0 ? 1.76 + stageHeight + 0.23 : 1.8;
+  const heroH = stageRows > 0 ? 2.02 + stageHeight + 0.23 : 2.06;
   const kpiH = 1.52;
   const shellH = heroH + kpiH;
 
@@ -308,16 +317,24 @@ function addHeroSlide(pptx, snapshot, lang) {
     x: 0.8, y: shellY + 1.32, w: 8.0, h: 0.28,
     fontFace: 'Aptos', fontSize: 10, color: 'E4E9FF',
   });
+  slide.addText(`${translate(lang, 'started').toUpperCase()} · ${startedAt ? formatShortDate(lang, startedAt) : '—'}`, {
+    x: 9.15, y: shellY + 0.18, w: 3.3, h: 0.24,
+    fontFace: 'Aptos', fontSize: 8.5, bold: true, color: 'E4E9FF', align: 'right',
+  });
+  slide.addShape(pptx.ShapeType.line, {
+    x: 9.3, y: shellY + 0.52, w: 3.15, h: 0,
+    line: { color: '6B83FF', width: 0.75 },
+  });
   slide.addText(translate(lang, 'expected_finish').toUpperCase(), {
-    x: 9.4, y: shellY + 0.26, w: 3.05, h: 0.24,
+    x: 9.4, y: shellY + 0.64, w: 3.05, h: 0.22,
     fontFace: 'Aptos', fontSize: 8.5, bold: true, color: 'E4E9FF', align: 'right',
   });
   slide.addText(forecastValue(snapshot, lang), {
-    x: 9.25, y: shellY + 0.54, w: 3.2, h: 0.55,
-    fontFace: 'Aptos Display', fontSize: 25, bold: true, color: 'FFFFFF', align: 'right', fit: 'shrink',
+    x: 9.25, y: shellY + 0.86, w: 3.2, h: 0.5,
+    fontFace: 'Aptos Display', fontSize: 23, bold: true, color: 'FFFFFF', align: 'right', fit: 'shrink',
   });
   slide.addText(clip(forecastRange(snapshot, lang), 46), {
-    x: 9.15, y: shellY + 1.1, w: 3.3, h: 0.26,
+    x: 9.15, y: shellY + 1.34, w: 3.3, h: 0.22,
     fontFace: 'Aptos', fontSize: 8.5, color: 'E4E9FF', align: 'right',
   });
   addChip(
@@ -325,7 +342,7 @@ function addHeroSlide(pptx, snapshot, lang) {
     slide,
     confidenceLabel(lang, snapshot.forecast?.confidence ?? 'low'),
     11.15,
-    shellY + 1.34,
+    shellY + 1.52,
     1.3,
     snapshot.forecast?.confidence === 'high' ? '13975F' : snapshot.forecast?.confidence === 'medium' ? 'D98712' : 'C4433D',
     'FFFFFF',
@@ -334,7 +351,7 @@ function addHeroSlide(pptx, snapshot, lang) {
 
   if (stageRows > 0) {
     slide.addShape(pptx.ShapeType.line, {
-      x: 0.78, y: shellY + 1.64, w: 11.76, h: 0,
+      x: 0.78, y: shellY + 1.92, w: 11.76, h: 0,
       line: { color: '617CFF', width: 0.75 },
     });
     const columnGap = 0.28;

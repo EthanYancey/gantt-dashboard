@@ -146,6 +146,7 @@ test('PPTX export loads the offline library and creates editable slides', async 
     assert.match(slideText(slides[0]), /UI Demo/);
     assert.match(slideText(slides[0]), /TASKS/);
     assert.match(slideText(slides[0]), /WORKING TIME/);
+    assert.match(slideText(slides[0]), /STARTED · /);
     assert.doesNotMatch(slideText(slides[0]), /REQUIREMENTS/);
     assert.doesNotMatch(slideText(slides[0]), /TESTS/);
     assert.match(slideText(slides[1]), /Task progress/);
@@ -177,6 +178,7 @@ test('PPTX export loads the offline library and creates editable slides', async 
     assert.match(richHero, /TASKS/);
     assert.match(richHero, /TESTS/);
     assert.match(richHero, /WORKING TIME/);
+    assert.match(richHero, /STARTED · /);
     for (const title of ['Phase 2', 'Phase 5', 'Phase 7']) assert.match(richHero, new RegExp(title));
     assert.match(slideText(richSlides[3]), /R01 .* · Done/);
 
@@ -279,6 +281,7 @@ test('browser PNG canvas uses the unified overview, vertical stages, KPIs, and t
     assert.equal(minimal.record.painted.find((item) => item.text === 'UI Demo')?.fillStyle, '#111827');
     assert.ok(minimal.record.texts.some((text) => /TASKS/.test(text)));
     assert.ok(minimal.record.texts.some((text) => /WORKING TIME/.test(text)));
+    assert.ok(minimal.record.texts.some((text) => /^STARTED · /.test(text)));
     assert.ok(!minimal.record.texts.some((text) => /REQUIREMENTS/.test(text)));
     assert.ok(!minimal.record.texts.some((text) => /^TESTS$/.test(text)));
     assert.ok(minimal.record.texts.includes('Task progress'));
@@ -304,6 +307,7 @@ test('browser PNG canvas uses the unified overview, vertical stages, KPIs, and t
     assert.ok(rich.record.texts.some((text) => /^TESTS$/.test(text)));
     assert.ok(rich.record.texts.some((text) => /TASKS/.test(text)));
     assert.ok(rich.record.texts.some((text) => /WORKING TIME/.test(text)));
+    assert.ok(rich.record.texts.some((text) => /^STARTED · /.test(text)));
     for (const title of ['Phase 2', 'Phase 5', 'Phase 7']) {
       assert.ok(rich.record.texts.some((text) => text.includes(title)));
     }

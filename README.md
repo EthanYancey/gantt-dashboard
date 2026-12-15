@@ -25,7 +25,7 @@ a multi-step goal starts, reuse one lightweight localhost server, open the
 board in the agent's browser, and keep it updated automatically.
 
 <p align="center">
-  <a href="assets/dashboard-overview.png"><img src="assets/dashboard-overview.png" width="260" alt="Unified overview: blue summary, vertical stage progress, forecast, and a white data-driven KPI band"></a>
+  <a href="assets/dashboard-overview.png"><img src="assets/dashboard-overview.png" width="260" alt="Unified overview: blue summary, integrated start and expected-finish timing, vertical stage progress, and a white data-driven KPI band"></a>
   <a href="assets/dashboard-progress.png"><img src="assets/dashboard-progress.png" width="260" alt="Progress view with colored task lanes and status filters"></a>
   <a href="assets/dashboard-details.png"><img src="assets/dashboard-details.png" width="260" alt="Adaptive requirements, checks, decisions, and activity panels"></a>
 </p>
@@ -283,7 +283,7 @@ Run `$GTD --help` for every flag. `SPEC.md` and
 
 | Block | What it shows |
 |---|---|
-| **Overview shell** | One bounded block: blue current-stage summary, weighted completion, ETA/confidence, and vertical stage progress |
+| **Overview shell** | One bounded block: blue current-stage summary, integrated start → expected-finish timing and confidence, weighted completion, and vertical stage progress |
 | **KPI band** | Tasks and working time always show; requirements and tests appear when present, reflowing the white band from two to four columns |
 | **Progress / Gantt** | Colored task lanes, status filters, collapsible stages, timeline axis, and task details |
 | **Requirements / Checks** | Documented requirements, task links, test health, evidence coverage, and forecast reliability |

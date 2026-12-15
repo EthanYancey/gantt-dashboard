@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Gantt Diagram Dashboard</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="topbar">
+      <div class="brand">
+        <p class="eyebrow" data-i18n="dashboard">Project dashboard</p>
+        <h1 id="project-name">Gantt Diagram Dashboard</h1>
+        <p class="goal" id="project-goal"></p>
+      </div>
+      <div class="topbar-actions">
+        <span class="pill" id="connection-pill" data-i18n="reconnecting">Reconnecting</span>
+        <div class="segmented" role="group" aria-label="Language">
+          <button type="button" id="lang-en" aria-pressed="false">EN</button>
+          <button type="button" id="lang-zh" aria-pressed="false">中文</button>
+        </div>
+        <div class="export-actions" role="group" aria-label="Export">
+          <button type="button" id="export-png">PNG</button>
+          <button type="button" id="export-pdf">PDF</button>
+          <button type="button" id="export-pptx">PPTX</button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="summary-grid" aria-label="Project summary">
+        <article class="card">
+          <p class="card-label" data-i18n="current_stage">Current stage</p>
+          <p class="card-value is-stage" id="current-stage">—</p>
+          <p class="card-note" id="current-stage-note"></p>
+        </article>
+        <article class="card">
+          <p class="card-label" data-i18n="overall_progress">Overall progress</p>
+          <p class="card-value" id="overall-progress">0%</p>
+          <div class="progress" role="progressbar" aria-label="Overall progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress-bar">
+            <div class="progress-fill" id="progress-fill"></div>
+          </div>
+          <p class="card-note" id="progress-note"></p>
+        </article>
+        <article class="card">
+          <p class="card-label" data-i18n="remaining_work">Remaining work</p>
+          <p class="card-value" id="remaining-work">—</p>
+          <p class="card-note" id="remaining-note"></p>
+        </article>
+        <article class="card">
+          <p class="card-label" data-i18n="expected_finish">Expected finish</p>
+          <p class="card-value" id="eta-value">—</p>
+          <p class="card-note" id="eta-note"></p>
+          <span class="confidence is-low" id="confidence-badge">—</span>
+        </article>
+      </section>
+
+      <section class="timer-grid" aria-label="Timers">
+        <div class="timer">
+          <span class="timer-label" data-i18n="project_timer">Project time</span>
+          <strong class="timer-value" id="timer-project">—</strong>
+          <span class="timer-note" id="timer-project-note"></span>
+        </div>
+        <div class="timer">
+          <span class="timer-label" data-i18n="stage_timer">Stage time</span>
+          <strong class="timer-value" id="timer-stage">—</strong>
+          <span class="timer-note" id="timer-stage-note"></span>
+        </div>
+        <div class="timer">
+          <span class="timer-label" data-i18n="active_task_timer">Active task</span>
+          <strong class="timer-value" id="timer-task">—</strong>
+          <span class="timer-note" id="timer-task-note"></span>
+        </div>
+        <div class="timer">
+          <span class="timer-label" data-i18n="last_activity">Last activity</span>
+          <strong class="timer-value" id="timer-activity">—</strong>
+          <span class="timer-note" id="timer-activity-note"></span>
+        </div>
+      </section>
+
+      <section class="panel gantt-panel" aria-labelledby="timeline-heading">
+        <div class="panel-head">
+          <h2 id="timeline-heading" data-i18n="timeline">Timeline</h2>
+          <div class="legend" aria-label="Status legend">
+            <span><i class="done"></i><span data-i18n="legend_done">Done</span></span>
+            <span><i class="in_progress"></i><span data-i18n="legend_in_progress">In progress</span></span>
+            <span><i class="blocked"></i><span data-i18n="legend_blocked">Blocked</span></span>
+            <span><i class="not_started"></i><span data-i18n="legend_not_started">Not started</span></span>
+            <span><i class="milestone"></i><span data-i18n="milestone">Milestone</span></span>
+          </div>
+        </div>
+        <div class="gantt" id="gantt" role="region" aria-live="polite"></div>
+      </section>
+
+      <div class="two-col">
+        <section class="panel" aria-labelledby="blockers-heading">
+          <div class="panel-head"><h2 id="blockers-heading" data-i18n="blockers">Blockers</h2></div>
+          <div id="blockers"></div>
+        </section>
+        <section class="panel" aria-labelledby="next-heading">
+          <div class="panel-head"><h2 id="next-heading" data-i18n="next_actions">Next actions</h2></div>
+          <div id="next-actions"></div>
+        </section>
+      </div>
+
+      <div class="two-col">
+        <section class="panel" aria-labelledby="activity-heading">
+          <div class="panel-head"><h2 id="activity-heading" data-i18n="recent_activity">Recent agent activity</h2></div>
+          <div id="recent-activity"></div>
+        </section>
+        <section class="panel" aria-labelledby="suggestions-heading">
+          <div class="panel-head"><h2 id="suggestions-heading" data-i18n="suggestions">Suggestions to confirm</h2></div>
+          <div id="suggestions"></div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <span id="footer-updated"></span>
+      <span class="connection-note" id="footer-connection"></span>
+    </footer>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

@@ -3,6 +3,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ValidationError } from './manifest.mjs';
 import { CorruptStateError } from './store.mjs';
+import {
+  exportCurrentSnapshot,
+  UnsupportedEnvironmentError,
+} from './export.mjs';
 import { startServer } from './server.mjs';
 import {
   initWorkspace,
@@ -31,6 +35,7 @@ Usage:
                          [--effort N] [--note TEXT] [--home DIR] [--json]
   gantt-dashboard serve [--home DIR] [--port N] [--no-open]
                         [--idle-minutes N] [--sync-seconds N] [--json]
+  gantt-dashboard export FORMAT --out PATH [--home DIR] [--lang zh|en] [--json]
 
 Commands:
   init    Bootstrap a project from docs, Git history, and local agent logs.
@@ -38,6 +43,7 @@ Commands:
   status  Print the current snapshot or emit JSON.
   update  Update a task status, progress, effort, or note.
   serve   Start the localhost live dashboard server.
+  export  Export html, png, pdf, or pptx.
 `;
 
 function parseArgv(argv) {
@@ -321,6 +327,25 @@ async function runServe(flags, cwd, io, now) {
   }
 }
 
+async function runExport(flags, positional, cwd, io, now) {
+  if (positional.length !== 1) {
+    throw new ValidationError('Usage: gantt-dashboard export FORMAT --out PATH', 'format');
+  }
+  const format = String(positional[0]).toLowerCase();
+  if (!['html', 'png', 'pdf', 'pptx'].includes(format)) {
+    throw new ValidationError(`Unsupported export format: ${format}`, 'format');
+  }
+  if (!flags.out) throw new ValidationError('--out PATH is required for export.', 'out');
+  const home = findProjectHome(flags, cwd);
+  requireProject(home);
+  const lang = flags.lang === 'zh' ? 'zh' : 'en';
+  const outPath = path.resolve(cwd, flags.out);
+  const result = await exportCurrentSnapshot(home, format, outPath, { lang, now: now() });
+  const payload = { ok: true, format, path: result.path, bytes: result.bytes, lang };
+  outputSummary(io, flags, payload, `Exported ${format.toUpperCase()} to ${result.path}\n`);
+  return result;
+}
+
 export async function runCli(argv, {
   cwd = process.cwd(),
   stdout = process.stdout,
@@ -341,7 +366,11 @@ export async function runCli(argv, {
       stdout.write(HELP_TEXT);
       return command ? 0 : 1;
     }
-    if (positional.length) {
+    if (command === 'export') {
+      if (positional.length !== 1) {
+        throw new ValidationError('Usage: gantt-dashboard export FORMAT --out PATH', 'format');
+      }
+    } else if (positional.length) {
       throw new ValidationError(`Unexpected argument: ${positional[0]}`, 'arguments');
     }
     if (command === 'init') await runInit(flags, cwd, io, now);
@@ -349,6 +378,7 @@ export async function runCli(argv, {
     else if (command === 'status') runStatus(flags, cwd, io, now);
     else if (command === 'update') runUpdate(flags, cwd, io, now);
     else if (command === 'serve') await runServe(flags, cwd, io, now);
+    else if (command === 'export') await runExport(flags, positional, cwd, io, now);
     else throw new ValidationError(`Unknown command: ${command}`, 'command');
     return 0;
   } catch (error) {
@@ -359,6 +389,10 @@ export async function runCli(argv, {
         stderr.write(`Error: ${error.message}\n`);
       }
       return 2;
+    }
+    if (error instanceof UnsupportedEnvironmentError) {
+      stderr.write(`Unsupported environment: ${error.message}\n`);
+      return 3;
     }
     stderr.write(`Error: ${error?.message ?? String(error)}\n`);
     return 1;

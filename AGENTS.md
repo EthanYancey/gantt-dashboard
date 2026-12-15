@@ -1,0 +1,31 @@
+# Repository Rules
+
+## Architecture
+
+- `skills/gantt-diagram-dashboard/` must remain self-contained and portable to
+  `~/.agents/skills`, `~/.codex/skills`, and `~/.claude/skills`.
+- Runtime code uses Node.js 20+ and no npm runtime dependencies. Browser
+  libraries are pinned and vendored with their licenses under
+  `assets/dashboard/vendor/`.
+- Keep domain logic in `scripts/lib/` pure and testable. The CLI/workspace layer
+  orchestrates; the browser layer owns only presentation and local exports.
+
+## Safety and privacy
+
+- Keep runtime local: bind `127.0.0.1`, make no external requests, and do not
+  add CDN assets or telemetry.
+- Progress mutations are evidence-gated. Ambiguous or unmatched agent items
+  belong in `suggestions.json`, never directly in task state.
+- Never commit real project logs, private state, or FluentTalk data. Public
+  examples must stay synthetic.
+- `install.sh` must preflight every destination before creating links and must
+  only remove symlinks owned by the current checkout.
+
+## Tests and documentation
+
+- Run `npm test` (Node 20+). Server tests bind ephemeral localhost ports.
+- Add behavior tests under `test/` for every domain, CLI, server, or export
+  change.
+- When the CLI, state schema, or user-facing dashboard changes, update
+  `SPEC.md`, `README.md`, and `skills/gantt-diagram-dashboard/SKILL.md`.
+

@@ -29,3 +29,18 @@
 - When the CLI, state schema, or user-facing dashboard changes, update
   `SPEC.md`, `README.md`, and `skills/gantt-diagram-dashboard/SKILL.md`.
 
+## GitHub release synchronization
+
+This repository has a mandatory release-sync exception: every functional,
+UI/UX, export, packaging, or documentation update must finish by updating the
+GitHub project, not just the local checkout.
+
+- Before declaring work complete, update the affected README examples,
+  synthetic screenshots/assets, `SPEC.md`, `SKILL.md`, and package version.
+- Commit and push `main`.
+- Create/push the matching version tag and publish the GitHub Release with
+  concise notes describing the change.
+- Verify GitHub Actions for the final pushed commit and report the result.
+- If GitHub authentication or network access is unavailable, report the exact
+  blocker and pending commits/tag/release; never silently leave GitHub stale.
+

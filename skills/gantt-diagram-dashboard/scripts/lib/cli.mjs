@@ -7,7 +7,7 @@ import {
   exportCurrentSnapshot,
   UnsupportedEnvironmentError,
 } from './export.mjs';
-import { startServer } from './server.mjs';
+import { ensureServer, startServer, stopServer } from './server.mjs';
 import {
   addWorkspaceStage,
   addWorkspaceTask,
@@ -60,6 +60,9 @@ Usage:
                         [--home DIR] [--json]
   gantt-dashboard serve [--home DIR] [--port N] [--no-open]
                         [--idle-minutes N] [--sync-seconds N] [--json]
+  gantt-dashboard ensure [--home DIR] [--port N] [--open system|none]
+                         [--idle-minutes N] [--sync-seconds N] [--json]
+  gantt-dashboard stop [--home DIR] [--json]
   gantt-dashboard export FORMAT --out PATH [--home DIR] [--lang zh|en] [--json]
 
 Commands:
@@ -73,6 +76,8 @@ Commands:
   remove  Remove an empty task after explicit confirmation.
   event   Record an activity, waiting state, or explicit test result.
   serve   Start the localhost live dashboard server.
+  ensure  Start or reuse one detached dashboard server for this project.
+  stop    Stop the managed dashboard server and clean its registry.
   export  Export html, png, pdf, or pptx.
 `;
 
@@ -315,7 +320,7 @@ async function runInit(flags, cwd, io, now, stdin) {
         `Agent sessions: ${sessionsAccepted} accepted / ${sessionsScanned} scanned.`,
       ]),
     formatSnapshot(result.snapshot),
-    `Run "gantt-dashboard serve --home ${JSON.stringify(home)}" to open the live dashboard.`,
+    `Run "gantt-dashboard ensure --home ${JSON.stringify(home)} --json" to open and reuse the live dashboard.`,
     '',
   ].join('\n');
   outputSummary(io, flags, payload, text);
@@ -576,7 +581,7 @@ async function runServe(flags, cwd, io, now) {
     syncLogOptions: logOptionsFromFlags(flags),
     now,
   });
-  const payload = { ok: true, home, url: handle.url, port: handle.port };
+  const payload = { ok: true, home, url: handle.url, port: handle.port, pid: handle.pid };
   if (flags.json) {
     io.stdout.write(`${JSON.stringify(payload)}\n`);
   } else {
@@ -584,6 +589,52 @@ async function runServe(flags, cwd, io, now) {
     writeLine(io.stdout, `Project: ${home}`);
     writeLine(io.stdout, 'Press Ctrl+C to stop.');
   }
+}
+
+async function runEnsure(flags, cwd, io) {
+  const home = findProjectHome(flags, cwd);
+  requireProject(home);
+  const port = parseNumberFlag(flags, 'port', { min: 0, max: 65535, integer: true }) ?? 4276;
+  const idleMinutes = parseNumberFlag(flags, 'idle-minutes', { min: 0 }) ?? 60;
+  const syncSeconds = parseNumberFlag(flags, 'sync-seconds', { min: 0 }) ?? 15;
+  const open = flags.open ?? 'none';
+  if (!['none', 'system'].includes(open)) {
+    throw new ValidationError('Usage: gantt-dashboard ensure [--open system|none]', 'open');
+  }
+  const result = await ensureServer({
+    home,
+    port,
+    idleMinutes,
+    syncSeconds,
+    open,
+  });
+  const payload = {
+    ...result,
+    opened: Boolean(result.opened),
+  };
+  if (flags.json) {
+    io.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
+    return;
+  }
+  writeLine(io.stdout, `Gantt Dashboard: ${payload.url}`);
+  writeLine(io.stdout, `Project: ${payload.home}`);
+  writeLine(io.stdout, `Reused: ${payload.reused ? 'yes' : 'no'}`);
+  if (payload.opened) writeLine(io.stdout, 'Opened in the system browser.');
+  else writeLine(io.stdout, 'Open this URL with the agent browser or run ensure with --open system.');
+}
+
+async function runStop(flags, cwd, io) {
+  const home = findProjectHome(flags, cwd);
+  requireProject(home);
+  const result = await stopServer({ home });
+  const payload = { ...result, ok: true };
+  if (flags.json) {
+    io.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
+    return;
+  }
+  if (payload.stopped) writeLine(io.stdout, `Stopped Gantt Dashboard server ${payload.pid}.`);
+  else if (payload.cleaned) writeLine(io.stdout, 'Removed stale dashboard server registry.');
+  else writeLine(io.stdout, 'No managed dashboard server was running.');
 }
 
 async function runExport(flags, positional, cwd, io, now) {
@@ -654,6 +705,8 @@ export async function runCli(argv, {
     else if (command === 'status') runStatus(flags, cwd, io, now);
     else if (command === 'update') runUpdate(flags, cwd, io, now);
     else if (command === 'serve') await runServe(flags, cwd, io, now);
+    else if (command === 'ensure') await runEnsure(flags, cwd, io);
+    else if (command === 'stop') await runStop(flags, cwd, io);
     else if (command === 'export') await runExport(flags, positional, cwd, io, now);
     else if (command === 'add') runAdd(flags, positional, cwd, io, now);
     else if (command === 'set') runSet(flags, positional, cwd, io, now);

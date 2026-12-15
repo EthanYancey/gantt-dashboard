@@ -4,9 +4,12 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { logSourcesSignature } from './logs.mjs';
+import { dashboardPath, writeJsonAtomic } from './store.mjs';
 import { readSnapshot, requireProject, syncWorkspace } from './workspace.mjs';
 
 const LIB_DIR = path.dirname(fileURLToPath(import.meta.url));
+const CLI_ENTRY = path.resolve(LIB_DIR, '..', 'gantt-dashboard.mjs');
+const SERVER_REGISTRY_FILE = 'server.json';
 export const DEFAULT_ASSETS_DIR = path.resolve(LIB_DIR, '..', '..', 'assets', 'dashboard');
 
 const MIME_TYPES = {
@@ -106,15 +109,320 @@ function snapshotFileSignature(home) {
     .join('|');
 }
 
-function openBrowser(url) {
+export function openSystemBrowser(url, { spawnImpl = spawn } = {}) {
   try {
     const command = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'cmd' : 'xdg-open';
     const args = process.platform === 'win32' ? ['/c', 'start', '', url] : [url];
-    const child = spawn(command, args, { detached: true, stdio: 'ignore' });
-    child.unref();
+    const child = spawnImpl(command, args, { detached: true, stdio: 'ignore' });
+    child.on?.('error', () => {});
+    child.unref?.();
+    return true;
   } catch {
     // Opening a browser is best-effort; the URL is still printed by the CLI.
+    return false;
   }
+}
+
+export function serverRegistryPath(home) {
+  return dashboardPath(home, SERVER_REGISTRY_FILE);
+}
+
+export function readServerRegistry(home) {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(serverRegistryPath(home), 'utf8'));
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeServerRegistry(home, info) {
+  writeJsonAtomic(serverRegistryPath(home), {
+    schemaVersion: 1,
+    home: path.resolve(home),
+    host: info.host,
+    port: info.port,
+    url: info.url,
+    pid: info.pid,
+    startedAt: info.startedAt,
+  });
+}
+
+function removeOwnedServerRegistry(home, pid, port) {
+  const registry = readServerRegistry(home);
+  if (!registry) return;
+  if (Number(registry.pid) !== Number(pid) || Number(registry.port) !== Number(port)) return;
+  fs.rmSync(serverRegistryPath(home), { force: true });
+}
+
+export async function checkServerHealth(url, home, { fetchImpl = fetch, timeoutMs = 1000 } = {}) {
+  let target;
+  try {
+    target = new URL('/api/health', url);
+  } catch {
+    return null;
+  }
+  if (target.hostname !== '127.0.0.1') return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetchImpl(target, { signal: controller.signal });
+    if (!response.ok) return null;
+    const payload = await response.json();
+    if (!payload?.ok || path.resolve(String(payload.home ?? '')) !== path.resolve(home)) return null;
+    return payload;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function waitForDetachedServer(child, timeoutMs = 8000) {
+  return new Promise((resolve, reject) => {
+    let stdout = '';
+    let stderr = '';
+    let settled = false;
+    const cleanup = () => {
+      clearTimeout(timer);
+      child.stdout?.off('data', onStdout);
+      child.stderr?.off('data', onStderr);
+      child.off('error', onError);
+      child.off('exit', onExit);
+    };
+    const finish = (handler, value) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      handler(value);
+    };
+    const onStdout = (chunk) => {
+      stdout += chunk.toString('utf8');
+      const lineEnd = stdout.indexOf('\n');
+      if (lineEnd < 0) return;
+      const line = stdout.slice(0, lineEnd).trim();
+      try {
+        const payload = JSON.parse(line);
+        if (payload?.ok && payload.url && payload.port != null) finish(resolve, payload);
+      } catch {
+        // Ignore non-JSON output until the ready line arrives.
+      }
+    };
+    const onStderr = (chunk) => {
+      stderr = `${stderr}${chunk.toString('utf8')}`.slice(-2000);
+    };
+    const onError = (error) => finish(reject, error);
+    const onExit = (code, signal) => {
+      const detail = stderr.trim();
+      finish(reject, new Error(
+        `Dashboard server exited before ready (code ${code ?? 'null'}, signal ${signal ?? 'none'})${detail ? `: ${detail}` : ''}`,
+      ));
+    };
+    const timer = setTimeout(() => {
+      try {
+        child.kill?.();
+      } catch {
+        // Best-effort cleanup after timeout.
+      }
+      finish(reject, new Error('Timed out starting dashboard server.'));
+    }, timeoutMs);
+    child.stdout?.on('data', onStdout);
+    child.stderr?.on('data', onStderr);
+    child.once('error', onError);
+    child.once('exit', onExit);
+  });
+}
+
+function serverLockPath(home) {
+  return dashboardPath(home, 'server.lock');
+}
+
+async function existingServerResult(registry, home, openMode, { fetchImpl, spawnImpl }) {
+  if (!registry?.url || registry.home !== home) return null;
+  const health = await checkServerHealth(registry.url, home, { fetchImpl });
+  if (!health) return null;
+  const opened = openMode === 'system' ? openSystemBrowser(registry.url, { spawnImpl }) : false;
+  return {
+    ok: true,
+    home,
+    url: registry.url,
+    port: Number(registry.port) || null,
+    reused: true,
+    pid: Number(registry.pid) || null,
+    opened,
+  };
+}
+
+export async function ensureServer({
+  home,
+  port = 4276,
+  idleMinutes = 60,
+  syncSeconds = 15,
+  open = 'none',
+  spawnImpl = spawn,
+  fetchImpl = fetch,
+  cliPath = CLI_ENTRY,
+  nodePath = process.execPath,
+} = {}) {
+  const resolvedHome = path.resolve(home);
+  requireProject(resolvedHome);
+  const openMode = open === 'system' ? 'system' : 'none';
+  const registry = readServerRegistry(resolvedHome);
+  const existing = await existingServerResult(registry, resolvedHome, openMode, { fetchImpl, spawnImpl });
+  if (existing) return existing;
+  if (registry) {
+    fs.rmSync(serverRegistryPath(resolvedHome), { force: true });
+  } else if (fs.existsSync(serverRegistryPath(resolvedHome))) {
+    fs.rmSync(serverRegistryPath(resolvedHome), { force: true });
+  }
+
+  const lockPath = serverLockPath(resolvedHome);
+  let lockFd = null;
+  const lockDeadline = Date.now() + 5000;
+  while (lockFd == null) {
+    try {
+      lockFd = fs.openSync(lockPath, 'wx');
+      fs.writeFileSync(lockFd, `${process.pid}\n`);
+    } catch (error) {
+      if (error?.code !== 'EEXIST') throw error;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      const concurrent = await existingServerResult(
+        readServerRegistry(resolvedHome),
+        resolvedHome,
+        openMode,
+        { fetchImpl, spawnImpl },
+      );
+      if (concurrent) return concurrent;
+      try {
+        const stat = fs.statSync(lockPath);
+        if (Date.now() - stat.mtimeMs > 5000) fs.rmSync(lockPath, { force: true });
+      } catch {
+        // Another ensure may have released the lock.
+      }
+      if (Date.now() > lockDeadline) {
+        throw new Error('Timed out waiting for another dashboard ensure operation.');
+      }
+    }
+  }
+
+  try {
+    const lockedExisting = await existingServerResult(
+      readServerRegistry(resolvedHome),
+      resolvedHome,
+      openMode,
+      { fetchImpl, spawnImpl },
+    );
+    if (lockedExisting) return lockedExisting;
+    if (fs.existsSync(serverRegistryPath(resolvedHome))) {
+      fs.rmSync(serverRegistryPath(resolvedHome), { force: true });
+    }
+
+    const child = spawnImpl(nodePath, [
+      cliPath,
+      'serve',
+      '--home',
+      resolvedHome,
+      '--port',
+      String(port),
+      '--no-open',
+      '--idle-minutes',
+      String(idleMinutes),
+      '--sync-seconds',
+      String(syncSeconds),
+      '--json',
+    ], {
+      detached: true,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true,
+      env: process.env,
+    });
+    const ready = await waitForDetachedServer(child);
+    child.stdout?.destroy();
+    child.stderr?.destroy();
+    child.unref?.();
+    const stored = readServerRegistry(resolvedHome);
+    const url = ready.url;
+    const opened = openMode === 'system' ? openSystemBrowser(url, { spawnImpl }) : false;
+    return {
+      ok: true,
+      home: resolvedHome,
+      url,
+      port: Number(ready.port),
+      reused: false,
+      pid: Number(ready.pid ?? stored?.pid ?? child.pid) || null,
+      opened,
+    };
+  } finally {
+    try {
+      fs.closeSync(lockFd);
+    } catch {
+      // Ignore double-close on process exit.
+    }
+    try {
+      fs.rmSync(lockPath, { force: true });
+    } catch {
+      // Ignore cleanup races.
+    }
+  }
+}
+
+export async function stopServer({
+  home,
+  killImpl = process.kill,
+  fetchImpl = fetch,
+  waitMs = 2000,
+} = {}) {
+  const resolvedHome = path.resolve(home);
+  const registry = readServerRegistry(resolvedHome);
+  if (!registry) {
+    const cleaned = fs.existsSync(serverRegistryPath(resolvedHome));
+    if (cleaned) {
+      fs.rmSync(serverRegistryPath(resolvedHome), { force: true });
+    }
+    return { ok: true, home: resolvedHome, stopped: false, cleaned, pid: null, url: null };
+  }
+  if (registry.home !== resolvedHome || !Number.isInteger(Number(registry.pid)) || Number(registry.pid) <= 0) {
+    fs.rmSync(serverRegistryPath(resolvedHome), { force: true });
+    return { ok: true, home: resolvedHome, stopped: false, cleaned: true, pid: null, url: registry.url ?? null };
+  }
+  const health = registry.url ? await checkServerHealth(registry.url, resolvedHome, { fetchImpl }) : null;
+  if (!health) {
+    fs.rmSync(serverRegistryPath(resolvedHome), { force: true });
+    return {
+      ok: true,
+      home: resolvedHome,
+      stopped: false,
+      cleaned: true,
+      pid: Number(registry.pid),
+      url: registry.url ?? null,
+    };
+  }
+  const pid = Number(registry.pid);
+  try {
+    killImpl(pid, 'SIGTERM');
+  } catch (error) {
+    if (error?.code !== 'ESRCH') throw error;
+  }
+  const deadline = Date.now() + waitMs;
+  let stopped = false;
+  while (Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const stillHealthy = await checkServerHealth(registry.url, resolvedHome, { fetchImpl, timeoutMs: 200 });
+    if (!stillHealthy) {
+      stopped = true;
+      break;
+    }
+  }
+  if (!stopped) throw new Error(`Dashboard server ${pid} did not stop within ${waitMs}ms.`);
+  fs.rmSync(serverRegistryPath(resolvedHome), { force: true });
+  return {
+    ok: true,
+    home: resolvedHome,
+    stopped: true,
+    cleaned: true,
+    pid,
+    url: registry.url ?? null,
+  };
 }
 
 export async function startServer({
@@ -285,6 +593,13 @@ export async function startServer({
 
   const actualPort = server.address().port;
   const url = `http://${host}:${actualPort}/`;
+  writeServerRegistry(resolvedHome, {
+    host,
+    port: actualPort,
+    url,
+    pid: process.pid,
+    startedAt: new Date(now()).toISOString(),
+  });
 
   const pollTimer = setInterval(() => {
     if (closed || clients.size === 0) return;
@@ -350,18 +665,20 @@ export async function startServer({
       }
     }
     clients.clear();
+    removeOwnedServerRegistry(resolvedHome, process.pid, actualPort);
     server.close(() => resolveClosed());
     server.closeAllConnections?.();
     return closedPromise;
   };
 
   scheduleIdleClose();
-  if (open) openBrowser(url);
+  if (open) openSystemBrowser(url);
 
   return {
     url,
     port: actualPort,
     host,
+    pid: process.pid,
     server,
     close,
     closed: closedPromise,

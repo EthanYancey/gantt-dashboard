@@ -308,6 +308,55 @@ Empty tasks are reported for confirmation and never removed automatically.
 the explicit `--force` flag. Ordinary unstarted tasks with real titles are not
 empty.
 
+### 3.11 Proactive tracking offer and single-instance launch
+
+Installed skills must make tracking easy to start without becoming noisy or
+starting background work before consent:
+
+- When the user starts a multi-step or outcome-based goal and the current
+  project has no `.gantt-dashboard/project.json`, the agent asks once, in the
+  user's language, whether to track it and states that at most five tasks can
+  run in parallel. It must not create state or start a server before the user
+  confirms. If the user declines, it does not ask again for the same goal in
+  the current session.
+- If tracking already exists, the agent does not ask again. When the user
+  continues the goal or asks for progress, it reuses and opens the existing
+  dashboard.
+- `gantt-dashboard ensure` checks `.gantt-dashboard/server.json` and
+  `/api/health`. A healthy server for the same home is reused; otherwise one
+  detached lightweight `serve` process is started. The command returns
+  `{ ok, home, url, port, reused, pid, opened }`.
+- The agent opens the returned `127.0.0.1` URL with its own built-in browser
+  or in-app panel tool when available. If the host has no browser tool, the
+  agent uses `ensure --open system` or gives the URL to the user. The core CLI
+  never calls host-private browser APIs.
+- `gantt-dashboard stop` stops the managed server for the project. A graceful
+  close removes the runtime registry; stale or invalid registries are ignored
+  and replaced by the next `ensure`.
+- Auto-refresh remains the existing SSE stream with polling fallback. Updates
+  normally appear within two seconds. Starting or reusing the dashboard must
+  not create additional watchers, MCP servers, or always-on daemons.
+
+Optional host adapters make the offer proactive where the host exposes a
+lifecycle hook:
+
+- `gantt-dashboard adapter context` emits a short, side-effect-free reminder
+  block describing whether the current folder is tracked and the exact CLI
+  path. It never reads prompts or logs and never starts a server.
+- `./install.sh --global --with-adapters` explicitly installs managed
+  `SessionStart` hooks for existing Codex (`~/.codex/hooks.json`) and Claude
+  Code (`~/.claude/settings.json`) hosts. Existing hook entries and unrelated
+  settings are preserved; installs are idempotent.
+- `./install.sh --project --with-adapters` adds or refreshes a managed block
+  in existing project `AGENTS.md` / `CLAUDE.md` files. It does not create
+  instruction files that were absent.
+- Unknown harnesses receive a one-line hook command template that invokes
+  `adapter context` at session start or user-prompt submission.
+- `./install.sh --uninstall --with-adapters` removes only entries/blocks
+  carrying the managed marker. Adapter hooks are fail-open: a missing Node,
+  invalid project state, or adapter error emits nothing and never blocks the
+  host session.
+
 ## 4. Architecture and Data Flow
 
 ```text
@@ -346,6 +395,10 @@ manual CLI    ──────────────────────
 - `planner`: plan validation, merge rules, empty-task detection, and
   concurrency-limit checks.
 - `server`: localhost static/API/SSE server, file watching, idle shutdown.
+- `dashboard service`: detached `ensure`/`stop`, per-project server registry,
+  health checks, and system-browser fallback.
+- `adapter`: side-effect-free reminder context for host hooks and instruction
+  files; host installer manages only marked entries/blocks.
 - `export`: offline PNG/PDF/PPTX export adapters.
 - `cli`: small command interface used by any agent harness.
 
@@ -372,6 +425,12 @@ manual CLI    ──────────────────────
 `.gantt-dashboard/suggestions.json`
 
 - unresolved proposed updates with source, confidence, and reason.
+
+`.gantt-dashboard/server.json`
+
+- runtime-only registry for the managed localhost dashboard: home, host,
+  port, URL, PID, and start timestamp. Created by `serve`/`ensure`; removed on
+  graceful close and replaced when stale.
 
 All writes are atomic (temporary file in the same directory then rename).
 
@@ -406,6 +465,10 @@ gantt-dashboard event --type activity|waiting|test.result
 gantt-dashboard sync --docs [--home DIR]
 gantt-dashboard serve [--home DIR] [--port N] [--no-open]
                       [--idle-minutes N]
+gantt-dashboard ensure [--home DIR] [--port N] [--open system|none]
+                       [--idle-minutes N] [--sync-seconds N] [--json]
+gantt-dashboard stop [--home DIR] [--json]
+gantt-dashboard adapter context [--home DIR] [--json]
 gantt-dashboard export html --out PATH
 gantt-dashboard export png  --out PATH
 gantt-dashboard export pdf  --out PATH
@@ -447,6 +510,14 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 
 - Missing `.gantt-dashboard/`: `status`/`serve` report initialization needed;
   `init` creates it without deleting user files.
+- Stale or invalid `server.json`: `ensure` probes `/api/health`, ignores the
+  stale entry, and starts a replacement; `stop` cleans it.
+- Detached server startup failure: `ensure` exits non-zero without mutating
+  project state.
+- Adapter hook failure: fail-open with no stdout and exit 0; host session
+  continues.
+- Invalid existing host hook JSON during explicit `--with-adapters` install:
+  preflight refuses before changing any managed destination.
 - Corrupt JSON: preserve the corrupt file as `*.corrupt-<timestamp>`, report the
   path, and refuse silent overwrite.
 - Unreadable source/log: record a diagnostic and continue.
@@ -482,6 +553,10 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
   network mutation endpoint is added.
 - Empty tasks are never silently deleted; task removal requires explicit
   confirmation.
+- Host adapters are opt-in; installing or uninstalling them only edits marked
+  entries/blocks and never removes unrelated user configuration.
+- Adapter hooks do not read user prompts or agent logs; they inspect only the
+  existence of project tracking and emit a short static instruction.
 
 ## 8. Acceptance Criteria
 
@@ -540,6 +615,21 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 25. README and GitHub presentation clearly explain installation, usage,
     dashboard capabilities, agent compatibility, privacy, and exports, with
     current visual examples and MIT license.
+26. A multi-step goal in an untracked project prompts once to track it and
+    mentions the five-task parallel limit; no state or server is created before
+    confirmation, and a declined goal is not re-prompted in that session.
+27. A tracked project does not re-ask; `ensure` reuses the same server and URL
+    and `stop` terminates it and cleans the runtime registry.
+28. `ensure` launches at most one detached localhost server per project; it
+    keeps the existing 60-minute idle shutdown and SSE/polling auto-refresh.
+29. The agent opens the returned URL in its built-in browser when available;
+    `--open system` is the fallback when no browser tool exists.
+30. `adapter context` is side-effect-free and reports tracked/untracked state;
+    `--with-adapters` installs idempotent Codex/Claude hooks and project
+    instruction blocks, preserves unrelated config, and uninstall removes only
+    managed entries/blocks.
+31. Adapter hooks are fail-open, read no prompts or logs, and introduce no MCP
+    server or always-on daemon.
 
 ## 9. Rollout, Rollback, and Migration
 
@@ -550,5 +640,7 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
   without affecting source repositories.
 - New plan/event/remove commands are additive; existing state schemas and CLI
   calls remain valid.
+- `server.json` is ephemeral and ignored by state reads; no migration is
+  required for existing projects.
 - Rollback by reverting the ticket commits; no state migration is required.
 

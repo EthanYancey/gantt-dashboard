@@ -67,17 +67,18 @@ export function normalizeTest(input, index = 0) {
   const id = cleanText(input.id, `tests[${index}].id`);
   const name = cleanText(input.name ?? input.command, `tests[${index}].name`);
   const status = TEST_STATUSES.includes(input.status) ? input.status : 'not_run';
+  const hasCurrentResult = status !== 'running' && status !== 'not_run';
   return {
     ...input,
     id,
     name,
     command: input.command == null ? null : String(input.command).trim() || null,
     status,
-    passedCount: normalizeCount(input.passedCount),
-    failedCount: normalizeCount(input.failedCount),
-    skippedCount: normalizeCount(input.skippedCount),
-    durationSeconds: normalizeCount(input.durationSeconds),
-    lastRunAt: normalizeTimestamp(input.lastRunAt),
+    passedCount: hasCurrentResult ? normalizeCount(input.passedCount) : null,
+    failedCount: hasCurrentResult ? normalizeCount(input.failedCount) : null,
+    skippedCount: hasCurrentResult ? normalizeCount(input.skippedCount) : null,
+    durationSeconds: hasCurrentResult ? normalizeCount(input.durationSeconds) : null,
+    lastRunAt: hasCurrentResult ? normalizeTimestamp(input.lastRunAt) : null,
     taskId: input.taskId == null ? null : String(input.taskId),
     sourceRefs: cleanSourceRefs(input.sourceRefs),
   };
@@ -141,12 +142,21 @@ export function summarizeSupplementary(state) {
   };
   for (const test of tests) {
     testSummary[test.status] += 1;
-    const hasCounts = [test.passedCount, test.failedCount, test.skippedCount]
-      .some((value) => value != null);
-    testSummary.passedCases += test.passedCount ?? (test.status === 'passed' ? 1 : 0);
-    testSummary.failedCases += test.failedCount ?? (test.status === 'failed' ? 1 : 0);
-    testSummary.skippedCases += test.skippedCount ?? (test.status === 'skipped' ? 1 : 0);
-    if (!hasCounts && ['running', 'not_run'].includes(test.status)) testSummary.pendingCases += 1;
+    if (test.status === 'running' || test.status === 'not_run') {
+      testSummary.pendingCases += 1;
+    } else if (test.status === 'passed') {
+      testSummary.passedCases += test.passedCount ?? 1;
+      testSummary.failedCases += test.failedCount ?? 0;
+      testSummary.skippedCases += test.skippedCount ?? 0;
+    } else if (test.status === 'failed') {
+      testSummary.passedCases += test.passedCount ?? 0;
+      testSummary.failedCases += test.failedCount > 0 ? test.failedCount : 1;
+      testSummary.skippedCases += test.skippedCount ?? 0;
+    } else if (test.status === 'skipped') {
+      testSummary.passedCases += test.passedCount ?? 0;
+      testSummary.failedCases += test.failedCount ?? 0;
+      testSummary.skippedCases += test.skippedCount > 0 ? test.skippedCount : 1;
+    }
   }
   testSummary.totalCases = testSummary.passedCases
     + testSummary.failedCases
@@ -308,7 +318,7 @@ export function updateSupplementaryItem(inputState, kind, id, patch, { now = new
   return { state, item: items[index] };
 }
 
-function normalizedText(value) {
+export function normalizedText(value) {
   return String(value ?? '').normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
 }
 

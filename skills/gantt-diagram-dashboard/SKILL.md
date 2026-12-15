@@ -3,10 +3,11 @@ name: gantt-diagram-dashboard
 description: >
   Create and maintain a live project progress dashboard with a Gantt timeline,
   weighted progress bars, timers, evidence-gated updates, adaptive completion
-  forecasts, and offline PNG/PDF/PPTX exports. Use when the user asks how a
-  project is progressing, wants a project status overview, roadmap dashboard,
-  Gantt chart, progress tracking, completion estimate, or wants to track work
-  across folders, repositories, documents, and AI-agent logs.
+  forecasts, requirements/tests/decisions/checks, and offline interactive
+  HTML plus PNG/PDF/PPTX exports. Use when the user asks how a project is
+  progressing, wants a project status overview, roadmap dashboard, Gantt chart,
+  progress tracking, completion estimate, or wants to track work across
+  folders, repositories, documents, and AI-agent logs.
 ---
 
 # Gantt Diagram Dashboard
@@ -79,6 +80,11 @@ recorded working directory matches this project. It creates:
   suggestions.json
 ```
 
+The scan also captures requirements from SPEC/PRD/acceptance lists, decisions
+from ADR files, explicit decision lines, and `Decision`/`决策` sections, and
+test suites from test files or documented pass/fail results. Unknown test
+outcomes stay `not_run`.
+
 If `.gantt-dashboard/` already exists, run `sync` instead.
 
 ### 2. Review the draft state
@@ -93,6 +99,8 @@ The scanner creates a draft. Before treating it as authoritative:
    actions required to reach the outcome. Manual work items are allowed.
 4. If the user has not provided estimates, leave effort empty; the model uses
    equal weights and keeps confidence low rather than inventing precision.
+5. Review discovered `requirements`, `tests`, and `decisions`. Keep conservative
+   statuses when evidence is incomplete.
 
 Do not add speculative tasks or invent progress percentages. A reasonable
 initial stage can be named after the current delivery phase; rename arbitrary
@@ -124,7 +132,42 @@ Evidence policy:
   progress automatically.
 - Record a short note or source reference for every completion.
 
-### 4. Sync logs and Git history
+### 4. Maintain requirements, tests, and decisions
+
+Use the CLI for supplementary records:
+
+```bash
+$GTD add requirement --home "$PWD" --text "Export must work offline" --task T04
+$GTD add test --home "$PWD" --name "npm test" --command "npm test" --status passed
+$GTD add decision --home "$PWD" --text "Keep runtime local" --status made
+
+$GTD set requirement R01 --home "$PWD" --status done
+$GTD set test TEST-01 --home "$PWD" --status passed --command "npm test"
+$GTD set decision D01 --home "$PWD" --status made
+```
+
+Supported requirement statuses: `open`, `in_progress`, `done`, `deferred`.
+Supported test statuses: `passed`, `failed`, `skipped`, `running`, `not_run`.
+Supported decision statuses: `open`, `made`.
+
+Checks are derived, never manually edited:
+
+- project goal and definition of done are explicit
+- requirements are linked to tasks
+- tests have no failures and pending tests are visible
+- completed tasks have evidence
+- forecast confidence is adequate
+
+Refresh discovered records without resetting task progress:
+
+```bash
+$GTD sync --home "$PWD" --docs
+```
+
+`sync --docs` preserves existing curated statuses and adds only new scan
+findings.
+
+### 5. Sync logs and Git history
 
 ```bash
 $GTD sync --home "$PWD"
@@ -151,7 +194,7 @@ Then run `sync` with `--log <file>`. Malformed lines are ignored with a
 diagnostic. Never copy secrets, prompts, or raw tool output into the event
 summary.
 
-### 5. Start the live dashboard
+### 6. Start the live dashboard
 
 ```bash
 $GTD serve \
@@ -160,18 +203,20 @@ $GTD serve \
 
 The server binds only `127.0.0.1`. It serves a responsive bilingual dashboard:
 
-- current stage, weighted overall progress, remaining work, ETA interval and
-  confidence
-- project, current-stage, and active-task timers
-- stage-grouped Gantt timeline with colored progress bars and Today line
-- blockers, next actions, recent agent activity, and suggestions
+- blue hero with current stage, weighted completion summary, ETA/confidence,
+  and stage-progress strip
+- four KPI cards for requirements, tasks, tests, and working time
+- Progress view by default plus a Gantt toggle, status filters, collapsible
+  stages, and an accessible task-detail dialog
+- requirements, blockers/suggestions, decisions, derived checks, and recent
+  activity feed
 - PNG and PPTX browser exports, PDF via print dialog
 
 The page updates automatically when state changes (SSE, with polling fallback).
 State changes normally appear within two seconds. The server stops after 60
 idle minutes by default; `--idle-minutes 0` disables idle shutdown.
 
-### 6. Export
+### 7. Export
 
 ```bash
 $GTD export html \
@@ -184,9 +229,16 @@ $GTD export pdf \
   --home "$PWD" --out reports/status.pdf
 ```
 
+HTML export is a single-file interactive snapshot: CSS, JavaScript, current
+state, and the PPTX library are embedded, so filters, view switching, task
+details, and language switching work offline from `file://`. Timers are frozen
+at snapshot time.
+
 PPTX generation is fully local using the pinned MIT PptxGenJS 4.0.1 bundle.
-PNG/PDF are generated in the browser by default. CLI PNG/PDF uses an installed
-Playwright or Chrome/Edge channel; if neither exists, it exits with code 3.
+Slides use the same hero, stage strip, KPI, task-lane, Gantt, and
+requirements/checks hierarchy with editable text and shapes. PNG/PDF are
+generated in the browser by default. CLI PNG/PDF uses an installed Playwright
+or Chrome/Edge channel; if neither exists, it exits with code 3.
 
 ## State model
 
@@ -195,6 +247,11 @@ Project (goal + definition of done + sources)
   Stage
     Optional group
       Task or milestone
+Supplementary
+  Requirements + linked tasks
+  Tests + explicit status/counts
+  Decisions
+  Derived checks
 ```
 
 Tasks contain id, title, status, progress, effort, optional dates, dependencies,
@@ -213,6 +270,9 @@ The forecast stays honest:
 
 History snapshots and active agent days drive velocity. Idle days do not inflate
 progress speed.
+
+The browser dashboard is read-only. Mutate state only through the CLI, agent
+workflow, or files. Ambiguous evidence stays in `suggestions.json`.
 
 ## Safety boundaries
 
@@ -233,3 +293,7 @@ progress speed.
   and tasks, and that documents are under a configured source folder.
 - Logs not appearing: verify the agent session `cwd` matches the project home or
   configured source, or pass an explicit generic `--log` file.
+- Requirements missing: run `sync --docs`; verify headings include
+  Requirements, Acceptance Criteria, or their Chinese equivalents.
+- Tests all `not_run`: add explicit pass/fail output or use `add test` / `set
+  test`; the scanner does not infer test status.

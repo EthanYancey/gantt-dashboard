@@ -318,7 +318,7 @@ export function mapPlanItemsToTasks(state, items, source) {
   return { events, suggestions };
 }
 
-function testNameFromCommand(command) {
+function knownTestNameFromCommand(command) {
   const normalized = String(command ?? '').replace(/\s+/g, ' ').trim();
   if (/node\s+--test/i.test(normalized)) return 'node --test';
   if (/npm\s+(?:run\s+)?test/i.test(normalized)) return 'npm test';
@@ -329,7 +329,22 @@ function testNameFromCommand(command) {
   if (/jest/i.test(normalized)) return 'jest';
   if (/cargo\s+test/i.test(normalized)) return 'cargo test';
   if (/go\s+test/i.test(normalized)) return 'go test';
-  return normalized.length > 100 ? `${normalized.slice(0, 97)}...` : normalized;
+  return null;
+}
+
+function sanitizeLoggedText(value, max = 160) {
+  return String(value ?? '')
+    .replace(/(--?(?:api[-_]?key|token|secret|password|authorization)(?:=|\s+))(?:"[^"]*"|'[^']*'|\S+)/gi, '$1[redacted]')
+    .replace(/\b[A-Za-z_][A-Za-z0-9_]*=(?:"[^"]*"|'[^']*'|[^\s]+)/g, 'ENV=[redacted]')
+    .replace(/\b(?:sk-|ghp_|github_pat_|xox[baprs]-)[A-Za-z0-9_-]{8,}\b/gi, '[redacted]')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, max);
+}
+
+function safeLoggedTestCommand(command) {
+  const normalized = String(command ?? '').replace(/\s+/g, ' ').trim();
+  return knownTestNameFromCommand(normalized) ?? (sanitizeLoggedText(normalized) || null);
 }
 
 function parseTestCommandResult(item, ts, source) {
@@ -337,9 +352,8 @@ function parseTestCommandResult(item, ts, source) {
   const command = Array.isArray(rawCommand)
     ? rawCommand.map(String).join(' ')
     : String(rawCommand ?? '');
-  if (!/(?:^|\s)(?:npm\s+(?:run\s+)?test|pnpm\s+test|yarn\s+test|node\s+--test|pytest|vitest|jest|cargo\s+test|go\s+test)\b/i.test(command)) {
-    return null;
-  }
+  const canonicalCommand = knownTestNameFromCommand(command);
+  if (!canonicalCommand) return null;
   const output = typeof item?.aggregated_output === 'string'
     ? item.aggregated_output
     : typeof item?.stdout === 'string'
@@ -379,8 +393,8 @@ function parseTestCommandResult(item, ts, source) {
   const failed = failedCount > 0;
   return {
     ts: new Date(ts ?? Date.now()).toISOString(),
-    name: testNameFromCommand(command),
-    command: command.slice(0, 240),
+    name: canonicalCommand,
+    command: canonicalCommand,
     status: failed ? 'failed' : 'passed',
     passedCount,
     failedCount,
@@ -575,14 +589,29 @@ async function parseGenericEvents(filePath, { now }) {
       return true;
     }
     if (event.type === 'test.result') {
+      const explicitStatus = ['passed', 'failed', 'skipped', 'running', 'not_run']
+        .includes(String(event.status ?? '').toLowerCase())
+        ? String(event.status).toLowerCase()
+        : null;
+      const passedCount = event.passedCount == null ? null : Number(event.passedCount);
+      const failedCount = event.failedCount == null ? null : Number(event.failedCount);
+      const skippedCount = event.skippedCount == null ? null : Number(event.skippedCount);
+      let status = explicitStatus ?? 'not_run';
+      if (Number.isFinite(failedCount) && failedCount > 0) {
+        status = 'failed';
+      } else if (!explicitStatus
+        && Number.isFinite(failedCount) && failedCount === 0
+        && Number.isFinite(passedCount) && passedCount > 0) {
+        status = 'passed';
+      }
       testResults.push({
         ts: event.ts,
-        name: event.name ?? event.command ?? 'tests',
-        command: event.command ?? null,
-        status: event.status ?? (Number(event.failedCount) > 0 ? 'failed' : 'passed'),
-        passedCount: event.passedCount ?? null,
-        failedCount: event.failedCount ?? null,
-        skippedCount: event.skippedCount ?? null,
+        name: sanitizeLoggedText(event.name ?? event.command ?? 'tests', 120) || 'tests',
+        command: event.command ? safeLoggedTestCommand(event.command) : null,
+        status,
+        passedCount: Number.isFinite(passedCount) ? passedCount : null,
+        failedCount: Number.isFinite(failedCount) ? failedCount : null,
+        skippedCount: Number.isFinite(skippedCount) ? skippedCount : null,
         durationSeconds: event.durationSeconds ?? null,
         taskId: event.taskId ?? null,
         source: event.source ?? 'generic',

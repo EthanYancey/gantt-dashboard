@@ -3,8 +3,8 @@
 A portable Agent Skill and local CLI that turns an existing project into a
 live project-progress dashboard. It reads project documents, Git history, and
 local AI-agent logs, then shows current stage, weighted progress, remaining
-work, timers, an adaptive completion forecast, and an interactive Gantt
-timeline.
+work, timers, an adaptive completion forecast, requirements, checks, and an
+interactive Progress/Gantt timeline.
 
 Built for Codex, Claude Code, DeepSeek harness, and any shell-capable agent.
 Runtime is local-only and uses Node.js 20+ with zero npm runtime dependencies.
@@ -21,13 +21,18 @@ Runtime is local-only and uses Node.js 20+ with zero npm runtime dependencies.
 - Tracks weighted progress across tasks, groups, stages, and the whole project.
 - Applies progress updates only from explicit evidence; ambiguous log matches
   become review suggestions instead of silently changing state.
+- Tracks supplementary requirements, tests, and decisions with derived checks
+  for goal clarity, requirement linkage, test health, and evidence coverage.
 - Shows project, current-stage, and active-task timers with idle time separated.
 - Forecasts optimistic/expected/pessimistic completion dates with confidence
   once at least two weighted items are complete. Planned dates remain visible.
 - Serves a low-memory bilingual live dashboard on `127.0.0.1` with SSE updates
-  and polling fallback.
-- Exports editable PPTX, standalone HTML, PNG, and PDF offline. PPTX uses the
-  vendored MIT PptxGenJS 4.0.1 bundle; no CDN or network resource is used.
+  and polling fallback. The reference-inspired UI has a hero summary, stage
+  strip, four KPI cards, Progress/Gantt views, filters, task details,
+  requirements, decisions, checks, and an activity feed.
+- Exports a single-file interactive offline HTML snapshot, plus PNG, PDF, and
+  editable PPTX with the same visual hierarchy. PPTX uses the vendored MIT
+  PptxGenJS 4.0.1 bundle; no CDN or network resource is used.
 
 ## Install
 
@@ -88,6 +93,26 @@ Sync Git and agent logs:
 node skills/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs sync --home "$PWD"
 ```
 
+Refresh requirements, test suites, and decisions discovered in project docs:
+
+```bash
+node skills/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs sync \
+  --home "$PWD" --docs
+```
+
+Add or update supplementary items:
+
+```bash
+node skills/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs add requirement \
+  --home "$PWD" --text "Export must work offline" --task T04
+node skills/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs add test \
+  --home "$PWD" --name "npm test" --command "npm test" --status passed
+node skills/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs add decision \
+  --home "$PWD" --text "Keep runtime local" --status made
+node skills/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs set \
+  requirement R01 --home "$PWD" --status done
+```
+
 Export:
 
 ```bash
@@ -133,12 +158,34 @@ Other harnesses, including DeepSeek harness, can append or supply JSONL:
 {"ts":"2026-12-15T12:05:00Z","type":"task.completed","source":"deepseek-harness","taskId":"T04"}
 ```
 
+Test results are accepted only from explicit pass/fail evidence. Unmatched tests
+remain `not_run`; undocumented status is never guessed.
+
+## Supplementary project model
+
+The state can include:
+
+- `requirements`: `open`, `in_progress`, `done`, or `deferred`
+- `tests`: `passed`, `failed`, `skipped`, `running`, or `not_run`
+- `decisions`: `open` or `made`
+- derived `checks`: goal, definition of done, requirement linkage, tests,
+  evidence coverage, and forecast confidence
+
+`sync --docs` adds newly discovered records without resetting task progress or
+overwriting curated statuses. `add` and `set` manage records explicitly from
+any agent harness. The browser remains read-only.
+
+Discovery reads requirements from SPEC/PRD/acceptance lists, decisions from
+ADRs, explicit decision lines, and `Decision`/`决策` sections, and tests from
+test files or documented pass/fail results.
+
 ## State files
 
 ```text
 <project>/.gantt-dashboard/
   project.json      goal, definition of done, sources, effort unit
-  state.json        stages, groups, tasks, milestones, computed summary
+  state.json        stages, groups, tasks, milestones, requirements, tests,
+                    decisions, and computed summary/checks
   activity.jsonl    append-only normalized evidence and activity
   history.jsonl     progress snapshots used for velocity
   suggestions.json  ambiguous or unmatched log items for review
@@ -155,6 +202,8 @@ State writes are atomic. Corrupt JSON is preserved as
 - The browser dashboard is read-only; mutate state through the CLI or files.
 - Unmatched or ambiguous agent entries are never auto-applied.
 - Public examples are synthetic. Real project data stays in the local project.
+- Exported HTML embeds its CSS, JavaScript, snapshot, and PPTX library so it
+  remains interactive from `file://` without a server or network.
 
 ## Development
 
@@ -164,8 +213,9 @@ Requires Node.js 20 or newer. No npm dependencies are needed to run the skill.
 npm test
 ```
 
-Tests cover the weighted state engine, document/Git/log scanning, CLI, live SSE
-server, bilingual dashboard rendering, offline HTML/PPTX export, and static
+Tests cover the weighted state engine, supplementary model and checks,
+document/Git/log scanning, CLI, live SSE server, bilingual redesigned
+dashboard, PNG canvas output, offline interactive HTML/PPTX export, and static
 asset integrity. CLI PNG/PDF uses Playwright or a local Chrome/Edge channel
 when available; the browser buttons work without Playwright.
 

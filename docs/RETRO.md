@@ -23,12 +23,26 @@
    outcome-level curation using acceptance records and an outstanding
    checklist. Keep ticket-level scan output as the raw bootstrap, then review
    stages and weights with the user.
+7. **Separate task progress from supplementary evidence.** `sync --docs`
+   enriches requirements, tests, and decisions without changing weighted task
+   progress, and preserves curated requirement statuses.
+8. **Test status must stay explicit and current.** Unknown results remain
+   `not_run`; stale counts are cleared/ignored; logged commands are reduced to
+   canonical runner names so credentials never enter state.
+9. **Keep heavy offline export libraries lazy.** Static HTML stores PptxGenJS
+   as inert JSON and evaluates it only on first PPTX export. Static mode never
+   calls `/api/state` or `/api/events`, and timers are frozen.
+10. **Verify exports from rendered artifacts.** Visual checks caught a
+    white-on-white PNG title and wrapped PPTX row numbers; behavior tests now
+    cover the canvas, print plan, lazy static vendor loading, and editable
+    deck structure.
 
 ### Where lessons live
 
 - Behavior guardrails: `test/core-domain.test.mjs`,
   `test/cli-server.test.mjs`, `test/acceptance-polish.test.mjs`,
-  `test/packaging.test.mjs`.
+  `test/packaging.test.mjs`, `test/dashboard-exports.test.mjs`,
+  `test/dashboard-redesign.test.mjs`, `test/supplementary-model.test.mjs`.
 - Repo-specific rules: `AGENTS.md`.
 - Product/architecture behavior: `SPEC.md` and `README.md`.
 - Agent workflow: `skills/gantt-diagram-dashboard/SKILL.md`.

@@ -64,6 +64,7 @@ test('supplementary normalization and summary count statuses and test cases', ()
     tests: [
       { id: 'TEST-01', name: 'node --test', command: 'node --test', status: 'passed', passedCount: 45, failedCount: 0 },
       { id: 'TEST-02', name: 'ui suite', status: 'not_run' },
+      { id: 'TEST-03', name: 'stale counts', status: 'not_run', passedCount: 10, failedCount: 0 },
     ],
     decisions: [
       { id: 'D01', text: 'Use local-only state', status: 'made' },
@@ -75,7 +76,9 @@ test('supplementary normalization and summary count statuses and test cases', ()
   assert.equal(state.summary.supplementary.requirements.linked, 1);
   assert.equal(state.summary.supplementary.tests.passedCases, 45);
   assert.equal(state.summary.supplementary.tests.failedCases, 0);
-  assert.equal(state.summary.supplementary.tests.totalCases, 46);
+  assert.equal(state.summary.supplementary.tests.pendingCases, 2);
+  assert.equal(state.summary.supplementary.tests.totalCases, 47);
+  assert.equal(state.tests.find((item) => item.id === 'TEST-03').passedCount, null);
   assert.equal(state.summary.supplementary.decisions.made, 1);
 });
 
@@ -137,6 +140,16 @@ test('scanner extracts requirements, decisions, test directories, and documented
     ].join('\n'));
     write(path.join(root, 'docs/tickets/T01-parser.md'), '# T01 — Parser\n\n- [ ] Parse docs\n');
     write(path.join(root, 'docs/adr/ADR-001-local-state.md'), '# ADR 001 Local State\n\nStatus: Accepted\n\n## Decision\n\nUse local JSON files only.\n');
+    write(path.join(root, 'docs/specs/V1.md'), [
+      '# V1 Spec',
+      '',
+      '## Decisions',
+      '',
+      '- Keep browser reads local',
+      '- Queue sync work instead of overlapping writes',
+      '- Proposed: allow remote synchronization later',
+      '',
+    ].join('\n'));
     write(path.join(root, 'test/parser.test.mjs'), "test('parser', () => {});\n");
     const manifest = createProjectManifest({ home: root, goal: 'Demo', sources: [{ kind: 'folder', path: '.' }] });
     const scan = scanProject(manifest, { now: '2026-12-15T00:00:00Z' });
@@ -146,6 +159,8 @@ test('scanner extracts requirements, decisions, test directories, and documented
     assert.equal(scan.requirements[2].status, 'deferred');
     assert.ok(scan.decisions.some((item) => item.text === 'Keep all runtime state local' && item.status === 'made'));
     assert.ok(scan.decisions.some((item) => /local JSON/.test(item.text)));
+    assert.ok(scan.decisions.some((item) => item.text === 'Queue sync work instead of overlapping writes' && item.status === 'made'));
+    assert.ok(scan.decisions.some((item) => /remote synchronization/.test(item.text) && item.status === 'open'));
     assert.ok(scan.tests.some((item) => item.name.includes('test/') && item.status === 'not_run'));
     assert.ok(scan.tests.some((item) => item.status === 'passed' && item.passedCount === 12));
   } finally {
@@ -169,7 +184,7 @@ test('Codex command completion yields conservative test results and generic test
           type: 'item_completed',
           item: {
             type: 'CommandExecution',
-            command: 'node --test',
+            command: 'OPENAI_API_KEY=sk-secret123456 node --test',
             exit_code: 0,
             aggregated_output: 'ℹ tests 12\nℹ suites 2\nℹ pass 12\nℹ fail 0',
           },
@@ -177,7 +192,11 @@ test('Codex command completion yields conservative test results and generic test
       }),
     ].join('\n'));
     const generic = path.join(root, 'agent-events.jsonl');
-    write(generic, `${JSON.stringify({ ts: '2026-12-14T11:00:00Z', type: 'test.result', source: 'deepseek-harness', name: 'api tests', command: 'npm test', status: 'failed', passedCount: 8, failedCount: 1 })}\n`);
+    write(generic, [
+      JSON.stringify({ ts: '2026-12-14T11:00:00Z', type: 'test.result', source: 'deepseek-harness', name: 'api tests', command: 'OPENAI_API_KEY=sk-secret123456 npm test', status: 'failed', passedCount: 8, failedCount: 1 }),
+      JSON.stringify({ ts: '2026-12-14T11:05:00Z', type: 'test.result', source: 'deepseek-harness', name: 'mystery suite' }),
+      '',
+    ].join('\n'));
     const evidence = await collectAgentEvidence({
       manifest,
       state,
@@ -185,17 +204,24 @@ test('Codex command completion yields conservative test results and generic test
       claudeRoots: [],
       logFiles: [generic],
     });
-    assert.equal(evidence.testResults.length, 2);
+    assert.equal(evidence.testResults.length, 3);
     const codex = evidence.testResults.find((item) => item.source === 'codex');
     assert.equal(codex.status, 'passed');
     assert.equal(codex.passedCount, 12);
     assert.equal(codex.failedCount, 0);
+    assert.equal(codex.command, 'node --test');
+    assert.doesNotMatch(codex.command, /secret/);
     const external = evidence.testResults.find((item) => item.source === 'deepseek-harness');
     assert.equal(external.status, 'failed');
     assert.equal(external.failedCount, 1);
+    assert.equal(external.command, 'npm test');
+    assert.doesNotMatch(external.command, /secret/);
+    const unknown = evidence.testResults.find((item) => item.name === 'mystery suite');
+    assert.equal(unknown.status, 'not_run');
     const next = applyTestResults(state, evidence.testResults, { now: '2026-12-15T00:00:00Z' });
-    assert.equal(next.tests.length, 2);
+    assert.equal(next.tests.length, 3);
     assert.equal(next.tests.find((item) => item.name === 'node --test').status, 'passed');
+    assert.equal(next.tests.find((item) => item.name === 'mystery suite').status, 'not_run');
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
     fs.rmSync(logs, { recursive: true, force: true });
@@ -233,6 +259,16 @@ test('derived checks reflect goals, requirement links, tests, evidence, and conf
   assert.equal(failing.find((check) => check.id === 'requirements_linked').status, 'warn');
   assert.equal(failing.find((check) => check.id === 'tests_passing').status, 'fail');
   assert.equal(failing.find((check) => check.id === 'forecast_confidence').status, 'pending');
+
+  const stale = deriveChecks({
+    project: manifest,
+    state: recalculateState({
+      ...state,
+      tests: [{ id: 'TEST-01', name: 'node --test', status: 'not_run', passedCount: 10, failedCount: 0 }],
+    }),
+    forecast: { status: 'estimated', confidence: 'high' },
+  });
+  assert.notEqual(stale.find((check) => check.id === 'tests_passing').status, 'pass');
 });
 
 test('CLI add/set and sync --docs update supplementary data without resetting progress', async () => {

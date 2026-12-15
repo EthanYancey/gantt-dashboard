@@ -5,11 +5,24 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { computeLiveTimers, etaDisplay } from '../skills/gantt-diagram-dashboard/assets/dashboard/app.js';
-import { barPercentages, buildSchedule } from '../skills/gantt-diagram-dashboard/assets/dashboard/export-shared.js';
+import {
+  buildPngDataUrl,
+  computeLiveTimers,
+  etaDisplay,
+} from '../skills/gantt-diagram-dashboard/assets/dashboard/app.js';
+import {
+  barPercentages,
+  buildPptxPresentation,
+  buildSchedule,
+} from '../skills/gantt-diagram-dashboard/assets/dashboard/export-shared.js';
 import { formatDuration, resolveLanguage, statusLabel, translate } from '../skills/gantt-diagram-dashboard/assets/dashboard/i18n.js';
 import { runCli } from '../skills/gantt-diagram-dashboard/scripts/lib/cli.mjs';
-import { exportPptxFile, loadPptxConstructor } from '../skills/gantt-diagram-dashboard/scripts/lib/export.mjs';
+import {
+  browserExportPlan,
+  exportCurrentSnapshot,
+  exportPptxFile,
+  loadPptxConstructor,
+} from '../skills/gantt-diagram-dashboard/scripts/lib/export.mjs';
 import { startServer } from '../skills/gantt-diagram-dashboard/scripts/lib/server.mjs';
 import { initWorkspace, readSnapshot, updateWorkspace } from '../skills/gantt-diagram-dashboard/scripts/lib/workspace.mjs';
 
@@ -76,6 +89,55 @@ test('PPTX export loads the offline library and creates editable slides', async 
   assert.equal(typeof PptxGenJS, 'function');
   const { root, snapshot } = await createDemoSnapshot();
   try {
+    snapshot.state.requirements = [{ id: 'R01', text: 'Ship dashboard', status: 'done', linkedTasks: ['T01'] }];
+    const slides = [];
+    const shapeTypes = new PptxGenJS().ShapeType;
+    const deck = {
+      ShapeType: shapeTypes,
+      addSlide() {
+        const texts = [];
+        const shapes = [];
+        slides.push({ texts, shapes });
+        return {
+          addText(text, options) { texts.push({ text, options }); },
+          addShape(shape, options) { shapes.push({ shape, options }); },
+        };
+      },
+    };
+    buildPptxPresentation(deck, snapshot, 'en');
+    assert.equal(slides.length, 4);
+    const slideText = (slide) => slide.texts.map((item) => item.text).join('\n');
+    assert.match(slideText(slides[0]), /UI Demo/);
+    assert.match(slideText(slides[0]), /TASKS/);
+    assert.match(slideText(slides[1]), /Task progress/);
+    assert.match(slideText(slides[2]), /Timeline/);
+    assert.match(slideText(slides[3]), /Checks/);
+    assert.match(slideText(slides[3]), /R01 .* · Done/);
+    assert.ok(slides[0].shapes.length >= 5);
+    const rowNumber = slides[1].texts.find((item) => item.text === '01');
+    assert.ok(rowNumber);
+    assert.equal(rowNumber.options.margin, 0);
+    const completeSnapshot = structuredClone(snapshot);
+    completeSnapshot.forecast = {
+      ...completeSnapshot.forecast,
+      status: 'complete',
+      confidence: 'high',
+    };
+    const completeSlides = [];
+    const completeDeck = {
+      ShapeType: shapeTypes,
+      addSlide() {
+        const texts = [];
+        completeSlides.push({ texts });
+        return {
+          addText(text, options) { texts.push({ text, options }); },
+          addShape() {},
+        };
+      },
+    };
+    buildPptxPresentation(completeDeck, completeSnapshot, 'en');
+    assert.match(slideText(completeSlides[0]), /Complete/);
+    assert.doesNotMatch(slideText(completeSlides[0]), /Needs more progress data/);
     const out = path.join(root, 'exports', 'report.pptx');
     const result = await exportPptxFile(snapshot, out, { lang: 'en' });
     const buffer = fs.readFileSync(out);
@@ -84,6 +146,105 @@ test('PPTX export loads the offline library and creates editable slides', async 
     assert.equal(buffer.includes(Buffer.from('ppt/slides/slide1.xml')), true);
     assert.equal(buffer.includes(Buffer.from('ppt/slides/slide2.xml')), true);
     assert.equal(result.bytes, buffer.length);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('browser PDF export dispatches the landscape print plan through the export API', async () => {
+  const { root, snapshot } = await createDemoSnapshot();
+  try {
+    const plan = browserExportPlan('pdf');
+    assert.equal(plan.method, 'pdf');
+    assert.equal(plan.options.format, 'A4');
+    assert.equal(plan.options.landscape, true);
+    assert.equal(plan.options.printBackground, true);
+    assert.throws(() => browserExportPlan('html'), /Unsupported browser export format/);
+
+    let pdfOptions = null;
+    let screenshotCalled = false;
+    const fakePlaywright = {
+      chromium: {
+        launch: async () => ({
+          newPage: async () => ({
+            goto: async () => {},
+            waitForSelector: async () => {},
+            waitForTimeout: async () => {},
+            screenshot: async () => { screenshotCalled = true; },
+            pdf: async (options) => {
+              pdfOptions = options;
+              fs.writeFileSync(options.path, `PDF ${snapshot.project.name}`);
+            },
+          }),
+          close: async () => {},
+        }),
+      },
+    };
+    const out = path.join(root, 'exports', 'report.pdf');
+    const result = await exportCurrentSnapshot(root, 'pdf', out, {
+      lang: 'zh',
+      now: new Date('2026-12-15T03:00:00.000Z'),
+      playwright: fakePlaywright,
+    });
+    assert.equal(result.path, path.resolve(out));
+    assert.equal(fs.readFileSync(out, 'utf8'), 'PDF UI Demo');
+    assert.equal(pdfOptions.landscape, true);
+    assert.equal(pdfOptions.printBackground, true);
+    assert.equal(pdfOptions.format, 'A4');
+    assert.equal(screenshotCalled, false);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('browser PNG canvas uses the redesigned hero, stage strip, KPIs, and task lanes', async () => {
+  const { root, snapshot } = await createDemoSnapshot();
+  try {
+    const texts = [];
+    const painted = [];
+    let fills = 0;
+    let gradients = 0;
+    const ctx = {
+      measureText: (value) => ({ width: String(value).length * 8 }),
+      createLinearGradient: () => {
+        gradients += 1;
+        return { addColorStop() {} };
+      },
+      fillText: (value) => {
+        texts.push(String(value));
+        painted.push({ text: String(value), fillStyle: ctx.fillStyle });
+      },
+      fillRect: () => { fills += 1; },
+      beginPath() {},
+      moveTo() {},
+      arcTo() {},
+      closePath() {},
+      fill: () => { fills += 1; },
+      stroke() {},
+      setLineDash() {},
+    };
+    const canvas = {
+      width: 0,
+      height: 0,
+      getContext: () => ctx,
+      toDataURL: () => 'data:image/png;base64,stub',
+    };
+    const dataUrl = buildPngDataUrl(snapshot, 'en', {
+      createElement: (tag) => {
+        assert.equal(tag, 'canvas');
+        return canvas;
+      },
+    });
+    assert.equal(dataUrl, 'data:image/png;base64,stub');
+    assert.equal(canvas.width, 1600);
+    assert.ok(canvas.height > 900);
+    assert.ok(gradients >= 1);
+    assert.ok(fills > 10);
+    assert.ok(texts.includes('UI Demo'));
+    assert.equal(painted.find((item) => item.text === 'UI Demo')?.fillStyle, '#111827');
+    assert.ok(texts.some((text) => /TASKS/.test(text)));
+    assert.ok(texts.some((text) => /Task progress|Build progress/.test(text)));
+    assert.ok(texts.some((text) => /%$/.test(text)));
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

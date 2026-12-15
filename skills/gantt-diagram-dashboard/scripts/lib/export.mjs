@@ -89,6 +89,7 @@ function buildInteractiveSnapshotHtml(snapshot, lang = 'en') {
   const css = read('styles.css');
   const favicon = read('favicon.svg');
   const vendor = read('vendor/pptxgenjs/pptxgen.bundle.js');
+  const vendorJson = JSON.stringify(vendor).replace(/</g, '\\u003c');
   const moduleSource = [
     read('i18n.js'),
     read('export-shared.js'),
@@ -104,7 +105,7 @@ function buildInteractiveSnapshotHtml(snapshot, lang = 'en') {
     window.__GANTT_LANG__ = ${JSON.stringify(lang)};
     window.GANTT_SNAPSHOT = ${safeJson};
   </script>
-  <script>${inlineScriptSafe(vendor)}</script>
+  <script type="application/json" id="pptxgenjs-source">${vendorJson}</script>
   <script type="module">${inlineScriptSafe(moduleSource)}</script>`;
 
   return template
@@ -160,8 +161,34 @@ async function loadPlaywright() {
   );
 }
 
-async function renderWithPlaywright(home, outPath, { lang = 'en', type = 'png', now = new Date() } = {}) {
-  const playwright = await loadPlaywright();
+export function browserExportPlan(type) {
+  if (type === 'png') {
+    return {
+      method: 'screenshot',
+      options: { fullPage: true },
+    };
+  }
+  if (type === 'pdf') {
+    return {
+      method: 'pdf',
+      options: {
+        format: 'A4',
+        landscape: true,
+        printBackground: true,
+        margin: { top: '10mm', right: '10mm', bottom: '10mm', left: '10mm' },
+      },
+    };
+  }
+  throw new UnsupportedEnvironmentError(`Unsupported browser export format: ${type}`);
+}
+
+async function renderWithPlaywright(home, outPath, {
+  lang = 'en',
+  type = 'png',
+  now = new Date(),
+  playwright = null,
+} = {}) {
+  const browserApi = playwright ?? await loadPlaywright();
   const resolved = path.resolve(outPath);
   ensureParent(resolved);
   const handle = await startServer({
@@ -181,7 +208,7 @@ async function renderWithPlaywright(home, outPath, { lang = 'en', type = 'png', 
       { headless: true, channel: 'msedge' },
     ]) {
       try {
-        browser = await playwright.chromium.launch(launchOptions);
+        browser = await browserApi.chromium.launch(launchOptions);
         break;
       } catch (error) {
         launchError = error;
@@ -196,16 +223,11 @@ async function renderWithPlaywright(home, outPath, { lang = 'en', type = 'png', 
     await page.goto(`${handle.url}?lang=${encodeURIComponent(lang)}`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#project-name');
     await page.waitForTimeout(300);
-    if (type === 'png') {
-      await page.screenshot({ path: resolved, fullPage: true });
+    const plan = browserExportPlan(type);
+    if (plan.method === 'screenshot') {
+      await page.screenshot({ path: resolved, ...plan.options });
     } else {
-      await page.pdf({
-        path: resolved,
-        format: 'A4',
-        landscape: true,
-        printBackground: true,
-        margin: { top: '10mm', right: '10mm', bottom: '10mm', left: '10mm' },
-      });
+      await page.pdf({ path: resolved, ...plan.options });
     }
     return { path: resolved, bytes: fs.statSync(resolved).size };
   } finally {
@@ -222,9 +244,13 @@ export async function exportPdfFile(home, outPath, options = {}) {
   return renderWithPlaywright(home, outPath, { ...options, type: 'pdf' });
 }
 
-export async function exportCurrentSnapshot(home, format, outPath, { lang = 'en', now = new Date() } = {}) {
-  if (format === 'png') return exportPngFile(home, outPath, { lang, now });
-  if (format === 'pdf') return exportPdfFile(home, outPath, { lang, now });
+export async function exportCurrentSnapshot(home, format, outPath, {
+  lang = 'en',
+  now = new Date(),
+  playwright = null,
+} = {}) {
+  if (format === 'png') return exportPngFile(home, outPath, { lang, now, playwright });
+  if (format === 'pdf') return exportPdfFile(home, outPath, { lang, now, playwright });
   const snapshot = readSnapshot(home, { now });
   if (format === 'pptx') return exportPptxFile(snapshot, outPath, { lang });
   if (format === 'html') return exportHtmlFile(snapshot, outPath, { lang });

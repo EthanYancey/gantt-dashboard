@@ -171,9 +171,10 @@ Gantt Dashboard identity:
 The dashboard can export the current view:
 
 - HTML: a self-contained interactive snapshot with embedded CSS, JavaScript,
-  PptxGenJS, and the current snapshot. It works from `file://` without a
-  server and supports filters, Progress/Gantt switching, task details, and
-  language switching. Timers are frozen at snapshot time.
+  the current snapshot, and inert PptxGenJS source evaluated only on first
+  PPTX export. It works from `file://` without a server and supports filters,
+  Progress/Gantt switching, task details, and language switching. Timers are
+  frozen at snapshot time.
 - PNG: generated offline in the browser using the new hero, stage strip, KPI,
   and task-lane visual language.
 - PDF: print stylesheet browser export; optional Playwright fallback via CLI.
@@ -198,10 +199,11 @@ fields remain valid:
   timestamp, linked task, and source references.
 
 The scanner extracts requirements from SPEC/PRD/acceptance lists, decisions
-from ADR files and explicit `Decision:`/`决策：` lines, and test suites from
-explicit documented results. Codex/Claude logs may contribute test results only
-when a test command has an explicit pass/fail outcome. Unknown test results
-remain `not_run`; the scanner never invents pass status.
+from ADR files, explicit `Decision:`/`决策：` lines, and `Decision`/`决策`
+sections, and test suites from explicit documented results. Codex/Claude logs
+may contribute test results only when a test command has an explicit pass/fail
+outcome. Unknown test results remain `not_run`; the scanner never invents pass
+status.
 
 The browser UI is read-only. New items are added or updated through:
 

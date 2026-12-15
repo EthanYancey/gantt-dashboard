@@ -13,12 +13,17 @@ import {
   barPercentages,
   buildPptxPresentation,
   buildSchedule,
+  checkDisplay,
   currentStageFor,
   diffDays,
   escapeHtml,
   flattenTasks,
+  requirementStatusLabel,
   statusColor,
+  taskProgress,
 } from './export-shared.js';
+
+export { checkDisplay };
 
 let snapshot = null;
 let lang = 'en';
@@ -34,12 +39,6 @@ let viewMode = 'progress';
 let taskFilter = 'all';
 let requirementFilter = 'all';
 let showAllRequirements = false;
-
-function taskProgress(task) {
-  if (task.status === 'done') return 100;
-  if (task.status === 'not_started') return 0;
-  return Math.max(0, Math.min(100, Number(task.progress) || 0));
-}
 
 function stageTasks(stage) {
   return [...(stage.groups ?? []).flatMap((group) => group.tasks ?? []), ...(stage.tasks ?? [])];
@@ -108,14 +107,6 @@ function parseDaySafe(value) {
 
 function taskTooltip(item, language) {
   return `${item.task.title} · ${statusLabel(language, item.task.status)} · ${Math.round(taskProgress(item.task))}% · ${item.startDate} → ${item.endDate}`;
-}
-
-function requirementStatusLabel(status, language) {
-  if (status === 'open') return translate(language, 'status_open');
-  if (status === 'in_progress') return translate(language, 'status_in_progress');
-  if (status === 'done') return translate(language, 'status_done');
-  if (status === 'deferred') return translate(language, 'status_deferred');
-  return status;
 }
 
 function testStatusLabel(status, language) {
@@ -257,60 +248,6 @@ export function buildStageStripMarkup(data, language = 'en') {
   }).join('');
 }
 
-export function checkDisplay(check, language = 'en') {
-  const meta = check.meta ?? {};
-  if (check.id === 'goal') {
-    return {
-      title: translate(language, 'check_goal'),
-      detail: translate(language, check.status === 'pass' ? 'check_goal_pass' : 'check_goal_fail'),
-    };
-  }
-  if (check.id === 'definition_of_done') {
-    return {
-      title: translate(language, 'check_dod'),
-      detail: check.status === 'pass'
-        ? translate(language, 'check_dod_pass', { count: meta.count ?? 0 })
-        : translate(language, 'check_dod_pending'),
-    };
-  }
-  if (check.id === 'requirements_linked') {
-    return {
-      title: translate(language, 'check_req_linked'),
-      detail: (meta.total ?? 0) === 0
-        ? translate(language, 'check_req_none')
-        : translate(language, 'check_req_linked_detail', { linked: meta.linked ?? 0, total: meta.total ?? 0 }),
-    };
-  }
-  if (check.id === 'tests_passing') {
-    return {
-      title: translate(language, 'check_tests_passing'),
-      detail: (meta.passed ?? 0) + (meta.failed ?? 0) + (meta.pending ?? 0) === 0
-        ? translate(language, 'check_tests_none')
-        : translate(language, 'check_tests_detail', {
-          passed: meta.passed ?? 0,
-          failed: meta.failed ?? 0,
-          pending: meta.pending ?? 0,
-        }),
-    };
-  }
-  if (check.id === 'evidence_coverage') {
-    return {
-      title: translate(language, 'check_evidence'),
-      detail: (meta.total ?? 0) === 0
-        ? translate(language, 'check_evidence_none')
-        : translate(language, 'check_evidence_detail', { covered: meta.covered ?? 0, total: meta.total ?? 0 }),
-    };
-  }
-  return {
-    title: translate(language, 'check_forecast'),
-    detail: check.status === 'pending'
-      ? translate(language, 'check_forecast_pending')
-      : translate(language, 'check_forecast_detail', {
-        confidence: confidenceLabel(language, meta.confidence ?? 'low'),
-      }),
-  };
-}
-
 export function suggestionText(item, language = 'en') {
   const title = item.title ?? item.event?.summary ?? item.event?.type ?? translate(language, 'unknown');
   if (item.reason === 'unmatched_plan_item') return translate(language, 'reason_unmatched', { title });
@@ -323,11 +260,6 @@ function squaresMarkup(entries) {
     .filter((entry) => entry[1] > 0)
     .map(([status, count]) => `<span class="mini-square ${escapeHtml(status)}" title="${escapeHtml(`${statusLabel('en', status)}: ${count}`)}"></span>`)
     .join('');
-}
-
-function currentFilteredStageTasks() {
-  if (!snapshot) return [];
-  return flattenTasks(snapshot).filter(({ task }) => taskMatchesFilter(task, taskFilter));
 }
 
 function renderStaticLabels() {
@@ -765,7 +697,7 @@ export function buildPngDataUrl(data, language = lang, documentRef = document) {
   ctx.fillStyle = heroGradient;
   roundedRect(ctx, 50, 120, 1500, 300, 24);
   ctx.fill();
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = '#111827';
   ctx.font = `800 34px ${font}`;
   ctx.fillText(clipText(ctx, data.project.name, 1450), 50, 62);
   ctx.fillStyle = '#64748b';
@@ -901,6 +833,20 @@ function exportPdf() {
 function loadPptxLibrary() {
   if (window.PptxGenJS) return Promise.resolve(window.PptxGenJS);
   if (pptxLibraryPromise) return pptxLibraryPromise;
+  if (isStatic) {
+    pptxLibraryPromise = Promise.resolve().then(() => {
+      const encoded = document.getElementById('pptxgenjs-source')?.textContent;
+      if (!encoded) throw new Error('Embedded PPTX library source is missing');
+      const source = JSON.parse(encoded);
+      const embedded = new Function(`${source}\n;return PptxGenJS;`)();
+      if (typeof embedded !== 'function') {
+        throw new Error('Embedded PPTX library did not expose PptxGenJS');
+      }
+      window.PptxGenJS = embedded;
+      return embedded;
+    });
+    return pptxLibraryPromise;
+  }
   pptxLibraryPromise = new Promise((resolve, reject) => {
     const script = document.createElement('script');
     script.src = '/vendor/pptxgenjs/pptxgen.bundle.js';

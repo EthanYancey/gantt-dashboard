@@ -115,6 +115,11 @@ test('dashboard assets use reference-inspired sections and no external resources
   assert.match(css, /\.task-dialog/);
   assert.match(css, /prefers-color-scheme:\s*dark/);
   assert.match(css, /prefers-reduced-motion/);
+  const printCss = css.slice(css.indexOf('@media print'));
+  assert.match(printCss, /print-color-adjust:\s*exact/);
+  assert.match(printCss, /\.topbar-actions,\s*\.work-controls[^{]*\{\s*display:\s*none/);
+  assert.match(printCss, /\.kpi-grid\s*\{\s*grid-template-columns:\s*repeat\(4/);
+  assert.match(printCss, /\.panel,\s*\.kpi-card\s*\{[^}]*break-inside:\s*avoid/);
   assert.doesNotMatch(html, /(?:src|href)="https?:/);
 });
 
@@ -135,7 +140,12 @@ test('static HTML export is a self-contained interactive snapshot', async () => 
     assert.doesNotMatch(html, /<link[^>]+stylesheet/i);
     assert.doesNotMatch(html, /<link[^>]+href="\/favicon\.svg"/i);
     assert.match(html, /data:image\/svg\+xml/);
-    assert.match(html, /PptxGenJS/);
+    const vendorScript = html.match(/<script type="application\/json" id="pptxgenjs-source">([\s\S]*?)<\/script>/);
+    assert.ok(vendorScript);
+    assert.match(JSON.parse(vendorScript[1]), /PptxGenJS 4\.0\.1/);
+    const executableScripts = [...html.matchAll(/<script(?![^>]*type="application\/json")([^>]*)>([\s\S]*?)<\/script>/g)]
+      .map((match) => match[2]);
+    assert.ok(executableScripts.every((source) => !source.includes('/* PptxGenJS 4.0.1')));
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

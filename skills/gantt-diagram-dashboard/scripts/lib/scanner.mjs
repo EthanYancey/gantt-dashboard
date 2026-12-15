@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { normalizedText } from './insights.mjs';
 import { resolveSourcePath, slugify } from './manifest.mjs';
 import { dayKey } from './time.mjs';
 
@@ -23,10 +24,6 @@ const TICKET_PATH = /(?:^|[/\\])(?:tickets|issues)[/\\]/i;
 
 function normalizeSlashes(value) {
   return value.split(path.sep).join('/');
-}
-
-function normalizedKey(value) {
-  return String(value ?? '').normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
 function relativeForHome(home, filePath) {
@@ -589,7 +586,7 @@ function existingTaskIds(stages) {
   return ids;
 }
 
-function extractRequirements(documents, manifest, taskIds) {
+function extractRequirements(documents, taskIds) {
   const found = [];
   const seen = new Set();
   const headingPattern = /(?:^|\b)(requirements?|functional requirements?|acceptance criteria|需求|功能需求|验收标准)(?:\b|$)/i;
@@ -623,7 +620,7 @@ function extractRequirements(documents, manifest, taskIds) {
       const text = stripInlineMarkdown(rawText);
       if (text.length < 8 || /^#{1,6}\s/.test(text)) continue;
       if (/^(?:tests?|测试)\b/i.test(text) || /\b\d+\s+(?:passed|通过)\s*[,，;；]?\s*\d+\s+(?:failed|失败)/i.test(text)) continue;
-      const key = normalizedKey(text);
+      const key = normalizedText(text);
       if (seen.has(key)) continue;
       seen.add(key);
       let status = 'open';
@@ -650,12 +647,51 @@ function decisionStatus(text) {
   return /\b(proposed|pending|open|待定|待决策)\b/i.test(text) ? 'open' : 'made';
 }
 
-function extractDecisions(documents, manifest, taskIds) {
+function decisionSectionTexts(lines, headingIndex, headingLevel) {
+  const texts = [];
+  let block = [];
+  let inFence = false;
+  const flush = () => {
+    const text = block.join(' ').trim();
+    block = [];
+    if (text) texts.push(text);
+  };
+  for (let index = headingIndex + 1; index < lines.length; index += 1) {
+    const line = lines[index];
+    if (/^\s*```/.test(line)) {
+      flush();
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence) continue;
+    const heading = line.match(/^(#{1,6})\s+/);
+    if (heading) {
+      flush();
+      if (heading[1].length <= headingLevel) break;
+      continue;
+    }
+    if (!line.trim()) {
+      flush();
+      continue;
+    }
+    const bullet = line.match(/^\s*(?:[-*]|\d+[.)])\s+(.+)$/);
+    if (bullet) {
+      flush();
+      block.push(bullet[1].trim());
+    } else {
+      block.push(line.trim());
+    }
+  }
+  flush();
+  return texts;
+}
+
+function extractDecisions(documents, taskIds) {
   const found = [];
   const seen = new Set();
   const add = (text, status, sourceRef) => {
     const clean = stripInlineMarkdown(text);
-    const key = normalizedKey(clean);
+    const key = normalizedText(clean);
     if (clean.length < 8 || seen.has(key)) return;
     seen.add(key);
     const taskIdsFound = [...new Set([...clean.matchAll(/\b(T\d{2,})\b/gi)]
@@ -697,6 +733,19 @@ function extractDecisions(documents, manifest, taskIds) {
         label: stripInlineMarkdown(match[1]).slice(0, 100),
       });
       if (found.length >= 60) return found;
+    }
+    if (isAdr) continue;
+    for (let index = 0; index < lines.length; index += 1) {
+      const heading = lines[index].match(/^(#{1,4})\s+(?:Decisions?|决策|决定)\s*$/i);
+      if (!heading) continue;
+      for (const decisionText of decisionSectionTexts(lines, index, heading[1].length)) {
+        add(decisionText, decisionStatus(decisionText), {
+          path: doc.relativePath,
+          line: index + 1,
+          label: decisionText.slice(0, 100),
+        });
+        if (found.length >= 60) return found;
+      }
     }
   }
   return found;
@@ -869,8 +918,8 @@ export function scanProject(manifest, {
     [spec, prd, readme].filter(Boolean),
   );
   const taskIds = existingTaskIds(stages);
-  const requirements = extractRequirements(documents, manifest, taskIds);
-  const decisions = extractDecisions(documents, manifest, taskIds);
+  const requirements = extractRequirements(documents, taskIds);
+  const decisions = extractDecisions(documents, taskIds);
   const tests = [
     ...discoverTestSuites(manifest, diagnostics),
     ...extractDocumentedTestResults(documents),

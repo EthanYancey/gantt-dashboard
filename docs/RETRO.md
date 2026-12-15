@@ -93,3 +93,33 @@
 - Product/spec behavior: `SPEC.md`, `README.md`,
   `skills/gantt-diagram-dashboard/SKILL.md`.
 - Visual examples: `assets/dashboard-*.png` generated from the synthetic demo.
+
+## 2026-12-15 — T16/T17 Proactive Tracking and Adapters
+
+### Durable lessons
+
+1. **Proactive tracking is an offer, not automatic mutation.** Ask once for a
+   multi-step goal, state the five-task parallel limit, and do not write
+   `.gantt-dashboard` or start a server before confirmation.
+2. **One detached server per project is safer than agent background shells.**
+   `ensure` uses a runtime registry, health checks, and a short lock to reuse
+   the existing URL; `stop` and graceful close clean up. Keep the idle shutdown
+   and SSE/polling refresh instead of adding a daemon.
+3. **Browser ownership belongs to the host.** The CLI returns a local URL;
+   the agent opens it with its built-in browser when available, with
+   `--open system` as the fallback.
+4. **Put adapter logic in one side-effect-free command.** Host hooks and
+   instruction blocks only call `adapter context`; it reads tracking existence,
+   emits a short reminder, and never reads prompts/logs or starts a server.
+5. **Managed hooks need ownership markers and preflight.** Preserve unrelated
+   host configuration, refuse invalid JSON before linking, make installs
+   idempotent, and remove only marked entries/blocks on explicit adapter
+   uninstall.
+
+### Where lessons live
+
+- Behavior guardrails: `test/dashboard-ensure.test.mjs`,
+  `test/adapters.test.mjs`, `test/packaging.test.mjs`.
+- Product/spec behavior: `SPEC.md`, `README.md`,
+  `skills/gantt-diagram-dashboard/SKILL.md`,
+  `skills/gantt-diagram-dashboard/adapters/README.md`.

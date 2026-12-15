@@ -557,5 +557,11 @@ test('SKILL.md documents local natural-language onboarding without MCP', () => {
   assert.match(skill, /plan merge/);
   assert.match(skill, /define-goal/);
   assert.match(skill, /five tasks/i);
+  assert.match(skill, /Proactive tracking offer/);
+  assert.match(skill, /最多可并行追踪 5 个任务/);
+  assert.match(skill, /built-in browser/);
+  assert.match(skill, /ensure --home/);
+  assert.match(skill, /adapter context/);
+  assert.match(skill, /--with-adapters/);
   assert.match(skill, /does not\s+provide MCP/i);
 });

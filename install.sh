@@ -5,15 +5,22 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SKILL_SRC="$(cd "$ROOT/skills/gantt-diagram-dashboard" && pwd -P)"
 MODE="global"
 ACTION="install"
+ADAPTERS=0
 
 usage() {
   cat <<'EOF'
-Usage: ./install.sh [--global|--project] [--uninstall]
+Usage: ./install.sh [--global|--project] [--with-adapters] [--uninstall]
 
   --global     Link the skill into ~/.agents/skills, ~/.codex/skills,
                and ~/.claude/skills (default).
   --project    Link into ./.agents/skills, ./.codex/skills,
                and ./.claude/skills for the current project.
+  --with-adapters
+               Also install opt-in host adapters:
+               global: managed SessionStart hooks in ~/.codex/hooks.json
+                       and ~/.claude/settings.json when those hosts exist;
+               project: managed blocks in existing AGENTS.md / CLAUDE.md.
+               Uninstall with --with-adapters removes only managed entries.
   --uninstall  Remove symlinks owned by this checkout only.
 EOF
 }
@@ -23,6 +30,7 @@ for arg in "$@"; do
     --global) MODE="global" ;;
     --project) MODE="project" ;;
     --uninstall) ACTION="uninstall" ;;
+    --with-adapters) ADAPTERS=1 ;;
     -h|--help) usage; exit 0 ;;
     *)
       echo "Unknown option: $arg" >&2
@@ -41,6 +49,21 @@ if [ "$MODE" = "global" ]; then
   BASES=("$HOME/.agents/skills" "$HOME/.codex/skills" "$HOME/.claude/skills")
 else
   BASES=("$PWD/.agents/skills" "$PWD/.codex/skills" "$PWD/.claude/skills")
+fi
+
+NODE_BIN=""
+if [ "$ADAPTERS" -eq 1 ]; then
+  NODE_BIN="$(command -v node || true)"
+  if [ -z "$NODE_BIN" ]; then
+    echo "Node.js 20+ is required for --with-adapters." >&2
+    exit 1
+  fi
+  if [ ! -f "$SKILL_SRC/scripts/install-adapters.mjs" ]; then
+    echo "Adapter installer not found: $SKILL_SRC/scripts/install-adapters.mjs" >&2
+    exit 1
+  fi
+  "$NODE_BIN" "$SKILL_SRC/scripts/install-adapters.mjs" \
+    --mode "$MODE" --action preflight --home "$HOME" --cwd "$PWD"
 fi
 
 if [ "$ACTION" = "install" ]; then
@@ -85,7 +108,22 @@ if [ "$ACTION" = "install" ]; then
     CREATED+=("$dest")
     echo "Linked: $dest -> $SKILL_SRC"
   done
+
+  if [ "$ADAPTERS" -eq 1 ]; then
+    if ! "$NODE_BIN" "$SKILL_SRC/scripts/install-adapters.mjs" \
+      --mode "$MODE" --action install --home "$HOME" --cwd "$PWD"; then
+      for created in "${CREATED[@]}"; do
+        rm -f "$created"
+      done
+      exit 1
+    fi
+  fi
 else
+  if [ "$ADAPTERS" -eq 1 ]; then
+    "$NODE_BIN" "$SKILL_SRC/scripts/install-adapters.mjs" \
+      --mode "$MODE" --action uninstall --home "$HOME" --cwd "$PWD"
+  fi
+
   for base in "${BASES[@]}"; do
     dest="$base/gantt-diagram-dashboard"
     current=""

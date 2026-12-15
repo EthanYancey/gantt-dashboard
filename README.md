@@ -20,6 +20,10 @@ It works with Codex, Claude Code, DeepSeek harness, and any local agent that can
 read `SKILL.md` and run Node.js 20+. There is no MCP server, remote service,
 CDN, telemetry, or upload.
 
+Optional host adapters let an installed agent proactively offer tracking when
+a multi-step goal starts, reuse one lightweight localhost server, open the
+board in the agent's browser, and keep it updated automatically.
+
 <p align="center">
   <a href="assets/dashboard-overview.png"><img src="assets/dashboard-overview.png" width="260" alt="Unified overview: blue summary, vertical stage progress, forecast, and a white data-driven KPI band"></a>
   <a href="assets/dashboard-progress.png"><img src="assets/dashboard-progress.png" width="260" alt="Progress view with colored task lanes and status filters"></a>
@@ -32,6 +36,10 @@ CDN, telemetry, or upload.
 
 ## What it gives you
 
+- **Proactive tracking offer.** With an opt-in host adapter, a new multi-step
+  goal gets one short question asking whether to track it and mentions the
+  five-task parallel limit. No state or server is created before confirmation;
+  tracked projects reuse the existing board without asking again.
 - **Goal-first onboarding.** Give an agent a natural-language goal. It inspects
   the project, drafts stages and tasks, and asks you to confirm the scope before
   writing anything.
@@ -43,9 +51,12 @@ CDN, telemetry, or upload.
   unmatched agent activity stays in `suggestions.json` for review.
 - **Safe concurrency.** At most five tasks can be `in_progress` at once. Empty
   tasks are reported for confirmation and are never deleted automatically.
-- **Live local dashboard.** A read-only page on `127.0.0.1` updates through
-  Server-Sent Events with polling fallback. The overview and lower panels adapt
-  to the project's actual data and available width.
+- **Single lightweight dashboard.** `ensure` starts or reuses one detached
+  localhost server per project, returns its URL for the agent's built-in
+  browser (or `--open system`), and relies on the existing 60-minute idle
+  shutdown. The read-only page updates through Server-Sent Events with polling
+  fallback; the overview and lower panels adapt to the project's data and
+  width.
 - **Offline exports.** Save an interactive single-file HTML snapshot, PNG, PDF,
   or editable PPTX using the same visual hierarchy.
 - **No lock-in.** State is plain JSON/JSONL inside `<project>/.gantt-dashboard/`.
@@ -84,16 +95,54 @@ Project-local installation:
 ./install.sh --project
 ```
 
+### Optional host adapters
+
+Host adapter installation is explicit and opt-in:
+
+```bash
+./install.sh --global --with-adapters
+./install.sh --project --with-adapters
+```
+
+- Global mode merges one managed `SessionStart` hook into existing
+  `~/.codex/hooks.json` and `~/.claude/settings.json` host configs.
+- Project mode adds a marked reminder block to existing `AGENTS.md` and
+  `CLAUDE.md` files. It does not create files that are absent.
+- Any other harness can install the same shared behavior with one command:
+
+```bash
+node "/absolute/path/to/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs" \
+  adapter context --fail-open
+```
+
+Adapters are fail-open, read only tracking existence, and never inspect prompts
+or agent logs. Codex may ask you to trust the hook with `/hooks` before it runs.
+See [adapters/README.md](skills/gantt-diagram-dashboard/adapters/README.md) for
+the generic hook contract.
+
 Clean removal (only links owned by this checkout):
 
 ```bash
 ./install.sh --uninstall
 ./install.sh --project --uninstall   # if installed locally
+./install.sh --uninstall --with-adapters
+./install.sh --project --uninstall --with-adapters
 ```
 
 **Requires:** Node.js 20 or newer. No npm packages are needed at runtime.
 
 ## Use it
+
+With an opt-in host adapter active, a multi-step goal triggers one reminder in
+the agent session, for example:
+
+```text
+要我用 Gantt Dashboard 追踪这个目标吗？最多可并行追踪 5 个任务。
+```
+
+No tracking files or server start before confirmation. If you decline, the
+same goal is not prompted again in that session. If the project is already
+tracked, the agent reuses the board and opens it without asking again.
 
 Open a local agent in the project folder and invoke the skill with an outcome:
 
@@ -110,7 +159,10 @@ The agent should:
    tasks.
 3. Show you the scope preview and wait for confirmation.
 4. Create or merge the confirmed plan.
-5. List any empty tasks separately and ask whether to stop tracking them.
+5. Run `gantt-dashboard ensure --home "$PWD" --json`, open the returned URL in
+   the agent's built-in browser when available, or use `--open system` as the
+   fallback.
+6. List any empty tasks separately and ask whether to stop tracking them.
 
 Later, ask the same skill to add more scope:
 
@@ -196,7 +248,10 @@ Non-empty tasks require `--force` in addition to `--confirm`.
 ### Open and export
 
 ```bash
-$GTD serve --home "$PWD"
+$GTD ensure --home "$PWD" --json
+$GTD ensure --home "$PWD" --open system --json   # no built-in browser tool
+$GTD stop --home "$PWD"
+$GTD serve --home "$PWD"                        # manual foreground server
 
 $GTD export html --home "$PWD" --out reports/status.html --lang zh
 $GTD export png  --home "$PWD" --out reports/status.png
@@ -206,6 +261,9 @@ $GTD export pptx --home "$PWD" --out reports/status.pptx --lang zh
 
 The server binds only `127.0.0.1`. The exported HTML embeds CSS, JavaScript,
 the snapshot, and inert PptxGenJS source, and works offline from `file://`.
+`ensure` returns `{ ok, home, url, port, reused, pid, opened }` and never starts
+a second server when the project's existing server is healthy. The dashboard
+refreshes automatically; manual browser refresh is unnecessary.
 
 ### More commands
 
@@ -215,6 +273,7 @@ $GTD sync --home "$PWD" --docs       # refresh requirements, tests, decisions
 $GTD add requirement --home "$PWD" --text "Export must work offline"
 $GTD set requirement R01 --home "$PWD" --status done
 $GTD init --home "$PWD" --source . --source ../shared-docs
+$GTD adapter context --fail-open                    # host hook reminder text
 ```
 
 Run `$GTD --help` for every flag. `SPEC.md` and
@@ -257,10 +316,10 @@ loads with a warning and is never fixed automatically.
 
 | Agent | Integration |
 |---|---|
-| Codex | Install the skill; run the local CLI |
-| Claude Code | Install the skill; run the local CLI |
-| DeepSeek harness | Install the skill; use the CLI and generic events |
-| Any local shell/Node agent | Read `SKILL.md` and run the CLI |
+| Codex | Install the skill; optional `--global --with-adapters` SessionStart hook; local CLI |
+| Claude Code | Install the skill; optional `--global --with-adapters` SessionStart hook; local CLI |
+| DeepSeek harness | Install the skill; use `adapter context` or a project instruction block; local CLI and generic events |
+| Any local shell/Node agent | Read `SKILL.md`; add the one-line `adapter context` hook where supported |
 
 `skills/gantt-diagram-dashboard/` is self-contained and portable. This version
 is intentionally local-only and does not include MCP or a remote API.
@@ -274,6 +333,8 @@ is intentionally local-only and does not include MCP or a remote API.
 - Evidence with ambiguous matches stays in `suggestions.json`.
 - Empty tasks are never deleted automatically.
 - Public examples remain synthetic. A real project's state stays local.
+- Host adapters are explicit opt-in, fail-open, and modify only marked
+  entries/blocks; they read no prompts or logs and start no daemon.
 - Not a SaaS or replacement for Jira, Linear, or GitHub Projects.
 
 ## Project files
@@ -281,7 +342,9 @@ is intentionally local-only and does not include MCP or a remote API.
 ```text
 skills/gantt-diagram-dashboard/
   SKILL.md                 portable agent instructions
+  adapters/README.md       generic host hook contract
   scripts/gantt-dashboard.mjs
+  scripts/install-adapters.mjs
   scripts/lib/             scanner, planner, evidence, forecast, server, export
   assets/dashboard/        local UI and pinned PptxGenJS bundle
 examples/demo-project/     synthetic demo
@@ -299,6 +362,7 @@ Project state:
   activity.jsonl
   history.jsonl
   suggestions.json
+  server.json             # runtime only; removed on graceful close
 ```
 
 ## Development
@@ -309,7 +373,8 @@ npm test
 
 Tests cover weighted progress, plan merge, concurrency limits, empty-task
 protection, document/Git/log scanning, CLI, live SSE server, bilingual
-dashboard, offline HTML/PNG/PDF/PPTX exports, installer, and packaging.
+dashboard, detached `ensure`/`stop`, host adapters, offline
+HTML/PNG/PDF/PPTX exports, installer, and packaging.
 
 CLI PNG/PDF requires Playwright and can fall back to an installed Chrome/Edge
 channel. The browser export buttons need no extra package.

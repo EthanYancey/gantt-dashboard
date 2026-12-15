@@ -353,9 +353,9 @@ lifecycle hook:
 - Unknown harnesses receive a one-line hook command template that invokes
   `adapter context` at session start or user-prompt submission.
 - `./install.sh --uninstall --with-adapters` removes only entries/blocks
-  carrying the managed marker. Adapter hooks are fail-open: a missing Node,
-  invalid project state, or adapter error emits nothing and never blocks the
-  host session.
+  carrying the managed marker. Adapter hooks run with `--fail-open`: invalid
+  project state or adapter errors emit nothing and exit 0; Node.js 20+ remains
+  a runtime prerequisite.
 
 ## 4. Architecture and Data Flow
 

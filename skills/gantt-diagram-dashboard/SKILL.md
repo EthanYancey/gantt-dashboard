@@ -1,13 +1,10 @@
 ---
 name: gantt-diagram-dashboard
 description: >
-  Create and maintain a live project progress dashboard with a Gantt timeline,
-  weighted progress bars, timers, evidence-gated updates, adaptive completion
-  forecasts, requirements/tests/decisions/checks, and offline interactive
-  HTML plus PNG/PDF/PPTX exports. Use when the user asks how a project is
-  progressing, wants a project status overview, roadmap dashboard, Gantt chart,
-  progress tracking, completion estimate, or wants to track work across
-  folders, repositories, documents, and AI-agent logs.
+  Use when the user starts a multi-step or outcome-based goal, asks how a
+  project is progressing, wants a project status overview, roadmap dashboard,
+  Gantt chart, progress tracking, completion estimate, or wants to track work
+  across folders, repositories, documents, and AI-agent logs.
 ---
 
 # Gantt Diagram Dashboard
@@ -45,12 +42,46 @@ If the current working directory is already the skill directory, use
 `GTD="node scripts/gantt-dashboard.mjs"`. If `gantt-dashboard` is linked into
 your `PATH`, `$GTD` can simply be `gantt-dashboard`.
 
+## Proactive tracking offer
+
+When this skill is active and the user starts a multi-step or outcome-based
+goal, make tracking easy to start without creating background work before
+consent:
+
+1. Check whether the current project already has
+   `.gantt-dashboard/project.json`.
+2. If it is not tracked, ask once in the user's language, for example:
+   “要我用 Gantt Dashboard 追踪这个目标吗？最多可并行追踪 5 个任务。”
+   Do not create `.gantt-dashboard/`, call `init`, or start a server before the
+   user confirms. If the user declines, do not ask again for the same goal in
+   this session.
+3. If the project is already tracked, do not ask again. Reuse the existing
+   tracking and open the dashboard when the user continues the goal or asks
+   for progress.
+4. After confirmation, follow the scope-preview contract below. Then:
+   - create or merge the confirmed plan;
+   - run `$GTD ensure --home "$PWD" --json`;
+   - open the returned `url` in the host's built-in browser or in-app browser
+     tool when available;
+   - if no browser tool exists, run `ensure` with `--open system` or give the
+     URL to the user.
+5. `ensure` reuses a healthy server for the same project and returns the same
+   URL. Do not start a second server. Updates refresh automatically through
+   SSE/polling; do not manually refresh or restart after each update. Use
+   `$GTD stop --home "$PWD"` only when the user wants to stop the server early.
+6. At most five tasks can be `in_progress`; include that limit in the offer.
+
+`gantt-dashboard adapter context` emits the same short reminder from host
+hooks. Codex/Claude hooks and project instruction blocks are opt-in through
+`./install.sh --with-adapters`; see `adapters/README.md`.
+
 ## Natural-language entry contract
 
 This version integrates with local shell/Node.js 20+ agents only. It does not
 provide MCP or a remote service.
 
-When a user invokes `@gantt-diagram-dashboard` with a natural-language goal:
+When a user invokes `@gantt-diagram-dashboard` with a natural-language goal, or
+when a host adapter has activated this skill for a multi-step goal:
 
 1. Inspect the project, documents, and existing `.gantt-dashboard` state
    without writing changes.
@@ -61,7 +92,8 @@ When a user invokes `@gantt-diagram-dashboard` with a natural-language goal:
 4. If a project already has empty tasks, list them and ask separately whether
    to stop tracking and remove them. Never remove an empty task automatically.
 5. After confirmation, create a new project with `init --plan` or extend an
-   existing project with `plan merge`.
+   existing project with `plan merge`, then run `ensure` and open the returned
+   dashboard URL when the user agreed to tracking.
 6. During execution, suggest which at most five tasks are active. Never start a
    sixth `in_progress` task; ask the user which task to pause or finish first.
 
@@ -309,7 +341,23 @@ Then run `sync` with `--log <file>`. Malformed lines are ignored with a
 diagnostic. Never copy secrets, prompts, or raw tool output into the event
 summary.
 
-### 7. Start the live dashboard
+### 7. Open the live dashboard
+
+For agent sessions, start or reuse one lightweight detached server:
+
+```bash
+$GTD ensure --home "$PWD" --json
+```
+
+The JSON includes `url`, `port`, `reused`, `pid`, and `opened`. Open `url` in
+the host's built-in browser when available. If the host has no browser tool,
+use `$GTD ensure --home "$PWD" --open system --json` or show the URL. Reuse the
+returned URL; repeated calls do not start another server. Use
+`$GTD stop --home "$PWD"` to stop the managed server. `ensure` starts no MCP
+server, watcher, or always-on daemon; it reuses the existing 60-minute idle
+shutdown.
+
+For foreground manual use:
 
 ```bash
 $GTD serve \
@@ -410,6 +458,10 @@ workflow, or files. Ambiguous evidence stays in `suggestions.json`.
 - Do not expose the server beyond `127.0.0.1`.
 - Never auto-delete an empty task; ask and require explicit confirmation.
 - Never allow a sixth active task to start silently.
+- Install or edit host hooks only when the user explicitly asks for
+  `--with-adapters`; preserve unrelated hooks and settings.
+- Adapter hooks run fail-open, inspect only tracking existence, and never read
+  prompts or logs.
 - This version is local-only and does not expose MCP or a remote service.
 
 ## Troubleshooting
@@ -427,5 +479,9 @@ workflow, or files. Ambiguous evidence stays in `suggestions.json`.
   test`; the scanner does not infer test status.
 - Sixth task cannot start: complete or pause one of the listed active tasks
   first, then retry `update` or `plan merge`.
+- Dashboard already running: call `ensure --json` to reuse the existing URL;
+  use `stop` only to terminate it.
+- Host adapter gives no output: verify the hook command and trust setting; with
+  `--fail-open` it emits nothing rather than blocking the session.
 - A task was not removed: `remove task` needs `--confirm`; non-empty tasks need
   the explicit `--force` flag after user approval.

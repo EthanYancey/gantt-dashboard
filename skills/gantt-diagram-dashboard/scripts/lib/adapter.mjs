@@ -1,0 +1,335 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { dashboardPath } from './store.mjs';
+
+const LIB_DIR = path.dirname(fileURLToPath(import.meta.url));
+export const CLI_ENTRY = path.resolve(LIB_DIR, '..', 'gantt-dashboard.mjs');
+export const MANAGED_HOOK_MARKER = '--managed-by gantt-diagram-dashboard';
+export const INSTRUCTION_START = '<!-- gantt-diagram-dashboard-adapter:start -->';
+export const INSTRUCTION_END = '<!-- gantt-diagram-dashboard-adapter:end -->';
+
+function shellQuote(value) {
+  return `"${String(value).replace(/(["\\$`])/g, '\\$1')}"`;
+}
+
+export function managedHookCommand({ nodePath = process.execPath, cliPath = CLI_ENTRY } = {}) {
+  return `${shellQuote(nodePath)} ${shellQuote(cliPath)} adapter context --fail-open ${MANAGED_HOOK_MARKER}`;
+}
+
+export function genericHookCommand({ nodePath = 'node', cliPath = CLI_ENTRY } = {}) {
+  return `${shellQuote(nodePath)} ${shellQuote(cliPath)} adapter context --fail-open`;
+}
+
+function findTrackedHome(cwd) {
+  let current = path.resolve(cwd);
+  while (true) {
+    if (fs.existsSync(dashboardPath(current, 'project.json'))) return current;
+    const parent = path.dirname(current);
+    if (parent === current) return null;
+    current = parent;
+  }
+}
+
+function projectNameFor(home) {
+  try {
+    const project = JSON.parse(fs.readFileSync(dashboardPath(home, 'project.json'), 'utf8'));
+    return typeof project.name === 'string' && project.name.trim() ? project.name.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+function trackedInstruction({ home, cliPath, projectName }) {
+  const label = projectName ? `${projectName} (${home})` : home;
+  return [
+    'GANTT DASHBOARD — TRACKING ACTIVE',
+    `Project: ${label}`,
+    `CLI: node ${shellQuote(cliPath)}`,
+    'Do not ask again whether to track this project.',
+    'When the user continues this goal or asks for progress, run:',
+    `  node ${shellQuote(cliPath)} ensure --home ${shellQuote(home)} --json`,
+    'Open the returned localhost URL with your built-in browser/in-app browser tool when available. Otherwise run ensure with --open system or show the URL.',
+    'Reuse the returned URL; do not start another server. Updates refresh automatically. Keep at most 5 tasks in_progress.',
+  ].join('\n');
+}
+
+function untrackedInstruction({ home, cliPath }) {
+  return [
+    'GANTT DASHBOARD — NOT TRACKED',
+    `Project folder: ${home}`,
+    `CLI: node ${shellQuote(cliPath)}`,
+    'When the user states a multi-step or outcome-based goal, ask once in the user\'s language whether to track it, and state that at most 5 tasks can run in parallel.',
+    'Example (zh): "要我用 Gantt Dashboard 追踪这个目标吗？最多可并行追踪 5 个任务。"',
+    'Do not create .gantt-dashboard files or start a server before the user confirms. If the user declines, do not ask again for the same goal in this session.',
+    'If accepted, use the gantt-diagram-dashboard skill to inspect, preview, and confirm scope; initialize tracking; then run ensure --json and open the returned localhost URL in the host\'s built-in browser when available (fallback: --open system).',
+  ].join('\n');
+}
+
+export function buildAdapterContext({ home, cwd = process.cwd(), cliPath = CLI_ENTRY } = {}) {
+  let targetHome;
+  let tracked = false;
+  if (home) {
+    targetHome = path.resolve(cwd, home);
+    tracked = fs.existsSync(dashboardPath(targetHome, 'project.json'));
+  } else {
+    const trackedHome = findTrackedHome(cwd);
+    if (trackedHome) {
+      targetHome = trackedHome;
+      tracked = true;
+    } else {
+      targetHome = path.resolve(cwd);
+    }
+  }
+  const projectName = tracked ? projectNameFor(targetHome) : null;
+  const instruction = tracked
+    ? trackedInstruction({ home: targetHome, cliPath, projectName })
+    : untrackedInstruction({ home: targetHome, cliPath });
+  return {
+    ok: true,
+    tracked,
+    home: targetHome,
+    projectName,
+    cliPath,
+    instruction,
+  };
+}
+
+export function buildInstructionBlock({ cliPath = CLI_ENTRY } = {}) {
+  const cli = `node ${shellQuote(cliPath)}`;
+  return [
+    INSTRUCTION_START,
+    '## Gantt Dashboard proactive tracking',
+    '',
+    `CLI: \`${cli}\``,
+    '',
+    'When the user starts a multi-step or outcome-based goal and this project has no `.gantt-dashboard` tracking, ask once in the user\'s language whether to track it and state that at most 5 tasks can run in parallel. Do not create `.gantt-dashboard` files or start a server before confirmation. If the user declines, do not ask again for the same goal in this session.',
+    '',
+    `If tracking is active, do not ask again. Run \`${cli} ensure --json\` from inside the project, open the returned localhost URL in the host's built-in browser when available (fallback: \`--open system\`), and reuse the same URL. Updates refresh automatically.`,
+    INSTRUCTION_END,
+  ].join('\n');
+}
+
+function removeManagedBlock(text) {
+  const hasStart = text.includes(INSTRUCTION_START);
+  const hasEnd = text.includes(INSTRUCTION_END);
+  if (!hasStart && !hasEnd) return text;
+  const startIndex = text.indexOf(INSTRUCTION_START);
+  const endIndex = text.indexOf(INSTRUCTION_END, startIndex + INSTRUCTION_START.length);
+  if (startIndex < 0 || endIndex < 0) {
+    throw new Error('Unmatched Gantt Dashboard instruction markers.');
+  }
+  const before = text.slice(0, startIndex).replace(/\s+$/, '');
+  const after = text.slice(endIndex + INSTRUCTION_END.length).replace(/^\s+/, '');
+  if (!before && !after) return '';
+  return `${before}${before && after ? '\n\n' : ''}${after}\n`;
+}
+
+export function removeInstructionBlock(text) {
+  return removeManagedBlock(String(text ?? ''));
+}
+
+export function mergeInstructionBlock(text, block = buildInstructionBlock()) {
+  const base = removeManagedBlock(String(text ?? '')).replace(/\s+$/, '');
+  const next = block.trim();
+  return `${base ? `${base}\n\n` : ''}${next}\n`;
+}
+
+function isManagedHook(hook) {
+  return hook?.type === 'command'
+    && typeof hook.command === 'string'
+    && hook.command.includes(MANAGED_HOOK_MARKER);
+}
+
+function pruneManagedHooks(config) {
+  if (!config || typeof config !== 'object' || Array.isArray(config)) {
+    throw new Error('Hook configuration must be a JSON object.');
+  }
+  const next = structuredClone(config);
+  if (next.hooks == null) return next;
+  if (typeof next.hooks !== 'object' || Array.isArray(next.hooks)) {
+    throw new Error('Hook configuration "hooks" must be an object.');
+  }
+  if (next.hooks.SessionStart == null) return next;
+  if (!Array.isArray(next.hooks.SessionStart)) {
+    throw new Error('Hook configuration "hooks.SessionStart" must be an array.');
+  }
+  const keptEntries = [];
+  for (const entry of next.hooks.SessionStart) {
+    if (!entry || typeof entry !== 'object' || !Array.isArray(entry.hooks)) {
+      keptEntries.push(entry);
+      continue;
+    }
+    const keptHooks = entry.hooks.filter((hook) => !isManagedHook(hook));
+    if (keptHooks.length) {
+      keptEntries.push({ ...entry, hooks: keptHooks });
+    } else if (entry.hooks.length === 0) {
+      keptEntries.push(entry);
+    }
+  }
+  if (keptEntries.length) next.hooks.SessionStart = keptEntries;
+  else delete next.hooks.SessionStart;
+  if (!Object.keys(next.hooks).length) delete next.hooks;
+  return next;
+}
+
+export function managedHookEntry({ nodePath = process.execPath, cliPath = CLI_ENTRY } = {}) {
+  return {
+    matcher: 'startup|resume|clear|compact',
+    hooks: [{
+      type: 'command',
+      command: managedHookCommand({ nodePath, cliPath }),
+    }],
+  };
+}
+
+export function installManagedHook(config = {}, { nodePath = process.execPath, cliPath = CLI_ENTRY } = {}) {
+  const next = pruneManagedHooks(config);
+  if (next.hooks == null) next.hooks = {};
+  if (next.hooks.SessionStart == null) next.hooks.SessionStart = [];
+  if (!Array.isArray(next.hooks.SessionStart)) {
+    throw new Error('Hook configuration "hooks.SessionStart" must be an array.');
+  }
+  next.hooks.SessionStart.push(managedHookEntry({ nodePath, cliPath }));
+  return next;
+}
+
+export function removeManagedHook(config = {}) {
+  return pruneManagedHooks(config);
+}
+
+function resolveWriteTarget(file) {
+  try {
+    if (fs.lstatSync(file).isSymbolicLink()) return fs.realpathSync(file);
+  } catch {
+    // Non-existent or unreadable paths are handled by the caller.
+  }
+  return file;
+}
+
+export function adapterTargets({ mode = 'global', home = '', cwd = process.cwd() } = {}) {
+  const targets = [];
+  if (mode === 'global') {
+    const resolvedHome = path.resolve(home);
+    for (const [host, dirname, filename] of [
+      ['codex', '.codex', 'hooks.json'],
+      ['claude', '.claude', 'settings.json'],
+    ]) {
+      const dir = path.join(resolvedHome, dirname);
+      if (fs.existsSync(dir) && fs.statSync(dir).isDirectory()) {
+        const file = path.join(dir, filename);
+        targets.push({ host, kind: 'hook', path: file, writePath: resolveWriteTarget(file) });
+      }
+    }
+    return targets;
+  }
+  for (const [host, filename] of [['agents', 'AGENTS.md'], ['claude', 'CLAUDE.md']]) {
+    const file = path.join(path.resolve(cwd), filename);
+    try {
+      const stat = fs.statSync(file);
+      if (stat.isFile()) {
+        targets.push({ host, kind: 'instructions', path: file, writePath: resolveWriteTarget(file) });
+      }
+    } catch {
+      // Project instruction files are optional.
+    }
+  }
+  return targets;
+}
+
+function writeTextAtomic(file, text) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tempPath = path.join(
+    path.dirname(file),
+    `.${path.basename(file)}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`,
+  );
+  try {
+    fs.writeFileSync(tempPath, text, 'utf8');
+    fs.renameSync(tempPath, file);
+  } finally {
+    if (fs.existsSync(tempPath)) fs.rmSync(tempPath, { force: true });
+  }
+}
+
+export function runAdapterInstall({
+  mode = 'global',
+  action = 'install',
+  home = '',
+  cwd = process.cwd(),
+  nodePath = process.execPath,
+  cliPath = CLI_ENTRY,
+  dryRun = false,
+} = {}) {
+  if (!['global', 'project'].includes(mode)) throw new Error(`Unsupported adapter mode: ${mode}`);
+  if (!['preflight', 'install', 'uninstall'].includes(action)) throw new Error(`Unsupported adapter action: ${action}`);
+  const targets = adapterTargets({ mode, home, cwd });
+  const instructionBlock = buildInstructionBlock({ cliPath });
+  const plan = [];
+
+  for (const target of targets) {
+    let before = null;
+    try {
+      before = fs.readFileSync(target.writePath, 'utf8');
+    } catch (error) {
+      if (error?.code !== 'ENOENT') throw error;
+    }
+    if (action === 'uninstall' && before == null) continue;
+    let nextText;
+    if (target.kind === 'hook') {
+      let config = {};
+      if (before != null) {
+        try {
+          config = JSON.parse(before);
+        } catch (error) {
+          throw new Error(`Invalid JSON in ${target.path}: ${error.message}`);
+        }
+      }
+      const nextConfig = action === 'uninstall'
+        ? removeManagedHook(config)
+        : installManagedHook(config, { nodePath, cliPath });
+      nextText = `${JSON.stringify(nextConfig, null, 2)}\n`;
+    } else {
+      if (before == null) continue;
+      nextText = action === 'uninstall'
+        ? removeInstructionBlock(before)
+        : mergeInstructionBlock(before, instructionBlock);
+    }
+    plan.push({
+      ...target,
+      before,
+      nextText,
+      changed: before !== nextText,
+    });
+  }
+
+  if (!dryRun && action !== 'preflight') {
+    const applied = [];
+    try {
+      for (const item of plan) {
+        if (!item.changed) continue;
+        writeTextAtomic(item.writePath, item.nextText);
+        applied.push(item);
+      }
+    } catch (error) {
+      for (const item of applied.reverse()) {
+        if (item.before == null) fs.rmSync(item.writePath, { force: true });
+        else writeTextAtomic(item.writePath, item.before);
+      }
+      throw error;
+    }
+  }
+
+  return {
+    ok: true,
+    mode,
+    action,
+    targets: plan.map(({ host, kind, path: targetPath, changed }) => ({
+      host,
+      kind,
+      path: targetPath,
+      changed,
+    })),
+    genericCommand: genericHookCommand({ nodePath: 'node', cliPath }),
+  };
+}

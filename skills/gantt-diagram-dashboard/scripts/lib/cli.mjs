@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildAdapterContext } from './adapter.mjs';
 import { ValidationError } from './manifest.mjs';
 import { CorruptStateError } from './store.mjs';
 import {
@@ -25,7 +26,7 @@ import {
 } from './workspace.mjs';
 
 const LIB_DIR = path.dirname(fileURLToPath(import.meta.url));
-const BOOLEAN_FLAGS = new Set(['json', 'no-logs', 'no-open', 'help', 'version', 'docs', 'confirm', 'force']);
+const BOOLEAN_FLAGS = new Set(['json', 'no-logs', 'no-open', 'help', 'version', 'docs', 'confirm', 'force', 'fail-open']);
 const REPEATABLE_FLAGS = new Set(['source', 'log', 'session', 'codex-root', 'claude-root']);
 
 const HELP_TEXT = `Gantt Diagram Dashboard
@@ -63,6 +64,7 @@ Usage:
   gantt-dashboard ensure [--home DIR] [--port N] [--open system|none]
                          [--idle-minutes N] [--sync-seconds N] [--json]
   gantt-dashboard stop [--home DIR] [--json]
+  gantt-dashboard adapter context [--home DIR] [--json]
   gantt-dashboard export FORMAT --out PATH [--home DIR] [--lang zh|en] [--json]
 
 Commands:
@@ -78,6 +80,7 @@ Commands:
   serve   Start the localhost live dashboard server.
   ensure  Start or reuse one detached dashboard server for this project.
   stop    Stop the managed dashboard server and clean its registry.
+  adapter Emit the proactive tracking reminder for a host hook.
   export  Export html, png, pdf, or pptx.
 `;
 
@@ -637,6 +640,21 @@ async function runStop(flags, cwd, io) {
   else writeLine(io.stdout, 'No managed dashboard server was running.');
 }
 
+function runAdapter(flags, positional, cwd, io) {
+  if (positional.length !== 1 || positional[0] !== 'context') {
+    throw new ValidationError('Usage: gantt-dashboard adapter context [--home DIR] [--json]', 'kind');
+  }
+  const context = buildAdapterContext({
+    home: flags.home ?? undefined,
+    cwd,
+  });
+  if (flags.json) {
+    io.stdout.write(`${JSON.stringify(context, null, 2)}\n`);
+  } else {
+    io.stdout.write(`${context.instruction}\n`);
+  }
+}
+
 async function runExport(flags, positional, cwd, io, now) {
   if (positional.length !== 1) {
     throw new ValidationError('Usage: gantt-dashboard export FORMAT --out PATH', 'format');
@@ -665,10 +683,12 @@ export async function runCli(argv, {
 } = {}) {
   const io = { stdout, stderr };
   let flags = {};
+  let activeCommand = null;
   try {
     const parsed = parseArgv(argv);
     flags = parsed.flags;
     const { command, positional } = parsed;
+    activeCommand = command;
     if (flags.version) {
       writeLine(stdout, packageVersion());
       return 0;
@@ -697,6 +717,10 @@ export async function runCli(argv, {
       if (positional.length !== 2 || positional[0] !== 'task') {
         throw new ValidationError('Usage: gantt-dashboard remove task ID --confirm [--force]', 'task');
       }
+    } else if (command === 'adapter') {
+      if (positional.length !== 1 || positional[0] !== 'context') {
+        throw new ValidationError('Usage: gantt-dashboard adapter context [--home DIR] [--json]', 'kind');
+      }
     } else if (positional.length) {
       throw new ValidationError(`Unexpected argument: ${positional[0]}`, 'arguments');
     }
@@ -707,6 +731,7 @@ export async function runCli(argv, {
     else if (command === 'serve') await runServe(flags, cwd, io, now);
     else if (command === 'ensure') await runEnsure(flags, cwd, io);
     else if (command === 'stop') await runStop(flags, cwd, io);
+    else if (command === 'adapter') runAdapter(flags, positional, cwd, io);
     else if (command === 'export') await runExport(flags, positional, cwd, io, now);
     else if (command === 'add') runAdd(flags, positional, cwd, io, now);
     else if (command === 'set') runSet(flags, positional, cwd, io, now);
@@ -716,6 +741,7 @@ export async function runCli(argv, {
     else throw new ValidationError(`Unknown command: ${command}`, 'command');
     return 0;
   } catch (error) {
+    if (activeCommand === 'adapter' && flags?.['fail-open']) return 0;
     if (error instanceof ValidationError || error instanceof ProjectNotInitializedError || error instanceof CorruptStateError) {
       if (flags?.json) {
         stderr.write(`${JSON.stringify({ ok: false, code: error.code ?? 'INVALID_INPUT', error: error.message })}\n`);

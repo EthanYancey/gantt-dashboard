@@ -134,8 +134,17 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(license, /^MIT License/);
   assert.match(license, /Copyright \(c\) 2026 YanCeyMichael/);
   assert.match(workflow, /node-version: \[20, 22\]/);
-  assert.equal(pkg.version, '0.2.1');
+  assert.equal(pkg.version, '0.3.0');
   assert.equal(pkg.bin['gantt-dashboard'], './skills/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs');
+  assert.match(readme, /--with-adapters/);
+  assert.match(readme, /ensure --home/);
+  assert.match(readme, /adapter context --fail-open/);
+  assert.match(skill, /Proactive tracking offer/);
+  assert.match(skill, /最多可并行追踪 5 个任务/);
+  assert.match(skill, /built-in browser/);
+  assert.match(skill, /ensure --home/);
+  assert.equal(fs.existsSync(path.join(SKILL_DIR, 'adapters/README.md')), true);
+  assert.equal(fs.existsSync(path.join(SKILL_DIR, 'scripts/install-adapters.mjs')), true);
   assert.equal(fs.existsSync(path.join(ROOT, 'assets/dashboard-preview.png')), true);
   assert.ok(fs.statSync(path.join(ROOT, 'assets/dashboard-preview.png')).size > 30_000);
   for (const asset of [

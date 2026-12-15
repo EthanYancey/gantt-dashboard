@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { concurrencyViolation } from './planner.mjs';
 import {
   effectiveProgress,
   findTask,
@@ -168,6 +169,18 @@ export function applyEvidenceEvent(inputState, inputEvent, { now = new Date().to
   }
 
   const outcome = handler.apply(state, task, event);
+  if (outcome.state) {
+    const violation = concurrencyViolation(state, outcome.state);
+    if (violation) {
+      return {
+        state,
+        changed: false,
+        applied: false,
+        event,
+        suggestion: suggestionFor(event, 'concurrency_limit_exceeded'),
+      };
+    }
+  }
   if (outcome.suggestionReason) {
     return {
       state,

@@ -9,10 +9,15 @@ import {
 } from './export.mjs';
 import { startServer } from './server.mjs';
 import {
+  addWorkspaceStage,
+  addWorkspaceTask,
   addWorkspaceItem,
   initWorkspace,
+  mergeWorkspacePlan,
   ProjectNotInitializedError,
   readSnapshot,
+  recordWorkspaceEvent,
+  removeWorkspaceTask,
   requireProject,
   setWorkspaceItem,
   syncWorkspace,
@@ -20,7 +25,7 @@ import {
 } from './workspace.mjs';
 
 const LIB_DIR = path.dirname(fileURLToPath(import.meta.url));
-const BOOLEAN_FLAGS = new Set(['json', 'no-logs', 'no-open', 'help', 'version', 'docs']);
+const BOOLEAN_FLAGS = new Set(['json', 'no-logs', 'no-open', 'help', 'version', 'docs', 'confirm', 'force']);
 const REPEATABLE_FLAGS = new Set(['source', 'log', 'session', 'codex-root', 'claude-root']);
 
 const HELP_TEXT = `Gantt Diagram Dashboard
@@ -28,6 +33,7 @@ const HELP_TEXT = `Gantt Diagram Dashboard
 Usage:
   gantt-dashboard init [--home DIR] [--name NAME] [--goal TEXT]
                        [--source PATH ...] [--effort-unit hours|points]
+                       [--plan FILE|-]
                        [--no-logs] [--log FILE ...] [--session FILE ...]
                        [--codex-root DIR ...] [--claude-root DIR ...] [--json]
   gantt-dashboard sync [--home DIR] [--log FILE ...] [--session FILE ...]
@@ -35,10 +41,23 @@ Usage:
   gantt-dashboard status [--home DIR] [--json]
   gantt-dashboard update --task ID --status STATUS [--progress N]
                          [--effort N] [--note TEXT] [--home DIR] [--json]
+  gantt-dashboard add stage --title TEXT [--id ID] [--home DIR] [--json]
+  gantt-dashboard add task --title TEXT [--stage STAGE] [--id ID] [--home DIR] [--json]
+                           [--effort N] [--status STATUS] [--progress N]
+                           [--start DATE] [--due DATE] [--depends ID,ID]
+                           [--kind task|milestone] [--blocker TEXT]
   gantt-dashboard add requirement --text TEXT [--status STATUS] [--source PATH] [--task ID]
   gantt-dashboard add test --name NAME [--command CMD] [--status STATUS] [--task ID]
   gantt-dashboard add decision --text TEXT [--status open|made] [--task ID]
   gantt-dashboard set requirement|test|decision ID [--status STATUS] [--text TEXT] [--task ID]
+  gantt-dashboard plan merge --file FILE|- [--home DIR] [--json]
+  gantt-dashboard remove task ID --confirm [--force] [--home DIR] [--json]
+  gantt-dashboard event --type activity|waiting|test.result
+                        [--task ID] [--summary TEXT] [--source NAME]
+                        [--name NAME] [--command CMD] [--status STATUS]
+                        [--passed-count N] [--failed-count N]
+                        [--skipped-count N] [--duration-seconds N]
+                        [--home DIR] [--json]
   gantt-dashboard serve [--home DIR] [--port N] [--no-open]
                         [--idle-minutes N] [--sync-seconds N] [--json]
   gantt-dashboard export FORMAT --out PATH [--home DIR] [--lang zh|en] [--json]
@@ -48,8 +67,11 @@ Commands:
   sync    Rescan Git/logs and apply explicit evidence-gated updates.
   status  Print the current snapshot or emit JSON.
   update  Update a task status, progress, effort, or note.
-  add     Add a requirement, test, or decision.
+  add     Add a stage, task, requirement, test, or decision.
   set     Update a requirement, test, or decision.
+  plan    Merge a confirmed JSON plan into an existing project.
+  remove  Remove an empty task after explicit confirmation.
+  event   Record an activity, waiting state, or explicit test result.
   serve   Start the localhost live dashboard server.
   export  Export html, png, pdf, or pptx.
 `;
@@ -154,6 +176,47 @@ function parseNumberFlag(flags, name, { min, max, integer = false } = {}) {
   return value;
 }
 
+async function readJsonInput(source, { cwd, stdin }) {
+  let raw;
+  if (source === '-') {
+    if (typeof stdin === 'string') {
+      raw = stdin;
+    } else {
+      const chunks = [];
+      for await (const chunk of stdin) {
+        chunks.push(Buffer.isBuffer(chunk) ? chunk.toString('utf8') : String(chunk));
+      }
+      raw = chunks.join('');
+    }
+  } else {
+    try {
+      raw = fs.readFileSync(path.resolve(cwd, source), 'utf8');
+    } catch (error) {
+      throw new ValidationError(`Cannot read plan file: ${source} (${error.message})`, 'plan');
+    }
+  }
+  try {
+    return JSON.parse(raw);
+  } catch (error) {
+    throw new ValidationError(`Invalid JSON in plan input: ${error.message}`, 'plan');
+  }
+}
+
+function taskDataFromFlags(flags) {
+  return {
+    id: flags.id ?? undefined,
+    title: flags.title,
+    kind: flags.kind ?? undefined,
+    status: flags.status ?? undefined,
+    progress: parseNumberFlag(flags, 'progress', { min: 0, max: 100 }),
+    effort: parseNumberFlag(flags, 'effort', { min: 0 }),
+    startDate: flags.start ?? undefined,
+    dueDate: flags.due ?? undefined,
+    dependencies: flags.depends ?? undefined,
+    blocker: flags.blocker ?? undefined,
+  };
+}
+
 function formatSeconds(seconds) {
   if (seconds == null) return '—';
   const total = Math.max(0, Math.floor(seconds));
@@ -190,6 +253,12 @@ function formatSnapshot(snapshot) {
   ];
   if (state.summary.blockedTasks) lines.push(`Blocked: ${state.summary.blockedTasks}`);
   if (snapshot.suggestions?.length) lines.push(`Suggestions: ${snapshot.suggestions.length}`);
+  if (snapshot.concurrency?.overLimit) {
+    lines.push(`Warning: ${snapshot.concurrency.active} tasks are in progress (limit ${snapshot.concurrency.limit}).`);
+  }
+  if (snapshot.emptyTasks?.length) {
+    lines.push(`Empty tasks awaiting confirmation: ${snapshot.emptyTasks.map((task) => task.id).join(', ')}`);
+  }
   return `${lines.join('\n')}\n`;
 }
 
@@ -205,17 +274,19 @@ function outputSummary(io, flags, payload, humanText) {
   }
 }
 
-async function runInit(flags, cwd, io, now) {
+async function runInit(flags, cwd, io, now, stdin) {
   const home = flags.home ? path.resolve(cwd, flags.home) : path.resolve(cwd);
   const name = flags.name ?? path.basename(home);
   const goal = flags.goal ?? null;
   const effortUnit = flags['effort-unit'] ?? 'hours';
   const sources = flags.source?.length ? flags.source.map((raw) => sourceDescriptor(raw, home)) : undefined;
+  const plan = flags.plan ? await readJsonInput(flags.plan, { cwd, stdin }) : null;
   const result = await initWorkspace(home, {
     name,
     goal: goal ?? name,
     sources,
     effortUnit,
+    plan,
     collectEvidence: !flags['no-logs'],
     adoptDiscoveredGoal: goal == null,
     logOptions: logOptionsFromFlags(flags),
@@ -232,10 +303,17 @@ async function runInit(flags, cwd, io, now) {
     suggestions: result.suggestions,
     sessions: { scanned: sessionsScanned, accepted: sessionsAccepted },
   };
+  if (result.planSummary) payload.plan = result.planSummary;
   const text = [
-    `Initialized ${result.manifest.name} at ${home}`,
-    `Scanned ${result.scan.documents.count} documents, ${result.scan.documents.ticketsCount} tickets, ${result.scan.git.repositories.length} Git repositories.`,
-    `Agent sessions: ${sessionsAccepted} accepted / ${sessionsScanned} scanned.`,
+    result.planSummary
+      ? `Initialized ${result.manifest.name} from confirmed plan (${result.planSummary.addedStages} stages, ${result.planSummary.addedTasks} tasks).`
+      : `Initialized ${result.manifest.name} at ${home}`,
+    ...(result.planSummary
+      ? []
+      : [
+        `Scanned ${result.scan.documents.count} documents, ${result.scan.documents.ticketsCount} tickets, ${result.scan.git.repositories.length} Git repositories.`,
+        `Agent sessions: ${sessionsAccepted} accepted / ${sessionsScanned} scanned.`,
+      ]),
     formatSnapshot(result.snapshot),
     `Run "gantt-dashboard serve --home ${JSON.stringify(home)}" to open the live dashboard.`,
     '',
@@ -274,14 +352,38 @@ function sourceRefsFromFlags(flags) {
 
 function runAdd(flags, positional, cwd, io, now) {
   if (positional.length !== 1) {
-    throw new ValidationError('Usage: gantt-dashboard add requirement|test|decision ...', 'kind');
+    throw new ValidationError('Usage: gantt-dashboard add stage|task|requirement|test|decision ...', 'kind');
   }
   const kind = positional[0];
-  if (!['requirement', 'test', 'decision'].includes(kind)) {
+  if (!['stage', 'task', 'requirement', 'test', 'decision'].includes(kind)) {
     throw new ValidationError(`Unsupported item kind: ${kind}`, 'kind');
   }
   const home = findProjectHome(flags, cwd);
   requireProject(home);
+  if (kind === 'stage') {
+    const result = addWorkspaceStage(home, {
+      id: flags.id ?? undefined,
+      title: flags.title,
+    }, { now: now() });
+    const payload = { ok: true, kind, stage: result.stage, snapshot: result.snapshot };
+    outputSummary(io, flags, payload, `Added stage ${result.stage.id} (${result.stage.title})\n`);
+    return;
+  }
+  if (kind === 'task') {
+    const result = addWorkspaceTask(home, taskDataFromFlags(flags), {
+      stage: flags.stage ?? null,
+      now: now(),
+    });
+    const payload = {
+      ok: true,
+      kind,
+      task: result.task,
+      stage: result.stage,
+      snapshot: result.snapshot,
+    };
+    outputSummary(io, flags, payload, `Added task ${result.task.id} (${result.task.title})\n`);
+    return;
+  }
   const sourceRefs = sourceRefsFromFlags(flags);
   let data;
   if (kind === 'requirement') {
@@ -334,6 +436,85 @@ function runSet(flags, positional, cwd, io, now) {
   const result = setWorkspaceItem(home, kind, id, patch, { now: now() });
   const payload = { ok: true, kind, item: result.item, snapshot: result.snapshot };
   outputSummary(io, flags, payload, `Updated ${kind} ${result.item.id}\n`);
+}
+
+async function runPlan(flags, positional, cwd, io, now, stdin) {
+  if (positional.length !== 1 || positional[0] !== 'merge') {
+    throw new ValidationError('Usage: gantt-dashboard plan merge --file FILE|-', 'plan');
+  }
+  if (!flags.file) {
+    throw new ValidationError('--file FILE|- is required for plan merge.', 'file');
+  }
+  const home = findProjectHome(flags, cwd);
+  requireProject(home);
+  const plan = await readJsonInput(flags.file, { cwd, stdin });
+  const result = mergeWorkspacePlan(home, plan, { now: now() });
+  const payload = {
+    ok: true,
+    home,
+    summary: result.summary,
+    snapshot: result.snapshot,
+  };
+  const text = [
+    `Merged plan: +${result.summary.addedStages} stages, +${result.summary.addedTasks} tasks, ${result.summary.updatedTasks} metadata updates.`,
+  ];
+  if (result.summary.emptyTasks.length) {
+    text.push(`Empty tasks awaiting confirmation: ${result.summary.emptyTasks.map((task) => task.id).join(', ')}`);
+  }
+  text.push(formatSnapshot(result.snapshot).trimEnd());
+  outputSummary(io, flags, payload, `${text.join('\n')}\n`);
+}
+
+function runRemove(flags, positional, cwd, io, now) {
+  if (positional.length !== 2 || positional[0] !== 'task') {
+    throw new ValidationError('Usage: gantt-dashboard remove task ID --confirm [--force]', 'task');
+  }
+  const home = findProjectHome(flags, cwd);
+  requireProject(home);
+  const result = removeWorkspaceTask(home, positional[1], {
+    confirm: Boolean(flags.confirm),
+    force: Boolean(flags.force),
+    now: now(),
+  });
+  const payload = {
+    ok: true,
+    home,
+    removed: result.removedTask,
+    wasEmpty: result.wasEmpty,
+    snapshot: result.snapshot,
+  };
+  outputSummary(io, flags, payload, `Removed task ${result.removedTask.id}\n`);
+}
+
+function runEvent(flags, cwd, io, now) {
+  if (!flags.type) throw new ValidationError('--type is required for event.', 'type');
+  const home = findProjectHome(flags, cwd);
+  requireProject(home);
+  const result = recordWorkspaceEvent(home, {
+    type: flags.type,
+    source: flags.source,
+    taskId: flags.task,
+    summary: flags.summary,
+    name: flags.name,
+    command: flags.command,
+    status: flags.status,
+    passedCount: parseNumberFlag(flags, 'passed-count', { min: 0, integer: true }),
+    failedCount: parseNumberFlag(flags, 'failed-count', { min: 0, integer: true }),
+    skippedCount: parseNumberFlag(flags, 'skipped-count', { min: 0, integer: true }),
+    durationSeconds: parseNumberFlag(flags, 'duration-seconds', { min: 0, integer: true }),
+  }, { now: now() });
+  const payload = {
+    ok: true,
+    home,
+    event: result.event,
+    applied: result.applied,
+    suggestion: result.suggestion ?? null,
+    snapshot: result.snapshot,
+  };
+  const lines = [`Recorded ${result.event.type}`];
+  if (!result.applied && result.suggestion) lines.push(`Suggestion: ${result.suggestion.reason}`);
+  lines.push(formatSnapshot(result.snapshot));
+  outputSummary(io, flags, payload, lines.join('\n'));
 }
 
 function runStatus(flags, cwd, io, now) {
@@ -428,6 +609,7 @@ export async function runCli(argv, {
   cwd = process.cwd(),
   stdout = process.stdout,
   stderr = process.stderr,
+  stdin = process.stdin,
   now = () => new Date(),
 } = {}) {
   const io = { stdout, stderr };
@@ -444,23 +626,30 @@ export async function runCli(argv, {
       stdout.write(HELP_TEXT);
       return command ? 0 : 1;
     }
-    if (command === 'export' || command === 'add') {
+    if (command === 'export') {
       if (positional.length !== 1) {
-        throw new ValidationError(
-          command === 'export'
-            ? 'Usage: gantt-dashboard export FORMAT --out PATH'
-            : 'Usage: gantt-dashboard add requirement|test|decision ...',
-          command === 'export' ? 'format' : 'kind',
-        );
+        throw new ValidationError('Usage: gantt-dashboard export FORMAT --out PATH', 'format');
+      }
+    } else if (command === 'add') {
+      if (positional.length !== 1) {
+        throw new ValidationError('Usage: gantt-dashboard add stage|task|requirement|test|decision ...', 'kind');
       }
     } else if (command === 'set') {
       if (positional.length !== 2) {
         throw new ValidationError('Usage: gantt-dashboard set requirement|test|decision ID --status ...', 'id');
       }
+    } else if (command === 'plan') {
+      if (positional.length !== 1 || positional[0] !== 'merge') {
+        throw new ValidationError('Usage: gantt-dashboard plan merge --file FILE|-', 'plan');
+      }
+    } else if (command === 'remove') {
+      if (positional.length !== 2 || positional[0] !== 'task') {
+        throw new ValidationError('Usage: gantt-dashboard remove task ID --confirm [--force]', 'task');
+      }
     } else if (positional.length) {
       throw new ValidationError(`Unexpected argument: ${positional[0]}`, 'arguments');
     }
-    if (command === 'init') await runInit(flags, cwd, io, now);
+    if (command === 'init') await runInit(flags, cwd, io, now, stdin);
     else if (command === 'sync') await runSync(flags, cwd, io, now);
     else if (command === 'status') runStatus(flags, cwd, io, now);
     else if (command === 'update') runUpdate(flags, cwd, io, now);
@@ -468,6 +657,9 @@ export async function runCli(argv, {
     else if (command === 'export') await runExport(flags, positional, cwd, io, now);
     else if (command === 'add') runAdd(flags, positional, cwd, io, now);
     else if (command === 'set') runSet(flags, positional, cwd, io, now);
+    else if (command === 'plan') await runPlan(flags, positional, cwd, io, now, stdin);
+    else if (command === 'remove') runRemove(flags, positional, cwd, io, now);
+    else if (command === 'event') runEvent(flags, cwd, io, now);
     else throw new ValidationError(`Unknown command: ${command}`, 'command');
     return 0;
   } catch (error) {

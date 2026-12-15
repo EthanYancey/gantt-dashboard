@@ -69,6 +69,44 @@ If installed with `--project`, remove those local links with:
 
 ## Quick start
 
+### Start from a confirmed agent plan
+
+An agent with local shell/Node access can turn a natural-language goal into a
+confirmed task tree in one command:
+
+```bash
+node skills/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs init \
+  --home "$PWD" \
+  --goal "Ship the agreed outcome" \
+  --plan plan.json
+```
+
+Merge later scope changes without resetting existing progress:
+
+```bash
+node skills/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs plan merge \
+  --home "$PWD" --file more-work.json
+```
+
+Add one stage or task, record process events, or remove a confirmed empty task:
+
+```bash
+node skills/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs add stage \
+  --home "$PWD" --title "Validation"
+node skills/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs add task \
+  --home "$PWD" --title "Run device checks" --stage Validation --effort 2
+node skills/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs event \
+  --home "$PWD" --type activity --task T01 --summary "Updated parser"
+node skills/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs event \
+  --home "$PWD" --type test.result --name "unit tests" \
+  --command "npm test" --status passed --passed-count 18 --failed-count 0
+node skills/gantt-diagram-dashboard/scripts/gantt-dashboard.mjs remove task T01 \
+  --home "$PWD" --confirm
+```
+
+The default plan schema is `{ "stages": [{ "title", "tasks": [...] }] }`. At
+most five tasks can be `in_progress`; empty tasks are never auto-deleted.
+
 Initialize a project folder:
 
 ```bash

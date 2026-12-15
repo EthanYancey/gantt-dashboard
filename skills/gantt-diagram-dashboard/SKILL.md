@@ -45,9 +45,71 @@ If the current working directory is already the skill directory, use
 `GTD="node scripts/gantt-dashboard.mjs"`. If `gantt-dashboard` is linked into
 your `PATH`, `$GTD` can simply be `gantt-dashboard`.
 
+## Natural-language entry contract
+
+This version integrates with local shell/Node.js 20+ agents only. It does not
+provide MCP or a remote service.
+
+When a user invokes `@gantt-diagram-dashboard` with a natural-language goal:
+
+1. Inspect the project, documents, and existing `.gantt-dashboard` state
+   without writing changes.
+2. Draft stages, tasks, initial status, dates, effort, dependencies, and up to
+   five `in_progress` tasks.
+3. Show the user a concise scope preview and ask for confirmation. Do not call
+   `init --plan`, `plan merge`, `add stage`, or `add task` before confirmation.
+4. If a project already has empty tasks, list them and ask separately whether
+   to stop tracking and remove them. Never remove an empty task automatically.
+5. After confirmation, create a new project with `init --plan` or extend an
+   existing project with `plan merge`.
+6. During execution, suggest which at most five tasks are active. Never start a
+   sixth `in_progress` task; ask the user which task to pause or finish first.
+
+For later scope additions, read `status --json`, preview the difference, and
+ask before merging. A user can skip the preview only by explicitly saying
+“直接合并” or equivalent. `define-goal` is an initialization placeholder, not a
+real project task; ask before abandoning it.
+
 ## Workflow
 
-### 1. Initialize or refresh
+### 1. Start from a goal or initialize
+
+For a goal-first project, agree the plan with the user and save it locally:
+
+```json
+{
+  "stages": [
+    {
+      "id": "build",
+      "title": "Build",
+      "tasks": [
+        {
+          "id": "T01",
+          "title": "Implement the core flow",
+          "effort": 3,
+          "status": "not_started"
+        }
+      ]
+    }
+  ]
+}
+```
+
+Create the project and confirmed task tree atomically, without a placeholder:
+
+```bash
+$GTD init \
+  --home "$PWD" \
+  --goal "Ship the agreed outcome" \
+  --plan plan.json
+
+# Or pass the same JSON through stdin:
+$GTD init --home "$PWD" --goal "Ship the agreed outcome" --plan -
+```
+
+When no plan is supplied, `init` scans documents and creates a draft. If the
+scan has no tasks, it creates the `define-goal` placeholder. Ask the user
+before removing that placeholder; never delete it automatically.
 
 For a new dashboard in the current project folder:
 
@@ -87,7 +149,45 @@ outcomes stay `not_run`.
 
 If `.gantt-dashboard/` already exists, run `sync` instead.
 
-### 2. Review the draft state
+### 2. Expand scope without resetting progress
+
+Use a confirmed plan merge for multiple stages or tasks:
+
+```bash
+$GTD plan merge --home "$PWD" --file plan.json
+$GTD plan merge --home "$PWD" --file -
+```
+
+Existing stages match by ID first and normalized title second. Existing tasks
+match by global ID first and normalized title within the stage second. Matching
+tasks preserve status, progress, evidence, and timestamps; the merge only fills
+missing metadata such as effort, dates, dependencies, or blocker text.
+
+For a small addition:
+
+```bash
+$GTD add stage --home "$PWD" --title "Validation"
+$GTD add task --home "$PWD" --title "Run device checks" \
+  --stage Validation --effort 2 --due 2026-12-18
+```
+
+If the user confirms abandoning an empty task:
+
+```bash
+$GTD remove task define-goal --home "$PWD" --confirm
+```
+
+`remove task` requires `--confirm` and refuses non-empty tasks unless `--force`
+is also supplied. The agent must obtain user confirmation before using either.
+
+At most five tasks may be `in_progress`. A sixth start through `update`,
+`add task`, `plan merge`, or `init --plan` returns exit code 2 and does not
+mutate state. External logs never bypass the limit; `sync` records an
+over-limit start as a `concurrency_limit_exceeded` suggestion. If an old
+project already has more than five active tasks, report the warning and ask
+the user which tasks to pause; do not change them automatically.
+
+### 3. Review the draft state
 
 The scanner creates a draft. Before treating it as authoritative:
 
@@ -106,7 +206,7 @@ Do not add speculative tasks or invent progress percentages. A reasonable
 initial stage can be named after the current delivery phase; rename arbitrary
 ticket buckets when the project has clearer product phases.
 
-### 3. Update progress with evidence
+### 4. Update progress with evidence
 
 Use the CLI when work status changes:
 
@@ -132,7 +232,22 @@ Evidence policy:
   progress automatically.
 - Record a short note or source reference for every completion.
 
-### 4. Maintain requirements, tests, and decisions
+For other harnesses, record process events without hand-writing JSONL:
+
+```bash
+$GTD event --home "$PWD" --type activity --task T04 \
+  --source deepseek-harness --summary "Updated parser"
+$GTD event --home "$PWD" --type waiting --task T04 \
+  --source deepseek-harness --summary "Waiting for user decision"
+$GTD event --home "$PWD" --type test.result --name "unit tests" \
+  --command "npm test" --status passed --passed-count 18 --failed-count 0
+```
+
+`event` validates the input, persists it to `.gantt-dashboard/events.jsonl`, and
+updates the snapshot immediately so a live dashboard refreshes. Use `update`
+for task status/progress changes, not raw task events.
+
+### 5. Maintain requirements, tests, and decisions
 
 Use the CLI for supplementary records:
 
@@ -167,7 +282,7 @@ $GTD sync --home "$PWD" --docs
 `sync --docs` preserves existing curated statuses and adds only new scan
 findings.
 
-### 5. Sync logs and Git history
+### 6. Sync logs and Git history
 
 ```bash
 $GTD sync --home "$PWD"
@@ -194,7 +309,7 @@ Then run `sync` with `--log <file>`. Malformed lines are ignored with a
 diagnostic. Never copy secrets, prompts, or raw tool output into the event
 summary.
 
-### 6. Start the live dashboard
+### 7. Start the live dashboard
 
 ```bash
 $GTD serve \
@@ -216,7 +331,7 @@ The page updates automatically when state changes (SSE, with polling fallback).
 State changes normally appear within two seconds. The server stops after 60
 idle minutes by default; `--idle-minutes 0` disables idle shutdown.
 
-### 7. Export
+### 8. Export
 
 ```bash
 $GTD export html \
@@ -256,6 +371,10 @@ Supplementary
 
 Tasks contain id, title, status, progress, effort, optional dates, dependencies,
 and evidence. Effort is hours or points; missing effort falls back to weight 1.
+At most five tasks can be `in_progress` at once. Empty-task detection is
+conservative: `define-goal`, or a task whose title is empty/equal to its ID
+with no dates, dependencies, effort, evidence, blocker, or requirement/test
+links while `not_started`.
 
 Rollups are weighted by effort. Stage and project progress recalculate after
 every accepted mutation. Milestones may have weight 0.
@@ -283,6 +402,9 @@ workflow, or files. Ambiguous evidence stays in `suggestions.json`.
 - Do not include real project logs or state in a public example.
 - Do not make network requests at dashboard runtime; all assets are local.
 - Do not expose the server beyond `127.0.0.1`.
+- Never auto-delete an empty task; ask and require explicit confirmation.
+- Never allow a sixth active task to start silently.
+- This version is local-only and does not expose MCP or a remote service.
 
 ## Troubleshooting
 
@@ -297,3 +419,7 @@ workflow, or files. Ambiguous evidence stays in `suggestions.json`.
   Requirements, Acceptance Criteria, or their Chinese equivalents.
 - Tests all `not_run`: add explicit pass/fail output or use `add test` / `set
   test`; the scanner does not infer test status.
+- Sixth task cannot start: complete or pause one of the listed active tasks
+  first, then retry `update` or `plan merge`.
+- A task was not removed: `remove task` needs `--confirm`; non-empty tasks need
+  the explicit `--force` flag after user approval.

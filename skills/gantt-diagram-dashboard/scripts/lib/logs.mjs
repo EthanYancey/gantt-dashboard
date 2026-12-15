@@ -6,6 +6,7 @@ import readline from 'node:readline';
 import { normalizeEvent } from './evidence.mjs';
 import { resolveSourcePath } from './manifest.mjs';
 import { allTasks } from './progress.mjs';
+import { redactSensitiveText } from './redact.mjs';
 import { dayKey } from './time.mjs';
 
 const DEFAULT_CODEX_ROOTS = [
@@ -332,19 +333,9 @@ function knownTestNameFromCommand(command) {
   return null;
 }
 
-function sanitizeLoggedText(value, max = 160) {
-  return String(value ?? '')
-    .replace(/(--?(?:api[-_]?key|token|secret|password|authorization)(?:=|\s+))(?:"[^"]*"|'[^']*'|\S+)/gi, '$1[redacted]')
-    .replace(/\b[A-Za-z_][A-Za-z0-9_]*=(?:"[^"]*"|'[^']*'|[^\s]+)/g, 'ENV=[redacted]')
-    .replace(/\b(?:sk-|ghp_|github_pat_|xox[baprs]-)[A-Za-z0-9_-]{8,}\b/gi, '[redacted]')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, max);
-}
-
 function safeLoggedTestCommand(command) {
   const normalized = String(command ?? '').replace(/\s+/g, ' ').trim();
-  return knownTestNameFromCommand(normalized) ?? (sanitizeLoggedText(normalized) || null);
+  return knownTestNameFromCommand(normalized) ?? (redactSensitiveText(normalized) || null);
 }
 
 function parseTestCommandResult(item, ts, source) {
@@ -606,7 +597,7 @@ async function parseGenericEvents(filePath, { now }) {
       }
       testResults.push({
         ts: event.ts,
-        name: sanitizeLoggedText(event.name ?? event.command ?? 'tests', 120) || 'tests',
+        name: redactSensitiveText(event.name ?? event.command ?? 'tests', 120) || 'tests',
         command: event.command ? safeLoggedTestCommand(event.command) : null,
         status,
         passedCount: Number.isFinite(passedCount) ? passedCount : null,

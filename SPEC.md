@@ -276,12 +276,12 @@ Existing tasks match by explicit ID first and normalized title within a stage
 second. Matching preserves status, progress, evidence, and timestamps, and only
 fills missing metadata.
 
-At most five tasks may be `in_progress` at once. Any mutation, plan import, or
-event that would start a sixth active task exits with code 2 and leaves state
+At most five tasks may be `in_progress` at once. Any CLI mutation or plan
+import that would start a sixth active task exits with code 2 and leaves state
 unchanged. Existing state files with more than five active tasks remain
 readable and show a warning, but are not mutated automatically. Sync from
-untrusted logs stores an over-limit start as a suggestion rather than applying
-it.
+untrusted logs, including generic JSONL `task.started`/`task.progress` events,
+stores an over-limit start as a suggestion rather than applying it.
 
 Empty-task detection is conservative:
 
@@ -386,7 +386,10 @@ gantt-dashboard plan merge --file FILE|- [--json]
 gantt-dashboard remove task ID --confirm [--force] [--json]
 gantt-dashboard event --type activity|waiting|test.result
                       [--task ID] [--summary TEXT] [--source NAME]
-                      [--command CMD] [--status STATUS] [--json]
+                      [--name NAME] [--command CMD] [--status STATUS]
+                      [--passed-count N] [--failed-count N]
+                      [--skipped-count N] [--duration-seconds N]
+                      [--json]
 gantt-dashboard sync --docs [--home DIR]
 gantt-dashboard serve [--home DIR] [--port N] [--no-open]
                       [--idle-minutes N]

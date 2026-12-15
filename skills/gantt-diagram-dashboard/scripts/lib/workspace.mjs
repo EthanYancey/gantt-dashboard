@@ -9,11 +9,22 @@ import { applyEvidenceEvents } from './evidence.mjs';
 import { calculateForecast, plannedDueDateFromState, progressSnapshot } from './forecast.mjs';
 import {
   addSupplementaryItem,
+  applyTestResults,
   deriveChecks,
   updateSupplementaryItem,
 } from './insights.mjs';
 import { createProjectManifest, ValidationError } from './manifest.mjs';
 import {
+  addStageToState,
+  addTaskToState,
+  concurrencyStatus,
+  detectEmptyTasks,
+  mergePlanIntoState,
+  normalizeWorkspaceEvent,
+  removeTaskFromState,
+} from './planner.mjs';
+import {
+  createState,
   findTask,
   recalculateState,
   updateTaskStatus,
@@ -21,6 +32,7 @@ import {
 import {
   appendActivity,
   appendHistory,
+  appendJsonl,
   dashboardPath,
   ensureDashboardDir,
   loadActivity,
@@ -86,6 +98,14 @@ function nowIso(now) {
   return now instanceof Date ? now.toISOString() : new Date(now ?? Date.now()).toISOString();
 }
 
+function persistTaskState(home, state, { ts, event = null, history = true }) {
+  const nextState = recalculateState({ ...state, updatedAt: ts });
+  saveState(home, nextState);
+  if (event) appendActivity(home, [event]);
+  if (history) appendHistory(home, [progressSnapshot(nextState, ts)]);
+  return nextState;
+}
+
 export function requireProject(home) {
   if (!fs.existsSync(dashboardPath(home, 'project.json')) || !fs.existsSync(dashboardPath(home, 'state.json'))) {
     throw new ProjectNotInitializedError(home);
@@ -121,6 +141,8 @@ export function readSnapshot(home, { now = new Date() } = {}) {
     forecast,
     timers,
     checks,
+    concurrency: concurrencyStatus(state),
+    emptyTasks: detectEmptyTasks(state),
     recentActivity: activity.slice(-50).reverse(),
     recentHistory: history.slice(-200),
     suggestions,
@@ -135,6 +157,7 @@ export async function initWorkspace(home, {
   outOfScope = [],
   definitionOfDone = [],
   effortUnit = 'hours',
+  plan = null,
   collectEvidence = true,
   logOptions = {},
   adoptDiscoveredGoal = goal == null,
@@ -144,7 +167,6 @@ export async function initWorkspace(home, {
   if (fs.existsSync(dashboardPath(resolvedHome, 'project.json'))) {
     throw new ValidationError(`Project is already initialized in ${resolvedHome}. Use "sync" to refresh it.`, 'home');
   }
-  ensureDashboardDir(resolvedHome);
   const manifest = createProjectManifest({
     home: resolvedHome,
     name: name ?? path.basename(resolvedHome) ?? 'Project',
@@ -155,16 +177,65 @@ export async function initWorkspace(home, {
     sources,
   });
   const nowValue = nowIso(now);
-  const result = await bootstrapProject(manifest, {
-    now: nowValue,
-    adoptDiscoveredGoal,
-    collectEvidence,
-    logOptions,
-  });
-  if (result.state.startedAt == null && result.scan.startedAt) {
-    result.state.startedAt = result.scan.startedAt;
-    result.state = recalculateState(result.state);
+  let result;
+  if (plan) {
+    const baseState = createState(manifest, {
+      stages: [],
+      startedAt: manifest.startedAt ?? nowValue,
+      now: nowValue,
+    });
+    baseState.goal = manifest.goal;
+    baseState.definitionOfDone = manifest.definitionOfDone;
+    const merged = mergePlanIntoState(baseState, plan, { now: nowValue, requireTasks: true });
+    const state = recalculateState({
+      ...merged.state,
+      updatedAt: nowValue,
+      lastActivityAt: nowValue,
+    });
+    const event = {
+      ts: nowValue,
+      type: 'activity',
+      source: 'cli',
+      summary: `Imported initial plan (${merged.summary.addedStages} stages, ${merged.summary.addedTasks} tasks)`,
+    };
+    result = {
+      manifest,
+      state,
+      scan: {
+        scannedAt: nowValue,
+        goal: manifest.goal,
+        stages: state.stages,
+        documents: {
+          count: 0,
+          files: [],
+          ticketsCount: 0,
+          checklistFiles: 0,
+          taskCount: merged.summary.addedTasks,
+        },
+        git: { repositories: [], firstCommitAt: null, activity: [] },
+        diagnostics: [],
+      },
+      evidence: { events: [], suggestions: [], diagnostics: [], sessions: [] },
+      events: [event],
+      suggestions: [],
+      diagnostics: [],
+      historyEntry: progressSnapshot(state, nowValue),
+      planSummary: merged.summary,
+    };
+  } else {
+    result = await bootstrapProject(manifest, {
+      now: nowValue,
+      adoptDiscoveredGoal,
+      collectEvidence,
+      logOptions,
+    });
+    if (result.state.startedAt == null && result.scan.startedAt) {
+      result.state.startedAt = result.scan.startedAt;
+      result.state = recalculateState(result.state);
+    }
+    result.planSummary = null;
   }
+  ensureDashboardDir(resolvedHome);
   saveProject(resolvedHome, result.manifest);
   saveState(resolvedHome, result.state);
   appendActivity(resolvedHome, result.events);
@@ -236,6 +307,121 @@ export function addWorkspaceItem(home, kind, data, { now = new Date() } = {}) {
   return {
     item,
     event,
+    snapshot: readSnapshot(home, { now }),
+  };
+}
+
+export function addWorkspaceStage(home, input, { now = new Date() } = {}) {
+  const { state: existingState } = requireProject(home);
+  const ts = nowIso(now);
+  const { state, stage } = addStageToState(existingState, input, { now: ts });
+  const event = {
+    ts,
+    type: 'activity',
+    source: 'cli',
+    summary: `Added stage ${stage.id}`,
+  };
+  const nextState = persistTaskState(home, state, { ts, event });
+  return {
+    stage,
+    event,
+    snapshot: readSnapshot(home, { now }),
+  };
+}
+
+export function addWorkspaceTask(home, input, { stage = null, now = new Date() } = {}) {
+  const { state: existingState } = requireProject(home);
+  const ts = nowIso(now);
+  const result = addTaskToState(existingState, input, { stage, now: ts });
+  const event = {
+    ts,
+    type: 'activity',
+    source: 'cli',
+    summary: `Added task ${result.task.id}`,
+  };
+  const nextState = persistTaskState(home, result.state, { ts, event });
+  return {
+    task: result.task,
+    stage: result.stage,
+    event,
+    snapshot: readSnapshot(home, { now }),
+  };
+}
+
+export function mergeWorkspacePlan(home, plan, { now = new Date() } = {}) {
+  const { state: existingState } = requireProject(home);
+  const ts = nowIso(now);
+  const result = mergePlanIntoState(existingState, plan, { now: ts });
+  let nextState = result.state;
+  let event = null;
+  if (result.summary.changed) {
+    event = {
+      ts,
+      type: 'activity',
+      source: 'cli',
+      summary: `Merged plan (+${result.summary.addedStages} stages, +${result.summary.addedTasks} tasks, ${result.summary.updatedTasks} updated)`,
+    };
+    nextState = persistTaskState(home, result.state, { ts, event });
+  }
+  return {
+    state: nextState,
+    summary: result.summary,
+    event,
+    snapshot: readSnapshot(home, { now }),
+  };
+}
+
+export function removeWorkspaceTask(home, taskId, {
+  confirm = false,
+  force = false,
+  now = new Date(),
+} = {}) {
+  const { state: existingState } = requireProject(home);
+  const ts = nowIso(now);
+  const result = removeTaskFromState(existingState, taskId, { confirm, force, now: ts });
+  const event = {
+    ts,
+    type: 'activity',
+    source: 'cli',
+    summary: `Removed task ${result.removedTask.id}`,
+  };
+  const nextState = persistTaskState(home, result.state, { ts, event });
+  return {
+    ...result,
+    state: nextState,
+    event,
+    snapshot: readSnapshot(home, { now }),
+  };
+}
+
+export function recordWorkspaceEvent(home, input, { now = new Date() } = {}) {
+  const { state: existingState } = requireProject(home);
+  const ts = nowIso(now);
+  const event = normalizeWorkspaceEvent(input, { now: ts });
+  if (event.taskId && !findTask(existingState, event.taskId)) {
+    throw new ValidationError(`Unknown task id: ${event.taskId}`, 'task');
+  }
+  appendJsonl(dashboardPath(home, 'events.jsonl'), [event]);
+  if (event.type === 'test.result') {
+    const withTests = applyTestResults(existingState, [event], { now: ts });
+    persistTaskState(home, withTests, { ts, history: false });
+    return {
+      event,
+      applied: true,
+      snapshot: readSnapshot(home, { now }),
+    };
+  }
+  const applied = applyEvidenceEvents(existingState, [event], { now: ts });
+  const appliedEvent = applied.applied[0] ?? null;
+  persistTaskState(home, applied.state, {
+    ts,
+    event: appliedEvent,
+    history: Boolean(appliedEvent),
+  });
+  return {
+    event: appliedEvent ?? event,
+    applied: Boolean(appliedEvent),
+    suggestion: applied.suggestions[0] ?? null,
     snapshot: readSnapshot(home, { now }),
   };
 }
@@ -360,8 +546,17 @@ export function updateWorkspace(home, {
     });
   }
 
+  let applied = { state, suggestions: [] };
   if (events.length) {
-    state = applyEvidenceEvents(state, events, { now: ts }).state;
+    applied = applyEvidenceEvents(state, events, { now: ts });
+    state = applied.state;
+  }
+  if (applied.suggestions.some((suggestion) => suggestion.reason === 'concurrency_limit_exceeded')) {
+    const status = concurrencyStatus(existingState);
+    throw new ValidationError(
+      `At most ${status.limit} tasks can be in progress at once. Active: ${status.activeTaskIds.join(', ')}`,
+      'concurrency',
+    );
   }
   state.updatedAt = ts;
   state = recalculateState(state);

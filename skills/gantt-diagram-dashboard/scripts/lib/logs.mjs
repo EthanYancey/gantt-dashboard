@@ -1,0 +1,557 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import readline from 'node:readline';
+import { normalizeEvent } from './evidence.mjs';
+import { resolveSourcePath } from './manifest.mjs';
+import { allTasks } from './progress.mjs';
+
+const DEFAULT_CODEX_ROOTS = [
+  path.join(os.homedir(), '.codex', 'sessions'),
+  path.join(os.homedir(), '.codex', 'archived_sessions'),
+];
+const DEFAULT_CLAUDE_ROOTS = [path.join(os.homedir(), '.claude', 'projects')];
+const MAX_LINES_PER_SESSION = 60_000;
+
+export function normalizeTaskTitle(title) {
+  return String(title ?? '')
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/^[a-z]+[-_\s]?\d+[\s:—–-]*/i, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+}
+
+function realPathOrResolved(input) {
+  const resolved = path.resolve(input);
+  try {
+    return fs.realpathSync(resolved);
+  } catch {
+    return resolved;
+  }
+}
+
+export function projectDirectories(manifest) {
+  const directories = new Set([realPathOrResolved(manifest.home)]);
+  for (const source of manifest.sources ?? []) {
+    const resolved = resolveSourcePath(manifest.home, source);
+    if (!resolved) continue;
+    if (source.kind === 'file') directories.add(realPathOrResolved(path.dirname(resolved)));
+    else directories.add(realPathOrResolved(resolved));
+  }
+  return [...directories];
+}
+
+export function matchesProjectDirectory(cwd, directories) {
+  if (!cwd) return false;
+  const candidate = realPathOrResolved(cwd);
+  return directories.some((dir) => candidate === dir || candidate.startsWith(`${dir}${path.sep}`));
+}
+
+function walkJsonlFiles(root, limit = 300) {
+  if (!root || !fs.existsSync(root)) return [];
+  const found = [];
+  const stack = [root];
+  while (stack.length) {
+    const dir = stack.pop();
+    let entries;
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const entry of entries) {
+      const fullPath = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name === 'node_modules' || entry.name === '.git') continue;
+        stack.push(fullPath);
+      } else if (entry.isFile() && entry.name.endsWith('.jsonl')) {
+        try {
+          found.push({ file: fullPath, mtimeMs: fs.statSync(fullPath).mtimeMs });
+        } catch {
+          // Ignore files that disappear while walking.
+        }
+      }
+    }
+  }
+  found.sort((a, b) => b.mtimeMs - a.mtimeMs);
+  return found.slice(0, limit).map((entry) => entry.file);
+}
+
+async function readLines(filePath, onLine, { maxLines = MAX_LINES_PER_SESSION } = {}) {
+  let count = 0;
+  let stream;
+  try {
+    stream = fs.createReadStream(filePath, { encoding: 'utf8' });
+    const reader = readline.createInterface({ input: stream, crlfDelay: Infinity });
+    for await (const line of reader) {
+      count += 1;
+      if (count > maxLines) break;
+      if (!line.trim()) continue;
+      if (onLine(line, count) === false) break;
+    }
+    return { count, truncated: count > maxLines };
+  } catch (error) {
+    return { count, truncated: false, error };
+  } finally {
+    stream?.destroy();
+  }
+}
+
+function parseJsonLine(line) {
+  try {
+    const value = JSON.parse(line);
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+async function detectCodexCwd(filePath) {
+  let cwd = null;
+  await readLines(filePath, (line) => {
+    const entry = parseJsonLine(line);
+    if (!entry) return true;
+    if (entry.type === 'session_meta' || entry.type === 'turn_context') {
+      const candidate = entry.payload?.cwd ?? entry.cwd;
+      if (typeof candidate === 'string' && candidate.trim()) {
+        cwd = candidate;
+        return false;
+      }
+    }
+    return true;
+  }, { maxLines: 30 });
+  return cwd;
+}
+
+function activityMessagesForTool(name) {
+  const normalized = String(name ?? '').toLowerCase();
+  return normalized.length > 0;
+}
+
+function statusFromPlan(value) {
+  const normalized = String(value ?? '').trim().toLowerCase().replace(/[\s_-]+/g, '_');
+  if (['completed', 'complete', 'done'].includes(normalized)) return 'completed';
+  if (['in_progress', 'started', 'running', 'doing'].includes(normalized)) return 'in_progress';
+  if (['blocked', 'blocker'].includes(normalized)) return 'blocked';
+  if (['pending', 'todo', 'not_started', 'planned'].includes(normalized)) return 'pending';
+  return null;
+}
+
+function extractPlanItemsFromValue(value, output, depth = 0) {
+  if (value == null || depth > 6) return;
+  if (Array.isArray(value)) {
+    for (const item of value) extractPlanItemsFromValue(item, output, depth + 1);
+    return;
+  }
+  if (typeof value !== 'object') return;
+  const title = value.step ?? value.title ?? value.content ?? value.text ?? value.description;
+  const status = statusFromPlan(value.status);
+  if (typeof title === 'string' && title.trim() && status) {
+    output.push({
+      ...(value.id == null ? {} : { id: String(value.id) }),
+      title: title.trim(),
+      status,
+    });
+  }
+  for (const key of ['plan', 'todos', 'items', 'tasks']) {
+    if (Array.isArray(value[key])) extractPlanItemsFromValue(value[key], output, depth + 1);
+  }
+  for (const key of ['input', 'arguments', 'toolUseResult', 'message']) {
+    if (value[key] && typeof value[key] === 'object') {
+      extractPlanItemsFromValue(value[key], output, depth + 1);
+    }
+  }
+}
+
+function parseArguments(value) {
+  if (!value) return null;
+  if (typeof value === 'object') return value;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return null;
+  }
+}
+
+function planItemsFromCodexPayload(payload) {
+  if (!payload || typeof payload !== 'object') return [];
+  const name = String(payload.name ?? '').toLowerCase();
+  const hasPlanShape = ['plan', 'todos', 'items', 'tasks'].some((key) => Array.isArray(payload[key]));
+  if (!hasPlanShape && !name.includes('plan') && !name.includes('todo')) return [];
+  const parsed = parseArguments(payload.arguments);
+  const items = [];
+  extractPlanItemsFromValue(parsed, items);
+  extractPlanItemsFromValue(payload, items);
+  const seen = new Map();
+  for (const item of items) seen.set(normalizeTaskTitle(item.title), item);
+  return [...seen.values()];
+}
+
+function compressActivityTimestamps(entries, { source, date }) {
+  const valid = entries
+    .map((entry) => ({ ...entry, ms: Date.parse(entry.ts) }))
+    .filter((entry) => Number.isFinite(entry.ms))
+    .sort((a, b) => a.ms - b.ms);
+  if (!valid.length) return [];
+  const events = [];
+  let block = [valid[0]];
+  const flush = () => {
+    const start = block[0];
+    const end = block.at(-1);
+    const activeSeconds = Math.max(1, Math.floor((end.ms - start.ms) / 1000));
+    events.push({
+      ts: end.ts,
+      startedAt: start.ts,
+      endedAt: end.ts,
+      type: 'activity',
+      source,
+      summary: `${source} activity (${block.length} event${block.length === 1 ? '' : 's'}${date ? `, ${date}` : ''})`,
+      activeSeconds,
+    });
+  };
+  for (let index = 1; index < valid.length; index += 1) {
+    const previous = block.at(-1);
+    const current = valid[index];
+    const sameDay = new Date(previous.ms).toISOString().slice(0, 10) === new Date(current.ms).toISOString().slice(0, 10);
+    if (!sameDay || current.ms - previous.ms > 10 * 60 * 1000) {
+      flush();
+      block = [current];
+    } else {
+      block.push(current);
+    }
+  }
+  flush();
+  return events;
+}
+
+function suggestionForPlanItem(item, source, reason, candidates = []) {
+  const seed = `${source}|${item.title}|${item.status}|${item.ts ?? ''}|${reason}`;
+  return {
+    id: `s-${crypto.createHash('sha1').update(seed).digest('hex').slice(0, 12)}`,
+    createdAt: item.ts ?? new Date().toISOString(),
+    status: 'open',
+    reason,
+    source,
+    title: item.title,
+    planStatus: item.status,
+    candidates: candidates.map((task) => task.id),
+  };
+}
+
+function eventTypeForPlanStatus(status) {
+  if (status === 'completed') return 'task.completed';
+  if (status === 'in_progress') return 'task.started';
+  if (status === 'blocked') return 'task.blocked';
+  return null;
+}
+
+export function mapPlanItemsToTasks(state, items, source) {
+  const tasks = allTasks(state);
+  const byId = new Map(tasks.map((task) => [String(task.id).toLowerCase(), task]));
+  const byTitle = new Map();
+  for (const task of tasks) {
+    const key = normalizeTaskTitle(task.title);
+    if (!byTitle.has(key)) byTitle.set(key, []);
+    byTitle.get(key).push(task);
+  }
+  const latestByTitle = new Map();
+  for (const item of items) {
+    const normalized = normalizeTaskTitle(item.title);
+    if (!normalized) continue;
+    latestByTitle.set(normalized, item);
+  }
+
+  const events = [];
+  const suggestions = [];
+  for (const item of latestByTitle.values()) {
+    const type = eventTypeForPlanStatus(item.status);
+    if (!type) continue;
+    const normalized = normalizeTaskTitle(item.title);
+    const exactId = byId.get(String(item.id ?? '').toLowerCase());
+    const matches = exactId ? [exactId] : (byTitle.get(normalized) ?? []);
+    if (matches.length === 0) {
+      suggestions.push(suggestionForPlanItem(item, source, 'unmatched_plan_item'));
+      continue;
+    }
+    if (matches.length > 1) {
+      suggestions.push(suggestionForPlanItem(item, source, 'ambiguous_task_match', matches));
+      continue;
+    }
+    events.push({
+      ts: item.ts,
+      type,
+      source,
+      taskId: matches[0].id,
+      summary: `Agent plan: ${item.title}`,
+      confidence: 'explicit',
+    });
+  }
+  return { events, suggestions };
+}
+
+async function parseCodexSession(filePath, { state, explicit = false, projectDirs }) {
+  const cwd = await detectCodexCwd(filePath);
+  if (!explicit && !matchesProjectDirectory(cwd, projectDirs)) {
+    return { accepted: false, events: [], suggestions: [], session: { source: 'codex', file: filePath, accepted: false } };
+  }
+  const activity = [];
+  const planItems = [];
+  let sessionId = null;
+  let invalidLines = 0;
+  await readLines(filePath, (line) => {
+    const entry = parseJsonLine(line);
+    if (!entry) {
+      invalidLines += 1;
+      return true;
+    }
+    const payload = entry.payload ?? {};
+    const ts = entry.timestamp ?? payload.timestamp ?? payload.started_at ?? payload.completed_at;
+    if (entry.type === 'session_meta') {
+      sessionId = payload.id ?? payload.session_id ?? sessionId;
+      return true;
+    }
+    if (entry.type === 'event_msg') {
+      if (['task_started', 'task_complete'].includes(payload.type)) {
+        if (ts) activity.push({ ts });
+      } else if (payload.type === 'item_completed') {
+        const itemType = payload.item?.type;
+        if (itemType && !['UserMessage', 'Reasoning'].includes(itemType) && ts) {
+          activity.push({ ts });
+        }
+      }
+      return true;
+    }
+    if (entry.type === 'response_item') {
+      if (['function_call', 'custom_tool_call'].includes(payload.type)) {
+        if (ts && activityMessagesForTool(payload.name)) activity.push({ ts });
+        const items = planItemsFromCodexPayload(payload);
+        for (const item of items) {
+          planItems.push({
+            ...item,
+            ts: new Date(ts ?? Date.now()).toISOString(),
+            source: 'codex',
+          });
+        }
+      }
+    }
+    return true;
+  });
+
+  const mapped = mapPlanItemsToTasks(state, planItems, 'codex');
+  const activityEvents = compressActivityTimestamps(activity, { source: 'codex' });
+  return {
+    accepted: true,
+    events: [...mapped.events.sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts)), ...activityEvents],
+    suggestions: mapped.suggestions,
+    diagnostics: invalidLines ? [{ code: 'LOG_INVALID_LINES', path: filePath, count: invalidLines }] : [],
+    session: {
+      source: 'codex',
+      file: filePath,
+      sessionId,
+      cwd: cwd ?? null,
+      accepted: true,
+      activityBlocks: activityEvents.length,
+      planItems: planItems.length,
+    },
+  };
+}
+
+function encodedClaudeCandidates(directory) {
+  return new Set([
+    directory.replace(/\//g, '-'),
+    directory.replace(/[^a-zA-Z0-9\u4e00-\u9fff]+/g, '-'),
+    directory.replace(/[^a-zA-Z0-9\u4e00-\u9fff]+/g, '-').replace(/^-+|-+$/g, ''),
+  ]);
+}
+
+async function detectClaudeCwd(filePath, projectDirs) {
+  let cwd = null;
+  await readLines(filePath, (line) => {
+    const entry = parseJsonLine(line);
+    if (!entry) return true;
+    const candidate = entry.cwd ?? entry.session?.cwd;
+    if (typeof candidate === 'string' && candidate.trim()) {
+      cwd = candidate;
+      return false;
+    }
+    return true;
+  }, { maxLines: 30 });
+  if (cwd) return cwd;
+  const encoded = path.basename(path.dirname(filePath));
+  for (const dir of projectDirs) {
+    if (encodedClaudeCandidates(dir).has(encoded)) return dir;
+  }
+  return null;
+}
+
+function itemsFromClaudeEntry(entry) {
+  const items = [];
+  extractPlanItemsFromValue(entry.message?.content, items);
+  extractPlanItemsFromValue(entry.toolUseResult, items);
+  if (Array.isArray(entry.todos)) extractPlanItemsFromValue(entry.todos, items);
+  const seen = new Map();
+  for (const item of items) seen.set(normalizeTaskTitle(item.title), item);
+  return [...seen.values()];
+}
+
+async function parseClaudeSession(filePath, { state, projectDirs, explicit = false }) {
+  const cwd = await detectClaudeCwd(filePath, projectDirs);
+  if (!explicit && !matchesProjectDirectory(cwd, projectDirs)) {
+    return { accepted: false, events: [], suggestions: [], session: { source: 'claude', file: filePath, accepted: false } };
+  }
+  const activity = [];
+  const planItems = [];
+  let invalidLines = 0;
+  let sessionId = null;
+  await readLines(filePath, (line) => {
+    const entry = parseJsonLine(line);
+    if (!entry) {
+      invalidLines += 1;
+      return true;
+    }
+    const ts = entry.timestamp ?? entry.message?.timestamp ?? entry.createdAt;
+    if (entry.sessionId) sessionId = entry.sessionId;
+    if (['assistant', 'progress'].includes(entry.type) && ts) {
+      activity.push({ ts });
+    }
+    const items = itemsFromClaudeEntry(entry);
+    for (const item of items) {
+      planItems.push({
+        ...item,
+        ts: new Date(ts ?? Date.now()).toISOString(),
+        source: 'claude',
+      });
+    }
+    return true;
+  });
+  const mapped = mapPlanItemsToTasks(state, planItems, 'claude');
+  const activityEvents = compressActivityTimestamps(activity, { source: 'claude' });
+  return {
+    accepted: true,
+    events: [...mapped.events.sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts)), ...activityEvents],
+    suggestions: mapped.suggestions,
+    diagnostics: invalidLines ? [{ code: 'LOG_INVALID_LINES', path: filePath, count: invalidLines }] : [],
+    session: {
+      source: 'claude',
+      file: filePath,
+      sessionId,
+      cwd: cwd ?? null,
+      accepted: true,
+      activityBlocks: activityEvents.length,
+      planItems: planItems.length,
+    },
+  };
+}
+
+async function parseGenericEvents(filePath, { now }) {
+  const events = [];
+  const diagnostics = [];
+  let invalid = 0;
+  await readLines(filePath, (line) => {
+    const raw = parseJsonLine(line);
+    if (!raw) {
+      invalid += 1;
+      return true;
+    }
+    const event = normalizeEvent(raw, { now });
+    if (event) events.push(event);
+    else invalid += 1;
+    return true;
+  });
+  if (invalid) diagnostics.push({ code: 'LOG_INVALID_LINES', path: filePath, count: invalid });
+  return { events, diagnostics, session: { source: 'generic', file: filePath, accepted: true } };
+}
+
+function inferLogFormat(filePath) {
+  let head = '';
+  try {
+    head = fs.readFileSync(filePath, 'utf8').split(/\r?\n/, 1)[0] ?? '';
+  } catch {
+    return 'generic';
+  }
+  const entry = parseJsonLine(head);
+  if (!entry) return 'generic';
+  if (entry.type === 'session_meta' || entry.type === 'response_item' || entry.type === 'event_msg') return 'codex';
+  if (entry.type === 'user' || entry.type === 'assistant' || entry.type === 'summary' || entry.type === 'progress') return 'claude';
+  if (entry.sessionId && entry.message) return 'claude';
+  return 'generic';
+}
+
+export async function collectAgentEvidence({
+  manifest,
+  state,
+  now = new Date().toISOString(),
+  codexRoots = DEFAULT_CODEX_ROOTS,
+  claudeRoots = DEFAULT_CLAUDE_ROOTS,
+  logFiles = [],
+  explicitSessions = [],
+  maxSessions = 300,
+} = {}) {
+  const projectDirs = projectDirectories(manifest);
+  const diagnostics = [];
+  const events = [];
+  const suggestions = [];
+  const sessions = [];
+
+  const codexFiles = [];
+  for (const root of codexRoots) codexFiles.push(...walkJsonlFiles(root, maxSessions));
+  const claudeFiles = [];
+  for (const root of claudeRoots) claudeFiles.push(...walkJsonlFiles(root, maxSessions));
+
+  for (const file of codexFiles.slice(0, maxSessions)) {
+    const result = await parseCodexSession(file, { state, projectDirs, explicit: false });
+    sessions.push(result.session);
+    events.push(...result.events);
+    suggestions.push(...result.suggestions);
+    diagnostics.push(...(result.diagnostics ?? []));
+  }
+  for (const file of claudeFiles.slice(0, maxSessions)) {
+    const result = await parseClaudeSession(file, { state, projectDirs, explicit: false });
+    sessions.push(result.session);
+    events.push(...result.events);
+    suggestions.push(...result.suggestions);
+    diagnostics.push(...(result.diagnostics ?? []));
+  }
+
+  const explicit = new Map();
+  for (const file of logFiles) explicit.set(path.resolve(file), 'generic');
+  const localEventsFile = path.join(manifest.home, '.gantt-dashboard', 'events.jsonl');
+  if (fs.existsSync(localEventsFile)) explicit.set(path.resolve(localEventsFile), 'generic');
+  for (const item of explicitSessions) {
+    if (typeof item === 'string') {
+      explicit.set(path.resolve(item), inferLogFormat(path.resolve(item)));
+    } else if (item?.path) {
+      explicit.set(path.resolve(item.path), item.format ?? inferLogFormat(path.resolve(item.path)));
+    }
+  }
+
+  for (const [file, format] of explicit) {
+    if (!fs.existsSync(file)) {
+      diagnostics.push({ code: 'LOG_MISSING', path: file });
+      continue;
+    }
+    let result;
+    if (format === 'codex') {
+      result = await parseCodexSession(file, { state, projectDirs, explicit: true });
+    } else if (format === 'claude') {
+      result = await parseClaudeSession(file, { state, projectDirs, explicit: true });
+    } else {
+      result = await parseGenericEvents(file, { now });
+    }
+    if (result.session) sessions.push(result.session);
+    events.push(...result.events);
+    suggestions.push(...(result.suggestions ?? []));
+    diagnostics.push(...(result.diagnostics ?? []));
+  }
+
+  events.sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts));
+  const dedupedSuggestions = [...new Map(suggestions.map((item) => [item.id, item])).values()];
+  return {
+    events,
+    suggestions: dedupedSuggestions,
+    diagnostics,
+    sessions,
+  };
+}

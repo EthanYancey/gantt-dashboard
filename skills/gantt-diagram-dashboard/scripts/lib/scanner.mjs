@@ -25,6 +25,10 @@ function normalizeSlashes(value) {
   return value.split(path.sep).join('/');
 }
 
+function normalizedKey(value) {
+  return String(value ?? '').normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
 function relativeForHome(home, filePath) {
   const relative = path.relative(home, filePath);
   return relative && !relative.startsWith('..') && !path.isAbsolute(relative)
@@ -574,6 +578,231 @@ export function scanGitRepositories(manifest, {
   return { repositories, firstCommitAt, activity };
 }
 
+function existingTaskIds(stages) {
+  const ids = new Set();
+  for (const stage of stages ?? []) {
+    for (const task of stage.tasks ?? []) ids.add(task.id);
+    for (const group of stage.groups ?? []) {
+      for (const task of group.tasks ?? []) ids.add(task.id);
+    }
+  }
+  return ids;
+}
+
+function extractRequirements(documents, manifest, taskIds) {
+  const found = [];
+  const seen = new Set();
+  const headingPattern = /(?:^|\b)(requirements?|functional requirements?|acceptance criteria|需求|功能需求|验收标准)(?:\b|$)/i;
+  const explicitPattern = /^\s*(?:[-*]\s*)?((?:REQ)[-_]?\d+|R\d+)\s*[:：—-]\s*(.+)$/i;
+  const listPattern = /^\s*(?:[-*]|\d+[.)])\s+(?:\[([ xX])\]\s*)?(.+)$/;
+
+  for (const doc of documents) {
+    const lines = doc.text.split(/\r?\n/);
+    let collecting = false;
+    let headingLevel = 0;
+    for (let index = 0; index < lines.length; index += 1) {
+      const line = lines[index];
+      const heading = line.match(/^(#{1,6})\s+(.+?)\s*#*$/);
+      if (heading) {
+        const level = heading[1].length;
+        if (headingPattern.test(heading[2])) {
+          collecting = true;
+          headingLevel = level;
+        } else if (collecting && level <= headingLevel) {
+          collecting = false;
+        }
+        continue;
+      }
+      if (/^\s*```/.test(line)) continue;
+      const explicit = line.match(explicitPattern);
+      const listItem = line.match(listPattern);
+      if (!explicit && !collecting) continue;
+      if (collecting && !listItem && !explicit) continue;
+      const rawText = explicit ? explicit[2] : listItem?.[2];
+      if (!rawText) continue;
+      const text = stripInlineMarkdown(rawText);
+      if (text.length < 8 || /^#{1,6}\s/.test(text)) continue;
+      if (/^(?:tests?|测试)\b/i.test(text) || /\b\d+\s+(?:passed|通过)\s*[,，;；]?\s*\d+\s+(?:failed|失败)/i.test(text)) continue;
+      const key = normalizedKey(text);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      let status = 'open';
+      if (listItem && listItem[1]?.toLowerCase() === 'x') status = 'done';
+      if (/\b(in progress|in-progress|进行中)\b/i.test(text)) status = 'in_progress';
+      if (/\b(deferred|out of scope|暂缓|延期|范围外)\b/i.test(text)) status = 'deferred';
+      const linkedTasks = [...new Set([...rawText.matchAll(/\b(T\d{2,})\b/gi)]
+        .map((match) => match[1].toUpperCase())
+        .filter((id) => taskIds.has(id)))];
+      found.push({
+        id: explicit?.[1]?.replace(/[-_]/g, '').toUpperCase() ?? 'R00',
+        text,
+        status,
+        linkedTasks,
+        sourceRefs: [{ path: doc.relativePath, line: index + 1, label: text.slice(0, 100) }],
+      });
+      if (found.length >= 120) return found;
+    }
+  }
+  return found;
+}
+
+function decisionStatus(text) {
+  return /\b(proposed|pending|open|待定|待决策)\b/i.test(text) ? 'open' : 'made';
+}
+
+function extractDecisions(documents, manifest, taskIds) {
+  const found = [];
+  const seen = new Set();
+  const add = (text, status, sourceRef) => {
+    const clean = stripInlineMarkdown(text);
+    const key = normalizedKey(clean);
+    if (clean.length < 8 || seen.has(key)) return;
+    seen.add(key);
+    const taskIdsFound = [...new Set([...clean.matchAll(/\b(T\d{2,})\b/gi)]
+      .map((match) => match[1].toUpperCase())
+      .filter((id) => taskIds.has(id)))];
+    found.push({
+      id: 'D00',
+      text: clean.slice(0, 500),
+      status,
+      taskId: taskIdsFound[0] ?? null,
+      sourceRefs: [sourceRef],
+    });
+  };
+
+  for (const doc of documents) {
+    const lines = doc.text.split(/\r?\n/);
+    const isAdr = /(?:^|[/\\])(?:adr|decisions?)[/\\]|(?:^|[/\\])ADR[-_]?\d+/i.test(doc.relativePath);
+    if (isAdr) {
+      const heading = extractFirstHeading(doc.text, path.basename(doc.file, path.extname(doc.file)));
+      const statusLine = lines.find((line) => /^\s*(?:status|状态)\s*[:：]/i.test(line));
+      const decisionHeadingIndex = lines.findIndex((line) => /^#{1,4}\s+(?:decision|决议|决策)\s*$/i.test(line));
+      let decisionText = heading;
+      if (decisionHeadingIndex >= 0) {
+        const body = [];
+        for (let index = decisionHeadingIndex + 1; index < lines.length; index += 1) {
+          if (/^#{1,6}\s+/.test(lines[index])) break;
+          if (lines[index].trim()) body.push(stripInlineMarkdown(lines[index]));
+        }
+        if (body.length) decisionText = body.join(' ').slice(0, 500);
+      }
+      add(decisionText, decisionStatus(statusLine ?? heading), { path: doc.relativePath, label: heading });
+    }
+    for (let index = 0; index < lines.length; index += 1) {
+      const match = lines[index].match(/^\s*(?:[-*]\s*)?(?:Decision|Decided|决策|决定)\s*[:：]\s*(.+)$/i);
+      if (!match) continue;
+      add(match[1], decisionStatus(match[1]), {
+        path: doc.relativePath,
+        line: index + 1,
+        label: stripInlineMarkdown(match[1]).slice(0, 100),
+      });
+      if (found.length >= 60) return found;
+    }
+  }
+  return found;
+}
+
+function extractDocumentedTestResults(documents) {
+  const results = [];
+  for (const doc of documents) {
+    const lines = doc.text.split(/\r?\n/);
+    for (let index = 0; index < lines.length; index += 1) {
+      const line = lines[index];
+      const counts = line.match(/^\s*(?:[-*]\s*)?(?:Tests?\s*(?:pass(?:ed)?)?|测试)?\s*[:：]?\s*(\d+)\s+(?:passed|通过)[,，;；\s]+(\d+)\s+(?:failed|失败)/i);
+      if (counts) {
+        const passedCount = Number(counts[1]);
+        const failedCount = Number(counts[2]);
+        results.push({
+          id: 'TEST-00',
+          name: 'Documented test results',
+          command: null,
+          status: failedCount > 0 ? 'failed' : 'passed',
+          passedCount,
+          failedCount,
+          skippedCount: 0,
+          sourceRefs: [{ path: doc.relativePath, line: index + 1, label: line.trim().slice(0, 120) }],
+        });
+        continue;
+      }
+      const named = line.match(/^\s*[-*]\s*`?([^`:\n]+)`?\s*[:—-]\s*(passed|failed|skipped|passed|通过|失败|跳过)\b/i);
+      if (named && /test|pytest|jest|vitest|测试/i.test(named[1])) {
+        const raw = named[2].toLowerCase();
+        const status = raw === 'failed' || raw === '失败'
+          ? 'failed'
+          : raw === 'skipped' || raw === '跳过' ? 'skipped' : 'passed';
+        results.push({
+          id: 'TEST-00',
+          name: named[1].trim(),
+          command: named[1].trim(),
+          status,
+          sourceRefs: [{ path: doc.relativePath, line: index + 1, label: line.trim().slice(0, 120) }],
+        });
+      }
+    }
+  }
+  return results;
+}
+
+function discoverTestSuites(manifest, diagnostics) {
+  const groups = new Map();
+  const visited = new Set();
+  const maxFiles = 200;
+  let count = 0;
+
+  const walk = (dir, depth, sourceRoot) => {
+    if (depth < 0 || count >= maxFiles) return;
+    if (visited.has(dir)) return;
+    visited.add(dir);
+    let entries;
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch (error) {
+      diagnostics.push({ code: 'TEST_DIRECTORY_UNREADABLE', path: dir, message: error.message });
+      return;
+    }
+    for (const entry of entries) {
+      if (count >= maxFiles) break;
+      const fullPath = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (!depth || IGNORED_DIRS.has(entry.name) || entry.name.startsWith('.')) continue;
+        walk(fullPath, depth - 1, sourceRoot);
+        continue;
+      }
+      if (!entry.isFile()) continue;
+      const isTest = /(^|[/\\])(?:tests?|__tests__)[/\\]/i.test(fullPath)
+        || /\.(?:test|spec)\.[^.]+$/i.test(entry.name);
+      if (!isTest) continue;
+      const relative = relativeForHome(manifest.home, fullPath);
+      const directory = normalizeSlashes(path.dirname(relative));
+      const key = `${sourceRoot}|${directory}`;
+      if (!groups.has(key)) groups.set(key, { directory, count: 0 });
+      groups.get(key).count += 1;
+      count += 1;
+    }
+  };
+
+  for (const source of manifest.sources ?? []) {
+    const resolved = resolveSourcePath(manifest.home, source);
+    if (!resolved || !fs.existsSync(resolved)) continue;
+    let stat;
+    try {
+      stat = fs.statSync(resolved);
+    } catch {
+      continue;
+    }
+    if (!stat.isDirectory()) continue;
+    walk(resolved, 4, resolved);
+  }
+
+  return [...groups.values()].map((group) => ({
+    id: 'TEST-00',
+    name: `${group.directory}/ (${group.count} test file${group.count === 1 ? '' : 's'})`,
+    command: null,
+    status: 'not_run',
+    sourceRefs: [{ path: group.directory }],
+  }));
+}
+
 export function scanProject(manifest, {
   now = new Date().toISOString(),
   maxFiles = 500,
@@ -639,6 +868,13 @@ export function scanProject(manifest, {
   const definitionOfDone = extractDefinitionOfDone(
     [spec, prd, readme].filter(Boolean),
   );
+  const taskIds = existingTaskIds(stages);
+  const requirements = extractRequirements(documents, manifest, taskIds);
+  const decisions = extractDecisions(documents, manifest, taskIds);
+  const tests = [
+    ...discoverTestSuites(manifest, diagnostics),
+    ...extractDocumentedTestResults(documents),
+  ];
   const git = scanGitRepositories(manifest, { maxCommits, diagnostics });
   const taskCount = stages.reduce((total, stage) => (
     total + (stage.tasks?.length ?? 0) + (stage.groups ?? []).reduce((sum, group) => sum + (group.tasks?.length ?? 0), 0)
@@ -650,6 +886,9 @@ export function scanProject(manifest, {
     definitionOfDone,
     startedAt: git.firstCommitAt,
     stages,
+    requirements,
+    tests,
+    decisions,
     documents: {
       count: documents.length,
       files: documents.map((doc) => doc.relativePath).slice(0, 200),

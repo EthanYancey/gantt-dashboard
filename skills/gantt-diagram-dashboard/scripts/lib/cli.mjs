@@ -9,16 +9,18 @@ import {
 } from './export.mjs';
 import { startServer } from './server.mjs';
 import {
+  addWorkspaceItem,
   initWorkspace,
   ProjectNotInitializedError,
   readSnapshot,
   requireProject,
+  setWorkspaceItem,
   syncWorkspace,
   updateWorkspace,
 } from './workspace.mjs';
 
 const LIB_DIR = path.dirname(fileURLToPath(import.meta.url));
-const BOOLEAN_FLAGS = new Set(['json', 'no-logs', 'no-open', 'help', 'version']);
+const BOOLEAN_FLAGS = new Set(['json', 'no-logs', 'no-open', 'help', 'version', 'docs']);
 const REPEATABLE_FLAGS = new Set(['source', 'log', 'session', 'codex-root', 'claude-root']);
 
 const HELP_TEXT = `Gantt Diagram Dashboard
@@ -29,10 +31,14 @@ Usage:
                        [--no-logs] [--log FILE ...] [--session FILE ...]
                        [--codex-root DIR ...] [--claude-root DIR ...] [--json]
   gantt-dashboard sync [--home DIR] [--log FILE ...] [--session FILE ...]
-                       [--codex-root DIR ...] [--claude-root DIR ...] [--json]
+                       [--codex-root DIR ...] [--claude-root DIR ...] [--docs] [--json]
   gantt-dashboard status [--home DIR] [--json]
   gantt-dashboard update --task ID --status STATUS [--progress N]
                          [--effort N] [--note TEXT] [--home DIR] [--json]
+  gantt-dashboard add requirement --text TEXT [--status STATUS] [--source PATH] [--task ID]
+  gantt-dashboard add test --name NAME [--command CMD] [--status STATUS] [--task ID]
+  gantt-dashboard add decision --text TEXT [--status open|made] [--task ID]
+  gantt-dashboard set requirement|test|decision ID [--status STATUS] [--text TEXT] [--task ID]
   gantt-dashboard serve [--home DIR] [--port N] [--no-open]
                         [--idle-minutes N] [--sync-seconds N] [--json]
   gantt-dashboard export FORMAT --out PATH [--home DIR] [--lang zh|en] [--json]
@@ -42,6 +48,8 @@ Commands:
   sync    Rescan Git/logs and apply explicit evidence-gated updates.
   status  Print the current snapshot or emit JSON.
   update  Update a task status, progress, effort, or note.
+  add     Add a requirement, test, or decision.
+  set     Update a requirement, test, or decision.
   serve   Start the localhost live dashboard server.
   export  Export html, png, pdf, or pptx.
 `;
@@ -241,6 +249,7 @@ async function runSync(flags, cwd, io, now) {
   const result = await syncWorkspace(home, {
     now: now(),
     logOptions: logOptionsFromFlags(flags),
+    rescanDocs: Boolean(flags.docs),
   });
   const payload = {
     ok: true,
@@ -256,6 +265,75 @@ async function runSync(flags, cwd, io, now) {
     '',
   ].join('\n');
   outputSummary(io, flags, payload, text);
+}
+
+function sourceRefsFromFlags(flags) {
+  const values = Array.isArray(flags.source) ? flags.source : flags.source ? [flags.source] : [];
+  return values.map((value) => ({ path: value, label: path.basename(value) || value }));
+}
+
+function runAdd(flags, positional, cwd, io, now) {
+  if (positional.length !== 1) {
+    throw new ValidationError('Usage: gantt-dashboard add requirement|test|decision ...', 'kind');
+  }
+  const kind = positional[0];
+  if (!['requirement', 'test', 'decision'].includes(kind)) {
+    throw new ValidationError(`Unsupported item kind: ${kind}`, 'kind');
+  }
+  const home = findProjectHome(flags, cwd);
+  requireProject(home);
+  const sourceRefs = sourceRefsFromFlags(flags);
+  let data;
+  if (kind === 'requirement') {
+    data = {
+      text: flags.text,
+      status: flags.status ?? 'open',
+      linkedTasks: flags.task ? [flags.task] : [],
+      sourceRefs,
+    };
+  } else if (kind === 'test') {
+    data = {
+      name: flags.name ?? flags.text,
+      command: flags.command ?? null,
+      status: flags.status ?? 'not_run',
+      taskId: flags.task ?? null,
+      sourceRefs,
+    };
+  } else {
+    data = {
+      text: flags.text,
+      status: flags.status ?? 'made',
+      taskId: flags.task ?? null,
+      sourceRefs,
+    };
+  }
+  const result = addWorkspaceItem(home, kind, data, { now: now() });
+  const payload = { ok: true, kind, item: result.item, snapshot: result.snapshot };
+  outputSummary(io, flags, payload, `Added ${kind} ${result.item.id}\n`);
+}
+
+function runSet(flags, positional, cwd, io, now) {
+  if (positional.length !== 2) {
+    throw new ValidationError('Usage: gantt-dashboard set requirement|test|decision ID --status ...', 'id');
+  }
+  const [kind, id] = positional;
+  if (!['requirement', 'test', 'decision'].includes(kind)) {
+    throw new ValidationError(`Unsupported item kind: ${kind}`, 'kind');
+  }
+  const patch = {};
+  if (flags.status != null) patch.status = flags.status;
+  if (flags.text != null) patch.text = flags.text;
+  if (flags.name != null) patch.name = flags.name;
+  if (flags.command != null) patch.command = flags.command;
+  if (flags.task != null) patch.taskId = flags.task;
+  if (!Object.keys(patch).length) {
+    throw new ValidationError('Provide at least one of --status, --text, --name, --command, or --task.', 'patch');
+  }
+  const home = findProjectHome(flags, cwd);
+  requireProject(home);
+  const result = setWorkspaceItem(home, kind, id, patch, { now: now() });
+  const payload = { ok: true, kind, item: result.item, snapshot: result.snapshot };
+  outputSummary(io, flags, payload, `Updated ${kind} ${result.item.id}\n`);
 }
 
 function runStatus(flags, cwd, io, now) {
@@ -366,9 +444,18 @@ export async function runCli(argv, {
       stdout.write(HELP_TEXT);
       return command ? 0 : 1;
     }
-    if (command === 'export') {
+    if (command === 'export' || command === 'add') {
       if (positional.length !== 1) {
-        throw new ValidationError('Usage: gantt-dashboard export FORMAT --out PATH', 'format');
+        throw new ValidationError(
+          command === 'export'
+            ? 'Usage: gantt-dashboard export FORMAT --out PATH'
+            : 'Usage: gantt-dashboard add requirement|test|decision ...',
+          command === 'export' ? 'format' : 'kind',
+        );
+      }
+    } else if (command === 'set') {
+      if (positional.length !== 2) {
+        throw new ValidationError('Usage: gantt-dashboard set requirement|test|decision ID --status ...', 'id');
       }
     } else if (positional.length) {
       throw new ValidationError(`Unexpected argument: ${positional[0]}`, 'arguments');
@@ -379,6 +466,8 @@ export async function runCli(argv, {
     else if (command === 'update') runUpdate(flags, cwd, io, now);
     else if (command === 'serve') await runServe(flags, cwd, io, now);
     else if (command === 'export') await runExport(flags, positional, cwd, io, now);
+    else if (command === 'add') runAdd(flags, positional, cwd, io, now);
+    else if (command === 'set') runSet(flags, positional, cwd, io, now);
     else throw new ValidationError(`Unknown command: ${command}`, 'command');
     return 0;
   } catch (error) {

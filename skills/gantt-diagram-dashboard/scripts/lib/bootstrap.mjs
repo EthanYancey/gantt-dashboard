@@ -1,5 +1,11 @@
 import { applyEvidenceEvents } from './evidence.mjs';
 import { progressSnapshot } from './forecast.mjs';
+import {
+  applyTestResults,
+  mergeDecisions,
+  mergeRequirements,
+  mergeTests,
+} from './insights.mjs';
 import { collectAgentEvidence } from './logs.mjs';
 import { createState, recalculateState } from './progress.mjs';
 import { scanGitRepositories, scanProject } from './scanner.mjs';
@@ -29,6 +35,9 @@ export function createDraftState(manifest, scan, {
   });
   state.goal = scan.goal || manifest.goal;
   state.definitionOfDone = manifest.definitionOfDone ?? [];
+  state.requirements = scan.requirements ?? [];
+  state.tests = scan.tests ?? [];
+  state.decisions = scan.decisions ?? [];
   state.bootstrap = {
     scannedAt: scan.scannedAt,
     documents: scan.documents.count,
@@ -80,6 +89,7 @@ export async function bootstrapProject(manifest, {
 
   const allEvents = [...scan.activity, ...evidence.events]
     .sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts));
+  state = applyTestResults(state, evidence.testResults ?? [], { now });
   const applied = applyEvidenceEvents(state, allEvents, { now });
   state = applied.state;
   state.lastActivityAt = latestIso([
@@ -112,21 +122,32 @@ export async function syncProjectState(manifest, inputState, {
   now = new Date().toISOString(),
   scanOptions = {},
   logOptions = {},
+  rescanDocs = false,
 } = {}) {
   const diagnostics = [];
+  let baseState = structuredClone(inputState);
+  let scan = null;
+  if (rescanDocs) {
+    scan = scanProject(manifest, { now, ...scanOptions });
+    baseState.requirements = mergeRequirements(baseState.requirements, scan.requirements ?? []);
+    baseState.tests = mergeTests(baseState.tests, scan.tests ?? []);
+    baseState.decisions = mergeDecisions(baseState.decisions, scan.decisions ?? []);
+    diagnostics.push(...(scan.diagnostics ?? []));
+  }
   const git = scanGitRepositories(manifest, {
     maxCommits: scanOptions.maxCommits ?? 50,
     diagnostics,
   });
   const evidence = await collectAgentEvidence({
     manifest,
-    state: inputState,
+    state: baseState,
     now,
     ...logOptions,
   });
+  const withTests = applyTestResults(baseState, evidence.testResults ?? [], { now });
   const events = [...git.activity, ...evidence.events]
     .sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts));
-  const applied = applyEvidenceEvents(inputState, events, { now });
+  const applied = applyEvidenceEvents(withTests, events, { now });
   let state = applied.state;
   state.lastActivityAt = latestIso([
     state.lastActivityAt,
@@ -138,6 +159,7 @@ export async function syncProjectState(manifest, inputState, {
 
   return {
     state,
+    scan,
     git,
     evidence,
     events,

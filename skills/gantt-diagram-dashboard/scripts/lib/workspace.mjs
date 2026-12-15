@@ -7,6 +7,11 @@ import {
 } from './bootstrap.mjs';
 import { applyEvidenceEvents } from './evidence.mjs';
 import { calculateForecast, plannedDueDateFromState, progressSnapshot } from './forecast.mjs';
+import {
+  addSupplementaryItem,
+  deriveChecks,
+  updateSupplementaryItem,
+} from './insights.mjs';
 import { createProjectManifest, ValidationError } from './manifest.mjs';
 import {
   findTask,
@@ -69,6 +74,14 @@ export function stateSignature(state) {
   });
 }
 
+export function supplementarySignature(state) {
+  return JSON.stringify({
+    requirements: state.requirements ?? [],
+    tests: state.tests ?? [],
+    decisions: state.decisions ?? [],
+  });
+}
+
 function nowIso(now) {
   return now instanceof Date ? now.toISOString() : new Date(now ?? Date.now()).toISOString();
 }
@@ -101,11 +114,13 @@ export function readSnapshot(home, { now = new Date() } = {}) {
     activity,
     now,
   });
+  const checks = deriveChecks({ project: manifest, state, forecast });
   return {
     project: manifest,
     state,
     forecast,
     timers,
+    checks,
     recentActivity: activity.slice(-50).reverse(),
     recentHistory: history.slice(-200),
     suggestions,
@@ -167,6 +182,7 @@ export async function syncWorkspace(home, {
   now = new Date(),
   scanOptions = {},
   logOptions = {},
+  rescanDocs = false,
 } = {}) {
   const { manifest, state: existingState } = requireProject(home);
   const nowValue = nowIso(now);
@@ -174,6 +190,7 @@ export async function syncWorkspace(home, {
     now: nowValue,
     scanOptions,
     logOptions,
+    rescanDocs,
   });
   if (!result.state.startedAt && result.git.firstCommitAt) {
     result.state.startedAt = result.git.firstCommitAt;
@@ -183,14 +200,15 @@ export async function syncWorkspace(home, {
   const previousActivity = loadActivity(home).entries;
   const newEvents = dedupeNewEvents(previousActivity, result.events);
   const stateChanged = stateSignature(result.state) !== stateSignature(existingState);
+  const supplementaryChanged = supplementarySignature(result.state) !== supplementarySignature(existingState);
   const previousSuggestions = loadSuggestions(home);
   const suggestions = mergeSuggestions(previousSuggestions, result.suggestions);
   const suggestionsChanged = JSON.stringify(suggestions) !== JSON.stringify(previousSuggestions);
 
-  if (stateChanged || newEvents.length) {
+  if (stateChanged || supplementaryChanged || newEvents.length) {
     saveState(home, result.state);
     if (newEvents.length) appendActivity(home, newEvents);
-    appendHistory(home, [result.historyEntry]);
+    if (stateChanged || newEvents.length) appendHistory(home, [result.historyEntry]);
   }
   if (suggestionsChanged) saveSuggestions(home, suggestions);
 
@@ -198,6 +216,46 @@ export async function syncWorkspace(home, {
     ...result,
     newEvents,
     suggestions,
+    snapshot: readSnapshot(home, { now }),
+  };
+}
+
+export function addWorkspaceItem(home, kind, data, { now = new Date() } = {}) {
+  const { state: existingState } = requireProject(home);
+  const ts = nowIso(now);
+  const { state, item } = addSupplementaryItem(existingState, kind, data, { now: ts });
+  const nextState = recalculateState({ ...state, updatedAt: ts });
+  saveState(home, nextState);
+  const event = {
+    ts,
+    type: 'activity',
+    source: 'cli',
+    summary: `Added ${kind} ${item.id}`,
+  };
+  appendActivity(home, [event]);
+  return {
+    item,
+    event,
+    snapshot: readSnapshot(home, { now }),
+  };
+}
+
+export function setWorkspaceItem(home, kind, id, patch, { now = new Date() } = {}) {
+  const { state: existingState } = requireProject(home);
+  const ts = nowIso(now);
+  const { state, item } = updateSupplementaryItem(existingState, kind, id, patch, { now: ts });
+  const nextState = recalculateState({ ...state, updatedAt: ts });
+  saveState(home, nextState);
+  const event = {
+    ts,
+    type: 'activity',
+    source: 'cli',
+    summary: `Updated ${kind} ${item.id}${patch.status ? ` -> ${patch.status}` : ''}`,
+  };
+  appendActivity(home, [event]);
+  return {
+    item,
+    event,
     snapshot: readSnapshot(home, { now }),
   };
 }

@@ -318,13 +318,86 @@ export function mapPlanItemsToTasks(state, items, source) {
   return { events, suggestions };
 }
 
+function testNameFromCommand(command) {
+  const normalized = String(command ?? '').replace(/\s+/g, ' ').trim();
+  if (/node\s+--test/i.test(normalized)) return 'node --test';
+  if (/npm\s+(?:run\s+)?test/i.test(normalized)) return 'npm test';
+  if (/pnpm\s+test/i.test(normalized)) return 'pnpm test';
+  if (/yarn\s+test/i.test(normalized)) return 'yarn test';
+  if (/pytest/i.test(normalized)) return 'pytest';
+  if (/vitest/i.test(normalized)) return 'vitest';
+  if (/jest/i.test(normalized)) return 'jest';
+  if (/cargo\s+test/i.test(normalized)) return 'cargo test';
+  if (/go\s+test/i.test(normalized)) return 'go test';
+  return normalized.length > 100 ? `${normalized.slice(0, 97)}...` : normalized;
+}
+
+function parseTestCommandResult(item, ts, source) {
+  const rawCommand = item?.command ?? item?.cmd ?? item?.parsed_cmd;
+  const command = Array.isArray(rawCommand)
+    ? rawCommand.map(String).join(' ')
+    : String(rawCommand ?? '');
+  if (!/(?:^|\s)(?:npm\s+(?:run\s+)?test|pnpm\s+test|yarn\s+test|node\s+--test|pytest|vitest|jest|cargo\s+test|go\s+test)\b/i.test(command)) {
+    return null;
+  }
+  const output = typeof item?.aggregated_output === 'string'
+    ? item.aggregated_output
+    : typeof item?.stdout === 'string'
+      ? item.stdout
+      : typeof item?.output === 'string'
+        ? item.output
+        : '';
+
+  let passedCount = null;
+  let failedCount = null;
+  let skippedCount = null;
+  let match = output.match(/(?:ℹ\s*)?tests\s+(\d+)[\s\S]{0,500}?(?:ℹ\s*)?pass\s+(\d+)[\s\S]{0,500}?(?:ℹ\s*)?fail\s+(\d+)/i);
+  if (match) {
+    passedCount = Number(match[2]);
+    failedCount = Number(match[3]);
+    skippedCount = 0;
+  } else if ((match = output.match(/Tests:\s*(\d+)\s+failed,\s*(\d+)\s+passed/i))) {
+    failedCount = Number(match[1]);
+    passedCount = Number(match[2]);
+  } else if ((match = output.match(/Tests:\s*(\d+)\s+passed(?:,\s*(\d+)\s+failed)?/i))) {
+    passedCount = Number(match[1]);
+    failedCount = Number(match[2] ?? 0);
+  } else if (/pytest/i.test(command) && (match = output.match(/(\d+)\s+passed(?:,\s*(\d+)\s+failed)?/i))) {
+    passedCount = Number(match[1]);
+    failedCount = Number(match[2] ?? 0);
+  } else if (/ℹ\s*pass\s+(\d+)/i.test(output) && /ℹ\s*fail\s+(\d+)/i.test(output)) {
+    passedCount = Number(output.match(/ℹ\s*pass\s+(\d+)/i)[1]);
+    failedCount = Number(output.match(/ℹ\s*fail\s+(\d+)/i)[1]);
+  }
+
+  const exitCode = item?.exit_code == null ? null : Number(item.exit_code);
+  if (passedCount == null && failedCount == null) {
+    if (!Number.isFinite(exitCode)) return null;
+    failedCount = exitCode === 0 ? 0 : 1;
+    passedCount = exitCode === 0 ? 1 : 0;
+  }
+  const failed = failedCount > 0;
+  return {
+    ts: new Date(ts ?? Date.now()).toISOString(),
+    name: testNameFromCommand(command),
+    command: command.slice(0, 240),
+    status: failed ? 'failed' : 'passed',
+    passedCount,
+    failedCount,
+    skippedCount,
+    source,
+    sourceRefs: [],
+  };
+}
+
 async function parseCodexSession(filePath, { state, explicit = false, projectDirs }) {
   const cwd = await detectCodexCwd(filePath);
   if (!explicit && !matchesProjectDirectory(cwd, projectDirs)) {
-    return { accepted: false, events: [], suggestions: [], session: { source: 'codex', file: filePath, accepted: false } };
+    return { accepted: false, events: [], suggestions: [], testResults: [], session: { source: 'codex', file: filePath, accepted: false } };
   }
   const activity = [];
   const planItems = [];
+  const testResults = [];
   let sessionId = null;
   let invalidLines = 0;
   await readLines(filePath, (line) => {
@@ -346,6 +419,10 @@ async function parseCodexSession(filePath, { state, explicit = false, projectDir
         const itemType = payload.item?.type;
         if (itemType && !['UserMessage', 'Reasoning'].includes(itemType) && ts) {
           activity.push({ ts });
+        }
+        if (itemType === 'CommandExecution') {
+          const testResult = parseTestCommandResult(payload.item, ts, 'codex');
+          if (testResult) testResults.push(testResult);
         }
       }
       return true;
@@ -372,6 +449,7 @@ async function parseCodexSession(filePath, { state, explicit = false, projectDir
     accepted: true,
     events: [...mapped.events.sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts)), ...activityEvents],
     suggestions: mapped.suggestions,
+    testResults,
     diagnostics: invalidLines ? [{ code: 'LOG_INVALID_LINES', path: filePath, count: invalidLines }] : [],
     session: {
       source: 'codex',
@@ -381,6 +459,7 @@ async function parseCodexSession(filePath, { state, explicit = false, projectDir
       accepted: true,
       activityBlocks: activityEvents.length,
       planItems: planItems.length,
+      testResults: testResults.length,
     },
   };
 }
@@ -426,10 +505,11 @@ function itemsFromClaudeEntry(entry) {
 async function parseClaudeSession(filePath, { state, projectDirs, explicit = false }) {
   const cwd = await detectClaudeCwd(filePath, projectDirs);
   if (!explicit && !matchesProjectDirectory(cwd, projectDirs)) {
-    return { accepted: false, events: [], suggestions: [], session: { source: 'claude', file: filePath, accepted: false } };
+    return { accepted: false, events: [], suggestions: [], testResults: [], session: { source: 'claude', file: filePath, accepted: false } };
   }
   const activity = [];
   const planItems = [];
+  const testResults = [];
   let invalidLines = 0;
   let sessionId = null;
   await readLines(filePath, (line) => {
@@ -451,6 +531,10 @@ async function parseClaudeSession(filePath, { state, projectDirs, explicit = fal
         source: 'claude',
       });
     }
+    if (entry.toolUseResult && typeof entry.toolUseResult === 'object') {
+      const testResult = parseTestCommandResult(entry.toolUseResult, ts, 'claude');
+      if (testResult) testResults.push(testResult);
+    }
     return true;
   });
   const mapped = mapPlanItemsToTasks(state, planItems, 'claude');
@@ -459,6 +543,7 @@ async function parseClaudeSession(filePath, { state, projectDirs, explicit = fal
     accepted: true,
     events: [...mapped.events.sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts)), ...activityEvents],
     suggestions: mapped.suggestions,
+    testResults,
     diagnostics: invalidLines ? [{ code: 'LOG_INVALID_LINES', path: filePath, count: invalidLines }] : [],
     session: {
       source: 'claude',
@@ -468,12 +553,14 @@ async function parseClaudeSession(filePath, { state, projectDirs, explicit = fal
       accepted: true,
       activityBlocks: activityEvents.length,
       planItems: planItems.length,
+      testResults: testResults.length,
     },
   };
 }
 
 async function parseGenericEvents(filePath, { now }) {
   const events = [];
+  const testResults = [];
   const diagnostics = [];
   let invalid = 0;
   await readLines(filePath, (line) => {
@@ -483,12 +570,31 @@ async function parseGenericEvents(filePath, { now }) {
       return true;
     }
     const event = normalizeEvent(raw, { now });
-    if (event) events.push(event);
-    else invalid += 1;
+    if (!event) {
+      invalid += 1;
+      return true;
+    }
+    if (event.type === 'test.result') {
+      testResults.push({
+        ts: event.ts,
+        name: event.name ?? event.command ?? 'tests',
+        command: event.command ?? null,
+        status: event.status ?? (Number(event.failedCount) > 0 ? 'failed' : 'passed'),
+        passedCount: event.passedCount ?? null,
+        failedCount: event.failedCount ?? null,
+        skippedCount: event.skippedCount ?? null,
+        durationSeconds: event.durationSeconds ?? null,
+        taskId: event.taskId ?? null,
+        source: event.source ?? 'generic',
+        sourceRefs: [],
+      });
+    } else {
+      events.push(event);
+    }
     return true;
   });
   if (invalid) diagnostics.push({ code: 'LOG_INVALID_LINES', path: filePath, count: invalid });
-  return { events, diagnostics, session: { source: 'generic', file: filePath, accepted: true } };
+  return { events, testResults, diagnostics, session: { source: 'generic', file: filePath, accepted: true } };
 }
 
 function inferLogFormat(filePath) {
@@ -521,6 +627,7 @@ export async function collectAgentEvidence({
   const events = [];
   const suggestions = [];
   const sessions = [];
+  const testResults = [];
 
   const codexFiles = [];
   for (const root of codexRoots) codexFiles.push(...walkJsonlFiles(root, maxSessions));
@@ -532,6 +639,7 @@ export async function collectAgentEvidence({
     sessions.push(result.session);
     events.push(...result.events);
     suggestions.push(...result.suggestions);
+    testResults.push(...(result.testResults ?? []));
     diagnostics.push(...(result.diagnostics ?? []));
   }
   for (const file of claudeFiles.slice(0, maxSessions)) {
@@ -539,6 +647,7 @@ export async function collectAgentEvidence({
     sessions.push(result.session);
     events.push(...result.events);
     suggestions.push(...result.suggestions);
+    testResults.push(...(result.testResults ?? []));
     diagnostics.push(...(result.diagnostics ?? []));
   }
 
@@ -570,6 +679,7 @@ export async function collectAgentEvidence({
     if (result.session) sessions.push(result.session);
     events.push(...result.events);
     suggestions.push(...(result.suggestions ?? []));
+    testResults.push(...(result.testResults ?? []));
     diagnostics.push(...(result.diagnostics ?? []));
   }
 
@@ -580,5 +690,6 @@ export async function collectAgentEvidence({
     suggestions: dedupedSuggestions,
     diagnostics,
     sessions,
+    testResults,
   };
 }

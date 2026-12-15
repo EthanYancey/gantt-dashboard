@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { normalizeSupplementary, summarizeSupplementary } from './insights.mjs';
 import { SCHEMA_VERSION, ValidationError } from './manifest.mjs';
 
 export const TASK_STATUSES = ['not_started', 'in_progress', 'blocked', 'done'];
@@ -145,6 +146,10 @@ export function recalculateState(input) {
   });
 
   const projectSummary = calculateItems(allTasks(state));
+  const supplementary = normalizeSupplementary(state);
+  state.requirements = supplementary.requirements;
+  state.tests = supplementary.tests;
+  state.decisions = supplementary.decisions;
   let activeStageId = state.stages.find((stage) => stage.status === 'in_progress')?.id ?? null;
   if (!activeStageId) {
     activeStageId = state.stages.find((stage) => stage.progress < 100)?.id ?? state.stages.at(-1)?.id ?? null;
@@ -152,6 +157,7 @@ export function recalculateState(input) {
   state.summary = {
     ...projectSummary,
     activeStageId,
+    supplementary: summarizeSupplementary(state),
   };
   state.schemaVersion = state.schemaVersion ?? SCHEMA_VERSION;
   return state;

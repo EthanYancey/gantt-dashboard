@@ -217,6 +217,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.equal(pkg.repository.url, 'git+https://github.com/YanCeyMichael/gantt-dashboard.git');
   assert.equal(pkg.scripts.postinstall, undefined);
   assert.equal(pkg.publishConfig.access, 'public');
+  assert.equal(pkg.publishConfig.registry, 'https://registry.npmjs.org/');
   assert.ok(pkg.files.includes('skills/gantt-dashboard'));
   assert.match(spec, /### 3\.14 npm distribution and managed Skill installer/);
   assert.match(spec, /uninstall --with-adapters/);

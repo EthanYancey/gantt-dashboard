@@ -188,6 +188,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   const skill = fs.readFileSync(path.join(SKILL_DIR, 'SKILL.md'), 'utf8');
   const openai = fs.readFileSync(path.join(SKILL_DIR, 'agents', 'openai.yaml'), 'utf8');
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  const agents = fs.readFileSync(path.join(ROOT, 'AGENTS.md'), 'utf8');
   const license = fs.readFileSync(path.join(ROOT, 'LICENSE'), 'utf8');
   const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/test.yml'), 'utf8');
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
@@ -202,7 +203,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(license, /Copyright \(c\) 2026 YanCeyMichael/);
   assert.match(workflow, /node-version: \[20, 22\]/);
   assert.equal(pkg.name, 'gantt-dashboard');
-  assert.equal(pkg.version, '0.8.2');
+  assert.equal(pkg.version, '0.8.3');
   assert.equal(pkg.bin['gantt-dashboard'], './skills/gantt-dashboard/scripts/gantt-dashboard.mjs');
   assert.match(readme, /--with-adapters/);
   assert.match(readme, /ensure --home/);
@@ -234,6 +235,33 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(readme, /`0 \(success \/ 成功\)`: no `fail` checks/);
   assert.match(readme, /`1 \(fail \/ 失败\)`: one or more checks failed/);
   assert.match(readme, /`2 \(invalid usage \/ 参数错误\)`: invalid CLI arguments/);
+  const givesIndex = readme.indexOf('## What it gives you');
+  const evidenceIndex = readme.indexOf('## Verified evidence');
+  const installIndex = readme.indexOf('\n## Install');
+  assert.ok(givesIndex >= 0 && givesIndex < evidenceIndex && evidenceIndex < installIndex);
+  assert.match(readme, new RegExp(`Verified in \\*\\*v${pkg.version.replace(/\./g, '\\.')}\\*\\*`));
+  assert.match(readme, /\| Area \| Verified evidence \| Scope \|/);
+  for (const area of [
+    'Automated tests',
+    'Performance',
+    'Responsive layout',
+    'Offline exports',
+    'Agent harnesses',
+    'Real-project acceptance',
+  ]) {
+    assert.match(readme, new RegExp(`\\| ${area} \\|`));
+  }
+  assert.match(readme, /Idle dashboard server: \*\*\d+\.\d MB RSS\*\*/);
+  assert.match(readme, /real-project `workflow inspect`: \*\*\d+\.\d ms\*\*/);
+  assert.match(readme, /1440 \/ 1120 \/ 390 px/);
+  assert.match(readme, /Codex, Claude Code, DeepSeek harness, WorkBuddy-style harness, and arbitrary JSONL/);
+  assert.match(readme, /Private local multi-stage project/);
+  const evidenceSection = readme.slice(evidenceIndex, installIndex);
+  assert.doesNotMatch(evidenceSection, /FluentTalk|Dota\s*2/i);
+  assert.doesNotMatch(evidenceSection, /\b30\/45\b/);
+  assert.match(agents, /## Verified evidence synchronization/);
+  assert.match(agents, /Every version bump must update `Verified in vX\.Y\.Z`/);
+  assert.match(agents, /test\/packaging\.test\.mjs` must fail when the README evidence version drifts/);
   assert.match(readme, /Keep the goal aligned\. See real progress\. Know when it will finish\./);
   assert.match(readme, /让目标不跑偏，让进展看得懂，让完成日期有依据。/);
   assert.match(readme, /\*\*Stay aligned\.\*\*/);

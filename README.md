@@ -96,6 +96,28 @@ Your Agent replies in your language. New here? [Install Gantt Dashboard](#instal
 - **No lock-in.** The confirmed goal is plain Markdown; state is plain
   JSON/JSONL inside `<project>/.gantt-dashboard/`.
 
+## Verified evidence
+
+Verified in **v0.8.3** on macOS arm64 + Node.js 26, with GitHub Actions on
+Node.js 20 and 22.
+
+| Area | Verified evidence | Scope |
+|---|---|---|
+| Automated tests | `npm test`: 127 passed, 1 guarded local acceptance test skipped; guarded acceptance passes 1/1 when explicitly enabled | Node.js 20/22 CI + local |
+| Performance | Idle dashboard server: **56.8 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **24.3 ms** | macOS arm64 + Node.js 26, local observation |
+| Responsive layout | 1440 / 1120 / 390 px: `scrollWidth == innerWidth`, five workflow steps rendered | Headless Chrome |
+| Offline exports | Interactive HTML, PNG, PDF, and editable PPTX; workflow/goal/task content stays aligned | Automated + browser tests |
+| Agent harnesses | Codex, Claude Code, DeepSeek harness, WorkBuddy-style harness, and arbitrary JSONL share the same workflow and gate contract | Contract tests |
+| Real-project acceptance | Private local multi-stage project passed read-only inspection plus temporary-copy gates, reviews, Retro, and exports; original tracking hashes stayed unchanged | Local macOS, guarded env test |
+
+Performance and responsive numbers are single-machine observations, not
+universal guarantees. Functional claims are enforced by automated tests and CI.
+
+```bash
+npm test
+node skills/gantt-dashboard/scripts/gantt-dashboard.mjs doctor --home "$PWD"
+```
+
 ## Install
 
 ### Let your agent install it

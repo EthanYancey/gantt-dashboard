@@ -291,3 +291,54 @@ and PPTX.
 - Behavior guardrails: `test/packaging.test.mjs`, `test/adapters.test.mjs`.
 - Product/spec behavior: `SPEC.md`, `README.md`,
   `skills/gantt-dashboard/SKILL.md`, and `skills/gantt-dashboard/agents/openai.yaml`.
+
+## 2026-12-16 — T25–T27 Five-Step Workflow, Dashboard, and Harness Release
+
+### Durable lessons
+
+1. **Keep workflow derivation pure and isolate local discovery.** Schema,
+   hashing, record mutations, five-step derivation, and gate policy stay in
+   `workflow.mjs`; filesystem walking and Git worktree discovery live in
+   `workflow-discovery.mjs` and are invoked only by explicit workspace
+   commands. Server refresh reads persisted projections and never scans source
+   trees or Git.
+2. **Derive steps from evidence, never a manual completion flag.** Align,
+   Plan/Spec, Tracks/Worktrees, Review, and Retro report `not_detected` or
+   `insufficient_evidence` when proof is missing. Profile switching preserves
+   all tracks, reviews, waivers, retros, and writeback proposals.
+3. **Enforce hard gates at the shared transition boundary.** Task start,
+   completion, plan import, explicit updates, goal close, and automatic log
+   sync must all evaluate the same gate policy. Background sync downgrades
+   blocked events to `suggestions.json` instead of mutating progress.
+4. **Structured evidence is the authority.** Coding reviews require both
+   two-axis verdicts and explicit passing tests; failed tests block completion.
+   One-way risk approval and waivers require explicit confirmation. Retro
+   writebacks remain inert proposals until separately approved.
+5. **All harnesses share one contract.** Codex and Claude native session
+   formats, DeepSeek and WorkBuddy-style JSONL, and arbitrary JSONL adapters
+   must pass through the same CLI, gates, suggestions, and workflow view.
+   Harness compatibility is proven by behavior tests, not a host-name matrix.
+6. **Test real projects through an isolated copy.** FluentTalk read-only
+   inspection verifies local discovery and profile recommendations against
+   real documents and worktrees. Every mutating gate, review, Retro, and export
+   test runs on a temporary copy, and the test asserts the original tracking
+   tree hashes remain unchanged.
+7. **Collapsed workflow details preserve context without clutter.** The
+   dashboard block stays inside the overview shell, default-collapsed,
+   bilingual, and responsive at 1440/1120/390. PNG, static HTML, print PDF, and
+   PPTX draw from the same workflow helpers.
+8. **Mobile grids need explicit single-column overrides.** CSS `column-count`
+   does not collapse a grid; the 390px KPI band needs
+   `grid-template-columns: 1fr`, verified in a real browser rather than only
+   source assertions.
+
+### Where lessons live
+
+- Behavior guardrails: `test/workflow-core.test.mjs`,
+  `test/workflow-dashboard.test.mjs`, `test/workflow-harnesses.test.mjs`,
+  `test/fluenttalk-acceptance.test.mjs`, and `test/packaging.test.mjs`.
+- Product/spec behavior: `SPEC.md`, `README.md`,
+  `skills/gantt-dashboard/SKILL.md`, and
+  `skills/gantt-dashboard/adapters/README.md`.
+- Visual examples: `assets/dashboard-*.png` generated from a synthetic
+  workflow-enabled demo project.

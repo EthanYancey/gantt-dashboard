@@ -201,7 +201,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(license, /Copyright \(c\) 2026 YanCeyMichael/);
   assert.match(workflow, /node-version: \[20, 22\]/);
   assert.equal(pkg.name, 'gantt-dashboard');
-  assert.equal(pkg.version, '0.7.0');
+  assert.equal(pkg.version, '0.8.0');
   assert.equal(pkg.bin['gantt-dashboard'], './skills/gantt-dashboard/scripts/gantt-dashboard.mjs');
   assert.match(readme, /--with-adapters/);
   assert.match(readme, /ensure --home/);
@@ -220,12 +220,21 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(skill, /task-tree changes separately/i);
   assert.match(skill, /Task-tree change explanation contract/);
   assert.match(skill, /plan inspect/);
+  assert.match(skill, /Five-step workflow layer/);
+  assert.match(skill, /WORKFLOW\.md/);
+  assert.match(skill, /workflow inspect/);
+  assert.match(readme, /WorkBuddy-style/);
+  assert.match(readme, /Optional five-step workflow/);
+  assert.match(readme, /WORKFLOW\.md/);
+  assert.match(readme, /Adopt the workflow mid-project/);
   assert.match(skill, /V0\.25/);
   assert.match(readme, /one stage per turn/i);
   assert.match(readme, /plan inspect/);
   assert.match(readme, /为什么现在出现任务树/);
   assert.equal(fs.existsSync(path.join(SKILL_DIR, 'adapters/README.md')), true);
   assert.equal(fs.existsSync(path.join(SKILL_DIR, 'scripts/install-adapters.mjs')), true);
+  assert.equal(fs.existsSync(path.join(SKILL_DIR, 'scripts/lib/workflow.mjs')), true);
+  assert.equal(fs.existsSync(path.join(SKILL_DIR, 'scripts/lib/workflow-discovery.mjs')), true);
   assert.equal(fs.existsSync(path.join(ROOT, 'assets/dashboard-preview.png')), true);
   assert.ok(fs.statSync(path.join(ROOT, 'assets/dashboard-preview.png')).size > 30_000);
   for (const asset of [

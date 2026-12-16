@@ -21,8 +21,8 @@ interactive Gantt timeline.
 `gantt-dashboard`: use `$gantt-dashboard` in Codex or `@gantt-dashboard` in
 natural-language agent instructions.
 
-It works with Codex, Claude Code, DeepSeek harness, and any local agent that can
-read `SKILL.md` and run Node.js 20+. There is no MCP server, remote service,
+It works with Codex, Claude Code, DeepSeek harness, WorkBuddy-style harnesses,
+and any local agent that can read `SKILL.md` and run Node.js 20+. There is no MCP server, remote service,
 CDN, telemetry, or upload.
 
 Optional host adapters let an installed agent proactively offer tracking when
@@ -30,13 +30,13 @@ a multi-step goal starts, reuse one lightweight localhost server, open the
 board in the agent's browser, and keep it updated automatically.
 
 <p align="center">
-  <a href="assets/dashboard-overview.png"><img src="assets/dashboard-overview.png" width="260" alt="Unified overview with the project goal, collapsed scope summary, integrated timing, vertical stage progress, and KPI band"></a>
+  <a href="assets/dashboard-overview.png"><img src="assets/dashboard-overview.png" width="260" alt="Unified overview with the project goal, collapsed scope summary, integrated timing, vertical stage progress, KPI band, and five-step workflow"></a>
   <a href="assets/dashboard-goal-scope.png"><img src="assets/dashboard-goal-scope.png" width="260" alt="Expanded confirmed goal scope showing in-scope work, acceptance criteria, out-of-scope boundaries, and tracked sources"></a>
   <a href="assets/dashboard-progress.png"><img src="assets/dashboard-progress.png" width="260" alt="Progress view with colored task lanes and status filters"></a>
-  <a href="assets/dashboard-details.png"><img src="assets/dashboard-details.png" width="260" alt="Adaptive requirements, checks, decisions, and activity panels"></a>
+  <a href="assets/dashboard-details.png"><img src="assets/dashboard-details.png" width="260" alt="Task details with its confirmed worktree, two-axis review, one-way risk approval, waivers, and linked requirements"></a>
 </p>
 
-<p align="center"><sub>Overview · goal scope · task progress · requirements and checks — <a href="assets/dashboard-preview.png">open the full dashboard</a></sub></p>
+<p align="center"><sub>Overview · goal scope · task progress · task workflow details — <a href="assets/dashboard-preview.png">open the full dashboard</a></sub></p>
 
 ---
 
@@ -324,6 +324,29 @@ the snapshot, and inert PptxGenJS source, and works offline from `file://`.
 a second server when the project's existing server is healthy. The dashboard
 refreshes automatically; manual browser refresh is unnecessary.
 
+### Adopt the workflow mid-project
+
+An already-running project can add the five-step workflow without rewriting its
+task history:
+
+1. Run read-only `workflow inspect --json`. It suggests `generic` or `coding`
+   from bounded local signals and can list existing Git worktrees. Nothing is
+   written until the user confirms.
+2. Confirm the profile, then confirm advisory or hard gates:
+   `workflow set profile --confirm`,
+   `workflow set gates --mode hard --require review,retro --confirm`.
+3. Bind confirmed tracks/worktrees with `workflow set track --confirm`.
+4. Record structured task reviews and explicit test evidence with
+   `workflow review`. One-way risk approval requires `--confirm` and
+   `--approved-by`; exceptions use `workflow set waiver --confirm`.
+5. Record stage, milestone, or project retros with `workflow retro`. Writeback
+   proposals remain inert until `workflow set writeback --confirm`.
+
+Five step states are always derived from `GOAL.md`, tasks, tests, reviews,
+tracks, waivers, and retros; there is no manual step-complete command. Existing
+status, progress, evidence, and timestamps stay intact when the workflow is
+added or switched between profiles.
+
 ### More commands
 
 ```bash
@@ -396,10 +419,14 @@ loads with a warning and is never fixed automatically.
 | Codex | Install the skill; optional `--global --with-adapters` SessionStart hook; local CLI |
 | Claude Code | Install the skill; optional `--global --with-adapters` SessionStart hook; local CLI |
 | DeepSeek harness | Install the skill; use `adapter context` or a project instruction block; local CLI and generic events |
+| WorkBuddy-style harnesses | Install the skill; use the shared `adapter context` command or a project instruction block; import generic JSONL events |
 | Any local shell/Node agent | Read `SKILL.md`; add the one-line `adapter context` hook where supported |
 
 `skills/gantt-dashboard/` is self-contained and portable. This version
 is intentionally local-only and does not include MCP or a remote API.
+All harnesses share the same CLI, `GOAL.md`, `WORKFLOW.md`, evidence gates,
+suggestions, dashboard URL, and export contract; host integration only changes
+how the short reminder is delivered.
 
 ## Privacy and boundaries
 

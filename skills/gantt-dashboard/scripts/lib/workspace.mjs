@@ -23,8 +23,6 @@ import {
   bindWorkflowTrack,
   closeGoalGateBlockers,
   deriveWorkflowView,
-  detectWorkflowSignals,
-  discoverLocalWorktrees,
   normalizeWorkflowDocument,
   parseWorkflowMarkdown,
   renderWorkflowMarkdown,
@@ -36,6 +34,10 @@ import {
   workflowGateError,
 } from './workflow.mjs';
 import {
+  detectWorkflowSignals,
+  discoverLocalWorktrees,
+} from './workflow-discovery.mjs';
+import {
   GOAL_FILENAME,
   diffGoalDocuments,
   goalContentHash,
@@ -43,7 +45,7 @@ import {
   parseGoalMarkdown,
   renderGoalMarkdown,
 } from './goal.mjs';
-import { createProjectManifest, ValidationError } from './manifest.mjs';
+import { createProjectManifest, sourceDirectories, ValidationError } from './manifest.mjs';
 import {
   addStageToState,
   addTaskToState,
@@ -478,6 +480,25 @@ function persistWorkflowDocument(home, manifest, inputDocument, {
   };
 }
 
+function finalizeWorkflowMutation(home, manifest, applied, {
+  now,
+  summary,
+  payload = {},
+} = {}) {
+  const persisted = persistWorkflowDocument(home, manifest, applied.document, {
+    now,
+    summary,
+  });
+  return {
+    ok: true,
+    home,
+    ...payload,
+    revision: persisted.revision,
+    contentSha256: persisted.contentSha256,
+    snapshot: readSnapshot(home, { now }),
+  };
+}
+
 function assertWorkflowTransitionAllowed(home, manifest, previousState, nextState) {
   const blockers = workflowTransitionBlockers(home, manifest, previousState, nextState);
   if (blockers.length) throw workflowGateError(blockers);
@@ -570,22 +591,17 @@ export function configureWorkspaceWorkflowProfile(home, {
   const applied = applyWorkflowProfile(current.document, String(profile ?? '').toLowerCase(), {
     now: nowIso(now),
   });
-  const persisted = persistWorkflowDocument(resolvedHome, manifest, applied.document, {
+  return finalizeWorkflowMutation(resolvedHome, manifest, applied, {
     now,
     summary: current.document
       ? `Switched workflow profile to ${applied.document.profile}`
       : `Confirmed workflow profile ${applied.document.profile}`,
+    payload: {
+      previousProfile: applied.previousProfile,
+      profile: applied.document.profile,
+      document: applied.document,
+    },
   });
-  return {
-    ok: true,
-    home: resolvedHome,
-    previousProfile: applied.previousProfile,
-    profile: persisted.document.profile,
-    revision: persisted.revision,
-    contentSha256: persisted.contentSha256,
-    document: persisted.document,
-    snapshot: readSnapshot(resolvedHome, { now }),
-  };
 }
 
 export function configureWorkspaceWorkflowGates(home, {
@@ -604,19 +620,14 @@ export function configureWorkspaceWorkflowGates(home, {
   const { manifest } = requireProject(resolvedHome);
   const current = readWorkflowDocumentForWrite(resolvedHome, manifest);
   const applied = applyWorkflowGates(current.document, { mode, required }, { now: nowIso(now) });
-  const persisted = persistWorkflowDocument(resolvedHome, manifest, applied.document, {
+  return finalizeWorkflowMutation(resolvedHome, manifest, applied, {
     now,
     summary: `Configured workflow gates (${applied.gates.mode}; ${applied.gates.required.join(', ') || 'none'})`,
+    payload: {
+      gates: applied.gates,
+      document: applied.document,
+    },
   });
-  return {
-    ok: true,
-    home: resolvedHome,
-    gates: persisted.document.gates,
-    revision: persisted.revision,
-    contentSha256: persisted.contentSha256,
-    document: persisted.document,
-    snapshot: readSnapshot(resolvedHome, { now }),
-  };
 }
 
 export function bindWorkspaceWorkflowTrack(home, {
@@ -648,12 +659,12 @@ export function bindWorkspaceWorkflowTrack(home, {
   let resolvedLabel = label;
   if (resolvedKind === 'worktree' && !resolvedPath && !resolvedBranch) {
     const candidates = suggestTrackBindings(
-      discoverLocalWorktrees([resolvedHome, ...sourceRootsForDiscovery(manifest)]),
+      discoverLocalWorktrees([resolvedHome, ...sourceDirectories(manifest)]),
       allTasks(state),
     );
     const matching = candidates.filter((candidate) => candidate.suggestedTaskId === task.id);
     const pool = matching.length ? matching : candidates.filter((candidate) => (
-      candidate.taskId == null
+      candidate.suggestedTaskId == null
       && (String(candidate.branch ?? '').toLowerCase().includes(String(task.id).toLowerCase())
         || String(candidate.label ?? '').toLowerCase().includes(String(task.title).toLowerCase().slice(0, 24)))
     ));
@@ -688,27 +699,11 @@ export function bindWorkspaceWorkflowTrack(home, {
     branch: resolvedBranch,
     confirmedBy: null,
   }, { now: nowIso(now) });
-  const persisted = persistWorkflowDocument(resolvedHome, manifest, applied.document, {
+  return finalizeWorkflowMutation(resolvedHome, manifest, applied, {
     now,
     summary: `Bound ${applied.track.kind} for task ${task.id}`,
+    payload: { track: applied.track },
   });
-  return {
-    ok: true,
-    home: resolvedHome,
-    track: applied.track,
-    revision: persisted.revision,
-    snapshot: readSnapshot(resolvedHome, { now }),
-  };
-}
-
-function sourceRootsForDiscovery(manifest) {
-  const roots = new Set([path.resolve(manifest.home)]);
-  for (const source of manifest.sources ?? []) {
-    if (!source?.path) continue;
-    const resolved = path.resolve(manifest.home, source.path);
-    roots.add(source.kind === 'file' ? path.dirname(resolved) : resolved);
-  }
-  return [...roots];
 }
 
 export function addWorkspaceWorkflowReview(home, {
@@ -739,17 +734,11 @@ export function addWorkspaceWorkflowReview(home, {
     evidence,
     confirm,
   }, { now: nowIso(now) });
-  const persisted = persistWorkflowDocument(resolvedHome, manifest, applied.document, {
+  return finalizeWorkflowMutation(resolvedHome, manifest, applied, {
     now,
     summary: `Recorded review ${applied.review.id} for task ${task.id} (${applied.review.risk})`,
+    payload: { review: applied.review },
   });
-  return {
-    ok: true,
-    home: resolvedHome,
-    review: applied.review,
-    revision: persisted.revision,
-    snapshot: readSnapshot(resolvedHome, { now }),
-  };
 }
 
 export function addWorkspaceWorkflowWaiver(home, {
@@ -776,17 +765,11 @@ export function addWorkspaceWorkflowWaiver(home, {
     approvedBy,
     confirm,
   }, { now: nowIso(now) });
-  const persisted = persistWorkflowDocument(resolvedHome, manifest, applied.document, {
+  return finalizeWorkflowMutation(resolvedHome, manifest, applied, {
     now,
     summary: `Recorded ${resolvedScope} waiver ${applied.waiver.id}`,
+    payload: { waiver: applied.waiver },
   });
-  return {
-    ok: true,
-    home: resolvedHome,
-    waiver: applied.waiver,
-    revision: persisted.revision,
-    snapshot: readSnapshot(resolvedHome, { now }),
-  };
 }
 
 export function addWorkspaceWorkflowRetro(home, {
@@ -818,18 +801,14 @@ export function addWorkspaceWorkflowRetro(home, {
     lessons,
     writebacks,
   }, { now: nowIso(now) });
-  const persisted = persistWorkflowDocument(resolvedHome, manifest, applied.document, {
+  return finalizeWorkflowMutation(resolvedHome, manifest, applied, {
     now,
     summary: `Recorded ${resolvedScope} retro ${applied.retro.id}`,
+    payload: {
+      retro: applied.retro,
+      writebacks: applied.writebacks,
+    },
   });
-  return {
-    ok: true,
-    home: resolvedHome,
-    retro: applied.retro,
-    writebacks: applied.writebacks,
-    revision: persisted.revision,
-    snapshot: readSnapshot(resolvedHome, { now }),
-  };
 }
 
 export function setWorkspaceWorkflowWriteback(home, {
@@ -848,17 +827,11 @@ export function setWorkspaceWorkflowWriteback(home, {
     approvedBy,
     confirm,
   }, { now: nowIso(now) });
-  const persisted = persistWorkflowDocument(resolvedHome, manifest, applied.document, {
+  return finalizeWorkflowMutation(resolvedHome, manifest, applied, {
     now,
     summary: `Updated writeback ${applied.writeback.id} to ${applied.writeback.status}`,
+    payload: { writeback: applied.writeback },
   });
-  return {
-    ok: true,
-    home: resolvedHome,
-    writeback: applied.writeback,
-    revision: persisted.revision,
-    snapshot: readSnapshot(resolvedHome, { now }),
-  };
 }
 
 export function readSnapshot(home, { now = new Date() } = {}) {

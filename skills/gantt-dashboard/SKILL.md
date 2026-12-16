@@ -178,6 +178,70 @@ Use `notice.destinationStages`, `notice.effect`, `notice.cancellation`, and
 project-specific evidence gap. Do not run `plan merge` until the user confirms.
 If `summary.changed` is false, show no task-tree preview and do not ask again.
 
+## Five-step workflow layer
+
+Gantt Dashboard can optionally track an evidence-derived five-step workflow.
+The shared internal steps are `align`, `spec`, `tracks`, `review`, and `retro`.
+The `generic` profile displays Align, Plan, Parallel Tracks, Review, Retro; the
+`coding` profile displays Grill, Spec, Worktrees, Review, Retro.
+
+1. Run `$GTD workflow inspect --home "$PWD" --json`. This is read-only. It
+   suggests `generic` or `coding` from conservative local signals and may list
+   local Git worktree candidates without changing them.
+2. Explain the suggestion and ask before confirming a profile or gates:
+
+   ```bash
+   $GTD workflow set profile --profile coding --home "$PWD" --confirm
+   $GTD workflow set gates --mode hard --require review,retro \
+     --home "$PWD" --confirm
+   ```
+
+   Profile changes preserve every track, review, waiver, retro, and writeback.
+   Default gate mode is `advisory`; hard gates are opt-in.
+3. Bind confirmed tracks or local worktrees:
+
+   ```bash
+   $GTD workflow set track --task T01 --kind track --label "Core track" \
+     --home "$PWD" --confirm
+   ```
+
+4. Record structured task reviews. Agents may propose risk, but approving a
+   `one-way` risk requires explicit user confirmation and an approver:
+
+   ```bash
+   $GTD workflow review --task T01 --standards pass --spec pass \
+     --risk two-way --evidence "unit tests" --home "$PWD"
+   ```
+
+   Hard review gates in the `coding` profile also require explicit passing test
+   evidence and reject unresolved failed tests. Agent log text alone never
+   satisfies a gate.
+5. Record stage, milestone, and project retros. Writeback proposals stay inert
+   until explicitly confirmed:
+
+   ```bash
+   $GTD workflow retro --scope stage --ref delivery --summary "What changed" \
+     --lesson "Keep evidence structured" \
+     --writeback "SPEC.md:Record the durable rule" --home "$PWD"
+   $GTD workflow set writeback --id WB01 --status approved \
+     --home "$PWD" --confirm
+   ```
+
+Waivers are explicit exceptions with a reason and approver:
+
+```bash
+$GTD workflow set waiver --scope review --task T01 \
+  --reason "Approved exception" --approved-by "Project owner" \
+  --home "$PWD" --confirm
+```
+
+Five steps are always derived from evidence; there is no manual step-complete
+flag. Missing evidence is shown as `not_detected` or `insufficient_evidence`.
+`WORKFLOW.md` is authoritative; `GOAL.md` remains the goal authority and gains
+confirmed Key Decisions and Preserved Behavior. Hard gates apply to task
+start, task completion, plan import, explicit events, and automatic log sync;
+blocked background updates become suggestions instead of mutating progress.
+
 ## Workflow
 
 ### 1. Start from a goal or initialize
@@ -219,6 +283,8 @@ $GTD init \
   --scope "Core workflow" \
   --out-of-scope "Cloud sync" \
   --acceptance "Acceptance tests pass" \
+  --key-decision "Keep runtime local" \
+  --preserved-behavior "Existing boards remain readable" \
   --plan plan.json
 
 # Or pass the same JSON through stdin:

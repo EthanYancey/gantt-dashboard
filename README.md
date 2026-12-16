@@ -67,6 +67,13 @@ board in the agent's browser, and keep it updated automatically.
   progress, evidence, and timestamps.
 - **Evidence-gated tracking.** Explicit updates are applied. Ambiguous or
   unmatched agent activity stays in `suggestions.json` for review.
+- **Optional five-step workflow.** Inspect a conservative `generic` or `coding`
+  profile suggestion, then confirm it before creating `WORKFLOW.md`. Align,
+  Plan/Spec, Parallel Tracks/Worktrees, Review, and Retro are always derived
+  from evidence. Structured task reviews, one-way risk approval, explicit test
+  results, waivers, local worktree bindings, and Retro writeback proposals stay
+  traceable. Advisory gates inform by default; hard gates can block task start,
+  completion, plan import, log sync, and goal close.
 - **Safe concurrency.** At most five tasks can be `in_progress` at once. Empty
   tasks are reported for confirmation and are never deleted automatically.
 - **Single lightweight dashboard.** `ensure` starts or reuses one detached
@@ -325,7 +332,17 @@ $GTD sync --home "$PWD" --docs       # refresh requirements, tests, decisions on
 $GTD goal inspect --home "$PWD" --json
 $GTD plan inspect --home "$PWD" --file plan.json --json  # read-only diff + notice
 $GTD goal confirm --home "$PWD" --goal "User-confirmed goal" \
-  --scope "Core workflow" --acceptance "Tests pass" --confirm
+  --scope "Core workflow" --acceptance "Tests pass" \
+  --key-decision "Keep runtime local" \
+  --preserved-behavior "Existing boards remain readable" --confirm
+$GTD workflow inspect --home "$PWD" --json  # read-only profile suggestion + derived steps
+$GTD workflow set profile --profile coding --home "$PWD" --confirm
+$GTD workflow set gates --mode hard --require review,retro --home "$PWD" --confirm
+$GTD workflow set track --task T01 --kind track --label "Core track" --home "$PWD" --confirm
+$GTD workflow review --task T01 --standards pass --spec pass --risk two-way --home "$PWD"
+$GTD workflow retro --scope stage --ref delivery --summary "Stage retro" --home "$PWD"
+$GTD workflow set waiver --scope review --task T01 --reason "Approved exception" \
+  --approved-by "Project owner" --home "$PWD" --confirm
 $GTD goal close --home "$PWD" --reason completed --confirm
 $GTD add requirement --home "$PWD" --text "Export must work offline"
 $GTD set requirement R01 --home "$PWD" --status done

@@ -357,6 +357,7 @@ Run `$GTD --help` for every flag. `SPEC.md` and
 | Block | What it shows |
 |---|---|
 | **Overview shell** | One bounded block: blue confirmed-goal summary with collapsed in-scope, acceptance, out-of-scope, and source counts, plus current-stage summary, integrated timing, weighted completion, and vertical stage progress |
+| **Workflow summary** | A default-collapsed row inside the overview shell when `WORKFLOW.md` is configured: profile, advisory/hard gate mode, required gates, next action, five derived step cards, and any gate blockers. Task details add track/worktree, latest Review, risk/approval, and waivers |
 | **KPI band** | Tasks and working time always show; requirements and tests appear when present, reflowing the white band from two to four columns |
 | **Progress / Gantt** | Colored task lanes, status filters, collapsible stages, timeline axis, and task details |
 | **Requirements / Checks** | Documented requirements, task links, test health, evidence coverage, and forecast reliability |

@@ -26,6 +26,17 @@ import {
   requirementStatusLabel,
   statusColor,
   taskProgress,
+  workflowApprovalLabel,
+  workflowBlockerText,
+  workflowGateSummary,
+  workflowKindLabel,
+  workflowNextLabel,
+  workflowProfileLabel,
+  workflowReasonText,
+  workflowRiskLabel,
+  workflowStatusLabel,
+  workflowStatusColor,
+  workflowStepLabel,
 } from './export-shared.js';
 
 export { checkDisplay };
@@ -516,6 +527,66 @@ function renderKpis(data) {
   setText('kpi-time-note', activeTask ? activeTask.title : translate(lang, 'kpi_time_no_task'));
 }
 
+export function buildWorkflowBlock(workflow, language = 'en') {
+  if (!workflow?.configured) {
+    return { visible: false, profile: '', meta: '', next: '', body: '' };
+  }
+  const blockers = workflow.gates?.blockers ?? [];
+  const next = workflowNextLabel(workflow.nextStep, language);
+  const steps = (workflow.steps ?? []).map((step, index) => `
+    <article class="workflow-step" data-status="${escapeHtml(step.status)}">
+      <div class="workflow-step-head">
+        <span class="workflow-step-index">${String(index + 1).padStart(2, '0')}</span>
+        <h3>${escapeHtml(workflowStepLabel(workflow, step, language))}</h3>
+      </div>
+      <span class="workflow-status-pill" data-status="${escapeHtml(step.status)}">${escapeHtml(workflowStatusLabel(step.status, language))}</span>
+      ${step.reasons?.length
+        ? `<ul class="workflow-reasons">${step.reasons.slice(0, 3).map((reason) => (
+          `<li>${escapeHtml(workflowReasonText(reason, language, step.id))}</li>`
+        )).join('')}</ul>`
+        : ''}
+    </article>
+  `).join('');
+  const blockerMarkup = blockers.length
+    ? `<div class="workflow-blockers">
+        <strong>${escapeHtml(translate(language, 'workflow_blockers', { count: blockers.length }))}</strong>
+        <ul>${blockers.slice(0, 5).map((blocker) => (
+          `<li>${escapeHtml(workflowBlockerText(blocker, language))}</li>`
+        )).join('')}</ul>
+      </div>`
+    : '';
+  return {
+    visible: true,
+    profile: workflowProfileLabel(workflow.profile, language),
+    meta: workflowGateSummary(workflow, language),
+    next: next
+      ? translate(language, 'workflow_next', { step: next })
+      : blockers.length
+        ? translate(language, 'workflow_blockers', { count: blockers.length })
+        : '',
+    body: `${blockerMarkup}<div class="workflow-steps">${steps}</div>`,
+  };
+}
+
+function renderWorkflow(data) {
+  const details = document.getElementById('workflow-summary');
+  if (!details) return;
+  const view = buildWorkflowBlock(data.workflow, lang);
+  details.hidden = !view.visible;
+  if (!view.visible) {
+    details.open = false;
+    setText('workflow-profile', '');
+    setText('workflow-meta', '');
+    setText('workflow-next', '');
+    setHtml('workflow-body', '');
+    return;
+  }
+  setText('workflow-profile', view.profile);
+  setText('workflow-meta', view.meta);
+  setText('workflow-next', view.next);
+  setHtml('workflow-body', view.body);
+}
+
 function renderWork() {
   if (!snapshot) return;
   const filtered = filterSnapshotTasks(snapshot, taskFilter);
@@ -672,12 +743,15 @@ function render(data, language = lang) {
     setText('hero-goal-text', translate(lang, 'empty'));
     setText('goal-scope-meta', '');
     setHtml('goal-scope-body', '');
+    const workflowDetails = document.getElementById('workflow-summary');
+    if (workflowDetails) workflowDetails.hidden = true;
     return;
   }
   setText('project-name', data.project.name ?? 'Gantt Dashboard');
   renderGoalSummary(data);
   renderHero(data);
   renderKpis(data);
+  renderWorkflow(data);
   renderWork();
   renderRequirements();
   renderLowerPanels();
@@ -752,6 +826,7 @@ function openTaskDialog(taskId) {
   ));
   const testMatches = (snapshot.state.tests ?? []).filter((item) => item.taskId === taskId);
   const evidence = task.evidence ?? [];
+  const workflowMarkup = buildWorkflowTaskMarkup(snapshot.workflow, taskId, lang);
   const details = [
     [translate(lang, 'task_stage'), stage?.title ?? '—'],
     [translate(lang, 'task_group'), group?.title ?? '—'],
@@ -767,12 +842,68 @@ function openTaskDialog(taskId) {
       <span class="task-lane-percent"></span>
     </div>
     <div class="detail-grid">${details.map(([label, value]) => `<div class="detail-card"><span class="detail-label">${escapeHtml(label)}</span><p class="detail-value">${escapeHtml(value)}</p></div>`).join('')}</div>
+    ${workflowMarkup}
     <div class="detail-section"><h3>${escapeHtml(translate(lang, 'task_evidence'))}</h3>${evidence.length ? `<ul class="detail-list">${evidence.map((item) => `<li>${escapeHtml(`${item.ts ?? ''} ${item.source ?? ''} ${item.summary ?? item.type ?? ''}`.trim())}</li>`).join('')}</ul>` : `<p class="empty">${escapeHtml(translate(lang, 'no_evidence'))}</p>`}</div>
     <div class="detail-section"><h3>${escapeHtml(translate(lang, 'task_linked_requirements'))}</h3>${requirementMatches.length ? `<ul class="detail-list">${requirementMatches.map((item) => `<li>${escapeHtml(`${item.id}: ${item.text}`)}</li>`).join('')}</ul>` : `<p class="empty">${escapeHtml(translate(lang, 'no_requirements_linked'))}</p>`}</div>
     <div class="detail-section"><h3>${escapeHtml(translate(lang, 'task_linked_tests'))}</h3>${testMatches.length ? `<ul class="detail-list">${testMatches.map((item) => `<li>${escapeHtml(`${item.id}: ${item.name} (${testStatusLabel(item.status, lang)})`)}</li>`).join('')}</ul>` : `<p class="empty">${escapeHtml(translate(lang, 'no_tests_linked'))}</p>`}</div>
   `;
   if (typeof dialog.showModal === 'function') dialog.showModal();
   else dialog.setAttribute('open', '');
+}
+
+export function buildWorkflowTaskMarkup(workflow, taskId, language = 'en') {
+  if (!workflow?.configured) return '';
+  const workflowEntry = workflow.byTask?.[taskId] ?? null;
+  const tracks = workflowEntry?.tracks ?? [];
+  const waivers = workflowEntry?.waivers ?? [];
+  const latestReview = workflowEntry?.latestReview ?? null;
+  const trackMarkup = tracks.length
+    ? `<ul class="detail-list">${tracks.map((track) => {
+      const detail = [track.branch, track.path].filter(Boolean).join(' · ');
+      return `<li><strong>${escapeHtml(workflowKindLabel(track.kind, language))}</strong>: ${escapeHtml(track.label)}${detail ? ` — ${escapeHtml(detail)}` : ''}</li>`;
+    }).join('')}</ul>`
+    : `<p class="empty">${escapeHtml(translate(language, 'workflow_no_tracks'))}</p>`;
+  const reviewMarkup = latestReview
+    ? `<p class="detail-value">${escapeHtml(translate(language, 'workflow_review_line', {
+      standards: workflowStatusLabel(latestReview.standards, language),
+      spec: workflowStatusLabel(latestReview.spec, language),
+      risk: workflowRiskLabel(latestReview.risk, language),
+      approval: workflowApprovalLabel(latestReview, language),
+    }))}</p>
+    <p class="item-note">${escapeHtml(workflowStatusLabel(workflowEntry.reviewStatus, language))}${latestReview.note ? ` · ${escapeHtml(latestReview.note)}` : ''}</p>`
+    : `<p class="empty">${escapeHtml(translate(language, 'workflow_no_review'))}</p>`;
+  const riskMarkup = latestReview
+    ? `<p class="detail-value">${escapeHtml(workflowRiskLabel(latestReview.risk, language))}</p>
+       <p class="item-note">${escapeHtml(workflowApprovalLabel(latestReview, language))}</p>`
+    : `<p class="empty">${escapeHtml(translate(language, 'workflow_no_review'))}</p>`;
+  const waiverMarkup = waivers.length
+    ? `<ul class="detail-list">${waivers.map((waiver) => `<li>${escapeHtml(translate(language, 'workflow_waiver_line', {
+      scope: workflowStepLabel(workflow, waiver.scope, language),
+      reason: waiver.reason,
+      approver: waiver.approvedBy,
+    }))}</li>`).join('')}</ul>`
+    : `<p class="empty">${escapeHtml(translate(language, 'workflow_no_waivers'))}</p>`;
+  return `<div class="detail-section workflow-task-section">
+    <h3>${escapeHtml(translate(language, 'workflow_task_title'))}</h3>
+    <div class="workflow-task-grid">
+      <div class="detail-card">
+        <span class="detail-label">${escapeHtml(translate(language, 'workflow_task_tracks'))}</span>
+        ${trackMarkup}
+      </div>
+      <div class="detail-card">
+        <span class="detail-label">${escapeHtml(translate(language, 'workflow_task_review'))}</span>
+        ${reviewMarkup}
+      </div>
+      <div class="detail-card">
+        <span class="detail-label">${escapeHtml(translate(language, 'workflow_task_risk'))}</span>
+        ${riskMarkup}
+      </div>
+      <div class="detail-card">
+        <span class="detail-label">${escapeHtml(translate(language, 'workflow_task_waivers'))}</span>
+        ${waiverMarkup}
+      </div>
+    </div>
+  </div>`;
 }
 
 function showToast(message, isError = false) {
@@ -871,7 +1002,9 @@ export function buildPngDataUrl(data, language = lang, documentRef = document) {
   const heroBottom = stageRows ? stageBottom + 18 : mainTop + 144;
   const heroH = heroBottom - shellY;
   const kpiH = 132;
-  const shellH = heroH + kpiH;
+  const workflow = data.workflow?.configured ? data.workflow : null;
+  const workflowH = workflow ? 118 : 0;
+  const shellH = heroH + kpiH + workflowH;
   const workTitleY = shellY + shellH + 48;
   const chartTop = workTitleY + 28;
   const height = chartTop + Math.max(1, items.length) * rowHeight + 48;
@@ -1072,6 +1205,68 @@ export function buildPngDataUrl(data, language = lang, documentRef = document) {
     ctx.font = `500 12px ${font}`;
     ctx.fillText(clipText(ctx, card.note, cellW - 48), x + 24, kpiY + 106);
   });
+  if (workflow) {
+    const workflowY = kpiY + kpiH;
+    ctx.fillStyle = '#e0e6ef';
+    ctx.fillRect(shellX + 24, workflowY, shellW - 48, 1);
+    ctx.fillStyle = '#64748b';
+    ctx.font = `800 11px ${font}`;
+    ctx.fillText(translate(language, 'workflow_title').toUpperCase(), shellX + 24, workflowY + 28);
+    ctx.fillStyle = '#111827';
+    ctx.font = `750 12px ${font}`;
+    ctx.fillText(
+      clipText(
+        ctx,
+        `${workflowProfileLabel(workflow.profile, language)} · ${workflowGateSummary(workflow, language)}`,
+        shellW - 590,
+      ),
+      shellX + 210,
+      workflowY + 28,
+    );
+    const next = workflowNextLabel(workflow.nextStep, language);
+    const blockers = workflow.gates?.blockers ?? [];
+    ctx.fillStyle = blockers.length ? '#b43b2f' : '#3157ff';
+    ctx.font = `750 12px ${font}`;
+    ctx.textAlign = 'right';
+    ctx.fillText(
+      clipText(
+        ctx,
+        next
+          ? translate(language, 'workflow_next', { step: next })
+          : blockers.length
+            ? translate(language, 'workflow_blockers', { count: blockers.length })
+            : '',
+        340,
+      ),
+      shellX + shellW - 24,
+      workflowY + 28,
+    );
+    ctx.textAlign = 'left';
+    const steps = (workflow.steps ?? []).slice(0, 5);
+    const stepGap = 10;
+    const stepW = (shellW - 48 - stepGap * Math.max(0, steps.length - 1)) / Math.max(1, steps.length);
+    steps.forEach((step, index) => {
+      const x = shellX + 24 + index * (stepW + stepGap);
+      const y = workflowY + 44;
+      const color = `#${workflowStatusColor(step.status)}`;
+      ctx.fillStyle = '#f8fafc';
+      roundedRect(ctx, x, y, stepW, 50, 10);
+      ctx.fill();
+      ctx.strokeStyle = '#e0e6ef';
+      ctx.lineWidth = 1;
+      roundedRect(ctx, x, y, stepW, 50, 10);
+      ctx.stroke();
+      ctx.fillStyle = color;
+      roundedRect(ctx, x + 10, y + 12, 4, 26, 2);
+      ctx.fill();
+      ctx.fillStyle = '#111827';
+      ctx.font = `750 12px ${font}`;
+      ctx.fillText(clipText(ctx, workflowStepLabel(workflow, step, language), stepW - 34), x + 21, y + 21);
+      ctx.fillStyle = color;
+      ctx.font = `700 10px ${font}`;
+      ctx.fillText(clipText(ctx, workflowStatusLabel(step.status, language), stepW - 34), x + 21, y + 37);
+    });
+  }
   ctx.strokeStyle = '#e0e6ef';
   ctx.lineWidth = 1;
   roundedRect(ctx, shellX, shellY, shellW, shellH, 24);

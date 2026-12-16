@@ -10,13 +10,20 @@ import {
 } from './export.mjs';
 import { ensureServer, startServer, stopServer } from './server.mjs';
 import {
+  addWorkspaceWorkflowRetro,
+  addWorkspaceWorkflowReview,
+  addWorkspaceWorkflowWaiver,
   addWorkspaceStage,
   addWorkspaceTask,
   addWorkspaceItem,
+  bindWorkspaceWorkflowTrack,
   closeWorkspaceGoal,
   confirmWorkspaceGoal,
+  configureWorkspaceWorkflowGates,
+  configureWorkspaceWorkflowProfile,
   initWorkspace,
   inspectWorkspaceGoal,
+  inspectWorkspaceWorkflow,
   mergeWorkspacePlan,
   previewWorkspacePlan,
   ProjectNotInitializedError,
@@ -24,6 +31,7 @@ import {
   recordWorkspaceEvent,
   removeWorkspaceTask,
   requireProject,
+  setWorkspaceWorkflowWriteback,
   setWorkspaceItem,
   syncWorkspace,
   updateWorkspace,
@@ -36,11 +44,16 @@ const REPEATABLE_FLAGS = new Set([
   'scope',
   'out-of-scope',
   'acceptance',
+  'key-decision',
+  'preserved-behavior',
   'context-ref',
   'log',
   'session',
   'codex-root',
   'claude-root',
+  'evidence',
+  'lesson',
+  'writeback',
 ]);
 
 const HELP_TEXT = `Gantt Dashboard
@@ -49,6 +62,7 @@ Usage:
   gantt-dashboard init [--home DIR] [--name NAME] [--goal TEXT]
                        [--scope TEXT ...] [--out-of-scope TEXT ...]
                        [--acceptance TEXT ...] [--context-ref PATH ...]
+                       [--key-decision TEXT ...] [--preserved-behavior TEXT ...]
                        [--source PATH ...] [--effort-unit hours|points]
                        [--plan FILE|-]
                        [--no-logs] [--log FILE ...] [--session FILE ...]
@@ -59,6 +73,7 @@ Usage:
   gantt-dashboard goal confirm [--home DIR] [--goal TEXT]
                                [--scope TEXT ...] [--out-of-scope TEXT ...]
                                [--acceptance TEXT ...] [--context-ref PATH ...]
+                               [--key-decision TEXT ...] [--preserved-behavior TEXT ...]
                                [--from-file FILE] --confirm [--json]
   gantt-dashboard goal close --reason completed|deleted|archived
                             --confirm [--home DIR] [--json]
@@ -76,6 +91,23 @@ Usage:
   gantt-dashboard set requirement|test|decision ID [--status STATUS] [--text TEXT] [--task ID]
   gantt-dashboard plan inspect --file FILE|- [--home DIR] [--json]
   gantt-dashboard plan merge --file FILE|- [--home DIR] [--json]
+  gantt-dashboard workflow inspect [--home DIR] [--json]
+  gantt-dashboard workflow set profile --profile generic|coding --confirm [--home DIR] [--json]
+  gantt-dashboard workflow set gates --mode advisory|hard
+                                      [--require spec,tracks,review,retro] --confirm [--home DIR] [--json]
+  gantt-dashboard workflow set track --task ID --kind track|worktree
+                                      [--label TEXT] [--path PATH] [--branch NAME] --confirm [--home DIR] [--json]
+  gantt-dashboard workflow set waiver --scope spec|tracks|review|retro
+                                      [--task ID] [--ref ID] --reason TEXT --approved-by NAME --confirm [--home DIR] [--json]
+  gantt-dashboard workflow set writeback --id ID
+                                      --status proposed|approved|applied|rejected --confirm [--home DIR] [--json]
+  gantt-dashboard workflow review --task ID --standards pass|changes_requested|waived
+                                  --spec pass|changes_requested|waived --risk two-way|one-way
+                                  [--approval pending|approved|rejected] [--approved-by NAME]
+                                  [--note TEXT] [--evidence TEXT ...] [--confirm] [--home DIR] [--json]
+  gantt-dashboard workflow retro --scope stage|milestone|project [--ref ID]
+                                 --summary TEXT [--lesson TEXT ...] [--writeback TARGET:TEXT ...]
+                                 [--home DIR] [--json]
   gantt-dashboard remove task ID --confirm [--force] [--home DIR] [--json]
   gantt-dashboard event --type activity|waiting|test.result
                         [--task ID] [--summary TEXT] [--source NAME]
@@ -100,6 +132,7 @@ Commands:
   add     Add a stage, task, requirement, test, or decision.
   set     Update a requirement, test, or decision.
   plan    Inspect a proposed plan or merge a confirmed plan into a project.
+  workflow Inspect and confirm the evidence-derived five-step workflow.
   remove  Remove an empty task after explicit confirmation.
   event   Record an activity, waiting state, or explicit test result.
   serve   Start the localhost live dashboard server.
@@ -297,6 +330,13 @@ function formatSnapshot(snapshot) {
   if (snapshot.emptyTasks?.length) {
     lines.push(`Empty tasks awaiting confirmation: ${snapshot.emptyTasks.map((task) => task.id).join(', ')}`);
   }
+  if (snapshot.workflow?.configured) {
+    lines.push(`Workflow: ${snapshot.workflow.profileLabel} (${snapshot.workflow.gates.mode} gates)`);
+    if (snapshot.workflow.nextStep) lines.push(`Workflow next: ${snapshot.workflow.nextStep}`);
+    if (snapshot.workflow.gates?.blockers?.length) {
+      lines.push(`Workflow blockers: ${snapshot.workflow.gates.blockers.length}`);
+    }
+  }
   return `${lines.join('\n')}\n`;
 }
 
@@ -331,6 +371,8 @@ async function runInit(flags, cwd, io, now, stdin) {
     inScope: flags.scope ?? [],
     outOfScope: flags['out-of-scope'] ?? [],
     definitionOfDone: flags.acceptance ?? [],
+    keyDecisions: flags['key-decision'] ?? [],
+    preservedBehavior: flags['preserved-behavior'] ?? [],
     contextRefs: flags['context-ref'] ?? [],
     sources,
     effortUnit,
@@ -548,6 +590,215 @@ async function runPlan(flags, positional, cwd, io, now, stdin) {
   }
   text.push(formatSnapshot(result.snapshot).trimEnd());
   outputSummary(io, flags, payload, `${text.join('\n')}\n`);
+}
+
+function singleFlagValue(value, name) {
+  if (!Array.isArray(value)) return value;
+  if (value.length > 1) {
+    throw new ValidationError(`--${name} accepts only one value here.`, name);
+  }
+  return value[0];
+}
+
+function parseOptionalGateList(value) {
+  if (value == null) return undefined;
+  const text = String(value).trim();
+  if (!text || text.toLowerCase() === 'none') return [];
+  return text.split(',').map((item) => item.trim()).filter(Boolean);
+}
+
+function formatWorkflowInspect(result) {
+  const lines = [];
+  const suggestion = result.suggestedProfile;
+  if (!result.configured) {
+    lines.push('Workflow: not configured');
+    lines.push(`Suggested profile: ${suggestion.profile} (${suggestion.confidence} confidence)`);
+    for (const reason of suggestion.reasons) lines.push(`  - ${reason}`);
+    if (result.suggestedTracks.length) {
+      lines.push(`Local worktree candidates: ${result.suggestedTracks.length}`);
+      for (const candidate of result.suggestedTracks.slice(0, 5)) {
+        const match = candidate.suggestedTaskId ? ` -> ${candidate.suggestedTaskId}` : '';
+        lines.push(`  - ${candidate.label}${candidate.branch ? ` (${candidate.branch})` : ''}${match}`);
+      }
+    }
+    lines.push(`Next: confirm with "workflow set profile --profile ${suggestion.profile} --confirm" after user approval.`);
+    return `${lines.join('\n')}\n`;
+  }
+  const workflow = result.workflow;
+  lines.push(`Workflow: ${workflow.profileLabel} (${workflow.gates.mode} gates)`);
+  lines.push(`Profile detection suggestion: ${suggestion.profile} (${suggestion.confidence} confidence)`);
+  lines.push(`Required gates: ${workflow.gates.required.length ? workflow.gates.required.join(', ') : 'none'}`);
+  if (workflow.workflowState?.status === 'pending_confirmation') {
+    lines.push('Authority status: pending confirmation (WORKFLOW.md changed since last confirmed write)');
+  }
+  lines.push('Steps:');
+  for (const step of workflow.steps) {
+    lines.push(`  - ${step.label}: ${step.status}${step.required ? ' [required]' : ''}`);
+    for (const reason of step.reasons) lines.push(`      ${reason}`);
+  }
+  if (workflow.nextStep) lines.push(`Next: ${workflow.nextStep}`);
+  if (workflow.gates.blockers.length) {
+    lines.push('Blockers:');
+    for (const blocker of workflow.gates.blockers) lines.push(`  - ${blocker.message}`);
+  }
+  if (workflow.missingEvidence.length) {
+    lines.push(`Missing evidence: ${workflow.missingEvidence.length}`);
+  }
+  if (result.suggestedTracks.length) {
+    lines.push(`Local worktree candidates: ${result.suggestedTracks.length}`);
+    for (const candidate of result.suggestedTracks.slice(0, 5)) {
+      const match = candidate.suggestedTaskId ? ` -> ${candidate.suggestedTaskId}` : '';
+      lines.push(`  - ${candidate.label}${candidate.branch ? ` (${candidate.branch})` : ''}${match}`);
+    }
+  }
+  return `${lines.join('\n')}\n`;
+}
+
+function runWorkflow(flags, positional, cwd, io, now) {
+  const action = positional[0];
+  const home = findProjectHome(flags, cwd);
+  requireProject(home);
+  if (action === 'inspect' && positional.length === 1) {
+    const result = inspectWorkspaceWorkflow(home, { now: now() });
+    outputSummary(io, flags, result, formatWorkflowInspect(result));
+    return;
+  }
+  if (action === 'set' && positional.length === 2) {
+    const subject = positional[1];
+    if (subject === 'profile') {
+      const result = configureWorkspaceWorkflowProfile(home, {
+        profile: flags.profile,
+        confirm: Boolean(flags.confirm),
+        now: now(),
+      });
+      outputSummary(
+        io,
+        flags,
+        result,
+        `Confirmed workflow profile: ${result.profile} (revision ${result.revision}).\n`,
+      );
+      return;
+    }
+    if (subject === 'gates') {
+      const result = configureWorkspaceWorkflowGates(home, {
+        mode: flags.mode,
+        required: parseOptionalGateList(flags.require),
+        confirm: Boolean(flags.confirm),
+        now: now(),
+      });
+      outputSummary(
+        io,
+        flags,
+        result,
+        `Configured workflow gates: ${result.gates.mode} (${result.gates.required.join(', ') || 'none'}).\n`,
+      );
+      return;
+    }
+    if (subject === 'track') {
+      if (!flags.task) throw new ValidationError('--task is required for workflow set track.', 'task');
+      const kind = flags.kind ?? (flags.path || flags.branch ? 'worktree' : 'track');
+      const result = bindWorkspaceWorkflowTrack(home, {
+        taskId: flags.task,
+        kind,
+        label: flags.label,
+        path: flags.path ?? null,
+        branch: flags.branch ?? null,
+        confirm: Boolean(flags.confirm),
+        now: now(),
+      });
+      outputSummary(
+        io,
+        flags,
+        result,
+        `Bound ${result.track.kind} ${result.track.label} to task ${result.track.taskId}.\n`,
+      );
+      return;
+    }
+    if (subject === 'waiver') {
+      const scope = singleFlagValue(flags.scope, 'scope');
+      const result = addWorkspaceWorkflowWaiver(home, {
+        scope,
+        taskId: flags.task ?? null,
+        refId: flags.ref ?? null,
+        reason: flags.reason,
+        approvedBy: flags['approved-by'],
+        confirm: Boolean(flags.confirm),
+        now: now(),
+      });
+      outputSummary(
+        io,
+        flags,
+        result,
+        `Recorded ${result.waiver.scope} waiver ${result.waiver.id}.\n`,
+      );
+      return;
+    }
+    if (subject === 'writeback') {
+      if (!flags.id) throw new ValidationError('--id is required for workflow set writeback.', 'id');
+      const result = setWorkspaceWorkflowWriteback(home, {
+        id: flags.id,
+        status: flags.status,
+        approvedBy: flags['approved-by'] ?? null,
+        confirm: Boolean(flags.confirm),
+        now: now(),
+      });
+      outputSummary(
+        io,
+        flags,
+        result,
+        `Writeback ${result.writeback.id}: ${result.writeback.status}.\n`,
+      );
+      return;
+    }
+    throw new ValidationError(
+      'Usage: gantt-dashboard workflow set profile|gates|track|waiver|writeback ...',
+      'kind',
+    );
+  }
+  if (action === 'review' && positional.length === 1) {
+    if (!flags.task) throw new ValidationError('--task is required for workflow review.', 'task');
+    const result = addWorkspaceWorkflowReview(home, {
+      taskId: flags.task,
+      standards: flags.standards,
+      spec: flags.spec,
+      risk: flags.risk,
+      approval: flags.approval,
+      approvedBy: flags['approved-by'] ?? null,
+      note: flags.note ?? null,
+      evidence: flags.evidence ?? [],
+      confirm: Boolean(flags.confirm),
+      now: now(),
+    });
+    outputSummary(
+      io,
+      flags,
+      result,
+      `Recorded review ${result.review.id} for task ${result.review.taskId}: ${result.review.standards}/${result.review.spec}, ${result.review.risk}, approval ${result.review.approval}.\n`,
+    );
+    return;
+  }
+  if (action === 'retro' && positional.length === 1) {
+    const scope = singleFlagValue(flags.scope, 'scope');
+    const result = addWorkspaceWorkflowRetro(home, {
+      scope,
+      refId: flags.ref ?? null,
+      summary: flags.summary,
+      lessons: flags.lesson ?? [],
+      writebacks: flags.writeback ?? [],
+      now: now(),
+    });
+    outputSummary(
+      io,
+      flags,
+      result,
+      `Recorded ${result.retro.scope} retro ${result.retro.id}${result.writebacks.length ? ` with ${result.writebacks.length} writeback proposal(s)` : ''}.\n`,
+    );
+    return;
+  }
+  throw new ValidationError(
+    'Usage: gantt-dashboard workflow inspect|set|review|retro ...',
+    'kind',
+  );
 }
 
 function runRemove(flags, positional, cwd, io, now) {
@@ -781,6 +1032,8 @@ function runGoal(flags, positional, cwd, io, now) {
       || flags.scope?.length
       || flags['out-of-scope']?.length
       || flags.acceptance?.length
+      || flags['key-decision']?.length
+      || flags['preserved-behavior']?.length
       || flags['context-ref']?.length
     )) {
       throw new ValidationError(
@@ -793,6 +1046,8 @@ function runGoal(flags, positional, cwd, io, now) {
       inScope: flags.scope ?? [],
       outOfScope: flags['out-of-scope'] ?? [],
       definitionOfDone: flags.acceptance ?? [],
+      keyDecisions: flags['key-decision'] ?? [],
+      preservedBehavior: flags['preserved-behavior'] ?? [],
       contextRefs: flags['context-ref'] ?? [],
       fromFile: flags['from-file'] ? path.resolve(cwd, flags['from-file']) : null,
       confirm: Boolean(flags.confirm),
@@ -894,6 +1149,18 @@ export async function runCli(argv, {
       if (positional.length !== 1 || !['inspect', 'confirm', 'close'].includes(positional[0])) {
         throw new ValidationError('Usage: gantt-dashboard goal inspect|confirm|close ...', 'kind');
       }
+    } else if (command === 'workflow') {
+      const valid = (
+        (positional.length === 1 && ['inspect', 'review', 'retro'].includes(positional[0]))
+        || (positional.length === 2 && positional[0] === 'set'
+          && ['profile', 'gates', 'track', 'waiver', 'writeback'].includes(positional[1]))
+      );
+      if (!valid) {
+        throw new ValidationError(
+          'Usage: gantt-dashboard workflow inspect|set|review|retro ...',
+          'kind',
+        );
+      }
     } else if (positional.length) {
       throw new ValidationError(`Unexpected argument: ${positional[0]}`, 'arguments');
     }
@@ -905,6 +1172,7 @@ export async function runCli(argv, {
     else if (command === 'ensure') await runEnsure(flags, cwd, io);
     else if (command === 'stop') await runStop(flags, cwd, io);
     else if (command === 'goal') runGoal(flags, positional, cwd, io, now);
+    else if (command === 'workflow') runWorkflow(flags, positional, cwd, io, now);
     else if (command === 'adapter') runAdapter(flags, positional, cwd, io);
     else if (command === 'export') await runExport(flags, positional, cwd, io, now);
     else if (command === 'add') runAdd(flags, positional, cwd, io, now);

@@ -172,6 +172,8 @@ export function createState(manifest, { stages = [], startedAt = null, now = new
     inScope: manifest.inScope ?? [],
     outOfScope: manifest.outOfScope ?? [],
     definitionOfDone: manifest.definitionOfDone ?? [],
+    keyDecisions: manifest.keyDecisions ?? [],
+    preservedBehavior: manifest.preservedBehavior ?? [],
     startedAt: startedAt ?? manifest.startedAt ?? null,
     createdAt: now,
     updatedAt: now,

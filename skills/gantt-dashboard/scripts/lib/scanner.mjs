@@ -1077,6 +1077,16 @@ export function scanProject(manifest, {
   const prdFiles = documents
     .map((document) => document.relativePath)
     .filter((relativePath) => /(?:^|\/)prd\.md$/i.test(relativePath));
+  const workflowArtifacts = {
+    specFiles: documents
+      .map((document) => document.relativePath)
+      .filter((relativePath) => /(?:^|\/)(?:spec|prd)\.md$/i.test(relativePath))
+      .slice(0, 50),
+    ticketFiles: ticketFiles
+      .map((document) => document.relativePath)
+      .slice(0, 100),
+    testSuites: tests.length,
+  };
 
   return {
     scannedAt: now,
@@ -1101,6 +1111,7 @@ export function scanProject(manifest, {
       checklistFiles: checklistFiles.length,
       taskCount,
     },
+    workflowArtifacts,
     git,
     activity: git.activity,
     diagnostics,

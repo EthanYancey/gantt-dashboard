@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import {
   bootstrapProject,
   mergeSuggestions,
@@ -13,6 +14,27 @@ import {
   deriveChecks,
   updateSupplementaryItem,
 } from './insights.mjs';
+import {
+  addWorkflowRetro,
+  addWorkflowReview,
+  addWorkflowWaiver,
+  applyWorkflowGates,
+  applyWorkflowProfile,
+  bindWorkflowTrack,
+  closeGoalGateBlockers,
+  deriveWorkflowView,
+  detectWorkflowSignals,
+  discoverLocalWorktrees,
+  normalizeWorkflowDocument,
+  parseWorkflowMarkdown,
+  renderWorkflowMarkdown,
+  setWorkflowWritebackStatus,
+  suggestTrackBindings,
+  taskGateBlockers,
+  WORKFLOW_FILENAME,
+  workflowContentHash,
+  workflowGateError,
+} from './workflow.mjs';
 import {
   GOAL_FILENAME,
   diffGoalDocuments,
@@ -33,6 +55,7 @@ import {
   removeTaskFromState,
 } from './planner.mjs';
 import {
+  allTasks,
   createState,
   findTask,
   recalculateState,
@@ -141,6 +164,8 @@ function projectedGoalDocument(manifest) {
     inScope: manifest.inScope,
     outOfScope: manifest.outOfScope,
     definitionOfDone: manifest.definitionOfDone,
+    keyDecisions: manifest.keyDecisions,
+    preservedBehavior: manifest.preservedBehavior,
   });
 }
 
@@ -210,6 +235,8 @@ function projectForGoalState(manifest, goalFileState) {
       inScope: goalFileState.document.inScope,
       outOfScope: goalFileState.document.outOfScope,
       definitionOfDone: goalFileState.document.definitionOfDone,
+      keyDecisions: goalFileState.document.keyDecisions,
+      preservedBehavior: goalFileState.document.preservedBehavior,
     };
   }
   if (goalFileState.status === 'pending_confirmation' || goalFileState.status === 'closed') {
@@ -220,6 +247,8 @@ function projectForGoalState(manifest, goalFileState) {
       inScope: projection.inScope,
       outOfScope: projection.outOfScope,
       definitionOfDone: projection.definitionOfDone,
+      keyDecisions: projection.keyDecisions,
+      preservedBehavior: projection.preservedBehavior,
     };
   }
   return {
@@ -228,6 +257,8 @@ function projectForGoalState(manifest, goalFileState) {
     inScope: [],
     outOfScope: [],
     definitionOfDone: [],
+    keyDecisions: [],
+    preservedBehavior: [],
   };
 }
 
@@ -251,6 +282,585 @@ function goalStateForSnapshot(home, manifest, goalFileState, state) {
   };
 }
 
+function workflowFilePath(home) {
+  return dashboardPath(home, WORKFLOW_FILENAME);
+}
+
+function readWorkflowState(home, manifest) {
+  const filePath = workflowFilePath(home);
+  const confirmation = manifest.workflowConfirmation ?? null;
+  if (!fs.existsSync(filePath)) {
+    return {
+      status: 'unconfigured',
+      file: null,
+      profile: null,
+      revision: confirmation?.revision ?? null,
+      confirmedAt: confirmation?.confirmedAt ?? null,
+      updatedAt: confirmation?.updatedAt ?? null,
+      contentSha256: null,
+    };
+  }
+  let parsed;
+  try {
+    parsed = parseWorkflowMarkdown(fs.readFileSync(filePath, 'utf8'));
+  } catch (error) {
+    return {
+      status: 'invalid',
+      file: `.gantt-dashboard/${WORKFLOW_FILENAME}`,
+      error: error?.message ?? String(error),
+      profile: null,
+      revision: confirmation?.revision ?? null,
+      confirmedAt: confirmation?.confirmedAt ?? null,
+      updatedAt: confirmation?.updatedAt ?? null,
+      contentSha256: null,
+    };
+  }
+  if (!parsed.parseable) {
+    return {
+      status: 'invalid',
+      file: `.gantt-dashboard/${WORKFLOW_FILENAME}`,
+      error: parsed.error ?? 'WORKFLOW.md cannot be parsed.',
+      profile: null,
+      revision: confirmation?.revision ?? null,
+      confirmedAt: confirmation?.confirmedAt ?? null,
+      updatedAt: confirmation?.updatedAt ?? null,
+      contentSha256: null,
+    };
+  }
+  const expectedHash = confirmation?.status === 'confirmed' ? confirmation.contentSha256 : null;
+  const active = Boolean(expectedHash && parsed.computedSha256 === expectedHash);
+  return {
+    status: active ? 'confirmed' : 'pending_confirmation',
+    file: `.gantt-dashboard/${WORKFLOW_FILENAME}`,
+    document: parsed.document,
+    profile: parsed.document.profile,
+    revision: confirmation?.revision ?? parsed.metadata?.revision ?? null,
+    confirmedAt: confirmation?.confirmedAt ?? parsed.metadata?.confirmedAt ?? null,
+    updatedAt: confirmation?.updatedAt ?? parsed.metadata?.updatedAt ?? null,
+    contentSha256: parsed.computedSha256,
+  };
+}
+
+function workflowStateForSnapshot(fileState) {
+  const active = fileState.status === 'confirmed' || fileState.status === 'pending_confirmation';
+  return {
+    status: fileState.status,
+    file: active ? fileState.file : null,
+    profile: active ? (fileState.profile ?? null) : null,
+    revision: active ? (fileState.revision ?? null) : null,
+    updatedAt: active ? (fileState.updatedAt ?? null) : null,
+    contentSha256: active ? (fileState.contentSha256 ?? null) : null,
+    ...(fileState.status === 'invalid' ? { error: fileState.error } : {}),
+  };
+}
+
+function workflowDocumentForDerivation(fileState) {
+  return fileState.status === 'confirmed' || fileState.status === 'pending_confirmation'
+    ? fileState.document
+    : null;
+}
+
+function workflowGateContext(home, manifest, state, { goalStateOverride = null } = {}) {
+  const goalFileState = readGoalState(home, manifest);
+  const project = projectForGoalState(manifest, goalFileState);
+  const computedGoalState = goalStateForSnapshot(home, manifest, goalFileState, state);
+  const goalState = goalStateOverride
+    ? { ...computedGoalState, ...goalStateOverride }
+    : computedGoalState;
+  const workflowFileState = readWorkflowState(home, manifest);
+  const workflowState = workflowStateForSnapshot(workflowFileState);
+  const view = deriveWorkflowView({
+    workflowDocument: workflowDocumentForDerivation(workflowFileState),
+    workflowState,
+    goalState,
+    project,
+    state,
+  });
+  return {
+    goalFileState,
+    project,
+    goalState,
+    workflowFileState,
+    workflowState,
+    view,
+  };
+}
+
+function workflowTransitionBlockers(home, manifest, previousState, nextState) {
+  const context = workflowGateContext(home, manifest, nextState);
+  if (!context.view.configured || !context.view.gates.hard) return [];
+  const previous = new Map(allTasks(previousState).map((task) => [task.id, task]));
+  const blockers = [];
+  for (const task of allTasks(nextState)) {
+    const before = previous.get(task.id);
+    if (!before) {
+      if (task.status === 'in_progress') {
+        blockers.push(...taskGateBlockers(context.view, task.id, 'start'));
+      } else if (task.status === 'done') {
+        blockers.push(...taskGateBlockers(context.view, task.id, 'done'));
+      }
+      continue;
+    }
+    if (before.status === task.status) continue;
+    if (task.status === 'in_progress') {
+      blockers.push(...taskGateBlockers(context.view, task.id, 'start'));
+    } else if (task.status === 'done') {
+      blockers.push(...taskGateBlockers(context.view, task.id, 'done'));
+    }
+  }
+  return blockers;
+}
+
+function readWorkflowDocumentForWrite(home, manifest) {
+  const fileState = readWorkflowState(home, manifest);
+  if (fileState.status === 'invalid') {
+    throw new ValidationError(
+      `WORKFLOW.md cannot be parsed: ${fileState.error}`,
+      'workflow',
+    );
+  }
+  return {
+    fileState,
+    document: workflowDocumentForDerivation(fileState),
+  };
+}
+
+function persistWorkflowDocument(home, manifest, inputDocument, {
+  now = new Date(),
+  summary = null,
+} = {}) {
+  const fileState = readWorkflowState(home, manifest);
+  const document = normalizeWorkflowDocument(inputDocument);
+  const revision = Math.max(
+    Number(manifest.workflowConfirmation?.revision) || 0,
+    Number(fileState.revision) || 0,
+  ) + 1;
+  const updatedAt = nowIso(now);
+  const contentSha256 = workflowContentHash(document);
+  writeTextAtomic(
+    workflowFilePath(home),
+    renderWorkflowMarkdown({
+      projectId: manifest.id,
+      document,
+      revision,
+      updatedAt,
+    }),
+  );
+  const nextManifest = {
+    ...manifest,
+    workflowConfirmation: {
+      file: WORKFLOW_FILENAME,
+      status: 'confirmed',
+      profile: document.profile,
+      revision,
+      confirmedAt: manifest.workflowConfirmation?.confirmedAt ?? updatedAt,
+      updatedAt,
+      contentSha256,
+    },
+    workflow: {
+      profile: document.profile,
+      gates: document.gates,
+    },
+  };
+  saveProject(home, nextManifest);
+  appendActivity(home, [{
+    ts: updatedAt,
+    type: 'activity',
+    source: 'cli',
+    summary: summary ?? `Updated workflow (revision ${revision})`,
+  }]);
+  return {
+    manifest: nextManifest,
+    document,
+    revision,
+    updatedAt,
+    contentSha256,
+  };
+}
+
+function assertWorkflowTransitionAllowed(home, manifest, previousState, nextState) {
+  const blockers = workflowTransitionBlockers(home, manifest, previousState, nextState);
+  if (blockers.length) throw workflowGateError(blockers);
+}
+
+function workflowTaskForWrite(state, taskId) {
+  const task = findTask(state, taskId);
+  if (!task) throw new ValidationError(`Unknown task id: ${taskId}`, 'task');
+  return task;
+}
+
+export function inspectWorkspaceWorkflow(home, { now = new Date() } = {}) {
+  const resolvedHome = path.resolve(home);
+  const { manifest, state: rawState } = requireProject(resolvedHome);
+  const state = recalculateState(rawState);
+  const goalFileState = readGoalState(resolvedHome, manifest);
+  const project = projectForGoalState(manifest, goalFileState);
+  const goalState = goalStateForSnapshot(resolvedHome, manifest, goalFileState, state);
+  const workflowFileState = readWorkflowState(resolvedHome, manifest);
+  const workflowState = workflowStateForSnapshot(workflowFileState);
+  const detection = detectWorkflowSignals(resolvedHome, { manifest });
+  const tasks = allTasks(state);
+  const suggestedTracks = suggestTrackBindings(detection.signals.worktrees, tasks).map((item) => {
+    const task = item.suggestedTaskId ? tasks.find((candidate) => candidate.id === item.suggestedTaskId) : null;
+    return {
+      ...item,
+      suggestedTaskTitle: task?.title ?? null,
+    };
+  });
+  const persistedArtifacts = state.workflowArtifacts ?? {};
+  const specFiles = [...new Set([
+    ...(persistedArtifacts.specFiles ?? []),
+    ...(detection.signals.specFiles ?? []),
+  ])].slice(0, 100);
+  const ticketFiles = [...new Set([
+    ...(persistedArtifacts.ticketFiles ?? []),
+    ...(detection.signals.ticketSamples ?? []),
+  ])].slice(0, 100);
+  const stateForView = {
+    ...state,
+    workflowArtifacts: {
+      specFiles,
+      ticketFiles,
+      testSuites: Math.max(
+        Number(persistedArtifacts.testSuites) || 0,
+        Number(detection.signals.testFileCount) || 0,
+      ),
+    },
+  };
+  const workflow = deriveWorkflowView({
+    workflowDocument: workflowDocumentForDerivation(workflowFileState),
+    workflowState,
+    goalState,
+    project,
+    state: stateForView,
+    suggestedProfile: detection.profile,
+    suggestedTracks,
+  });
+  return {
+    ok: true,
+    home: resolvedHome,
+    tracked: true,
+    configured: workflow.configured,
+    workflowState,
+    suggestedProfile: {
+      profile: detection.profile,
+      confidence: detection.confidence,
+      reasons: detection.reasons,
+    },
+    signals: detection.signals,
+    suggestedTracks,
+    workflow,
+  };
+}
+
+export function configureWorkspaceWorkflowProfile(home, {
+  profile,
+  confirm = false,
+  now = new Date(),
+} = {}) {
+  if (!confirm) {
+    throw new ValidationError(
+      'Workflow profile confirmation requires explicit user approval. Re-run with --confirm after the user agrees.',
+      'confirm',
+    );
+  }
+  const resolvedHome = path.resolve(home);
+  const { manifest } = requireProject(resolvedHome);
+  const current = readWorkflowDocumentForWrite(resolvedHome, manifest);
+  const applied = applyWorkflowProfile(current.document, String(profile ?? '').toLowerCase(), {
+    now: nowIso(now),
+  });
+  const persisted = persistWorkflowDocument(resolvedHome, manifest, applied.document, {
+    now,
+    summary: current.document
+      ? `Switched workflow profile to ${applied.document.profile}`
+      : `Confirmed workflow profile ${applied.document.profile}`,
+  });
+  return {
+    ok: true,
+    home: resolvedHome,
+    previousProfile: applied.previousProfile,
+    profile: persisted.document.profile,
+    revision: persisted.revision,
+    contentSha256: persisted.contentSha256,
+    document: persisted.document,
+    snapshot: readSnapshot(resolvedHome, { now }),
+  };
+}
+
+export function configureWorkspaceWorkflowGates(home, {
+  mode,
+  required,
+  confirm = false,
+  now = new Date(),
+} = {}) {
+  if (!confirm) {
+    throw new ValidationError(
+      'Workflow gate changes require explicit confirmation with --confirm.',
+      'confirm',
+    );
+  }
+  const resolvedHome = path.resolve(home);
+  const { manifest } = requireProject(resolvedHome);
+  const current = readWorkflowDocumentForWrite(resolvedHome, manifest);
+  const applied = applyWorkflowGates(current.document, { mode, required }, { now: nowIso(now) });
+  const persisted = persistWorkflowDocument(resolvedHome, manifest, applied.document, {
+    now,
+    summary: `Configured workflow gates (${applied.gates.mode}; ${applied.gates.required.join(', ') || 'none'})`,
+  });
+  return {
+    ok: true,
+    home: resolvedHome,
+    gates: persisted.document.gates,
+    revision: persisted.revision,
+    contentSha256: persisted.contentSha256,
+    document: persisted.document,
+    snapshot: readSnapshot(resolvedHome, { now }),
+  };
+}
+
+export function bindWorkspaceWorkflowTrack(home, {
+  taskId,
+  kind = 'track',
+  label,
+  path: trackPath = null,
+  branch = null,
+  confirm = false,
+  now = new Date(),
+} = {}) {
+  if (!confirm) {
+    throw new ValidationError(
+      'Track and worktree bindings require explicit confirmation with --confirm.',
+      'confirm',
+    );
+  }
+  const resolvedHome = path.resolve(home);
+  const { manifest, state: rawState } = requireProject(resolvedHome);
+  const state = recalculateState(rawState);
+  const task = workflowTaskForWrite(state, taskId);
+  const current = readWorkflowDocumentForWrite(resolvedHome, manifest);
+  if (!current.document) {
+    throw new ValidationError('Confirm a workflow profile before binding a track.', 'profile');
+  }
+  let resolvedKind = String(kind ?? 'track').toLowerCase();
+  let resolvedPath = trackPath;
+  let resolvedBranch = branch;
+  let resolvedLabel = label;
+  if (resolvedKind === 'worktree' && !resolvedPath && !resolvedBranch) {
+    const candidates = suggestTrackBindings(
+      discoverLocalWorktrees([resolvedHome, ...sourceRootsForDiscovery(manifest)]),
+      allTasks(state),
+    );
+    const matching = candidates.filter((candidate) => candidate.suggestedTaskId === task.id);
+    const pool = matching.length ? matching : candidates.filter((candidate) => (
+      candidate.taskId == null
+      && (String(candidate.branch ?? '').toLowerCase().includes(String(task.id).toLowerCase())
+        || String(candidate.label ?? '').toLowerCase().includes(String(task.title).toLowerCase().slice(0, 24)))
+    ));
+    if (matching.length === 1) {
+      resolvedPath = matching[0].path;
+      resolvedBranch = matching[0].branch;
+      resolvedLabel = resolvedLabel ?? matching[0].label;
+    } else if (!matching.length && pool.length === 1) {
+      resolvedPath = pool[0].path;
+      resolvedBranch = pool[0].branch;
+      resolvedLabel = resolvedLabel ?? pool[0].label;
+    } else if (matching.length > 1 || pool.length > 1) {
+      throw new ValidationError(
+        'Multiple local worktrees match this task. Pass --path or --branch to choose one.',
+        'worktree',
+      );
+    } else {
+      throw new ValidationError(
+        'No local worktree matches this task. Pass --path or --branch after confirming the binding.',
+        'worktree',
+      );
+    }
+  }
+  if (resolvedKind === 'worktree' && !resolvedPath && !resolvedBranch) {
+    throw new ValidationError('A worktree binding requires --path or --branch.', 'worktree');
+  }
+  const applied = bindWorkflowTrack(current.document, {
+    taskId: task.id,
+    kind: resolvedKind,
+    label: resolvedLabel ?? task.title,
+    path: resolvedPath,
+    branch: resolvedBranch,
+    confirmedBy: null,
+  }, { now: nowIso(now) });
+  const persisted = persistWorkflowDocument(resolvedHome, manifest, applied.document, {
+    now,
+    summary: `Bound ${applied.track.kind} for task ${task.id}`,
+  });
+  return {
+    ok: true,
+    home: resolvedHome,
+    track: applied.track,
+    revision: persisted.revision,
+    snapshot: readSnapshot(resolvedHome, { now }),
+  };
+}
+
+function sourceRootsForDiscovery(manifest) {
+  const roots = new Set([path.resolve(manifest.home)]);
+  for (const source of manifest.sources ?? []) {
+    if (!source?.path) continue;
+    const resolved = path.resolve(manifest.home, source.path);
+    roots.add(source.kind === 'file' ? path.dirname(resolved) : resolved);
+  }
+  return [...roots];
+}
+
+export function addWorkspaceWorkflowReview(home, {
+  taskId,
+  standards,
+  spec,
+  risk,
+  approval,
+  approvedBy = null,
+  note = null,
+  evidence = [],
+  confirm = false,
+  now = new Date(),
+} = {}) {
+  const resolvedHome = path.resolve(home);
+  const { manifest, state: rawState } = requireProject(resolvedHome);
+  const state = recalculateState(rawState);
+  const task = workflowTaskForWrite(state, taskId);
+  const current = readWorkflowDocumentForWrite(resolvedHome, manifest);
+  const applied = addWorkflowReview(current.document, {
+    taskId: task.id,
+    standards,
+    spec,
+    risk,
+    approval,
+    approvedBy,
+    note,
+    evidence,
+    confirm,
+  }, { now: nowIso(now) });
+  const persisted = persistWorkflowDocument(resolvedHome, manifest, applied.document, {
+    now,
+    summary: `Recorded review ${applied.review.id} for task ${task.id} (${applied.review.risk})`,
+  });
+  return {
+    ok: true,
+    home: resolvedHome,
+    review: applied.review,
+    revision: persisted.revision,
+    snapshot: readSnapshot(resolvedHome, { now }),
+  };
+}
+
+export function addWorkspaceWorkflowWaiver(home, {
+  scope,
+  taskId = null,
+  refId = null,
+  reason,
+  approvedBy,
+  confirm = false,
+  now = new Date(),
+} = {}) {
+  const resolvedHome = path.resolve(home);
+  const { manifest, state: rawState } = requireProject(resolvedHome);
+  const state = recalculateState(rawState);
+  if (taskId) workflowTaskForWrite(state, taskId);
+  const current = readWorkflowDocumentForWrite(resolvedHome, manifest);
+  const resolvedScope = String(scope ?? '').toLowerCase();
+  const resolvedRefId = refId ?? (resolvedScope === 'spec' ? 'project' : null);
+  const applied = addWorkflowWaiver(current.document, {
+    scope: resolvedScope,
+    taskId,
+    refId: resolvedRefId,
+    reason,
+    approvedBy,
+    confirm,
+  }, { now: nowIso(now) });
+  const persisted = persistWorkflowDocument(resolvedHome, manifest, applied.document, {
+    now,
+    summary: `Recorded ${resolvedScope} waiver ${applied.waiver.id}`,
+  });
+  return {
+    ok: true,
+    home: resolvedHome,
+    waiver: applied.waiver,
+    revision: persisted.revision,
+    snapshot: readSnapshot(resolvedHome, { now }),
+  };
+}
+
+export function addWorkspaceWorkflowRetro(home, {
+  scope,
+  refId = null,
+  summary,
+  lessons = [],
+  writebacks = [],
+  now = new Date(),
+} = {}) {
+  const resolvedHome = path.resolve(home);
+  const { manifest, state: rawState } = requireProject(resolvedHome);
+  const state = recalculateState(rawState);
+  const resolvedScope = String(scope ?? '').toLowerCase();
+  if (resolvedScope === 'stage') {
+    const stage = (state.stages ?? []).find((item) => item.id === refId);
+    if (!stage) throw new ValidationError(`Unknown stage id for retro: ${refId ?? '(missing)'}`, 'ref');
+  } else if (resolvedScope === 'milestone') {
+    const task = workflowTaskForWrite(state, refId);
+    if (task.kind !== 'milestone') {
+      throw new ValidationError(`Task ${task.id} is not a milestone.`, 'ref');
+    }
+  }
+  const current = readWorkflowDocumentForWrite(resolvedHome, manifest);
+  const applied = addWorkflowRetro(current.document, {
+    scope: resolvedScope,
+    refId,
+    summary,
+    lessons,
+    writebacks,
+  }, { now: nowIso(now) });
+  const persisted = persistWorkflowDocument(resolvedHome, manifest, applied.document, {
+    now,
+    summary: `Recorded ${resolvedScope} retro ${applied.retro.id}`,
+  });
+  return {
+    ok: true,
+    home: resolvedHome,
+    retro: applied.retro,
+    writebacks: applied.writebacks,
+    revision: persisted.revision,
+    snapshot: readSnapshot(resolvedHome, { now }),
+  };
+}
+
+export function setWorkspaceWorkflowWriteback(home, {
+  id,
+  status,
+  approvedBy = null,
+  confirm = false,
+  now = new Date(),
+} = {}) {
+  const resolvedHome = path.resolve(home);
+  const { manifest } = requireProject(resolvedHome);
+  const current = readWorkflowDocumentForWrite(resolvedHome, manifest);
+  const applied = setWorkflowWritebackStatus(current.document, {
+    id,
+    status,
+    approvedBy,
+    confirm,
+  }, { now: nowIso(now) });
+  const persisted = persistWorkflowDocument(resolvedHome, manifest, applied.document, {
+    now,
+    summary: `Updated writeback ${applied.writeback.id} to ${applied.writeback.status}`,
+  });
+  return {
+    ok: true,
+    home: resolvedHome,
+    writeback: applied.writeback,
+    revision: persisted.revision,
+    snapshot: readSnapshot(resolvedHome, { now }),
+  };
+}
+
 export function readSnapshot(home, { now = new Date() } = {}) {
   const createdAt = nowIso(now);
   const { manifest, state: rawState } = requireProject(home);
@@ -263,7 +873,19 @@ export function readSnapshot(home, { now = new Date() } = {}) {
     inScope: project.inScope,
     outOfScope: project.outOfScope,
     definitionOfDone: project.definitionOfDone,
+    keyDecisions: project.keyDecisions,
+    preservedBehavior: project.preservedBehavior,
   };
+  const goalState = goalStateForSnapshot(home, manifest, goalFileState, state);
+  const workflowFileState = readWorkflowState(home, manifest);
+  const workflowState = workflowStateForSnapshot(workflowFileState);
+  const workflow = deriveWorkflowView({
+    workflowDocument: workflowDocumentForDerivation(workflowFileState),
+    workflowState,
+    goalState,
+    project,
+    state,
+  });
   const activity = loadActivity(home).entries;
   const history = loadHistory(home).entries;
   const suggestions = loadSuggestions(home);
@@ -290,7 +912,9 @@ export function readSnapshot(home, { now = new Date() } = {}) {
     recentActivity: activity.slice(-50).reverse(),
     recentHistory: history.slice(-200),
     suggestions,
-    goalState: goalStateForSnapshot(home, manifest, goalFileState, state),
+    goalState,
+    workflowState,
+    workflow,
     generatedAt: createdAt,
   };
 }
@@ -302,6 +926,8 @@ export async function initWorkspace(home, {
   inScope = [],
   outOfScope = [],
   definitionOfDone = [],
+  keyDecisions = [],
+  preservedBehavior = [],
   contextRefs = [],
   effortUnit = 'hours',
   plan = null,
@@ -318,6 +944,8 @@ export async function initWorkspace(home, {
     inScope,
     outOfScope,
     definitionOfDone,
+    keyDecisions,
+    preservedBehavior,
     contextRefs,
   });
   if (!confirmedGoal.goal) {
@@ -333,6 +961,8 @@ export async function initWorkspace(home, {
     inScope: confirmedGoal.inScope,
     definitionOfDone: confirmedGoal.definitionOfDone,
     outOfScope: confirmedGoal.outOfScope,
+    keyDecisions: confirmedGoal.keyDecisions,
+    preservedBehavior: confirmedGoal.preservedBehavior,
     effortUnit,
     sources,
   });
@@ -359,12 +989,16 @@ export async function initWorkspace(home, {
     baseState.inScope = manifest.inScope;
     baseState.definitionOfDone = manifest.definitionOfDone;
     baseState.outOfScope = manifest.outOfScope;
+    baseState.keyDecisions = manifest.keyDecisions;
+    baseState.preservedBehavior = manifest.preservedBehavior;
     const merged = mergePlanIntoState(baseState, plan, { now: nowValue, requireTasks: true });
     const state = recalculateState({
       ...merged.state,
+      workflowArtifacts: { specFiles: [], ticketFiles: [], testSuites: 0 },
       updatedAt: nowValue,
       lastActivityAt: nowValue,
     });
+    assertWorkflowTransitionAllowed(resolvedHome, manifest, baseState, state);
     const event = {
       ts: nowValue,
       type: 'activity',
@@ -386,6 +1020,7 @@ export async function initWorkspace(home, {
           taskCount: merged.summary.addedTasks,
         },
         git: { repositories: [], firstCommitAt: null, activity: [] },
+        workflowArtifacts: { specFiles: [], ticketFiles: [], testSuites: 0 },
         diagnostics: [],
       },
       evidence: { events: [], suggestions: [], diagnostics: [], sessions: [] },
@@ -430,6 +1065,86 @@ export async function initWorkspace(home, {
   };
 }
 
+function enforceWorkflowSyncGuards(home, manifest, previousState, nextState, events) {
+  const workflowFileState = readWorkflowState(home, manifest);
+  const workflowDocument = workflowDocumentForDerivation(workflowFileState);
+  if (!workflowDocument || workflowDocument.gates.mode !== 'hard') {
+    return {
+      state: nextState,
+      suggestions: [],
+      blockedFingerprints: new Set(),
+    };
+  }
+  const goalFileState = readGoalState(home, manifest);
+  const project = projectForGoalState(manifest, goalFileState);
+  const goalState = goalStateForSnapshot(home, manifest, goalFileState, nextState);
+  const workflowState = workflowStateForSnapshot(workflowFileState);
+  const view = deriveWorkflowView({
+    workflowDocument,
+    workflowState,
+    goalState,
+    project,
+    state: nextState,
+  });
+  const previousTasks = new Map(allTasks(previousState).map((task) => [task.id, task]));
+  const blockedTaskIds = new Set();
+  const guarded = structuredClone(nextState);
+  for (const task of allTasks(guarded)) {
+    const before = previousTasks.get(task.id);
+    if (!before || before.status === task.status) continue;
+    const action = task.status === 'done'
+      ? 'done'
+      : task.status === 'in_progress'
+        ? 'start'
+        : null;
+    if (!action) continue;
+    if (!taskGateBlockers(view, task.id, action).length) continue;
+    Object.assign(task, structuredClone(before));
+    blockedTaskIds.add(task.id);
+  }
+  if (!blockedTaskIds.size) {
+    return {
+      state: nextState,
+      suggestions: [],
+      blockedFingerprints: new Set(),
+    };
+  }
+  const remainingEvents = events.filter((event) => (
+    !event.taskId
+    || !blockedTaskIds.has(event.taskId)
+    || !['task.started', 'task.completed', 'task.progress'].includes(event.type)
+  ));
+  const latestRemainingActivity = remainingEvents.reduce((latest, event) => {
+    const current = Date.parse(latest ?? '');
+    const incoming = Date.parse(event.ts ?? '');
+    return Number.isFinite(incoming) && (!Number.isFinite(current) || incoming > current)
+      ? event.ts
+      : latest;
+  }, previousState.lastActivityAt ?? null);
+  if (!latestRemainingActivity) guarded.lastActivityAt = previousState.lastActivityAt ?? null;
+  else guarded.lastActivityAt = latestRemainingActivity;
+  const state = recalculateState(guarded);
+  const blockedEvents = events.filter((event) => (
+    event.taskId
+    && blockedTaskIds.has(event.taskId)
+    && ['task.started', 'task.completed', 'task.progress'].includes(event.type)
+  ));
+  const blockedFingerprints = new Set(blockedEvents.map(eventFingerprint));
+  const suggestions = blockedEvents.map((event) => ({
+    id: `s-workflow-${crypto.createHash('sha1').update(`${eventFingerprint(event)}|workflow_gate`).digest('hex').slice(0, 12)}`,
+    createdAt: event.ts,
+    status: 'open',
+    reason: 'workflow_gate_blocked',
+    message: `Workflow gate blocked ${event.type} for ${event.taskId}.`,
+    event,
+  }));
+  return {
+    state,
+    suggestions,
+    blockedFingerprints,
+  };
+}
+
 export async function syncWorkspace(home, {
   now = new Date(),
   scanOptions = {},
@@ -447,6 +1162,21 @@ export async function syncWorkspace(home, {
   if (!result.state.startedAt && result.git.firstCommitAt) {
     result.state.startedAt = result.git.firstCommitAt;
     result.state = recalculateState(result.state);
+  }
+  const guarded = enforceWorkflowSyncGuards(
+    home,
+    manifest,
+    existingState,
+    result.state,
+    result.events,
+  );
+  if (guarded.blockedFingerprints.size) {
+    result.state = guarded.state;
+    result.events = result.events.filter(
+      (event) => !guarded.blockedFingerprints.has(eventFingerprint(event)),
+    );
+    result.suggestions = [...(result.suggestions ?? []), ...guarded.suggestions];
+    result.historyEntry = progressSnapshot(result.state, nowValue);
   }
   const previousActivity = loadActivity(home).entries;
   const newEvents = dedupeNewEvents(previousActivity, result.events);
@@ -477,7 +1207,9 @@ const FIELD_TO_CONFIRMATION_STAGE = {
   goal: 'goal',
   inScope: 'scope',
   outOfScope: 'scope',
+  keyDecisions: 'scope',
   definitionOfDone: 'acceptance',
+  preservedBehavior: 'acceptance',
 };
 
 function confirmationStageStatuses(changedFields = []) {
@@ -605,6 +1337,11 @@ export function inspectWorkspaceGoal(home, { now = new Date() } = {}) {
     inScope: scan.inScopeExplicit ? scan.inScope : [],
     outOfScope: scan.outOfScopeExplicit ? scan.outOfScope : [],
     definitionOfDone: scan.definitionOfDone ?? [],
+    keyDecisions: (scan.decisions ?? [])
+      .filter((decision) => decision.status === 'made')
+      .map((decision) => decision.text)
+      .slice(0, 20),
+    preservedBehavior: [],
     contextRefs: scan.contextRefs ?? [],
   };
   const hasCandidate = Boolean(candidateGoal);
@@ -621,6 +1358,8 @@ export function inspectWorkspaceGoal(home, { now = new Date() } = {}) {
     || candidate.inScope.length
     || candidate.outOfScope.length
     || candidate.definitionOfDone.length
+    || candidate.keyDecisions.length
+    || candidate.preservedBehavior.length
   );
   if (confirmedDocument && hasAnyCandidate) {
     candidateChanges = diffGoalDocuments(confirmedDocument, {
@@ -629,6 +1368,8 @@ export function inspectWorkspaceGoal(home, { now = new Date() } = {}) {
       ...(scan.inScopeExplicit ? { inScope: candidate.inScope } : {}),
       ...(scan.outOfScopeExplicit ? { outOfScope: candidate.outOfScope } : {}),
       ...((scan.definitionOfDone ?? []).length ? { definitionOfDone: candidate.definitionOfDone } : {}),
+      ...(candidate.keyDecisions.length ? { keyDecisions: candidate.keyDecisions } : {}),
+      ...(candidate.preservedBehavior.length ? { preservedBehavior: candidate.preservedBehavior } : {}),
     });
   }
   let pendingEdit = null;
@@ -698,6 +1439,8 @@ export function confirmWorkspaceGoal(home, {
   inScope = [],
   outOfScope = [],
   definitionOfDone = [],
+  keyDecisions = [],
+  preservedBehavior = [],
   contextRefs = [],
   fromFile = null,
   confirm = false,
@@ -723,7 +1466,15 @@ export function confirmWorkspaceGoal(home, {
     }
     document = parsed.document;
   } else {
-    document = normalizeGoalDocument({ goal, inScope, outOfScope, definitionOfDone, contextRefs });
+    document = normalizeGoalDocument({
+      goal,
+      inScope,
+      outOfScope,
+      definitionOfDone,
+      keyDecisions,
+      preservedBehavior,
+      contextRefs,
+    });
     if (!document.goal) {
       throw new ValidationError('A user-confirmed goal is required.', 'goal');
     }
@@ -744,6 +1495,8 @@ export function confirmWorkspaceGoal(home, {
     inScope: document.inScope,
     outOfScope: document.outOfScope,
     definitionOfDone: document.definitionOfDone,
+    keyDecisions: document.keyDecisions,
+    preservedBehavior: document.preservedBehavior,
     goalConfirmation: {
       file: GOAL_FILENAME,
       status: 'confirmed',
@@ -758,6 +1511,8 @@ export function confirmWorkspaceGoal(home, {
     inScope: document.inScope,
     outOfScope: document.outOfScope,
     definitionOfDone: document.definitionOfDone,
+    keyDecisions: document.keyDecisions,
+    preservedBehavior: document.preservedBehavior,
     updatedAt: nowValue,
   });
   saveProject(resolvedHome, nextManifest);
@@ -807,6 +1562,11 @@ export function closeWorkspaceGoal(home, {
       );
     }
   }
+  const workflowContext = workflowGateContext(resolvedHome, manifest, state, {
+    goalStateOverride: { readyToClose: true },
+  });
+  const workflowBlockers = closeGoalGateBlockers(workflowContext.view);
+  if (workflowBlockers.length) throw workflowGateError(workflowBlockers);
   const filePath = goalFilePath(resolvedHome);
   const removed = fs.existsSync(filePath);
   if (removed) fs.unlinkSync(filePath);
@@ -878,9 +1638,10 @@ export function addWorkspaceStage(home, input, { now = new Date() } = {}) {
 }
 
 export function addWorkspaceTask(home, input, { stage = null, now = new Date() } = {}) {
-  const { state: existingState } = requireProject(home);
+  const { manifest, state: existingState } = requireProject(home);
   const ts = nowIso(now);
   const result = addTaskToState(existingState, input, { stage, now: ts });
+  assertWorkflowTransitionAllowed(home, manifest, existingState, result.state);
   const event = {
     ts,
     type: 'activity',
@@ -897,12 +1658,13 @@ export function addWorkspaceTask(home, input, { stage = null, now = new Date() }
 }
 
 export function mergeWorkspacePlan(home, plan, { now = new Date() } = {}) {
-  const { state: existingState } = requireProject(home);
+  const { manifest, state: existingState } = requireProject(home);
   const ts = nowIso(now);
   const result = mergePlanIntoState(existingState, plan, { now: ts });
   let nextState = result.state;
   let event = null;
   if (result.summary.changed) {
+    assertWorkflowTransitionAllowed(home, manifest, existingState, result.state);
     event = {
       ts,
       type: 'activity',
@@ -953,15 +1715,15 @@ export function removeWorkspaceTask(home, taskId, {
 }
 
 export function recordWorkspaceEvent(home, input, { now = new Date() } = {}) {
-  const { state: existingState } = requireProject(home);
+  const { manifest, state: existingState } = requireProject(home);
   const ts = nowIso(now);
   const event = normalizeWorkspaceEvent(input, { now: ts });
   if (event.taskId && !findTask(existingState, event.taskId)) {
     throw new ValidationError(`Unknown task id: ${event.taskId}`, 'task');
   }
-  appendJsonl(dashboardPath(home, 'events.jsonl'), [event]);
   if (event.type === 'test.result') {
     const withTests = applyTestResults(existingState, [event], { now: ts });
+    appendJsonl(dashboardPath(home, 'events.jsonl'), [event]);
     persistTaskState(home, withTests, { ts, history: false });
     return {
       event,
@@ -970,6 +1732,8 @@ export function recordWorkspaceEvent(home, input, { now = new Date() } = {}) {
     };
   }
   const applied = applyEvidenceEvents(existingState, [event], { now: ts });
+  assertWorkflowTransitionAllowed(home, manifest, existingState, applied.state);
+  appendJsonl(dashboardPath(home, 'events.jsonl'), [event]);
   const appliedEvent = applied.applied[0] ?? null;
   persistTaskState(home, applied.state, {
     ts,
@@ -1016,7 +1780,7 @@ export function updateWorkspace(home, {
   if (status == null && progress == null && effort == null && !note) {
     throw new ValidationError('Provide at least one of status, progress, effort, or note.', 'task');
   }
-  const { state: existingState } = requireProject(home);
+  const { manifest, state: existingState } = requireProject(home);
   const currentTask = findTask(existingState, taskId);
   if (!currentTask) throw new ValidationError(`Unknown task id: ${taskId}`, 'task');
 
@@ -1118,6 +1882,7 @@ export function updateWorkspace(home, {
   }
   state.updatedAt = ts;
   state = recalculateState(state);
+  assertWorkflowTransitionAllowed(home, manifest, existingState, state);
 
   const previousActivity = loadActivity(home);
   const newEvents = dedupeNewEvents(previousActivity.entries, events);

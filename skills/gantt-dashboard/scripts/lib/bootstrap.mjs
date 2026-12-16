@@ -27,6 +27,11 @@ export function createDraftState(manifest, scan, {
   state.requirements = mergeRequirements([], scan.requirements ?? []);
   state.tests = mergeTests([], scan.tests ?? []);
   state.decisions = mergeDecisions([], scan.decisions ?? []);
+  state.workflowArtifacts = scan.workflowArtifacts ?? {
+    specFiles: [],
+    ticketFiles: [],
+    testSuites: 0,
+  };
   state.bootstrap = {
     scannedAt: scan.scannedAt,
     documents: scan.documents.count,
@@ -119,6 +124,11 @@ export async function syncProjectState(manifest, inputState, {
     baseState.requirements = mergeRequirements(baseState.requirements, scan.requirements ?? []);
     baseState.tests = mergeTests(baseState.tests, scan.tests ?? []);
     baseState.decisions = mergeDecisions(baseState.decisions, scan.decisions ?? []);
+    baseState.workflowArtifacts = scan.workflowArtifacts ?? baseState.workflowArtifacts ?? {
+      specFiles: [],
+      ticketFiles: [],
+      testSuites: 0,
+    };
     diagnostics.push(...(scan.diagnostics ?? []));
   }
   const git = scanGitRepositories(manifest, {

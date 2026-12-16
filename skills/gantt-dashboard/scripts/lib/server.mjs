@@ -97,7 +97,7 @@ function safeAssetPath(assetsDir, pathname) {
 }
 
 function snapshotFileSignature(home) {
-  return ['project.json', 'state.json', 'GOAL.md', 'activity.jsonl', 'history.jsonl', 'suggestions.json']
+  return ['project.json', 'state.json', 'GOAL.md', 'WORKFLOW.md', 'activity.jsonl', 'history.jsonl', 'suggestions.json']
     .map((filename) => {
       try {
         const stat = fs.statSync(path.join(path.resolve(home), '.gantt-dashboard', filename));

@@ -104,6 +104,8 @@ export function validateProjectManifest(input) {
   const inScope = normalizeStringList(input.inScope, 'inScope');
   const outOfScope = normalizeStringList(input.outOfScope, 'outOfScope');
   const definitionOfDone = normalizeStringList(input.definitionOfDone, 'definitionOfDone');
+  const keyDecisions = normalizeStringList(input.keyDecisions, 'keyDecisions');
+  const preservedBehavior = normalizeStringList(input.preservedBehavior, 'preservedBehavior');
 
   const createdAt = input.createdAt ?? new Date().toISOString();
   const startedAt = input.startedAt ?? null;
@@ -126,6 +128,8 @@ export function validateProjectManifest(input) {
     sources,
     inScope,
     outOfScope,
+    keyDecisions,
+    preservedBehavior,
     locale: input.locale ?? 'auto',
     createdAt,
     startedAt,

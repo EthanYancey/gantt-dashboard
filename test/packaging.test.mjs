@@ -209,10 +209,10 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(readme, /@gantt-dashboard/);
   assert.doesNotMatch(readme, /<img[^>]+src="https?:/);
   assert.match(license, /^MIT License/);
-  assert.match(license, /Copyright \(c\) 2026 YanCeyMichael/);
+  assert.match(license, /Copyright \(c\) 2026 EthanYancey/);
   assert.match(workflow, /node-version: \[20, 22\]/);
   assert.equal(pkg.name, 'gantt-dashboard');
-  assert.equal(pkg.version, '0.9.6');
+  assert.equal(pkg.version, '0.9.7');
   assert.equal(skillVersion, pkg.version);
   assert.equal(pkg.bin['gantt-dashboard'], 'skills/gantt-dashboard/scripts/gantt-dashboard.mjs');
   assert.equal(pkg.repository.url, 'git+https://github.com/EthanYancey/gantt-dashboard.git');
@@ -316,7 +316,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   }
   assert.match(readme, /### Automated npm releases/);
   assert.match(readme, /No `NPM_TOKEN` or long-lived npm credential is stored in GitHub/);
-  assert.match(readme, /npm test`: 161 passed, 1 guarded local acceptance test skipped/);
+  assert.match(readme, /npm test`: 162 passed, 1 guarded local acceptance test skipped/);
   assert.match(readme, /npm run test:browser`: 3 passed/);
   assert.match(readme, /Playwright is a devDependency; it is excluded from the npm tarball/);
   assert.match(readme, /Manual stage open\/closed choices survive live updates/);
@@ -389,6 +389,23 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
     assert.ok(fs.statSync(path.join(ROOT, asset)).size > 500, asset);
   }
   assert.equal(fs.existsSync(path.join(SKILL_DIR, 'assets/dashboard/vendor/pptxgenjs/LICENSE')), true);
+});
+
+test('repository identity uses EthanYancey without legacy username leftovers', () => {
+  const legacyUsername = ['YanCey', 'Michael'].join('');
+  const pattern = new RegExp(legacyUsername, 'i');
+  const textOffenders = collectBrandTextFiles(ROOT)
+    .filter(({ fullPath }) => pattern.test(fs.readFileSync(fullPath, 'utf8')))
+    .map(({ relativePath }) => relativePath);
+  const pathOffenders = collectBrandPaths(ROOT)
+    .filter((relativePath) => pattern.test(relativePath));
+
+  assert.deepEqual(textOffenders, []);
+  assert.deepEqual(pathOffenders, []);
+  assert.match(
+    fs.readFileSync(path.join(ROOT, 'LICENSE'), 'utf8'),
+    /Copyright \(c\) 2026 EthanYancey/,
+  );
 });
 
 test('branding uses Gantt Dashboard consistently and removes the previous product name', async () => {

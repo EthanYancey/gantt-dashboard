@@ -593,3 +593,27 @@ and PPTX.
 - Privacy card: `README.md` `Privacy & permissions`, `SPEC.md` sections 3.17
   and 7, `skills/gantt-dashboard/SKILL.md` Safety boundaries.
 - Guardrails: `test/recipes-privacy.test.mjs` and `test/packaging.test.mjs`.
+
+## 2026-12-17 — T36 Final Identity Cleanup and Repository Homepage
+
+### Durable lessons
+
+1. **A GitHub username rename does not update every metadata surface.** The
+   repository remote, npm package URLs, README, Trusted Publisher, LICENSE
+   attribution, and GitHub Homepage field must be audited together.
+2. **Make identity cleanup regression-proof.** Add a packaging test that scans
+   tracked text and paths for the retired username. Build the forbidden pattern
+   from fragments so the test file itself is not an offender.
+3. **Keep legal attribution and package checks synchronized.** A LICENSE
+   attribution change must update the packaging assertion and release version
+   like any other repository metadata change.
+4. **Do not fold deferred discovery work into metadata cleanup.** Trigger
+   precision evaluation remains deferred until real usage/stars provide
+   meaningful samples.
+
+### Where lessons live
+
+- License attribution: `LICENSE`.
+- Historical docs consistency: `docs/tickets/T13-readme-and-github-presentation.md`.
+- Guardrail: `test/packaging.test.mjs` identity test.
+- External metadata: GitHub repository Homepage.

@@ -31,7 +31,7 @@
 - Installation, quick start, natural-language agent onboarding, plan merging,
   concurrency, events, exports, privacy, and limitations are documented.
 - No external runtime assets or copied reference branding appear.
-- MIT license remains valid and attributed to YanCeyMichael.
+- MIT license remains valid and attributed to EthanYancey.
 - Screenshots/references resolve from the public repository.
 - Packaging tests and full `npm test` pass.
 

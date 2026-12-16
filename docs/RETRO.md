@@ -373,3 +373,26 @@ and PPTX.
 - Behavior guardrails: `test/doctor.test.mjs`, `test/packaging.test.mjs`.
 - Product/spec behavior: `SPEC.md` section 3.13, `README.md`, and
   `skills/gantt-dashboard/SKILL.md`.
+
+## 2026-12-16 — T30 Verified Evidence Card
+
+### Durable lessons
+
+1. **Evidence claims are release artifacts.** A README table that says
+   `Verified in vX.Y.Z` must be refreshed with the same version bump as
+   `package.json`; otherwise it becomes stale marketing copy.
+2. **Static proof still needs a drift guard.** Keep the table manually
+   maintained for readability, but make `packaging.test.mjs` assert exact
+   section order, version equality, required rows, and measured units.
+3. **Show scope beside every measurement.** Write local OS/Node/date scope and
+   CI Node versions next to latency/RSS numbers; call them single-machine
+   observations, not universal guarantees.
+4. **Public proof must anonymize private projects.** State that a private
+   multi-stage project passed read-only and temporary-copy acceptance without
+   publishing its name, path, logs, or private task progress.
+
+### Where lessons live
+
+- Guardrails: `AGENTS.md` Verified evidence synchronization and
+  `test/packaging.test.mjs`.
+- Public presentation: `README.md` `## Verified evidence`.

@@ -1021,7 +1021,7 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
     hides it when unconfigured, auto-refreshes, and keeps exports
     representation aligned.
 54. `npm test`, portable Skill validator, `npm pack --dry-run`, GitHub Actions,
-    and release `v0.8.2` pass with memory/latency budgets unchanged.
+    and release `v0.8.3` pass with memory/latency budgets unchanged.
 55. Codified harness compatibility smoke tests cover Codex, Claude Code,
     DeepSeek harness, WorkBuddy-style generic harnesses, and arbitrary JSONL
     event sources through the same CLI/state/workflow contract.
@@ -1037,6 +1037,12 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 59. Doctor text and JSON pair every status and exit code with English and
     Chinese meaning; exit codes are `0 (success / 成功)`, `1 (fail / 失败)`,
     and `2 (invalid usage / 参数错误)`.
+60. README shows a GitHub Markdown `Verified evidence` table between
+    `What it gives you` and `Install`, with `Verified in v0.8.3` matching
+    `package.json`, six evidence areas, local/CI environment scope,
+    reproducible commands, and anonymized real-project acceptance.
+    `AGENTS.md` requires refreshing it on every version bump, and packaging
+    tests fail on version drift.
 
 ## 9. Rollout, Rollback, and Migration
 

@@ -51,3 +51,17 @@ GitHub project, not just the local checkout.
 - If GitHub authentication or network access is unavailable, report the exact
   blocker and pending commits/tag/release; never silently leave GitHub stale.
 
+## Verified evidence synchronization
+
+The README `Verified evidence` table is a release-gated claim, not static
+marketing copy.
+
+- Every version bump must update `Verified in vX.Y.Z` to match `package.json`.
+- Re-measure and refresh test counts, idle server RSS, real-project inspection
+  latency, responsive widths, export coverage, harness coverage, and local
+  real-project acceptance for the release.
+- Keep public examples synthetic or anonymized; do not expose private project
+  names, paths, logs, or progress in the table.
+- `test/packaging.test.mjs` must fail when the README evidence version drifts
+  from `package.json`.
+

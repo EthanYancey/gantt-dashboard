@@ -29,6 +29,12 @@ First confirm the goal, scope, and acceptance criteria with me, then prepare the
 
 Your Agent replies in your language. New here? [Install Gantt Dashboard](#install).
 
+**What you should see**
+
+1. The Agent asks one short question about the goal first.
+2. After you confirm the goal, scope, and acceptance criteria, it writes `GOAL.md` and proposes the task plan separately.
+3. After you confirm that plan, it opens the live local dashboard. No tracking files are created and no server starts before confirmation.
+
 <p align="center">
   <a href="assets/dashboard-overview.png"><img src="assets/dashboard-overview.png" width="260" alt="Unified overview with the project goal, collapsed scope summary, integrated timing, vertical stage progress, KPI band, and five-step workflow"></a>
   <a href="assets/dashboard-goal-scope.png"><img src="assets/dashboard-goal-scope.png" width="260" alt="Expanded confirmed goal scope showing in-scope work, acceptance criteria, out-of-scope boundaries, and tracked sources"></a>
@@ -67,6 +73,9 @@ Your Agent replies in your language. New here? [Install Gantt Dashboard](#instal
   progress, evidence, and timestamps.
 - **Evidence-gated tracking.** Explicit updates are applied. Ambiguous or
   unmatched agent activity stays in `suggestions.json` for review.
+- **Read-only health check.** `gantt-dashboard doctor` checks runtime, Skill
+  links, host adapters, project state, local server health, and export
+  availability without changing files or starting services.
 - **Optional five-step workflow.** Inspect a conservative `generic` or `coding`
   profile suggestion, then confirm it before creating `WORKFLOW.md`. Align,
   Plan/Spec, Parallel Tracks/Worktrees, Review, and Retro are always derived
@@ -252,12 +261,37 @@ skip the preview.
 }
 ```
 
+```bash
+GTD="node skills/gantt-dashboard/scripts/gantt-dashboard.mjs"
+```
+
+### Check your setup with doctor
+
+Run a read-only health check before or after tracking starts:
+
+```bash
+$GTD doctor --home "$PWD"
+$GTD doctor --home "$PWD" --json
+```
+
+`doctor` groups checks into Runtime, Install, Adapters, Project, Server, and
+Exports. Every status displays both its English identifier and Chinese meaning:
+`pass (通过)`, `warn (警告)`, `fail (失败)`, and `info (提示)`. An untracked
+project or a stopped optional server is `info`, not a failure.
+
+Exit codes are also self-describing:
+
+- `0 (success / 成功)`: no `fail` checks; warnings and info are allowed.
+- `1 (fail / 失败)`: one or more checks failed.
+- `2 (invalid usage / 参数错误)`: invalid CLI arguments.
+
+The JSON form contains `summary`, `exitCode`, `exitDisplay`, and one entry per
+check with `status`, `statusDisplay`, `detail`, and optional `next`.
+
 For a new project, `init --plan` writes the confirmed tree atomically without
 creating the `define-goal` placeholder:
 
 ```bash
-GTD="node skills/gantt-dashboard/scripts/gantt-dashboard.mjs"
-
 $GTD init \
   --home "$PWD" \
   --goal "Ship the agreed outcome" \
@@ -370,6 +404,7 @@ $GTD goal close --home "$PWD" --reason completed --confirm
 $GTD add requirement --home "$PWD" --text "Export must work offline"
 $GTD set requirement R01 --home "$PWD" --status done
 $GTD adapter context --fail-open                    # host hook reminder text
+$GTD doctor --home "$PWD" --json                    # read-only setup and health report
 ```
 
 Run `$GTD --help` for every flag. `SPEC.md` and

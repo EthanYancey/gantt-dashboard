@@ -202,7 +202,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(license, /Copyright \(c\) 2026 YanCeyMichael/);
   assert.match(workflow, /node-version: \[20, 22\]/);
   assert.equal(pkg.name, 'gantt-dashboard');
-  assert.equal(pkg.version, '0.8.1');
+  assert.equal(pkg.version, '0.8.2');
   assert.equal(pkg.bin['gantt-dashboard'], './skills/gantt-dashboard/scripts/gantt-dashboard.mjs');
   assert.match(readme, /--with-adapters/);
   assert.match(readme, /ensure --home/);
@@ -228,6 +228,12 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(readme, /Optional five-step workflow/);
   assert.match(readme, /WORKFLOW\.md/);
   assert.match(readme, /Adopt the workflow mid-project/);
+  assert.match(readme, /\*\*What you should see\*\*/);
+  assert.match(readme, /The Agent asks one short question about the goal first\./);
+  assert.match(readme, /### Check your setup with doctor/);
+  assert.match(readme, /`0 \(success \/ 成功\)`: no `fail` checks/);
+  assert.match(readme, /`1 \(fail \/ 失败\)`: one or more checks failed/);
+  assert.match(readme, /`2 \(invalid usage \/ 参数错误\)`: invalid CLI arguments/);
   assert.match(readme, /Keep the goal aligned\. See real progress\. Know when it will finish\./);
   assert.match(readme, /让目标不跑偏，让进展看得懂，让完成日期有依据。/);
   assert.match(readme, /\*\*Stay aligned\.\*\*/);
@@ -243,6 +249,9 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(skill, /Keep AI-assisted projects aligned from goal to finish date/);
   assert.match(skill, /Keep the goal aligned\. See real progress\. Know when it will finish\./);
   assert.match(skill, /让目标不跑偏，让进展看得懂，让完成日期有依据。/);
+  assert.match(skill, /## Health check/);
+  assert.match(skill, /doctor --home "\$PWD" --json/);
+  assert.match(skill, /2 \(invalid usage \/ 参数错误\)/);
   assert.match(openai, /short_description: "Keep AI projects aligned from goal to finish date with live evidence"/);
   assert.match(openai, /default_prompt: "Use \$gantt-dashboard to confirm the goal and scope, track evidence-backed progress, explain the expected finish date/);
   assert.match(skill, /V0\.25/);
@@ -253,6 +262,8 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.equal(fs.existsSync(path.join(SKILL_DIR, 'scripts/install-adapters.mjs')), true);
   assert.equal(fs.existsSync(path.join(SKILL_DIR, 'scripts/lib/workflow.mjs')), true);
   assert.equal(fs.existsSync(path.join(SKILL_DIR, 'scripts/lib/workflow-discovery.mjs')), true);
+  assert.equal(fs.existsSync(path.join(SKILL_DIR, 'scripts/lib/doctor.mjs')), true);
+  assert.equal(fs.existsSync(path.join(SKILL_DIR, 'scripts/lib/doctor-runtime.mjs')), true);
   assert.equal(fs.existsSync(path.join(ROOT, 'assets/dashboard-preview.png')), true);
   assert.ok(fs.statSync(path.join(ROOT, 'assets/dashboard-preview.png')).size > 30_000);
   for (const asset of [
@@ -312,6 +323,7 @@ test('branding uses Gantt Dashboard consistently and removes the previous produc
   const help = stdout.join('');
   assert.match(help, /^Gantt Dashboard\n/);
   assert.match(help, /gantt-dashboard plan inspect/);
+  assert.match(help, /gantt-dashboard doctor \[--home DIR\] \[--json\]/);
   assert.doesNotMatch(help, OLD_BRAND_PATTERN);
 });
 

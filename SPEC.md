@@ -618,6 +618,39 @@ lifecycle hook:
   project state or adapter errors emit nothing and exit 0; Node.js 20+ remains
   a runtime prerequisite.
 
+### 3.13 Read-only doctor
+
+`gantt-dashboard doctor [--home DIR] [--json]` gives users and agents one
+safe preflight and troubleshooting check. It never changes links, config,
+project state, files, or server processes.
+
+- Fixed check groups:
+  - `runtime`: Node.js 20+, CLI version, required Skill/CLI/dashboard/PPTX files.
+  - `install`: `~/.agents/skills`, `~/.codex/skills`, and
+    `~/.claude/skills` links point to a complete, active Gantt Dashboard
+    checkout.
+  - `adapters`: Codex/Claude managed SessionStart hooks and optional project
+    instruction blocks. Missing adapters are `info (提示)`.
+  - `project`: tracked state, `GOAL.md`, `WORKFLOW.md`, task counts, empty
+    tasks, concurrency limit, and goal-close readiness. Missing tracking is
+    `info`, not failure. Corrupt JSON is reported without renaming files.
+  - `server`: managed registry validity and local `/api/health`; a stopped
+    optional server is `info`.
+  - `exports`: HTML assets, vendored PPTX library, and optional Chrome/Edge/
+    Playwright renderer for CLI PNG/PDF export.
+- Every check returns `id`, `group`, `status`, `statusDisplay`, `title`,
+  `detail`, and optional `next`. Status display pairs English and Chinese:
+  `pass (通过)`, `warn (警告)`, `fail (失败)`, `info (提示)`.
+- Exit codes are self-describing in text and JSON:
+  - `0 (success / 成功)`: no `fail` checks.
+  - `1 (fail / 失败)`: at least one check failed.
+  - `2 (invalid usage / 参数错误)`: invalid CLI arguments.
+- JSON includes `ok`, `version`, `home`, `generatedAt`, `exitCode`,
+  `exitLabel`, `exitLabelZh`, `exitDisplay`, `exitMeaning`, `exitMeaningZh`,
+  `summary`, `groups`, `checks`, and `project`.
+- Human output groups checks under Runtime, Install, Adapters, Project, Server,
+  and Exports and ends with `Exit: <display> — <meaning>`.
+
 ## 4. Architecture and Data Flow
 
 ```text
@@ -660,6 +693,9 @@ manual CLI    ──────────────────────
   health checks, and system-browser fallback.
 - `adapter`: side-effect-free reminder context for host hooks and instruction
   files; host installer manages only marked entries/blocks.
+- `doctor`: pure health report builder and bilingual status/exit metadata.
+- `doctor-runtime`: read-only environment collector for runtime, links,
+  adapters, project state, server health, and export availability.
 - `export`: offline PNG/PDF/PPTX export adapters.
 - `cli`: small command interface used by any agent harness.
 
@@ -764,6 +800,7 @@ gantt-dashboard serve [--home DIR] [--port N] [--no-open]
 gantt-dashboard ensure [--home DIR] [--port N] [--open system|none]
                        [--idle-minutes N] [--sync-seconds N] [--json]
 gantt-dashboard stop [--home DIR] [--json]
+gantt-dashboard doctor [--home DIR] [--json]
 gantt-dashboard adapter context [--home DIR] [--json]
 gantt-dashboard export html --out PATH
 gantt-dashboard export png  --out PATH
@@ -984,7 +1021,7 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
     hides it when unconfigured, auto-refreshes, and keeps exports
     representation aligned.
 54. `npm test`, portable Skill validator, `npm pack --dry-run`, GitHub Actions,
-    and release `v0.8.1` pass with memory/latency budgets unchanged.
+    and release `v0.8.2` pass with memory/latency budgets unchanged.
 55. Codified harness compatibility smoke tests cover Codex, Claude Code,
     DeepSeek harness, WorkBuddy-style generic harnesses, and arbitrary JSONL
     event sources through the same CLI/state/workflow contract.
@@ -995,6 +1032,11 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
     with the same user-value promise; technical implementation details follow
     as secondary proof, and the first screen includes a copyable 60-second
     Agent prompt.
+58. `doctor` performs only read-only checks, treats an untracked project and
+    stopped optional server as `info`, and never renames corrupt project files.
+59. Doctor text and JSON pair every status and exit code with English and
+    Chinese meaning; exit codes are `0 (success / 成功)`, `1 (fail / 失败)`,
+    and `2 (invalid usage / 参数错误)`.
 
 ## 9. Rollout, Rollback, and Migration
 

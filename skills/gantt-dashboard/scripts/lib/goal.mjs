@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 
-export const GOAL_SCHEMA_VERSION = 1;
+export const GOAL_SCHEMA_VERSION = 2;
 export const GOAL_FILENAME = 'GOAL.md';
 
 export function normalizeGoalText(value) {
@@ -27,13 +27,24 @@ export function normalizeGoalDocument(input = {}) {
     inScope: normalizeGoalList(input.inScope),
     outOfScope: normalizeGoalList(input.outOfScope),
     definitionOfDone: normalizeGoalList(input.definitionOfDone),
+    keyDecisions: normalizeGoalList(input.keyDecisions),
+    preservedBehavior: normalizeGoalList(input.preservedBehavior),
     contextRefs: normalizeGoalList(input.contextRefs),
   };
 }
 
-export function goalContentHash(input = {}) {
+export function goalContentHash(input = {}, { schemaVersion = GOAL_SCHEMA_VERSION } = {}) {
   const document = normalizeGoalDocument(input);
-  return crypto.createHash('sha256').update(JSON.stringify(document)).digest('hex');
+  const payload = Number(schemaVersion) >= 2
+    ? document
+    : {
+      goal: document.goal,
+      inScope: document.inScope,
+      outOfScope: document.outOfScope,
+      definitionOfDone: document.definitionOfDone,
+      contextRefs: document.contextRefs,
+    };
+  return crypto.createHash('sha256').update(JSON.stringify(payload)).digest('hex');
 }
 
 function listBlock(items) {
@@ -50,6 +61,8 @@ export function renderGoalMarkdown({
   inScope,
   outOfScope,
   definitionOfDone,
+  keyDecisions,
+  preservedBehavior,
   contextRefs,
   confirmedAt,
   revision = 1,
@@ -59,6 +72,8 @@ export function renderGoalMarkdown({
     inScope,
     outOfScope,
     definitionOfDone,
+    keyDecisions,
+    preservedBehavior,
     contextRefs,
   });
   const metadata = {
@@ -78,6 +93,8 @@ export function renderGoalMarkdown({
     section('In Scope', listBlock(document.inScope)),
     section('Out of Scope', listBlock(document.outOfScope)),
     section('Acceptance Criteria', listBlock(document.definitionOfDone)),
+    section('Key Decisions', listBlock(document.keyDecisions)),
+    section('Preserved Behavior', listBlock(document.preservedBehavior)),
     section('Context References', listBlock(document.contextRefs)),
   ].join('\n').trimEnd() + '\n';
 }
@@ -150,12 +167,24 @@ export function parseGoalMarkdown(text) {
       '完成条件',
       '验收标准',
     )),
+    keyDecisions: itemsFrom(pick('key decisions', 'decisions', '关键决策', '决策')),
+    preservedBehavior: itemsFrom(pick(
+      'preserved behavior',
+      'preserved behaviour',
+      'preserved behaviors',
+      '保留行为',
+      '保持行为',
+    )),
     contextRefs: itemsFrom(pick('context references', 'context', '上下文引用', '参考来源')),
   });
-  const computedSha256 = goalContentHash(document);
+  const metadataVersion = Number(metadata?.schemaVersion) || 1;
+  const hasAlignmentFields = document.keyDecisions.length > 0 || document.preservedBehavior.length > 0;
+  const hashVersion = metadataVersion >= 2 || hasAlignmentFields ? 2 : 1;
+  const computedSha256 = goalContentHash(document, { schemaVersion: hashVersion });
   return {
     metadata,
     document,
+    hashVersion,
     computedSha256,
     storedSha256: metadata?.contentSha256 ?? null,
     hashMatches: Boolean(metadata?.contentSha256 && metadata.contentSha256 === computedSha256),
@@ -167,7 +196,15 @@ export function diffGoalDocuments(previous, next) {
   const left = normalizeGoalDocument(previous);
   const right = normalizeGoalDocument(next);
   const changes = {};
-  for (const field of ['goal', 'inScope', 'outOfScope', 'definitionOfDone', 'contextRefs']) {
+  for (const field of [
+    'goal',
+    'inScope',
+    'outOfScope',
+    'definitionOfDone',
+    'keyDecisions',
+    'preservedBehavior',
+    'contextRefs',
+  ]) {
     if (JSON.stringify(left[field]) !== JSON.stringify(right[field])) {
       changes[field] = { from: left[field], to: right[field] };
     }

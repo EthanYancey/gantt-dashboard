@@ -457,7 +457,110 @@ Empty tasks are reported for confirmation and never removed automatically.
 the explicit `--force` flag. Ordinary unstarted tasks with real titles are not
 empty.
 
-### 3.11 Proactive tracking offer and single-instance launch
+### 3.11 Five-step workflow layer
+
+Gantt Dashboard can track an optional, user-confirmed five-step workflow. It
+does not force software-engineering artifacts onto arbitrary goals.
+
+- Profiles:
+  - `generic`: Align, Plan, Parallel Tracks, Review, Retro.
+  - `coding`: Grill, Spec, Worktrees, Review, Retro.
+  - Internal step ids are shared: `align`, `spec`, `tracks`, `review`, `retro`.
+- Profile selection:
+  - Only `.gantt-dashboard/WORKFLOW.md` configuration is created after explicit
+    user confirmation.
+  - `workflow inspect` suggests `coding` only when a Git repository exists and
+    at least one strong signal is present: SPEC/PRD, `docs/tickets`, tests,
+    source files, or local Git worktrees.
+  - Otherwise it suggests `generic` and explains the matched signals.
+  - Suggestions are read-only. Existing projects get no `WORKFLOW.md` until
+    the user runs a confirmed `workflow set` command.
+  - Switching profiles is non-destructive: all confirmed tracks, reviews,
+    risk decisions, waivers, retros, and writeback proposals are preserved.
+- Authority and storage:
+  - `.gantt-dashboard/WORKFLOW.md` is the workflow authority. It contains
+    revision metadata, content hash, Profile, gate policy, tracks, reviews,
+    waivers, retros, and writeback proposals.
+  - `project.json` mirrors `workflowConfirmation` and the compact
+    profile/gate projection. `state.json` and snapshots expose derived
+    workflow state only.
+  - Manual drift in `WORKFLOW.md` becomes `pending_confirmation`; a confirmed
+    `workflow set` operation reseals it.
+  - `GOAL.md` remains the goal authority. It gains two optional, user-confirmed
+    lists: `Key Decisions` and `Preserved Behavior`.
+- Step states are always derived from evidence; there is no manual “mark step
+  complete” command:
+  - Step 1 `align`: confirmed `GOAL.md` with non-empty scope and acceptance
+    criteria. Key decisions and preserved behavior are recorded when present.
+  - Step 2 `spec`: at least one task in the confirmed plan. In `coding`,
+    detected SPEC/PRD or ticket documents provide additional evidence. A
+    project may require this evidence as a hard gate.
+  - Step 3 `tracks`: confirmed task-level track/worktree bindings. In `coding`,
+    `workflow inspect` may suggest local Git worktree/branch candidates, but
+    never writes them without confirmation.
+  - Step 4 `review`: task-level two-axis Review records, explicit test results,
+    one-way risk approval, and waivers. `Standards`/`Spec` display in `coding`;
+    generic displays constraint fit and outcome/acceptance fit.
+  - Step 5 `retro`: retrospective records for completed stages/milestones and
+    before project close.
+  - Missing evidence is reported as `not_detected` or `insufficient_evidence`.
+    It never becomes `complete` or `not_applicable` by guess.
+- Gate policy:
+  - Default mode is `advisory`: show gaps, never block.
+  - `workflow set gates --mode hard --confirm` enables hard gates. Default
+    required gates are `review` and `retro`; `spec` and `tracks` can be added
+    explicitly.
+  - In hard mode:
+    - a task cannot transition to `in_progress` if required `spec` evidence is
+      missing, or if required `tracks` are missing for that task;
+    - a task cannot transition to `done` unless the latest structured Review
+      passes both axes (or is waived), and any `one-way` risk is explicitly
+      approved;
+    - `goal close` is blocked until required Retro evidence or a waiver exists.
+  - These gates apply to every mutation path: `update`, `add task`,
+    `plan merge`, `init --plan`, explicit `event`, and automatic log sync.
+    Background sync never bypasses a hard gate; blocked transitions remain
+    suggestions.
+  - Profile switching re-evaluates gates without deleting history.
+- Review and risk:
+  - Review is task-level and rolls up to stage/project. Each record contains
+    two axis verdicts (`pass`, `changes_requested`, `waived`), risk
+    (`two-way`, `one-way`), approval state, optional approver, evidence, and
+    note.
+  - Agents may propose risk; only an explicit user-confirmed review can mark a
+    `one-way` item approved.
+  - Agent conversation/log text is suggestion evidence only. Structured
+    `workflow review` records and explicit test results can satisfy a gate.
+- Waivers:
+  - A waiver is scoped to `spec`, `tracks`, `review`, or `retro` and names the
+    task/ref. It records reason, approver, and timestamp, is visible in UI and
+    exports, and counts as handled evidence without pretending the step passed.
+- Retro and writeback:
+  - A stage or milestone completing triggers a suggested lightweight Retro.
+  - Before project close, a project-scoped Retro is required when the `retro`
+    gate is hard.
+  - Retro records lessons and `writeback` proposals for target files
+    (`AGENTS.md`, `SPEC.md`, tests, docs, Skill). Proposals are inert until an
+    explicit confirmed writeback action.
+  - Gantt Dashboard does not directly edit arbitrary project source files.
+    The Agent applies approved writeback under normal host permissions.
+  - Follow-up improvements may be stored as suggestions; task-tree changes
+    still use `plan inspect` and confirmation.
+- UX and performance:
+  - `workflow inspect` is read-only and returns profile suggestion, gate
+    policy, five derived steps, blockers, missing evidence, and next actions.
+  - One command group is used: `workflow inspect|set|review|retro`.
+  - Dashboard shows a default-collapsed Workflow block in the overview only
+    when configured. Task details show track/worktree, latest Review, risk,
+    approval, and waivers. Light/unconfigured projects hide the block.
+  - Existing `.gantt-dashboard/` state requires no migration. Legacy v1
+    `GOAL.md` hashes remain valid and are upgraded on the next confirmed goal
+    write.
+  - Profile detection and worktree discovery are bounded, local-only, and run
+    only on explicit inspection. Dashboard refresh uses persisted projections
+    and does not scan source trees or Git.
+
+### 3.12 Proactive tracking offer and single-instance launch
 
 Installed skills must make tracking easy to start without becoming noisy or
 starting background work before consent:
@@ -601,12 +704,14 @@ All writes are atomic (temporary file in the same directory then rename).
 gantt-dashboard init [--home DIR] [--goal TEXT] [--source PATH ...]
                     [--scope TEXT ...] [--out-of-scope TEXT ...]
                     [--acceptance TEXT ...] [--context-ref PATH ...]
+                    [--key-decision TEXT ...] [--preserved-behavior TEXT ...]
                     [--plan FILE|-]
 gantt-dashboard sync [--home DIR] [--log PATH ...]
 gantt-dashboard goal inspect [--home DIR] [--json]
 gantt-dashboard goal confirm [--home DIR] [--goal TEXT]
                              [--scope TEXT ...] [--out-of-scope TEXT ...]
                              [--acceptance TEXT ...] [--context-ref PATH ...]
+                             [--key-decision TEXT ...] [--preserved-behavior TEXT ...]
                              [--from-file FILE] --confirm [--json]
 gantt-dashboard goal close --reason completed|deleted|archived
                           --confirm [--home DIR] [--json]
@@ -624,6 +729,22 @@ gantt-dashboard add decision --text TEXT [--status open|made] [--task ID]
 gantt-dashboard set requirement|test|decision ID [--status STATUS] [--text TEXT] [--task ID]
 gantt-dashboard plan inspect --file FILE|- [--home DIR] [--json]
 gantt-dashboard plan merge --file FILE|- [--home DIR] [--json]
+gantt-dashboard workflow inspect [--home DIR] [--json]
+gantt-dashboard workflow set profile --profile generic|coding --confirm [--home DIR] [--json]
+gantt-dashboard workflow set gates --mode advisory|hard
+                                      [--require spec,tracks,review,retro] --confirm [--home DIR] [--json]
+gantt-dashboard workflow set track --task ID [--kind track|worktree]
+                                    [--label TEXT] [--path PATH] [--branch NAME] --confirm [--home DIR] [--json]
+gantt-dashboard workflow set waiver --scope spec|tracks|review|retro
+                                     [--task ID] [--ref ID] --reason TEXT --approved-by NAME --confirm [--home DIR] [--json]
+gantt-dashboard workflow set writeback --id ID --status proposed|approved|applied|rejected --confirm [--home DIR] [--json]
+gantt-dashboard workflow review --task ID --standards pass|changes_requested|waived
+                                 --spec pass|changes_requested|waived --risk two-way|one-way
+                                 [--approval pending|approved|rejected] [--approved-by NAME]
+                                 [--note TEXT] [--evidence TEXT ...] [--confirm] [--home DIR] [--json]
+gantt-dashboard workflow retro --scope stage|milestone|project [--ref ID]
+                                --summary TEXT [--lesson TEXT ...] [--writeback TARGET:TEXT ...]
+                                [--home DIR] [--json]
 gantt-dashboard remove task ID --confirm [--force] [--json]
 gantt-dashboard event --type activity|waiting|test.result
                       [--task ID] [--summary TEXT] [--source NAME]
@@ -837,6 +958,33 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
     invokes `$gantt-dashboard`.
 45. No tracked text file or path contains the retired product name, and
     existing `.gantt-dashboard/` project data requires no migration.
+46. Workflow Profile detection is conservative, read-only, explainable, and
+    never creates `WORKFLOW.md` without confirmed user action.
+47. `GOAL.md` stores user-confirmed key decisions and preserved behavior while
+    legacy v1 confirmed goals remain readable and hash-valid.
+48. Five steps are derived from evidence, with no manual step-complete toggle.
+    Missing evidence reports `not_detected` or `insufficient_evidence`.
+49. Task-level two-axis Review, risk classification, one-way approval, explicit
+    waivers, and test evidence roll up correctly. Agent/log text never passes
+    a gate without structured evidence.
+50. Hard gates block task start, task completion, and project close through
+    every mutation path, including log sync and plan import. Background sync
+    records a suggestion rather than bypassing.
+51. Track/worktree bindings use local discovery plus explicit confirmation and
+    never access GitHub or a remote service.
+52. Retro runs at stage/milestone completion and before project close, records
+    writeback proposals, and never edits source docs without confirmation.
+53. Dashboard shows a collapsed Workflow summary and task detail evidence,
+    hides it when unconfigured, auto-refreshes, and keeps exports
+    representation aligned.
+54. `npm test`, portable Skill validator, `npm pack --dry-run`, GitHub Actions,
+    and release `v0.8.0` pass with memory/latency budgets unchanged.
+55. Codified harness compatibility smoke tests cover Codex, Claude Code,
+    DeepSeek harness, WorkBuddy-style generic harnesses, and arbitrary JSONL
+    event sources through the same CLI/state/workflow contract.
+56. Local FluentTalk acceptance verifies read-only workflow inspection against
+    the real project, plus write/gate scenarios in a temporary copy with
+    original project state and files unchanged.
 
 ## 9. Rollout, Rollback, and Migration
 
@@ -854,5 +1002,9 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
   required for existing projects.
 - The branding rename updates repository links, package metadata, Skill paths,
   hooks, logos, and examples, but leaves `.gantt-dashboard/` state unchanged.
+- Workflow v1 uses additive, optional files and fields. Existing projects
+  remain unconfigured until user confirmation; no state migration is required.
+- If a hard gate blocks an automatic log-sync transition, the state is not
+  changed and a suggestion is recorded for explicit review.
 - Rollback by reverting the ticket commits; no state migration is required.
 

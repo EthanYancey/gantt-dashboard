@@ -1,13 +1,23 @@
 ---
 name: gantt-dashboard
 description: >
-  Use when the user starts a multi-step or outcome-based goal, asks how a
-  project is progressing, wants a project status overview, roadmap dashboard,
-  Gantt chart, progress tracking, completion estimate, or wants to track work
-  across folders, repositories, documents, and AI-agent logs.
+  Keep AI-assisted projects aligned from goal to finish date: confirm goal and
+  scope, track evidence-backed progress with a five-step workflow, and show
+  explainable completion estimates in a live local dashboard. Use when the user
+  asks for project progress, status, roadmap, Gantt view, completion estimate,
+  parallel task tracking, or wants an agent to track an outcome across folders,
+  repositories, documents, and AI-agent logs.
 ---
 
 # Gantt Dashboard
+
+**Keep the goal aligned. See real progress. Know when it will finish.**
+
+**让目标不跑偏，让进展看得懂，让完成日期有依据。**
+
+Gantt Dashboard helps you stay in control of AI-assisted projects: confirm
+what success means, track evidence-backed progress, and get explainable
+completion estimates from goal to finish.
 
 The user-facing display name is **Gantt Dashboard**. The portable Skill slug is
 `gantt-dashboard` (`$gantt-dashboard` in Codex; `@gantt-dashboard` in

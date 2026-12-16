@@ -6,28 +6,28 @@
   </picture>
 </p>
 
-<p align="center"><strong>Describe the outcome. Confirm the work. Watch progress move.</strong></p>
+<h1 align="center">Keep the goal aligned. See real progress. Know when it will finish.</h1>
 
-<p align="center">Local-only · Node.js 20+ · Zero runtime npm dependencies · MIT</p>
+<p align="center"><strong>让目标不跑偏，让进展看得懂，让完成日期有依据。</strong></p>
 
-Gantt Dashboard is a portable Agent Skill and local CLI that turns an
-outcome into an evidence-backed progress dashboard. It reads project documents,
-Git history, and local AI-agent logs, then shows the goal and its confirmed
-scope boundaries, the current stage, weighted progress, remaining work, timers,
-an adaptive completion forecast, requirements, tests, decisions, checks, and an
-interactive Gantt timeline.
+<p align="center">Gantt Dashboard turns AI-assisted projects into clear, evidence-backed progress—so you stay in control from goal confirmation to the finish line.</p>
 
-**Gantt Dashboard** is the user-facing name. The portable Skill slug is
-`gantt-dashboard`: use `$gantt-dashboard` in Codex or `@gantt-dashboard` in
-natural-language agent instructions.
+- **Stay aligned.** Confirm the goal, scope, and acceptance criteria before tracking starts.
+- **See real progress.** One live view for tasks, stages, evidence, review, and the five-step workflow.
+- **Know when it will finish.** Explainable completion ranges based on real progress, not guesses.
 
-It works with Codex, Claude Code, DeepSeek harness, WorkBuddy-style harnesses,
-and any local agent that can read `SKILL.md` and run Node.js 20+. There is no MCP server, remote service,
-CDN, telemetry, or upload.
+<p align="center"><strong>How it works:</strong> Five-step workflow · Live local dashboard · HTML / PNG / PDF / PPTX · Codex / Claude Code / DeepSeek / WorkBuddy · Zero-dependency local CLI.</p>
 
-Optional host adapters let an installed agent proactively offer tracking when
-a multi-step goal starts, reuse one lightweight localhost server, open the
-board in the agent's browser, and keep it updated automatically.
+### Try it in 60 seconds
+
+After installing the Skill, paste this to your Agent:
+
+```text
+Use @gantt-dashboard to track this goal: <describe the outcome>.
+First confirm the goal, scope, and acceptance criteria with me, then prepare the task plan and open the local dashboard.
+```
+
+Your Agent replies in your language. New here? [Install Gantt Dashboard](#install).
 
 <p align="center">
   <a href="assets/dashboard-overview.png"><img src="assets/dashboard-overview.png" width="260" alt="Unified overview with the project goal, collapsed scope summary, integrated timing, vertical stage progress, KPI band, and five-step workflow"></a>
@@ -394,6 +394,25 @@ filters, Progress/Gantt switching, task details, and language switching
 interactive.
 
 ## How it works
+
+Gantt Dashboard is a portable Agent Skill and local CLI that turns an outcome
+into an evidence-backed progress dashboard. It reads project documents, Git
+history, and local AI-agent logs, then shows the goal and its confirmed scope
+boundaries, the current stage, weighted progress, remaining work, timers, an
+adaptive completion forecast, requirements, tests, decisions, checks, and an
+interactive Gantt timeline.
+
+**Gantt Dashboard** is the user-facing name. The portable Skill slug is
+`gantt-dashboard`: use `$gantt-dashboard` in Codex or `@gantt-dashboard` in
+natural-language agent instructions.
+
+It works with Codex, Claude Code, DeepSeek harness, WorkBuddy-style harnesses,
+and any local agent that can read `SKILL.md` and run Node.js 20+. There is no
+MCP server, remote service, CDN, telemetry, or upload.
+
+Optional host adapters let an installed agent proactively offer tracking when
+a multi-step goal starts, reuse one lightweight localhost server, open the
+board in the agent's browser, and keep it updated automatically.
 
 1. **Inspect.** Search conversation context, configured sources, Git history,
    and matching Codex/Claude sessions for candidate goal, scope, acceptance,

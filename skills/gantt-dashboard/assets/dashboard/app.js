@@ -55,6 +55,59 @@ let viewMode = 'progress';
 let taskFilter = 'all';
 let requirementFilter = 'all';
 let showAllRequirements = false;
+let openTaskId = null;
+const disclosureOverrides = {
+  progress: {},
+  gantt: {},
+};
+const PNG_WIDTH = 1600;
+const PNG_ROW_HEIGHT = 34;
+const PNG_MAX_PIXELS = 8_000_000;
+
+export function stageDisclosureOpen({
+  stageId,
+  activeStageId,
+  tasks = [],
+  filterActive = false,
+  manualOpen,
+} = {}) {
+  if (typeof manualOpen === 'boolean') return manualOpen;
+  if (filterActive) return true;
+  return stageId === activeStageId
+    || tasks.some((task) => ['in_progress', 'blocked'].includes(task.status));
+}
+
+export function planPngExport(totalTasks, {
+  chartTop = 0,
+  rowHeight = PNG_ROW_HEIGHT,
+  width = PNG_WIDTH,
+  maxPixels = PNG_MAX_PIXELS,
+} = {}) {
+  const total = Math.max(0, Math.floor(Number(totalTasks) || 0));
+  const safeWidth = Math.max(1, Number(width) || PNG_WIDTH);
+  const safeRowHeight = Math.max(1, Number(rowHeight) || PNG_ROW_HEIGHT);
+  const pixelBudget = Number(maxPixels) > 0 ? Number(maxPixels) : PNG_MAX_PIXELS;
+  const top = Math.max(0, Number(chartTop) || 0);
+  const footerPadding = 48;
+  const maxHeight = Math.max(0, Math.floor(pixelBudget / safeWidth));
+  const availableRows = Math.max(
+    0,
+    Math.floor((maxHeight - top - footerPadding) / safeRowHeight),
+  );
+  const visible = total <= availableRows
+    ? total
+    : Math.max(0, availableRows - 1);
+  const hidden = total - visible;
+  const drawnRows = visible + (hidden > 0 ? 1 : 0);
+  return {
+    total,
+    visible,
+    hidden,
+    drawnRows,
+    maxHeight,
+    height: top + Math.max(1, drawnRows) * safeRowHeight + footerPadding,
+  };
+}
 
 function stageTasks(stage) {
   return [...(stage.groups ?? []).flatMap((group) => group.tasks ?? []), ...(stage.tasks ?? [])];
@@ -133,7 +186,10 @@ function decisionStatusLabel(status, language) {
   return translate(language, status === 'open' ? 'decision_open' : 'decision_made');
 }
 
-export function buildGanttMarkup(data, language = 'en') {
+export function buildGanttMarkup(data, language = 'en', {
+  disclosure = {},
+  filterActive = false,
+} = {}) {
   const schedule = buildSchedule(data);
   const activeStageId = data.state.summary?.activeStageId;
   const scheduledById = new Map(schedule.items.map((item) => [item.task.id, item]));
@@ -151,7 +207,13 @@ export function buildGanttMarkup(data, language = 'en') {
     const groups = stage.groups?.length ? stage.groups : [{ id: `${stage.id}-tasks`, title: '', tasks: stage.tasks ?? [] }];
     const tasks = stageTasks(stage);
     if (!tasks.length) return '';
-    const keepOpen = stage.id === activeStageId || tasks.some((task) => ['in_progress', 'blocked'].includes(task.status));
+    const keepOpen = stageDisclosureOpen({
+      stageId: stage.id,
+      activeStageId,
+      tasks,
+      filterActive,
+      manualOpen: disclosure?.[stage.id],
+    });
     const showGroupLabels = groups.length > 1 || !['Tickets', 'Checklist', 'Roadmap', 'Initial work', ''].includes(groups[0]?.title);
     const rows = groups.map((group) => {
       const groupRows = (group.tasks ?? []).map((task) => {
@@ -184,7 +246,7 @@ export function buildGanttMarkup(data, language = 'en') {
       if (!groupRows) return '';
       return `${showGroupLabels && group.title ? `<div class="group-label">${escapeHtml(group.title)}</div>` : ''}${groupRows}`;
     }).join('');
-    return `<details class="stage"${keepOpen ? ' open' : ''}>
+    return `<details class="stage" data-stage-id="${escapeHtml(stage.id)}"${keepOpen ? ' open' : ''}>
       <summary>
         <span class="stage-title-wrap"><span class="stage-title">${escapeHtml(stage.title)}</span></span>
         <span class="stage-meta">${escapeHtml(translate(language, 'stage_progress', { percent: formatNumber(language, stage.progress) }))} · ${escapeHtml(translate(language, 'task_count', { count: tasks.length }))}</span>
@@ -199,7 +261,7 @@ export function buildGanttMarkup(data, language = 'en') {
   </div>`;
 }
 
-export function buildProgressMarkup(data, language = 'en', filter = 'all') {
+export function buildProgressMarkup(data, language = 'en', filter = 'all', disclosure = {}) {
   const filtered = filterSnapshotTasks(data, filter);
   const activeStageId = data.state.summary?.activeStageId;
   let index = 0;
@@ -212,9 +274,13 @@ export function buildProgressMarkup(data, language = 'en', filter = 'all') {
     const groups = stage.groups?.length ? stage.groups : [{ id: `${stage.id}-tasks`, title: '', tasks: stage.tasks ?? [] }];
     const tasks = stageTasks(stage);
     if (!tasks.length) return '';
-    const keepOpen = filter !== 'all'
-      || stage.id === activeStageId
-      || tasks.some((task) => ['in_progress', 'blocked'].includes(task.status));
+    const keepOpen = stageDisclosureOpen({
+      stageId: stage.id,
+      activeStageId,
+      tasks,
+      filterActive: filter !== 'all',
+      manualOpen: disclosure?.[stage.id],
+    });
     const showGroupLabels = groups.length > 1 || !['Tickets', 'Checklist', 'Roadmap', 'Initial work', ''].includes(groups[0]?.title);
     const rows = groups.map((group) => {
       const groupMarkup = (group.tasks ?? []).map((task) => {
@@ -241,7 +307,7 @@ export function buildProgressMarkup(data, language = 'en', filter = 'all') {
       if (!groupMarkup) return '';
       return `${showGroupLabels && group.title ? `<div class="progress-group-label">${escapeHtml(group.title)}</div>` : ''}${groupMarkup}`;
     }).join('');
-    return `<details class="progress-stage"${keepOpen ? ' open' : ''}>
+    return `<details class="progress-stage" data-stage-id="${escapeHtml(stage.id)}"${keepOpen ? ' open' : ''}>
       <summary>
         <span class="progress-stage-title">${escapeHtml(stage.title)}</span>
         <span class="progress-stage-meta">${escapeHtml(translate(language, 'stage_progress', { percent: formatNumber(language, originalStage.progress ?? stage.progress ?? 0) }))} · ${escapeHtml(translate(language, 'task_count', { count: tasks.length }))}</span>
@@ -587,11 +653,35 @@ function renderWorkflow(data) {
   setHtml('workflow-body', view.body);
 }
 
+function bindStageDisclosure(containerId, viewKey) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  for (const details of container.querySelectorAll('details[data-stage-id]')) {
+    details.addEventListener('toggle', (event) => {
+      // Ignore synthetic toggle events fired while rendering markup.
+      if (!event.isTrusted) return;
+      const stageId = details.getAttribute('data-stage-id');
+      if (!stageId) return;
+      disclosureOverrides[viewKey][stageId] = details.open;
+    });
+  }
+}
+
 function renderWork() {
   if (!snapshot) return;
   const filtered = filterSnapshotTasks(snapshot, taskFilter);
-  setHtml('work-progress', buildProgressMarkup(snapshot, lang, taskFilter));
-  setHtml('work-gantt', buildGanttMarkup(filtered, lang));
+  setHtml('work-progress', buildProgressMarkup(
+    snapshot,
+    lang,
+    taskFilter,
+    disclosureOverrides.progress,
+  ));
+  setHtml('work-gantt', buildGanttMarkup(filtered, lang, {
+    disclosure: disclosureOverrides.gantt,
+    filterActive: taskFilter !== 'all',
+  }));
+  bindStageDisclosure('work-progress', 'progress');
+  bindStageDisclosure('work-gantt', 'gantt');
   const progressEl = document.getElementById('work-progress');
   const ganttEl = document.getElementById('work-gantt');
   if (progressEl) progressEl.hidden = viewMode !== 'progress';
@@ -757,6 +847,7 @@ function render(data, language = lang) {
   renderLowerPanels();
   setText('footer-updated', translate(lang, 'generated', { time: formatDateTime(lang, data.generatedAt) }));
   tickTimers();
+  syncOpenTaskDialog(data);
 }
 
 function applySnapshot(data) {
@@ -810,32 +901,28 @@ function connectEvents() {
   };
 }
 
-function openTaskDialog(taskId) {
-  if (!snapshot) return;
-  const entry = flattenTasks(snapshot).find(({ task }) => task.id === taskId);
-  if (!entry) return;
+export function buildTaskDialogContent(data, taskId, language = 'en') {
+  if (!data) return { found: false, title: '', body: '' };
+  const entry = flattenTasks(data).find(({ task }) => task.id === taskId);
+  if (!entry) return { found: false, title: '', body: '' };
   const { task, stage, group } = entry;
-  const dialog = document.getElementById('task-dialog');
-  const body = document.getElementById('task-dialog-body');
-  if (!dialog || !body) return;
-  setText('task-dialog-title', task.title);
   const progress = taskProgress(task);
-  const statusText = statusLabel(lang, task.status);
-  const requirementMatches = (snapshot.state.requirements ?? []).filter((item) => (
+  const statusText = statusLabel(language, task.status);
+  const requirementMatches = (data.state.requirements ?? []).filter((item) => (
     (item.linkedTasks ?? []).includes(taskId)
   ));
-  const testMatches = (snapshot.state.tests ?? []).filter((item) => item.taskId === taskId);
+  const testMatches = (data.state.tests ?? []).filter((item) => item.taskId === taskId);
   const evidence = task.evidence ?? [];
-  const workflowMarkup = buildWorkflowTaskMarkup(snapshot.workflow, taskId, lang);
+  const workflowMarkup = buildWorkflowTaskMarkup(data.workflow, taskId, language);
   const details = [
-    [translate(lang, 'task_stage'), stage?.title ?? '—'],
-    [translate(lang, 'task_group'), group?.title ?? '—'],
-    [translate(lang, 'task_effort'), task.effort == null ? '—' : `${formatNumber(lang, task.effort)} ${translate(lang, snapshot.project.effortUnit === 'points' ? 'unit_points' : 'unit_hours')}`],
-    [translate(lang, 'task_dates'), task.startDate || task.dueDate ? `${task.startDate ?? '—'} → ${task.dueDate ?? '—'}` : '—'],
-    [translate(lang, 'task_dependencies'), task.dependencies?.length ? task.dependencies.join(', ') : '—'],
-    [translate(lang, 'task_blocker'), task.blocker ?? translate(lang, 'no_blocker')],
+    [translate(language, 'task_stage'), stage?.title ?? '—'],
+    [translate(language, 'task_group'), group?.title ?? '—'],
+    [translate(language, 'task_effort'), task.effort == null ? '—' : `${formatNumber(language, task.effort)} ${translate(language, data.project.effortUnit === 'points' ? 'unit_points' : 'unit_hours')}`],
+    [translate(language, 'task_dates'), task.startDate || task.dueDate ? `${task.startDate ?? '—'} → ${task.dueDate ?? '—'}` : '—'],
+    [translate(language, 'task_dependencies'), task.dependencies?.length ? task.dependencies.join(', ') : '—'],
+    [translate(language, 'task_blocker'), task.blocker ?? translate(language, 'no_blocker')],
   ];
-  body.innerHTML = `
+  const body = `
     <div class="task-lane-row status-${escapeHtml(task.status)}" style="margin:0 0 14px">
       <span class="task-index">${Math.round(progress)}%</span>
       <span class="task-lane"><span class="task-lane-fill" style="width:${progress}%"></span><span class="task-lane-content"><span class="task-lane-title">${escapeHtml(task.title)}</span><span class="task-lane-badge">${escapeHtml(statusText)}</span></span></span>
@@ -843,12 +930,61 @@ function openTaskDialog(taskId) {
     </div>
     <div class="detail-grid">${details.map(([label, value]) => `<div class="detail-card"><span class="detail-label">${escapeHtml(label)}</span><p class="detail-value">${escapeHtml(value)}</p></div>`).join('')}</div>
     ${workflowMarkup}
-    <div class="detail-section"><h3>${escapeHtml(translate(lang, 'task_evidence'))}</h3>${evidence.length ? `<ul class="detail-list">${evidence.map((item) => `<li>${escapeHtml(`${item.ts ?? ''} ${item.source ?? ''} ${item.summary ?? item.type ?? ''}`.trim())}</li>`).join('')}</ul>` : `<p class="empty">${escapeHtml(translate(lang, 'no_evidence'))}</p>`}</div>
-    <div class="detail-section"><h3>${escapeHtml(translate(lang, 'task_linked_requirements'))}</h3>${requirementMatches.length ? `<ul class="detail-list">${requirementMatches.map((item) => `<li>${escapeHtml(`${item.id}: ${item.text}`)}</li>`).join('')}</ul>` : `<p class="empty">${escapeHtml(translate(lang, 'no_requirements_linked'))}</p>`}</div>
-    <div class="detail-section"><h3>${escapeHtml(translate(lang, 'task_linked_tests'))}</h3>${testMatches.length ? `<ul class="detail-list">${testMatches.map((item) => `<li>${escapeHtml(`${item.id}: ${item.name} (${testStatusLabel(item.status, lang)})`)}</li>`).join('')}</ul>` : `<p class="empty">${escapeHtml(translate(lang, 'no_tests_linked'))}</p>`}</div>
+    <div class="detail-section"><h3>${escapeHtml(translate(language, 'task_evidence'))}</h3>${evidence.length ? `<ul class="detail-list">${evidence.map((item) => `<li>${escapeHtml(`${item.ts ?? ''} ${item.source ?? ''} ${item.summary ?? item.type ?? ''}`.trim())}</li>`).join('')}</ul>` : `<p class="empty">${escapeHtml(translate(language, 'no_evidence'))}</p>`}</div>
+    <div class="detail-section"><h3>${escapeHtml(translate(language, 'task_linked_requirements'))}</h3>${requirementMatches.length ? `<ul class="detail-list">${requirementMatches.map((item) => `<li>${escapeHtml(`${item.id}: ${item.text}`)}</li>`).join('')}</ul>` : `<p class="empty">${escapeHtml(translate(language, 'no_requirements_linked'))}</p>`}</div>
+    <div class="detail-section"><h3>${escapeHtml(translate(language, 'task_linked_tests'))}</h3>${testMatches.length ? `<ul class="detail-list">${testMatches.map((item) => `<li>${escapeHtml(`${item.id}: ${item.name} (${testStatusLabel(item.status, language)})`)}</li>`).join('')}</ul>` : `<p class="empty">${escapeHtml(translate(language, 'no_tests_linked'))}</p>`}</div>
   `;
+  return { found: true, title: task.title, body };
+}
+
+function writeTaskDialogContent(content) {
+  const dialog = document.getElementById('task-dialog');
+  const body = document.getElementById('task-dialog-body');
+  if (!dialog || !body || !content?.found) return false;
+  const scrollTop = dialog.scrollTop;
+  setText('task-dialog-title', content.title);
+  body.innerHTML = content.body;
+  dialog.scrollTop = scrollTop;
+  return true;
+}
+
+function openTaskDialog(taskId) {
+  if (!snapshot) return;
+  const content = buildTaskDialogContent(snapshot, taskId, lang);
+  if (!content.found) return;
+  if (!writeTaskDialogContent(content)) return;
+  const dialog = document.getElementById('task-dialog');
+  openTaskId = taskId;
   if (typeof dialog.showModal === 'function') dialog.showModal();
   else dialog.setAttribute('open', '');
+}
+
+function closeTaskDialog() {
+  const dialog = document.getElementById('task-dialog');
+  openTaskId = null;
+  if (!dialog) return;
+  if (dialog.open && typeof dialog.close === 'function') dialog.close();
+  else dialog.removeAttribute('open');
+}
+
+function syncOpenTaskDialog(data) {
+  if (!openTaskId) return;
+  const dialog = document.getElementById('task-dialog');
+  if (!dialog) return;
+  const isOpen = dialog.open || dialog.hasAttribute('open');
+  if (!isOpen) {
+    openTaskId = null;
+    return;
+  }
+  const content = buildTaskDialogContent(data, openTaskId, lang);
+  if (content.found) {
+    writeTaskDialogContent(content);
+    return;
+  }
+  openTaskId = null;
+  if (dialog.open && typeof dialog.close === 'function') dialog.close();
+  else dialog.removeAttribute('open');
+  showToast(translate(lang, 'task_removed'));
 }
 
 export function buildWorkflowTaskMarkup(workflow, taskId, language = 'en') {
@@ -963,11 +1099,10 @@ function wrapCanvasText(ctx, text, maxWidth, maxLines = 2) {
   return kept;
 }
 
-export function buildPngDataUrl(data, language = lang, documentRef = document) {
+export function buildPngDataUrl(data, language = lang, documentRef = document, options = {}) {
   const schedule = buildSchedule(data);
-  const items = schedule.items.slice(0, 40);
-  const width = 1600;
-  const rowHeight = 34;
+  const width = PNG_WIDTH;
+  const rowHeight = PNG_ROW_HEIGHT;
   const shellX = 50;
   const shellY = 120;
   const shellW = 1500;
@@ -1007,7 +1142,14 @@ export function buildPngDataUrl(data, language = lang, documentRef = document) {
   const shellH = heroH + kpiH + workflowH;
   const workTitleY = shellY + shellH + 48;
   const chartTop = workTitleY + 28;
-  const height = chartTop + Math.max(1, items.length) * rowHeight + 48;
+  const exportPlan = planPngExport(schedule.items.length, {
+    chartTop,
+    rowHeight,
+    width,
+    maxPixels: options.maxPixels,
+  });
+  const items = schedule.items.slice(0, exportPlan.visible);
+  const height = exportPlan.height;
   canvas.height = height;
   ctx.fillStyle = '#f2f4f8';
   ctx.fillRect(0, 0, width, height);
@@ -1277,10 +1419,8 @@ export function buildPngDataUrl(data, language = lang, documentRef = document) {
   ctx.fillText(translate(language, 'work_title'), shellX, workTitleY);
   const trackX = shellX;
   const trackW = shellW;
-  const ordered = flattenTasks(data);
-  let drawIndex = 0;
-  for (const { task } of ordered) {
-    if (drawIndex >= items.length) break;
+  for (const [drawIndex, item] of items.entries()) {
+    const { task } = item;
     const y = chartTop + drawIndex * rowHeight;
     const pct = taskProgress(task) / 100;
     const color = `#${statusColor(task.status)}`;
@@ -1317,7 +1457,23 @@ export function buildPngDataUrl(data, language = lang, documentRef = document) {
     ctx.textAlign = 'right';
     ctx.fillText(`${Math.round(pct * 100)}%`, trackX + trackW - 14, y + 19);
     ctx.textAlign = 'left';
-    drawIndex += 1;
+  }
+  if (exportPlan.hidden > 0) {
+    const y = chartTop + exportPlan.visible * rowHeight;
+    ctx.fillStyle = '#fff4e5';
+    roundedRect(ctx, trackX, y, trackW, 27, 8);
+    ctx.fill();
+    ctx.fillStyle = '#8a4b0f';
+    ctx.font = `700 13px ${font}`;
+    ctx.fillText(
+      clipText(
+        ctx,
+        translate(language, 'png_tasks_omitted', { count: exportPlan.hidden }),
+        trackW - 28,
+      ),
+      trackX + 14,
+      y + 19,
+    );
   }
   return canvas.toDataURL('image/png');
 }
@@ -1427,7 +1583,11 @@ function setView(next) {
 }
 
 function setTaskFilter(next) {
-  taskFilter = ['all', 'in_progress', 'blocked', 'done', 'not_started'].includes(next) ? next : 'all';
+  const normalized = ['all', 'in_progress', 'blocked', 'done', 'not_started'].includes(next) ? next : 'all';
+  if (normalized === taskFilter) return;
+  taskFilter = normalized;
+  disclosureOverrides.progress = {};
+  disclosureOverrides.gantt = {};
   renderWork();
 }
 
@@ -1440,7 +1600,8 @@ function boot() {
   document.getElementById('export-png')?.addEventListener('click', withBusy('export-png', exportPng));
   document.getElementById('export-pdf')?.addEventListener('click', exportPdf);
   document.getElementById('export-pptx')?.addEventListener('click', withBusy('export-pptx', exportPptx));
-  document.getElementById('task-dialog-close')?.addEventListener('click', () => document.getElementById('task-dialog')?.close());
+  document.getElementById('task-dialog-close')?.addEventListener('click', closeTaskDialog);
+  document.getElementById('task-dialog')?.addEventListener('close', () => { openTaskId = null; });
   document.addEventListener('click', (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (!target) return;

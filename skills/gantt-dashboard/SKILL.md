@@ -626,12 +626,18 @@ The server binds only `127.0.0.1`. It serves a responsive bilingual dashboard:
 - KPI band where tasks and working time always show, requirements and tests
   appear only when present, and the visible count drives two to four columns
 - Progress view by default plus a Gantt toggle, status filters, collapsible
-  stages, and an accessible task-detail dialog
+  stages, and an accessible task-detail dialog. Manual stage open/closed state
+  survives live updates in the current page session; changing a filter opens
+  stages with matching tasks, and returning to All restores default disclosure
+  rules. An open task dialog refreshes from each snapshot and closes with a
+  localized notice if the task leaves tracked state.
 - secondary requirements, blockers/suggestions, decisions, derived checks, and
   recent activity panels; empty panels stay hidden and remaining cards flow
   into a width-driven adaptive grid
 - PNG and PPTX browser exports, PDF via print dialog; the goal and scope-count
-  summary stays aligned across HTML, PNG, and PPTX
+  summary stays aligned across HTML, PNG, and PPTX. PNG grows to include every
+  task within an 8,000,000-pixel budget; if exceeded, one explicit localized
+  row reports the omitted count and points to HTML, PPTX, or PDF.
 
 The page updates automatically when state changes (SSE, with polling fallback).
 State changes normally appear within two seconds. The server stops after 60
@@ -658,7 +664,9 @@ at snapshot time.
 PPTX generation is fully local using the pinned MIT PptxGenJS 4.0.1 bundle.
 Slides use the same unified overview shell with goal and scope-count summary,
 vertical stage progress, KPI band, task-lane, Gantt, and
-requirements/checks hierarchy with editable text and shapes. PNG/PDF are
+requirements/checks hierarchy with editable text and shapes. PNG export is no
+longer capped at 40 tasks: it includes all tasks up to the canvas budget and
+shows an explicit omitted-task row when the budget is reached. PNG/PDF are
 generated in the browser by default. CLI PNG/PDF uses an installed Playwright
 or Chrome/Edge channel; if neither exists, it exits with code 3.
 

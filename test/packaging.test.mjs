@@ -211,7 +211,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(license, /Copyright \(c\) 2026 YanCeyMichael/);
   assert.match(workflow, /node-version: \[20, 22\]/);
   assert.equal(pkg.name, 'gantt-dashboard');
-  assert.equal(pkg.version, '0.9.1');
+  assert.equal(pkg.version, '0.9.2');
   assert.equal(skillVersion, pkg.version);
   assert.equal(pkg.bin['gantt-dashboard'], 'skills/gantt-dashboard/scripts/gantt-dashboard.mjs');
   assert.equal(pkg.repository.url, 'git+https://github.com/YanCeyMichael/gantt-dashboard.git');
@@ -281,7 +281,11 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   }
   assert.match(readme, /### Automated npm releases/);
   assert.match(readme, /No `NPM_TOKEN` or long-lived npm credential is stored in GitHub/);
-  assert.match(readme, /npm test`: 155 passed, 1 guarded local acceptance test skipped/);
+  assert.match(readme, /npm test`: 158 passed, 1 guarded local acceptance test skipped/);
+  assert.match(readme, /Manual stage open\/closed choices survive live updates/);
+  assert.match(readme, /PNG grows beyond 40 tasks/);
+  assert.match(spec, /8,000,000-pixel budget/);
+  assert.match(skill, /8,000,000-pixel budget/);
   assert.match(readme, /Idle dashboard server: \*\*\d+\.\d MB RSS\*\*/);
   assert.match(readme, /real-project `workflow inspect`: \*\*\d+\.\d ms\*\*/);
   assert.match(readme, /1440 \/ 1120 \/ 390 px/);

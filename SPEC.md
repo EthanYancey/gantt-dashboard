@@ -215,10 +215,16 @@ Gantt Dashboard identity:
   full-width colored task lanes; a `Progress / Gantt` toggle preserves the
   date-axis Gantt view. Status filter chips filter both views. Completed stages
   collapse by default; the active stage and stages with active or blocked work
-  open by default.
+  open by default. Manual stage expand/collapse state survives live snapshot
+  refreshes and language changes for the current browser session. Changing the
+  task filter clears disclosure overrides for both views and opens every stage
+  containing a matching task; returning to All restores the default disclosure
+  rules.
 - Clicking a task opens an accessible detail dialog with status, stage, dates,
   effort, progress, dependencies, blocker, evidence, linked requirements, and
-  linked tests.
+  linked tests. While open, the dialog refreshes in place from each incoming
+  snapshot. If the task leaves the tracked state, the dialog closes and shows
+  a localized notice.
 - Lower panels: Requirements with filter chips and show-all; Needs attention
   (blockers and suggestions); Decisions; derived Checks; and recent activity
   Feed. Empty secondary panels are hidden rather than rendered as empty cards.
@@ -248,7 +254,10 @@ The dashboard can export the current view:
   frozen at snapshot time.
 - PNG: generated offline in the browser using the unified overview shell,
   goal and scope summary, vertical stage progress, data-driven KPI band, and
-  task-lane visual language.
+  task-lane visual language. The canvas grows to include every task while
+  staying within an 8,000,000-pixel budget. If the budget is exceeded, the
+  image reserves one row that states how many tasks were omitted and directs
+  the user to the complete HTML, PPTX, or PDF exports.
 - PDF: print stylesheet browser export; optional Playwright fallback via CLI.
 - PPTX: local bundled generator producing editable text and shape slides:
   unified overview shell with goal/scope summary, KPI/Progress lanes, Gantt
@@ -1132,7 +1141,7 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
     hides it when unconfigured, auto-refreshes, and keeps exports
     representation aligned.
 54. `npm test`, portable Skill validator, `npm pack --dry-run`, GitHub Actions,
-    and release `v0.9.1` pass with memory/latency budgets unchanged.
+    and release `v0.9.2` pass with memory/latency budgets unchanged.
 55. Codified harness compatibility smoke tests cover Codex, Claude Code,
     DeepSeek harness, WorkBuddy-style generic harnesses, and arbitrary JSONL
     event sources through the same CLI/state/workflow contract.
@@ -1149,12 +1158,12 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
     Chinese meaning; exit codes are `0 (success / 成功)`, `1 (fail / 失败)`,
     and `2 (invalid usage / 参数错误)`.
 60. README shows a GitHub Markdown `Verified evidence` table between
-    `What it gives you` and `Install`, with `Verified in v0.9.1` matching
+    `What it gives you` and `Install`, with `Verified in v0.9.2` matching
     `package.json`, seven evidence areas, local/CI environment scope,
     reproducible commands, and anonymized real-project acceptance.
     `AGENTS.md` requires refreshing it on every version bump, and packaging
     tests fail on version drift.
-61. npm package `gantt-dashboard@0.9.1` is publicly installable and
+61. npm package `gantt-dashboard@0.9.2` is publicly installable and
     `npx gantt-dashboard@latest install --global` links the bundled Skill into
     all three supported host directories without an automatic npm postinstall.
 62. Managed installation uses platform-appropriate roots, versioned copies,
@@ -1170,7 +1179,7 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 65. Adapter hooks and instruction blocks reference the stable managed
     `current/scripts/gantt-dashboard.mjs` path and survive npx cache cleanup.
 66. Existing CLI behavior, `install.sh`, local-only runtime, and zero runtime
-    dependencies remain unchanged; installed `--version` reports `0.9.1`.
+    dependencies remain unchanged; installed `--version` reports `0.9.2`.
 67. Doctor validates managed global and project links against the normalized
     manifest, current pointer, shared runtime inventory, and hashed installed
     runtime; corrupt manifests and incomplete copies fail, while valid managed
@@ -1184,6 +1193,16 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 70. The publish workflow has only `contents: read` and `id-token: write`,
     checks out the release tag without persisted credentials, validates package
     contents, and publishes with provenance.
+71. Manual Progress and Gantt stage expand/collapse state survives live
+    snapshot refreshes and language changes for the current browser session.
+    Changing the task filter opens stages with matching tasks, and returning to
+    All restores default disclosure rules.
+72. An open task-detail dialog reflects updated task progress, status,
+    evidence, requirements, and tests without reopening; removing that task
+    closes the dialog and shows a localized notice.
+73. PNG export includes more than 40 tasks when within the 8,000,000-pixel
+    canvas budget. When the budget is exceeded, it shows an explicit localized
+    omitted-task count and does not silently truncate the remaining tasks.
 
 ## 9. Rollout, Rollback, and Migration
 

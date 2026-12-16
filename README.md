@@ -93,7 +93,8 @@ Your Agent replies in your language. New here? [Install Gantt Dashboard](#instal
   browser (or `--open system`), and relies on the existing 60-minute idle
   shutdown. The read-only page updates through Server-Sent Events with polling
   fallback; the overview and lower panels adapt to the project's data and
-  width.
+  width. Manual stage open/closed choices survive live updates in the current
+  page session, and an open task detail refreshes in place.
 - **Offline exports.** Save an interactive single-file HTML snapshot, PNG, PDF,
   or editable PPTX using the same visual hierarchy.
 - **No lock-in.** The confirmed goal is plain Markdown; state is plain
@@ -101,15 +102,15 @@ Your Agent replies in your language. New here? [Install Gantt Dashboard](#instal
 
 ## Verified evidence
 
-Verified in **v0.9.1** on macOS arm64 + Node.js 26, with GitHub Actions on
+Verified in **v0.9.2** on macOS arm64 + Node.js 26, with GitHub Actions on
 Node.js 20 and 22.
 
 | Area | Verified evidence | Scope |
 |---|---|---|
-| Automated tests | `npm test`: 155 passed, 1 guarded local acceptance test skipped; guarded acceptance passes 1/1 when explicitly enabled | Node.js 20/22 CI + local |
-| Performance | Idle dashboard server: **57.4 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **15.2 ms** | macOS arm64 + Node.js 26, local observation |
+| Automated tests | `npm test`: 158 passed, 1 guarded local acceptance test skipped; guarded acceptance passes 1/1 when explicitly enabled | Node.js 20/22 CI + local |
+| Performance | Idle dashboard server: **61.2 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **11.3 ms** | macOS arm64 + Node.js 26, local observation |
 | Responsive layout | 1440 / 1120 / 390 px: `scrollWidth == innerWidth`, five workflow steps rendered | Headless Chrome |
-| Offline exports | Interactive HTML, PNG, PDF, and editable PPTX; workflow/goal/task content stays aligned | Automated + browser tests |
+| Offline exports | Interactive HTML, full-task PNG within the 8M-pixel budget with explicit overflow, PDF, and editable PPTX; workflow/goal/task content stays aligned | Automated + browser tests |
 | Agent harnesses | Codex, Claude Code, DeepSeek harness, WorkBuddy-style harness, and arbitrary JSONL share the same workflow and gate contract | Contract tests |
 | Managed npm installer | Global/project install, upgrade, rollback, uninstall, lock recovery, ownership checks, and failure rollback | Automated tests |
 | Real-project acceptance | Private local multi-stage project passed read-only inspection plus temporary-copy gates, reviews, Retro, and exports; original tracking hashes stayed unchanged | Local macOS, guarded env test |
@@ -495,10 +496,10 @@ Run `$GTD --help` for every flag. `SPEC.md` and
 | **Overview shell** | One bounded block: blue confirmed-goal summary with collapsed in-scope, acceptance, out-of-scope, and source counts, plus current-stage summary, integrated timing, weighted completion, and vertical stage progress |
 | **Workflow summary** | A default-collapsed row inside the overview shell when `WORKFLOW.md` is configured: profile, advisory/hard gate mode, required gates, next action, five derived step cards, and any gate blockers. Task details add track/worktree, latest Review, risk/approval, and waivers |
 | **KPI band** | Tasks and working time always show; requirements and tests appear when present, reflowing the white band from two to four columns |
-| **Progress / Gantt** | Colored task lanes, status filters, collapsible stages, timeline axis, and task details |
+| **Progress / Gantt** | Colored task lanes, status filters, collapsible stages, timeline axis, and live task details; manual stage state survives refresh and filters open matching stages |
 | **Requirements / Checks** | Documented requirements, task links, test health, evidence coverage, and forecast reliability |
 | **Attention / Decisions / Feed** | Blockers, unresolved suggestions, recorded decisions, and recent agent activity |
-| **Exports** | PNG, PDF, and editable PPTX with the same goal/scope, timing, progress, and task hierarchy |
+| **Exports** | PNG, PDF, and editable PPTX with the same goal/scope, timing, progress, and task hierarchy; PNG grows beyond 40 tasks and states any overflow instead of truncating silently |
 
 Empty secondary panels are hidden, and remaining panels flow into one adaptive
 two/three-column grid instead of fixed left and right stacks. Timers tick once

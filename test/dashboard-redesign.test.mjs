@@ -9,10 +9,12 @@ import {
   buildGanttMarkup,
   buildProgressMarkup,
   buildStageStripMarkup,
+  buildTaskDialogContent,
   checkDisplay,
   filterSnapshotTasks,
   overviewMetricVisibility,
   secondaryPanelVisibility,
+  stageDisclosureOpen,
   stageLayoutForCount,
   suggestionText,
 } from '../skills/gantt-dashboard/assets/dashboard/app.js';
@@ -69,7 +71,7 @@ test('progress and Gantt views preserve filters and active-stage focus', async (
     assert.match(progress, /class="task-lane-row/);
     assert.match(progress, /class="task-lane-group"/);
     assert.match(progress, /data-task-id="T01"/);
-    assert.match(progress, /class="progress-stage" open/);
+    assert.match(progress, /class="progress-stage"[^>]*\sopen\b/);
     const filtered = buildProgressMarkup(snapshot, 'en', 'done');
     assert.match(filtered, /data-task-id="T01"/);
     assert.doesNotMatch(filtered, /data-task-id="T02"/);
@@ -85,6 +87,87 @@ test('progress and Gantt views preserve filters and active-stage focus', async (
     assert.equal(stageLayoutForCount(6).twoColumn, false);
     assert.equal(stageLayoutForCount(7).twoColumn, true);
     assert.equal(stageLayoutForCount(7).columns, 2);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('stage disclosure overrides survive refreshes while filters open matches', async () => {
+  const { root, snapshot } = await createSnapshot();
+  try {
+    const stage = snapshot.state.stages.find((item) => (
+      (item.groups ?? []).some((group) => (group.tasks ?? []).length)
+      || (item.tasks ?? []).length
+    ));
+    assert.ok(stage);
+    assert.equal(stageDisclosureOpen({
+      stageId: 'delivery',
+      activeStageId: 'delivery',
+      tasks: [{ status: 'done' }],
+    }), true);
+    assert.equal(stageDisclosureOpen({
+      stageId: 'validation',
+      activeStageId: 'delivery',
+      tasks: [{ status: 'done' }],
+    }), false);
+    assert.equal(stageDisclosureOpen({
+      stageId: 'validation',
+      activeStageId: 'delivery',
+      tasks: [{ status: 'blocked' }],
+    }), true);
+    assert.equal(stageDisclosureOpen({
+      stageId: 'validation',
+      activeStageId: 'delivery',
+      tasks: [{ status: 'done' }],
+      filterActive: true,
+    }), true);
+    assert.equal(stageDisclosureOpen({
+      stageId: 'validation',
+      activeStageId: 'delivery',
+      tasks: [{ status: 'done' }],
+      filterActive: true,
+      manualOpen: false,
+    }), false);
+
+    const collapsed = buildProgressMarkup(snapshot, 'en', 'all', { [stage.id]: false });
+    const collapsedTag = collapsed.match(new RegExp(`<details class="progress-stage" data-stage-id="${stage.id}"[^>]*>`))?.[0] ?? '';
+    assert.doesNotMatch(collapsedTag, /\bopen\b/);
+
+    const expanded = buildProgressMarkup(snapshot, 'en', 'all', { [stage.id]: true });
+    const expandedTag = expanded.match(new RegExp(`<details class="progress-stage" data-stage-id="${stage.id}"[^>]*>`))?.[0] ?? '';
+    assert.match(expandedTag, /\bopen\b/);
+
+    const gantt = buildGanttMarkup(snapshot, 'en', { disclosure: { [stage.id]: true } });
+    const ganttTag = gantt.match(new RegExp(`<details class="stage" data-stage-id="${stage.id}"[^>]*>`))?.[0] ?? '';
+    assert.match(ganttTag, /\bopen\b/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('task detail content refreshes from current state and reports removed tasks', async () => {
+  const { root, snapshot } = await createSnapshot();
+  try {
+    const initial = buildTaskDialogContent(snapshot, 'T02', 'en');
+    assert.equal(initial.found, true);
+    assert.match(initial.title, /Export/i);
+    assert.match(initial.body, /In progress/);
+    assert.match(initial.body, /60%/);
+
+    const updated = structuredClone(snapshot);
+    const task = updated.state.stages
+      .flatMap((stage) => (stage.groups ?? []).flatMap((group) => group.tasks ?? []))
+      .find((item) => item.id === 'T02');
+    assert.ok(task);
+    task.status = 'done';
+    task.progress = 100;
+    task.evidence = [{ ts: '2026-12-15T03:00:00.000Z', source: 'test', summary: 'Exports finished' }];
+    const refreshed = buildTaskDialogContent(updated, 'T02', 'en');
+    assert.equal(refreshed.found, true);
+    assert.match(refreshed.body, /Done/);
+    assert.match(refreshed.body, /100%/);
+    assert.match(refreshed.body, /Exports finished/);
+    assert.equal(buildTaskDialogContent(updated, 'T99', 'en').found, false);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

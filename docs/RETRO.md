@@ -499,3 +499,32 @@ and PPTX.
 - Product/release contract: `SPEC.md` section 3.15 and `README.md`
   `Automated npm releases`.
 - Repository rule: `AGENTS.md` GitHub release synchronization.
+
+## 2026-12-16 — T33 Live Dashboard Continuity and Complete PNG Export
+
+### Durable lessons
+
+1. **Live DOM replacement must preserve explicit user state.** Store manual
+   `<details>` overrides outside the re-rendered markup, key them by view and
+   stage, and ignore synthetic toggle events caused by rendering.
+2. **Filter changes need a predictable disclosure reset.** Because the filter
+   is shared between Progress and Gantt, clear overrides for both views so
+   matching work is never hidden in the inactive view.
+3. **Open detail dialogs need snapshot-driven content.** Separate dialog model
+   construction from DOM writing so each refresh can update an open task in
+   place; close it only when the task genuinely leaves tracked state.
+4. **Exports must state capacity limits.** A bounded canvas cannot silently
+   drop work. Reserve an explicit localized overflow row with the omitted count
+   and point to complete export formats.
+5. **Verify interaction continuity in a real browser.** Pure helpers and markup
+   tests are necessary but do not prove trusted toggle events, language
+   re-rendering, SSE refreshes, or dialog lifecycle. Use a temporary headless
+   Chrome check when touching those paths.
+
+### Where lessons live
+
+- Behavior guardrails: `test/dashboard-redesign.test.mjs`,
+  `test/dashboard-exports.test.mjs`, and `test/acceptance-polish.test.mjs`.
+- Product/export contract: `SPEC.md` sections 3.7 and 3.8.
+- Agent guidance: `skills/gantt-dashboard/SKILL.md`.
+- Release evidence: `README.md` `Verified evidence`.

@@ -66,8 +66,9 @@ test('completed stages collapse while the active stage remains open', () => {
     generatedAt: '2026-12-15T00:00:00.000Z',
   };
   const html = buildGanttMarkup(snapshot, 'en');
-  assert.match(html, /<details class="stage">\s*<summary>[\s\S]*?Build/);
-  assert.match(html, /<details class="stage" open>\s*<summary>[\s\S]*?Validation/);
+  assert.match(html, /<details class="stage"[^>]*>\s*<summary>[\s\S]*?Build/);
+  assert.doesNotMatch(html, /<details class="stage"[^>]*\bopen\b[^>]*>\s*<summary>[\s\S]*?Build/);
+  assert.match(html, /<details class="stage"[^>]*\bopen\b[^>]*>\s*<summary>[\s\S]*?Validation/);
 });
 
 test('project goals render in full inside the overview without line clamping', () => {

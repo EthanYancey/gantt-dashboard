@@ -9,6 +9,7 @@ import {
   buildPngDataUrl,
   computeLiveTimers,
   etaDisplay,
+  planPngExport,
 } from '../skills/gantt-dashboard/assets/dashboard/app.js';
 import {
   barPercentages,
@@ -100,6 +101,9 @@ test('i18n auto-selects language and formats durations', () => {
   assert.equal(formatDuration('zh', 90), '1分 30秒');
   assert.equal(statusLabel('zh', 'blocked'), '阻塞');
   assert.equal(translate('en', 'tasks_remaining', { count: 3 }), '3 tasks remaining');
+  assert.match(translate('en', 'png_tasks_omitted', { count: 7 }), /7 more tasks/);
+  assert.match(translate('zh', 'png_tasks_omitted', { count: 7 }), /另有 7 条任务未显示/);
+  assert.equal(translate('zh', 'task_removed'), '该任务已从追踪范围移除。');
 });
 
 test('schedule, ETA, and live timers compute from the new snapshot', async () => {
@@ -324,6 +328,56 @@ test('browser PNG canvas uses the unified overview, vertical stages, KPIs, and t
     for (const title of ['Phase 2', 'Phase 5', 'Phase 7']) {
       assert.ok(rich.record.texts.some((text) => text.includes(title)));
     }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('PNG export expands past 40 tasks and reports budget overflow explicitly', async () => {
+  const { root, snapshot } = await createDemoSnapshot();
+  try {
+    const bulk = structuredClone(snapshot);
+    const tasks = Array.from({ length: 61 }, (_, index) => ({
+      id: `B${String(index + 1).padStart(2, '0')}`,
+      title: `Bulk task ${index + 1}`,
+      status: index % 3 === 0 ? 'done' : index % 3 === 1 ? 'in_progress' : 'not_started',
+      progress: index % 3 === 0 ? 100 : index % 3 === 1 ? 55 : 0,
+      effort: 1,
+    }));
+    bulk.state.stages = [{
+      id: 'bulk',
+      title: 'Bulk delivery',
+      progress: 45,
+      groups: [{ id: 'bulk-group', title: 'Work', tasks }],
+      tasks: [],
+    }];
+    bulk.state.summary = {
+      ...bulk.state.summary,
+      activeStageId: 'bulk',
+      totalTasks: tasks.length,
+    };
+
+    const full = fakeCanvas();
+    buildPngDataUrl(bulk, 'en', { createElement: () => full.canvas }, { maxPixels: 8_000_000 });
+    assert.equal(full.record.texts.filter((text) => /^Bulk task \d+$/.test(text)).length, 61);
+    assert.ok(full.canvas.height > 2400);
+    assert.equal(full.record.texts.some((text) => /more tasks/.test(text)), false);
+
+    const plan = planPngExport(61, {
+      chartTop: 600,
+      rowHeight: 34,
+      width: 1600,
+      maxPixels: 1_600_000,
+    });
+    assert.equal(plan.visible, 9);
+    assert.equal(plan.hidden, 52);
+    assert.equal(plan.drawnRows, 10);
+    assert.ok(plan.height <= plan.maxHeight);
+
+    const clipped = fakeCanvas();
+    buildPngDataUrl(bulk, 'zh', { createElement: () => clipped.canvas }, { maxPixels: 1_600_000 });
+    assert.ok(clipped.record.texts.some((text) => /另有 \d+ 条任务未显示/.test(text)));
+    assert.ok(clipped.record.texts.filter((text) => /^Bulk task \d+$/.test(text)).length < 61);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

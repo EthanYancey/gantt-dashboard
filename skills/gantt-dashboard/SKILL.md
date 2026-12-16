@@ -57,6 +57,24 @@ If the current working directory is already the skill directory, use
 `GTD="node scripts/gantt-dashboard.mjs"`. If `gantt-dashboard` is linked into
 your `PATH`, `$GTD` can simply be `gantt-dashboard`.
 
+## Health check
+
+Run the read-only doctor before troubleshooting installation, project, server,
+or export problems:
+
+```bash
+$GTD doctor --home "$PWD" --json
+```
+
+It checks Runtime, Install, Adapters, Project, Server, and Exports without
+changing files or starting/stopping services. Report statuses with their
+machine and Chinese labels: `pass (通过)`, `warn (警告)`, `fail (失败)`, and
+`info (提示)`. Exit codes are shown as `0 (success / 成功)` when no check
+failed, `1 (fail / 失败)` when at least one check failed, and
+`2 (invalid usage / 参数错误)` for invalid CLI usage. An untracked project or a
+stopped optional server is informational, not an error. Follow the `next`
+hint, but do not auto-repair without user confirmation.
+
 ## Proactive tracking offer
 
 When this skill is active and the user starts a multi-step or outcome-based

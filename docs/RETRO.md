@@ -342,3 +342,34 @@ and PPTX.
   `skills/gantt-dashboard/adapters/README.md`.
 - Visual examples: `assets/dashboard-*.png` generated from a synthetic
   workflow-enabled demo project.
+
+## 2026-12-16 — T29 Read-Only Doctor
+
+### Durable lessons
+
+1. **Read-only diagnostics need a mutation-proof read path.** `store.readJson`
+   deliberately renames corrupt files before throwing. Doctor must pre-parse
+   raw JSON itself before calling snapshot readers, so a corrupt `state.json`
+   or `suggestions.json` produces a `fail` report without creating a `.corrupt-*`
+   file or touching mtimes.
+2. **Optional capabilities are information, not failures.** An untracked
+   project, absent host adapter, stopped optional server, or missing
+   Chrome/Playwright renderer must be `info` or `warn`; `fail` is reserved for
+   real health problems such as broken install links, missing runtime files,
+   corrupt project state, or unsupported Node versions.
+3. **Self-describing exit codes belong in both text and JSON.** Keep machine
+   fields (`exitCode`, `status`) and add bilingual display fields
+   (`0 (success / 成功)`, `1 (fail / 失败)`,
+   `2 (invalid usage / 参数错误)`). The CLI must return the doctor exit code
+   instead of hard-coding success for every completed command.
+4. **Separate pure health policy from environment collection.** `doctor.mjs`
+   builds reports from injected facts; `doctor-runtime.mjs` collects
+   filesystem, link, adapter, project, server, and export facts. Tests can now
+   simulate low Node versions, corrupt files, broken links, and healthy local
+   servers without mutating the real machine.
+
+### Where lessons live
+
+- Behavior guardrails: `test/doctor.test.mjs`, `test/packaging.test.mjs`.
+- Product/spec behavior: `SPEC.md` section 3.13, `README.md`, and
+  `skills/gantt-dashboard/SKILL.md`.

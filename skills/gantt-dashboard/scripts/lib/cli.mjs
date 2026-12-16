@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildAdapterContext } from './adapter.mjs';
+import { doctorExitMeta, formatDoctorReport } from './doctor.mjs';
+import { inspectDoctor } from './doctor-runtime.mjs';
 import { ValidationError } from './manifest.mjs';
 import { CorruptStateError } from './store.mjs';
 import {
@@ -120,6 +122,7 @@ Usage:
   gantt-dashboard ensure [--home DIR] [--port N] [--open system|none]
                          [--idle-minutes N] [--sync-seconds N] [--json]
   gantt-dashboard stop [--home DIR] [--json]
+  gantt-dashboard doctor [--home DIR] [--json]
   gantt-dashboard adapter context [--home DIR] [--json]
   gantt-dashboard export FORMAT --out PATH [--home DIR] [--lang zh|en] [--json]
 
@@ -138,6 +141,7 @@ Commands:
   serve   Start the localhost live dashboard server.
   ensure  Start or reuse one detached dashboard server for this project.
   stop    Stop the managed dashboard server and clean its registry.
+  doctor  Run read-only runtime, install, adapter, project, server, and export checks.
   adapter Emit the proactive tracking reminder for a host hook.
   export  Export html, png, pdf, or pptx.
 `;
@@ -968,6 +972,25 @@ async function runStop(flags, cwd, io) {
   else writeLine(io.stdout, 'No managed dashboard server was running.');
 }
 
+async function runDoctor(flags, cwd, io, now) {
+  const allowedFlags = new Set(['home', 'json', 'help', 'version']);
+  const unknownFlag = Object.keys(flags).find((name) => !allowedFlags.has(name));
+  if (unknownFlag) {
+    throw new ValidationError(`Unknown flag for doctor: --${unknownFlag}`, 'flag');
+  }
+  const home = findProjectHome(flags, cwd);
+  const report = await inspectDoctor(home, {
+    now: now(),
+    version: packageVersion(),
+  });
+  if (flags.json) {
+    io.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+  } else {
+    io.stdout.write(formatDoctorReport(report));
+  }
+  return report.exitCode;
+}
+
 function runAdapter(flags, positional, cwd, io) {
   if (positional.length !== 1 || positional[0] !== 'context') {
     throw new ValidationError('Usage: gantt-dashboard adapter context [--home DIR] [--json]', 'kind');
@@ -1108,7 +1131,9 @@ export async function runCli(argv, {
   const io = { stdout, stderr };
   let flags = {};
   let activeCommand = null;
+  let exitCode = 0;
   try {
+    if (argv[0] && !argv[0].startsWith('--')) activeCommand = argv[0];
     const parsed = parseArgv(argv);
     flags = parsed.flags;
     const { command, positional } = parsed;
@@ -1141,6 +1166,10 @@ export async function runCli(argv, {
       if (positional.length !== 2 || positional[0] !== 'task') {
         throw new ValidationError('Usage: gantt-dashboard remove task ID --confirm [--force]', 'task');
       }
+    } else if (command === 'doctor') {
+      if (positional.length) {
+        throw new ValidationError('Usage: gantt-dashboard doctor [--home DIR] [--json]', 'arguments');
+      }
     } else if (command === 'adapter') {
       if (positional.length !== 1 || positional[0] !== 'context') {
         throw new ValidationError('Usage: gantt-dashboard adapter context [--home DIR] [--json]', 'kind');
@@ -1171,6 +1200,7 @@ export async function runCli(argv, {
     else if (command === 'serve') await runServe(flags, cwd, io, now);
     else if (command === 'ensure') await runEnsure(flags, cwd, io);
     else if (command === 'stop') await runStop(flags, cwd, io);
+    else if (command === 'doctor') exitCode = await runDoctor(flags, cwd, io, now);
     else if (command === 'goal') runGoal(flags, positional, cwd, io, now);
     else if (command === 'workflow') runWorkflow(flags, positional, cwd, io, now);
     else if (command === 'adapter') runAdapter(flags, positional, cwd, io);
@@ -1181,10 +1211,25 @@ export async function runCli(argv, {
     else if (command === 'remove') runRemove(flags, positional, cwd, io, now);
     else if (command === 'event') runEvent(flags, cwd, io, now);
     else throw new ValidationError(`Unknown command: ${command}`, 'command');
-    return 0;
+    return exitCode;
   } catch (error) {
     if (activeCommand === 'adapter' && flags?.['fail-open']) return 0;
     if (error instanceof ValidationError || error instanceof ProjectNotInitializedError || error instanceof CorruptStateError) {
+      if (activeCommand === 'doctor') {
+        const exit = doctorExitMeta(2);
+        const wantsJson = Boolean(flags?.json) || argv.includes('--json');
+        if (wantsJson) {
+          stderr.write(`${JSON.stringify({
+            ok: false,
+            code: error.code ?? 'INVALID_INPUT',
+            error: error.message,
+            ...exit,
+          })}\n`);
+        } else {
+          stderr.write(`Error: ${error.message}\nExit: ${exit.exitDisplay} — ${exit.exitMeaning} / ${exit.exitMeaningZh}\n`);
+        }
+        return 2;
+      }
       if (flags?.json) {
         stderr.write(`${JSON.stringify({ ok: false, code: error.code ?? 'INVALID_INPUT', error: error.message })}\n`);
       } else {

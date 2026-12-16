@@ -396,3 +396,75 @@ and PPTX.
 - Guardrails: `AGENTS.md` Verified evidence synchronization and
   `test/packaging.test.mjs`.
 - Public presentation: `README.md` `## Verified evidence`.
+
+## 2026-12-16 — T31 npm Distribution and Managed Installer
+
+### Durable lessons
+
+1. **Never link a host Skill into the npx cache.** Copy the bundled Skill into
+   an owned versioned store and let every host link target one stable
+   `current` pointer. Cache cleanup must not break an installed Skill.
+2. **Installed metadata must travel with the Skill.** `version.json` inside
+   `skills/gantt-dashboard/` is the installed runtime's version source;
+   relying only on the repository `package.json` breaks standalone copies.
+3. **Stale-lock recovery is a race-sensitive mutation.** A lock that was just
+   created or is partially written is not stale. Re-read and compare the lock
+   identity before deleting it so one installer cannot remove another process's
+   live lock.
+4. **Revalidate rollback inputs inside the lock.** Previous-version presence
+   checked before acquiring the lock can be stale after a concurrent upgrade.
+   Re-read the manifest, verify the full runtime, and verify `current`
+   ownership before switching.
+5. **Use direct adapter snapshots for rollback.** Running the inverse adapter
+   command is not an exact transaction. Snapshot the adapter write targets
+   before mutation and restore their original bytes or absence on failure.
+6. **Recheck owned links immediately before unlink.** Preflight alone leaves a
+   time-of-check/time-of-use gap. Confirm the symlink target still belongs to
+   the managed root before removing it.
+7. **Test failure exits, not only happy paths.** Installer coverage must include
+   first-install cleanup, adapter restore, rollback incompleteness, lock races,
+   unowned migration refusal, conflicting flags, and `--with-adapters`
+   uninstall.
+8. **Write the manifest last; prune after commit.** Validate the complete next
+   manifest and host links before `install.json` becomes the commit point.
+   Backup and old-version cleanup failures should leave a valid active install
+   and return warnings, not roll the pointers back.
+9. **Stage uninstall data while the lock is held.** Move owned versions and
+   manifest to unique sibling staging paths, recheck `current`, commit, then
+   clean up. Never release the lock before removing owned data, only rmdir an
+   empty root after release, and never remove unrecognized files.
+10. **Doctor must understand managed links.** Running `npx ... doctor` from an
+    npx cache is not drift when the host link points into an owned
+    `install.json` managed root.
+11. **A copied runtime needs its own integrity manifest.** Write
+    `versions/<version>/runtime.json` with file sizes and SHA-256 values, and
+    verify it before rollback and during doctor. A file-existence check cannot
+    prove the copied CLI is complete or unchanged.
+12. **Manifest version and `current` must agree.** Upgrade, rollback, uninstall,
+    and doctor must reject a `current` pointer that resolves to a version other
+    than `install.json.version`.
+13. **Stale-lock reclamation needs its own mutex.** Serialize stale-lock
+    removal through a short-lived reclaim lock before deleting the primary
+    lock; direct rename/unlink recovery can steal a concurrently replaced live
+    lock.
+14. **Post-commit cleanup must never throw the command back into rollback.**
+    Once `install.json` or uninstall commit has happened, inspect/delete errors
+    become `cleanupWarnings`. Never delete a same-version backup until every
+    other fallible cleanup has finished.
+15. **Acquire the lock before inspecting root contents.** A first install has
+    `install.lock` plus `versions/` before `install.json` exists. Any root
+    validation before locking creates a false-corruption race for a second
+    installer.
+16. **Managed-layout detection cannot require the manifest to be intact.**
+    `current` plus either `install.json` or `versions/` identifies a managed
+    root. Missing or wrong-owner manifests must then fail doctor validation,
+    not downgrade to an ordinary checkout warning.
+
+### Where lessons live
+
+- Behavior guardrails: `test/installer.test.mjs`,
+  `test/packaging.test.mjs`.
+- Product/install contract: `SPEC.md` section 3.14 and `README.md` `Install`.
+- Agent instructions: `skills/gantt-dashboard/SKILL.md` `Managed npm
+  installation`.
+- Release evidence: `README.md` `Verified evidence`.

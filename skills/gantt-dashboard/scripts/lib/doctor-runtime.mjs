@@ -9,6 +9,16 @@ import {
 } from './adapter.mjs';
 import { buildDoctorReport } from './doctor.mjs';
 import {
+  INSTALL_CURRENT_NAME,
+  INSTALL_MANIFEST_FILENAME,
+  normalizeInstallManifest,
+} from './installer.mjs';
+import {
+  REQUIRED_RUNTIME_FILES,
+  missingRuntimeFiles,
+  verifyRuntimeManifest,
+} from './runtime-inventory.mjs';
+import {
   checkServerHealth,
   serverRegistryPath,
 } from './server.mjs';
@@ -40,6 +50,7 @@ function inspectSkillLink(linkPath) {
     targetExists: false,
     targetHasSkill: false,
     sameSkill: false,
+    managedInstall: null,
   };
   let stat;
   try {
@@ -53,8 +64,12 @@ function inspectSkillLink(linkPath) {
     const resolved = fs.realpathSync(linkPath);
     fact.targetExists = true;
     fact.target = resolved;
-    fact.targetHasSkill = fs.existsSync(path.join(resolved, 'SKILL.md'))
+    fact.managedInstall = fact.isSymlink ? managedInstallForLink(linkPath, resolved) : null;
+    const basicSkill = fs.existsSync(path.join(resolved, 'SKILL.md'))
       && fs.existsSync(path.join(resolved, 'scripts', 'gantt-dashboard.mjs'));
+    fact.targetHasSkill = fact.managedInstall && !fact.managedInstall.invalid
+      ? missingRuntimeFiles(resolved).length === 0
+      : basicSkill;
     fact.sameSkill = fact.targetHasSkill && resolved === fs.realpathSync(SKILL_DIR);
   } catch {
     if (fact.isSymlink) {
@@ -69,15 +84,114 @@ function inspectSkillLink(linkPath) {
   return fact;
 }
 
-function skillLinkFacts(userHome) {
-  return [
+function managedInstallForLink(linkPath, resolvedTarget) {
+  let target;
+  try {
+    const rawTarget = fs.readlinkSync(linkPath);
+    target = path.resolve(path.dirname(linkPath), rawTarget);
+  } catch {
+    return null;
+  }
+  if (path.basename(target) !== INSTALL_CURRENT_NAME) return null;
+  const root = path.dirname(target);
+  const manifestPath = path.join(root, INSTALL_MANIFEST_FILENAME);
+  let managedShaped = false;
+  try {
+    managedShaped = fs.lstatSync(path.join(root, INSTALL_CURRENT_NAME)).isSymbolicLink()
+      && (
+        fs.existsSync(manifestPath)
+        || fs.existsSync(path.join(root, 'versions'))
+      );
+  } catch {
+    managedShaped = false;
+  }
+  if (!managedShaped) return null;
+  if (!fs.existsSync(manifestPath)) {
+    return {
+      invalid: true,
+      root,
+      error: `${INSTALL_MANIFEST_FILENAME} is missing`,
+    };
+  }
+  let parsed;
+  try {
+    parsed = parseAnyJsonWithoutMutation(manifestPath);
+  } catch (error) {
+    return {
+      invalid: true,
+      root,
+      error: `install.json is not valid JSON: ${error?.message ?? String(error)}`,
+    };
+  }
+  try {
+    const manifest = normalizeInstallManifest(parsed, { expectedRoot: root });
+    const realRoot = fs.realpathSync(root);
+    const expectedSkillDir = path.resolve(
+      path.join(realRoot, 'versions', manifest.version, 'gantt-dashboard'),
+    );
+    if (path.resolve(resolvedTarget) !== expectedSkillDir) {
+      return {
+        invalid: true,
+        root,
+        error: `current pointer does not match manifest version ${manifest.version}`,
+      };
+    }
+    const runtimeManifestPath = path.join(realRoot, 'versions', manifest.version, 'runtime.json');
+    if (!verifyRuntimeManifest(expectedSkillDir, runtimeManifestPath, manifest.version)) {
+      return {
+        invalid: true,
+        root,
+        error: 'installed runtime does not match runtime.json',
+      };
+    }
+    const ownedLink = manifest.links.find((link) => (
+      path.resolve(link.path) === path.resolve(linkPath)
+    ));
+    if (!ownedLink || path.resolve(ownedLink.target) !== path.resolve(target)) {
+      return {
+        invalid: true,
+        root,
+        error: 'install.json does not own this host link',
+      };
+    }
+    return {
+      root,
+      version: manifest.version,
+      mode: manifest.mode,
+    };
+  } catch (error) {
+    return {
+      invalid: true,
+      root,
+      error: error?.message ?? String(error),
+    };
+  }
+}
+
+function skillLinkFacts(userHome, projectHome) {
+  const globalLinks = [
     ['agents', path.join(userHome, '.agents', 'skills', 'gantt-dashboard')],
     ['codex', path.join(userHome, '.codex', 'skills', 'gantt-dashboard')],
     ['claude', path.join(userHome, '.claude', 'skills', 'gantt-dashboard')],
   ].map(([host, linkPath]) => ({
+    id: `install.${host}`,
+    scope: 'global',
     host,
     ...inspectSkillLink(linkPath),
   }));
+  const projectLinks = projectHome
+    ? [
+      ['agents', path.join(projectHome, '.agents', 'skills', 'gantt-dashboard')],
+      ['codex', path.join(projectHome, '.codex', 'skills', 'gantt-dashboard')],
+      ['claude', path.join(projectHome, '.claude', 'skills', 'gantt-dashboard')],
+    ].map(([host, linkPath]) => ({
+      id: `install.project.${host}`,
+      scope: 'project',
+      host,
+      ...inspectSkillLink(linkPath),
+    })).filter((link) => link.exists)
+    : [];
+  return [...globalLinks, ...projectLinks];
 }
 
 function inspectHookFile(filePath) {
@@ -262,19 +376,10 @@ export async function inspectDoctor(home, {
   const generatedAt = now instanceof Date ? now.toISOString() : new Date(now).toISOString();
   const facts = {
     nodeVersion,
-    requiredFiles: [
-      requiredFileFact(SKILL_DIR, 'SKILL.md'),
-      requiredFileFact(SKILL_DIR, 'scripts/gantt-dashboard.mjs'),
-      requiredFileFact(SKILL_DIR, 'scripts/lib/cli.mjs'),
-      requiredFileFact(SKILL_DIR, 'scripts/lib/doctor.mjs'),
-      requiredFileFact(SKILL_DIR, 'scripts/lib/doctor-runtime.mjs'),
-      requiredFileFact(SKILL_DIR, 'assets/dashboard/index.html'),
-      requiredFileFact(SKILL_DIR, 'assets/dashboard/app.js'),
-      requiredFileFact(SKILL_DIR, 'assets/dashboard/styles.css'),
-      requiredFileFact(SKILL_DIR, 'assets/dashboard/vendor/pptxgenjs/pptxgen.bundle.js'),
-      requiredFileFact(SKILL_DIR, 'assets/dashboard/vendor/pptxgenjs/LICENSE'),
-    ],
-    skillLinks: skillLinkFacts(userHome),
+    requiredFiles: REQUIRED_RUNTIME_FILES.map((relativePath) => (
+      requiredFileFact(SKILL_DIR, relativePath)
+    )),
+    skillLinks: skillLinkFacts(userHome, resolvedHome),
     adapters: adapterFacts(resolvedHome, userHome),
     project: projectFacts(resolvedHome, { now }),
     server: await serverFacts(resolvedHome, { fetchImpl }),

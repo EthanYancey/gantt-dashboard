@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { buildAdapterContext } from './adapter.mjs';
 import { doctorExitMeta, formatDoctorReport } from './doctor.mjs';
 import { inspectDoctor } from './doctor-runtime.mjs';
+import { installSkill, uninstallSkill } from './installer-runtime.mjs';
 import { ValidationError } from './manifest.mjs';
 import { CorruptStateError } from './store.mjs';
 import {
@@ -40,7 +41,21 @@ import {
 } from './workspace.mjs';
 
 const LIB_DIR = path.dirname(fileURLToPath(import.meta.url));
-const BOOLEAN_FLAGS = new Set(['json', 'no-logs', 'no-open', 'help', 'version', 'docs', 'confirm', 'force', 'fail-open']);
+const BOOLEAN_FLAGS = new Set([
+  'json',
+  'no-logs',
+  'no-open',
+  'help',
+  'version',
+  'docs',
+  'confirm',
+  'force',
+  'fail-open',
+  'global',
+  'project',
+  'with-adapters',
+  'rollback',
+]);
 const REPEATABLE_FLAGS = new Set([
   'source',
   'scope',
@@ -123,6 +138,8 @@ Usage:
                          [--idle-minutes N] [--sync-seconds N] [--json]
   gantt-dashboard stop [--home DIR] [--json]
   gantt-dashboard doctor [--home DIR] [--json]
+  gantt-dashboard install [--global|--project] [--with-adapters] [--rollback] [--json]
+  gantt-dashboard uninstall [--global|--project] [--with-adapters] [--json]
   gantt-dashboard adapter context [--home DIR] [--json]
   gantt-dashboard export FORMAT --out PATH [--home DIR] [--lang zh|en] [--json]
 
@@ -142,6 +159,8 @@ Commands:
   ensure  Start or reuse one detached dashboard server for this project.
   stop    Stop the managed dashboard server and clean its registry.
   doctor  Run read-only runtime, install, adapter, project, server, and export checks.
+  install Install this npm package's bundled Skill into the managed version store.
+  uninstall Remove only the managed npm installation, links, and owned adapters.
   adapter Emit the proactive tracking reminder for a host hook.
   export  Export html, png, pdf, or pptx.
 `;
@@ -186,12 +205,18 @@ function parseArgv(argv) {
 }
 
 function packageVersion() {
-  try {
-    const file = path.resolve(LIB_DIR, '..', '..', '..', '..', 'package.json');
-    return JSON.parse(fs.readFileSync(file, 'utf8')).version ?? '0.0.0';
-  } catch {
-    return '0.0.0';
+  for (const file of [
+    path.resolve(LIB_DIR, '..', '..', 'version.json'),
+    path.resolve(LIB_DIR, '..', '..', '..', '..', 'package.json'),
+  ]) {
+    try {
+      const version = JSON.parse(fs.readFileSync(file, 'utf8')).version;
+      if (typeof version === 'string' && version.trim()) return version.trim();
+    } catch {
+      // Try the next version source.
+    }
   }
+  return '0.0.0';
 }
 
 function findProjectHome(flags, cwd) {
@@ -991,6 +1016,87 @@ async function runDoctor(flags, cwd, io, now) {
   return report.exitCode;
 }
 
+function installModeFromFlags(flags) {
+  if (flags.global && flags.project) {
+    throw new ValidationError('Use either --global or --project, not both.', 'mode');
+  }
+  return flags.project ? 'project' : 'global';
+}
+
+function validateInstallerFlags(flags, { allowRollback = false } = {}) {
+  const allowed = new Set([
+    'global',
+    'project',
+    'with-adapters',
+    'json',
+    'help',
+    'version',
+    ...(allowRollback ? ['rollback'] : []),
+  ]);
+  const unknown = Object.keys(flags).find((name) => !allowed.has(name));
+  if (unknown) {
+    throw new ValidationError(`Unknown flag for this install command: --${unknown}`, 'flag');
+  }
+}
+
+async function runInstall(flags, cwd, io, now) {
+  validateInstallerFlags(flags, { allowRollback: true });
+  const mode = installModeFromFlags(flags);
+  if (flags.rollback && flags['with-adapters']) {
+    throw new ValidationError('Use --rollback without --with-adapters; adapter links stay on the stable current path.', 'rollback');
+  }
+  const version = packageVersion();
+  const sourceSkillDir = path.resolve(LIB_DIR, '..', '..');
+  const result = await installSkill({
+    mode,
+    projectHome: mode === 'project' ? path.resolve(cwd) : null,
+    version,
+    sourceSkillDir,
+    withAdapters: Boolean(flags['with-adapters']),
+    rollback: Boolean(flags.rollback),
+    now: now(),
+  });
+  const lines = [];
+  if (result.action === 'rolled_back') {
+    lines.push(`Rolled back Gantt Dashboard to v${result.version} (${result.mode}).`);
+  } else if (result.upgraded) {
+    lines.push(`Upgraded Gantt Dashboard to v${result.version} from v${result.previousVersion} (${result.mode}).`);
+  } else if (result.reinstalled) {
+    lines.push(`Reinstalled Gantt Dashboard v${result.version} (${result.mode}).`);
+  } else {
+    lines.push(`Installed Gantt Dashboard v${result.version} (${result.mode}).`);
+  }
+  lines.push(`Current: ${result.currentLink}`);
+  lines.push(`Skill: ${result.skillPath}`);
+  for (const warning of result.cleanupWarnings ?? []) {
+    lines.push(`Warning: ${warning}`);
+  }
+  outputSummary(io, flags, result, `${lines.join('\n')}\n`);
+}
+
+async function runUninstall(flags, cwd, io, now) {
+  validateInstallerFlags(flags);
+  const mode = installModeFromFlags(flags);
+  const result = await uninstallSkill({
+    mode,
+    projectHome: mode === 'project' ? path.resolve(cwd) : null,
+    withAdapters: Boolean(flags['with-adapters']),
+    now: now(),
+  });
+  let text;
+  if (result.uninstalled) {
+    const lines = [`Uninstalled Gantt Dashboard v${result.version} (${result.mode}).`];
+    lines.push(result.rootRemoved ? `Removed: ${result.root}` : `Retained managed root: ${result.root}`);
+    for (const warning of result.cleanupWarnings ?? []) {
+      lines.push(`Warning: ${warning}`);
+    }
+    text = `${lines.join('\n')}\n`;
+  } else {
+    text = `No managed Gantt Dashboard installation found for ${result.mode} mode.\n`;
+  }
+  outputSummary(io, flags, result, text);
+}
+
 function runAdapter(flags, positional, cwd, io) {
   if (positional.length !== 1 || positional[0] !== 'context') {
     throw new ValidationError('Usage: gantt-dashboard adapter context [--home DIR] [--json]', 'kind');
@@ -1170,6 +1276,14 @@ export async function runCli(argv, {
       if (positional.length) {
         throw new ValidationError('Usage: gantt-dashboard doctor [--home DIR] [--json]', 'arguments');
       }
+    } else if (command === 'install') {
+      if (positional.length) {
+        throw new ValidationError('Usage: gantt-dashboard install [--global|--project] [--with-adapters] [--rollback] [--json]', 'arguments');
+      }
+    } else if (command === 'uninstall') {
+      if (positional.length) {
+        throw new ValidationError('Usage: gantt-dashboard uninstall [--global|--project] [--with-adapters] [--json]', 'arguments');
+      }
     } else if (command === 'adapter') {
       if (positional.length !== 1 || positional[0] !== 'context') {
         throw new ValidationError('Usage: gantt-dashboard adapter context [--home DIR] [--json]', 'kind');
@@ -1201,6 +1315,8 @@ export async function runCli(argv, {
     else if (command === 'ensure') await runEnsure(flags, cwd, io);
     else if (command === 'stop') await runStop(flags, cwd, io);
     else if (command === 'doctor') exitCode = await runDoctor(flags, cwd, io, now);
+    else if (command === 'install') await runInstall(flags, cwd, io, now);
+    else if (command === 'uninstall') await runUninstall(flags, cwd, io, now);
     else if (command === 'goal') runGoal(flags, positional, cwd, io, now);
     else if (command === 'workflow') runWorkflow(flags, positional, cwd, io, now);
     else if (command === 'adapter') runAdapter(flags, positional, cwd, io);

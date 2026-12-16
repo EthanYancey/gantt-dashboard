@@ -626,9 +626,9 @@ project state, files, or server processes.
 
 - Fixed check groups:
   - `runtime`: Node.js 20+, CLI version, required Skill/CLI/dashboard/PPTX files.
-  - `install`: `~/.agents/skills`, `~/.codex/skills`, and
-    `~/.claude/skills` links point to a complete, active Gantt Dashboard
-    checkout.
+  - `install`: global links and present project-local links in `.agents/skills`,
+    `.codex/skills`, and `.claude/skills` point to a complete Gantt Dashboard
+    checkout or an owned managed `current` install recorded by `install.json`.
   - `adapters`: Codex/Claude managed SessionStart hooks and optional project
     instruction blocks. Missing adapters are `info (提示)`.
   - `project`: tracked state, `GOAL.md`, `WORKFLOW.md`, task counts, empty
@@ -650,6 +650,77 @@ project state, files, or server processes.
   `summary`, `groups`, `checks`, and `project`.
 - Human output groups checks under Runtime, Install, Adapters, Project, Server,
   and Exports and ends with `Exit: <display> — <meaning>`.
+
+### 3.14 npm distribution and managed Skill installer
+
+The package is published as `gantt-dashboard` on npm and exposes an explicit
+Skill installation lifecycle without an automatic `postinstall` hook.
+
+- Commands:
+  - `gantt-dashboard install [--global|--project] [--with-adapters] [--rollback] [--json]`
+  - `gantt-dashboard uninstall [--global|--project] [--with-adapters] [--json]`
+  - Global is the default mode.
+  - `--rollback` cannot be combined with `--with-adapters`; adapters already
+    reference the stable `current` path and remain installed across rollback.
+  - Recommended one-command path:
+    `npx gantt-dashboard@latest install --global`.
+- Managed roots:
+  - macOS: `~/Library/Application Support/Gantt Dashboard/installer/`
+  - Linux: `${XDG_DATA_HOME:-~/.local/share}/gantt-dashboard/`
+  - Windows: `%LOCALAPPDATA%\Gantt Dashboard\installer\`
+  - project: `<project>/.gantt-dashboard/installer/`
+  - global test override: `GANTT_DASHBOARD_INSTALL_ROOT`
+- Layout:
+  - `versions/<version>/gantt-dashboard/` contains an immutable installed copy.
+  - `versions/<version>/runtime.json` records every installed runtime file
+    with its size and SHA-256.
+  - `current` is a symlink/junction to the active version.
+  - `install.json` records owner, mode, version, previous version, root, host
+    links, adapter ownership, and timestamps.
+  - `install.lock` prevents concurrent installs, upgrades, rollbacks, and
+    uninstalls. A freshly created or partially written lock is never treated
+    as stale; expired or dead-process locks are rechecked before removal so a
+    concurrently replaced live lock is not deleted.
+- Host links always point to `<install-root>/current`:
+  `~/.agents/skills`, `~/.codex/skills`, `~/.claude/skills` for global mode;
+  project-local equivalents for `--project`.
+- Upgrade copies a new version before switching `current`, keeps the current
+  and previous versions, and prunes older managed version directories. POSIX
+  replaces `current` with one atomic symlink rename; Windows uses a staged
+  backup switch with rollback. Rollback revalidates the manifest, managed
+  current pointer, and complete previous runtime inside the lock before
+  switching.
+- Ownership protection:
+  - Existing symlinks not pointing into the managed root are refused and never
+    overwritten. Users migrating from clone/install.sh uninstall that checkout
+    first.
+  - Host-link removals are preflighted and rechecked immediately before unlink,
+    so changed or concurrent unowned links are not removed.
+  - Uninstall removes only owned host links, managed versions, and adapter
+    entries. Adapters recorded in `install.json` are removed automatically;
+    `uninstall --with-adapters` also cleans managed adapter entries when the
+    manifest did not record them.
+  - Adapter files, host links, `current`, and copied versions are restored
+    when an install, rollback, or uninstall transaction fails.
+  - Install validates the next manifest and final host links before writing
+    `install.json`; post-commit backup/prune cleanup failures are reported as
+    warnings without invalidating the active install.
+  - Uninstall stages owned `versions/` and `install.json` out of the managed
+    root while holding the lock, rechecks `current` immediately before removal,
+    and commits before deleting staged data. Unrecognized root entries are
+    retained and reported.
+  - Human and JSON CLI output surface post-commit cleanup warnings; uninstall
+    reports whether the managed root was removed or retained.
+  - Adapter hooks and instruction blocks reference the stable
+    `<install-root>/current/scripts/gantt-dashboard.mjs` path, not the npx
+    cache or source checkout.
+- Network and portability:
+  - Runtime remains local-only; `install` and `uninstall` do not call remote
+    services. `npx` selects/downloads package versions before CLI execution.
+  - `install.sh` remains the Git-checkout installation path.
+  - Installed copies include `skills/gantt-dashboard/version.json`, so
+    `--version` and `doctor` report the installed version without requiring the
+    repository package file.
 
 ## 4. Architecture and Data Flow
 
@@ -696,6 +767,10 @@ manual CLI    ──────────────────────
 - `doctor`: pure health report builder and bilingual status/exit metadata.
 - `doctor-runtime`: read-only environment collector for runtime, links,
   adapters, project state, server health, and export availability.
+- `installer`: pure managed-root, host-link, version-retention, and manifest
+  normalization rules.
+- `installer-runtime`: atomic npm Skill installation, lock handling, ownership
+  checks, rollback, uninstall, and adapter path orchestration.
 - `export`: offline PNG/PDF/PPTX export adapters.
 - `cli`: small command interface used by any agent harness.
 
@@ -801,6 +876,8 @@ gantt-dashboard ensure [--home DIR] [--port N] [--open system|none]
                        [--idle-minutes N] [--sync-seconds N] [--json]
 gantt-dashboard stop [--home DIR] [--json]
 gantt-dashboard doctor [--home DIR] [--json]
+gantt-dashboard install [--global|--project] [--with-adapters] [--rollback] [--json]
+gantt-dashboard uninstall [--global|--project] [--with-adapters] [--json]
 gantt-dashboard adapter context [--home DIR] [--json]
 gantt-dashboard export html --out PATH
 gantt-dashboard export png  --out PATH
@@ -1021,7 +1098,7 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
     hides it when unconfigured, auto-refreshes, and keeps exports
     representation aligned.
 54. `npm test`, portable Skill validator, `npm pack --dry-run`, GitHub Actions,
-    and release `v0.8.3` pass with memory/latency budgets unchanged.
+    and release `v0.9.0` pass with memory/latency budgets unchanged.
 55. Codified harness compatibility smoke tests cover Codex, Claude Code,
     DeepSeek harness, WorkBuddy-style generic harnesses, and arbitrary JSONL
     event sources through the same CLI/state/workflow contract.
@@ -1038,11 +1115,32 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
     Chinese meaning; exit codes are `0 (success / 成功)`, `1 (fail / 失败)`,
     and `2 (invalid usage / 参数错误)`.
 60. README shows a GitHub Markdown `Verified evidence` table between
-    `What it gives you` and `Install`, with `Verified in v0.8.3` matching
-    `package.json`, six evidence areas, local/CI environment scope,
+    `What it gives you` and `Install`, with `Verified in v0.9.0` matching
+    `package.json`, seven evidence areas, local/CI environment scope,
     reproducible commands, and anonymized real-project acceptance.
     `AGENTS.md` requires refreshing it on every version bump, and packaging
     tests fail on version drift.
+61. npm package `gantt-dashboard@0.9.0` is publicly installable and
+    `npx gantt-dashboard@latest install --global` links the bundled Skill into
+    all three supported host directories without an automatic npm postinstall.
+62. Managed installation uses platform-appropriate roots, versioned copies,
+    a stable `current` pointer, a hashed `runtime.json`, `install.json`, and
+    `install.lock`; upgrades keep current + previous versions and prune older
+    owned versions.
+63. `install --rollback` switches to the retained previous version; `uninstall`
+    removes only owned links, managed versions, and adapter entries, with
+    `--with-adapters` available for explicit managed-adapter cleanup.
+64. Unowned host links, corrupt manifests, live install locks, and mismatched
+    current pointers fail safely without partial mutation; failed installs
+    restore links, adapters, versions, and first-install roots.
+65. Adapter hooks and instruction blocks reference the stable managed
+    `current/scripts/gantt-dashboard.mjs` path and survive npx cache cleanup.
+66. Existing CLI behavior, `install.sh`, local-only runtime, and zero runtime
+    dependencies remain unchanged; installed `--version` reports `0.9.0`.
+67. Doctor validates managed global and project links against the normalized
+    manifest, current pointer, shared runtime inventory, and hashed installed
+    runtime; corrupt manifests and incomplete copies fail, while valid managed
+    links are not misreported as checkout drift.
 
 ## 9. Rollout, Rollback, and Migration
 

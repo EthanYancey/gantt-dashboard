@@ -261,7 +261,7 @@ export function adapterTargets({ mode = 'global', home = '', cwd = process.cwd()
   return targets;
 }
 
-function writeTextAtomic(file, text) {
+export function writeTextAtomic(file, text) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const tempPath = path.join(
     path.dirname(file),

@@ -75,6 +75,29 @@ failed, `1 (fail / 失败)` when at least one check failed, and
 stopped optional server is informational, not an error. Follow the `next`
 hint, but do not auto-repair without user confirmation.
 
+## Managed npm installation
+
+Users may install the bundled Skill from npm with:
+
+```bash
+npx gantt-dashboard@latest install --global
+# or from a project folder:
+npx gantt-dashboard@latest install --project
+```
+
+The installer stores versions under the platform application-data directory
+(or `<project>/.gantt-dashboard/installer/` for project mode), links all host
+Skill directories to the stable `current` pointer, and records ownership in
+`install.json`. Do not manually overwrite those links.
+
+Upgrade by running `install` from a newer package version. Use
+`install --rollback` to switch to the retained previous version and
+`uninstall --global|--project` to remove only managed links, versions, and
+adapter entries. Add `--with-adapters` to uninstall to clean managed adapter
+entries even when the manifest did not record them. Existing unowned links
+must be removed by their original installer first. Rollback verifies the
+retained copy's file inventory and hashes before switching.
+
 ## Proactive tracking offer
 
 When this skill is active and the user starts a multi-step or outcome-based

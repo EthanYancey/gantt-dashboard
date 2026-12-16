@@ -7,6 +7,10 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { runCli } from '../skills/gantt-dashboard/scripts/lib/cli.mjs';
+import {
+  REQUIRED_RUNTIME_FILES,
+  listRuntimeFiles,
+} from '../skills/gantt-dashboard/scripts/lib/runtime-inventory.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
@@ -188,10 +192,14 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   const skill = fs.readFileSync(path.join(SKILL_DIR, 'SKILL.md'), 'utf8');
   const openai = fs.readFileSync(path.join(SKILL_DIR, 'agents', 'openai.yaml'), 'utf8');
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  const spec = fs.readFileSync(path.join(ROOT, 'SPEC.md'), 'utf8');
   const agents = fs.readFileSync(path.join(ROOT, 'AGENTS.md'), 'utf8');
   const license = fs.readFileSync(path.join(ROOT, 'LICENSE'), 'utf8');
   const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/test.yml'), 'utf8');
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  const skillVersion = JSON.parse(
+    fs.readFileSync(path.join(SKILL_DIR, 'version.json'), 'utf8'),
+  ).version;
   assert.match(skill, /^---\nname: gantt-dashboard/);
   assert.match(skill, /Codex, Claude Code, DeepSeek\s+harness/);
   assert.match(readme, /Gantt Dashboard/);
@@ -203,8 +211,15 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(license, /Copyright \(c\) 2026 YanCeyMichael/);
   assert.match(workflow, /node-version: \[20, 22\]/);
   assert.equal(pkg.name, 'gantt-dashboard');
-  assert.equal(pkg.version, '0.8.3');
+  assert.equal(pkg.version, '0.9.0');
+  assert.equal(skillVersion, pkg.version);
   assert.equal(pkg.bin['gantt-dashboard'], './skills/gantt-dashboard/scripts/gantt-dashboard.mjs');
+  assert.equal(pkg.scripts.postinstall, undefined);
+  assert.equal(pkg.publishConfig.access, 'public');
+  assert.ok(pkg.files.includes('skills/gantt-dashboard'));
+  assert.match(spec, /### 3\.14 npm distribution and managed Skill installer/);
+  assert.match(spec, /uninstall --with-adapters/);
+  assert.match(spec, /seven evidence areas/);
   assert.match(readme, /--with-adapters/);
   assert.match(readme, /ensure --home/);
   assert.match(readme, /adapter context --fail-open/);
@@ -232,6 +247,15 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(readme, /\*\*What you should see\*\*/);
   assert.match(readme, /The Agent asks one short question about the goal first\./);
   assert.match(readme, /### Check your setup with doctor/);
+  assert.match(readme, /### One-command npm install \(recommended\)/);
+  assert.match(readme, /npx gantt-dashboard@latest install --global/);
+  assert.match(readme, /npx gantt-dashboard@latest install --project/);
+  assert.match(readme, /npx gantt-dashboard@latest install --rollback/);
+  assert.match(readme, /npx gantt-dashboard@latest uninstall --global/);
+  assert.match(readme, /Rollback[\s\S]*cannot\s+be combined with `--with-adapters`/);
+  assert.match(readme, /Library\/Application Support\/Gantt Dashboard\/installer\//);
+  assert.match(readme, /XDG_DATA_HOME/);
+  assert.match(readme, /LOCALAPPDATA/);
   assert.match(readme, /`0 \(success \/ 成功\)`: no `fail` checks/);
   assert.match(readme, /`1 \(fail \/ 失败\)`: one or more checks failed/);
   assert.match(readme, /`2 \(invalid usage \/ 参数错误\)`: invalid CLI arguments/);
@@ -247,10 +271,12 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
     'Responsive layout',
     'Offline exports',
     'Agent harnesses',
+    'Managed npm installer',
     'Real-project acceptance',
   ]) {
     assert.match(readme, new RegExp(`\\| ${area} \\|`));
   }
+  assert.match(readme, /npm test`: 152 passed, 1 guarded local acceptance test skipped/);
   assert.match(readme, /Idle dashboard server: \*\*\d+\.\d MB RSS\*\*/);
   assert.match(readme, /real-project `workflow inspect`: \*\*\d+\.\d ms\*\*/);
   assert.match(readme, /1440 \/ 1120 \/ 390 px/);
@@ -278,6 +304,8 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(skill, /Keep the goal aligned\. See real progress\. Know when it will finish\./);
   assert.match(skill, /让目标不跑偏，让进展看得懂，让完成日期有依据。/);
   assert.match(skill, /## Health check/);
+  assert.match(skill, /## Managed npm installation/);
+  assert.match(skill, /install --rollback/);
   assert.match(skill, /doctor --home "\$PWD" --json/);
   assert.match(skill, /2 \(invalid usage \/ 参数错误\)/);
   assert.match(openai, /short_description: "Keep AI projects aligned from goal to finish date with live evidence"/);
@@ -292,6 +320,12 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.equal(fs.existsSync(path.join(SKILL_DIR, 'scripts/lib/workflow-discovery.mjs')), true);
   assert.equal(fs.existsSync(path.join(SKILL_DIR, 'scripts/lib/doctor.mjs')), true);
   assert.equal(fs.existsSync(path.join(SKILL_DIR, 'scripts/lib/doctor-runtime.mjs')), true);
+  assert.equal(fs.existsSync(path.join(SKILL_DIR, 'scripts/lib/installer.mjs')), true);
+  assert.equal(fs.existsSync(path.join(SKILL_DIR, 'scripts/lib/installer-runtime.mjs')), true);
+  assert.deepEqual(
+    listRuntimeFiles(SKILL_DIR),
+    [...REQUIRED_RUNTIME_FILES].sort(),
+  );
   assert.equal(fs.existsSync(path.join(ROOT, 'assets/dashboard-preview.png')), true);
   assert.ok(fs.statSync(path.join(ROOT, 'assets/dashboard-preview.png')).size > 30_000);
   for (const asset of [
@@ -352,6 +386,8 @@ test('branding uses Gantt Dashboard consistently and removes the previous produc
   assert.match(help, /^Gantt Dashboard\n/);
   assert.match(help, /gantt-dashboard plan inspect/);
   assert.match(help, /gantt-dashboard doctor \[--home DIR\] \[--json\]/);
+  assert.match(help, /gantt-dashboard install \[--global\|--project\]/);
+  assert.match(help, /gantt-dashboard uninstall \[--global\|--project\]/);
   assert.doesNotMatch(help, OLD_BRAND_PATTERN);
 });
 

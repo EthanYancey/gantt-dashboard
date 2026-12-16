@@ -12,6 +12,10 @@ import {
 } from '../skills/gantt-dashboard/scripts/lib/doctor.mjs';
 import { inspectDoctor } from '../skills/gantt-dashboard/scripts/lib/doctor-runtime.mjs';
 import { runCli } from '../skills/gantt-dashboard/scripts/lib/cli.mjs';
+import {
+  DEFAULT_SKILL_SOURCE_DIR,
+  installSkill,
+} from '../skills/gantt-dashboard/scripts/lib/installer-runtime.mjs';
 import { startServer } from '../skills/gantt-dashboard/scripts/lib/server.mjs';
 import {
   configureWorkspaceWorkflowProfile,
@@ -147,6 +151,158 @@ test('doctor is read-only, succeeds before tracking, and reports installed skill
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
     fs.rmSync(userHome, { recursive: true, force: true });
+  }
+});
+
+test('doctor recognizes owned managed global and project installs without false drift warnings', async () => {
+  const root = tempDir();
+  const userHome = path.join(root, 'home');
+  fs.mkdirSync(userHome, { recursive: true });
+  try {
+    await installSkill({
+      mode: 'global',
+      userHome,
+      platform: 'darwin',
+      env: { GANTT_DASHBOARD_INSTALL_ROOT: path.join(root, 'global-store') },
+      version: '0.9.0',
+      sourceSkillDir: DEFAULT_SKILL_SOURCE_DIR,
+      now: NOW,
+    });
+    const globalReport = await inspectDoctor(root, {
+      now: NOW,
+      version: '0.9.0',
+      userHome,
+    });
+    const globalLink = globalReport.checks.find((check) => check.id === 'install.codex');
+    assert.equal(globalLink.status, 'pass');
+    assert.match(globalLink.detail, /managed Gantt Dashboard v0\.9\.0/);
+
+    const project = path.join(root, 'project');
+    fs.mkdirSync(project, { recursive: true });
+    await installSkill({
+      mode: 'project',
+      projectHome: project,
+      userHome,
+      platform: 'darwin',
+      version: '0.9.0',
+      sourceSkillDir: DEFAULT_SKILL_SOURCE_DIR,
+      now: new Date(NOW.getTime() + 60_000),
+    });
+    const projectReport = await inspectDoctor(project, {
+      now: new Date(NOW.getTime() + 60_000),
+      version: '0.9.0',
+      userHome,
+    });
+    const projectLink = projectReport.checks.find((check) => check.id === 'install.project.codex');
+    assert.equal(projectLink.status, 'pass');
+    assert.match(projectLink.detail, /managed Gantt Dashboard v0\.9\.0/);
+
+    const managedRoot = path.join(project, '.gantt-dashboard', 'installer');
+    const manifestPath = path.join(managedRoot, 'install.json');
+    const manifestText = fs.readFileSync(manifestPath, 'utf8');
+    const versionsPath = path.join(managedRoot, 'versions');
+    const versionsAwayPath = path.join(managedRoot, 'versions-away');
+    const currentLinkPath = path.join(managedRoot, 'current');
+    const currentTarget = fs.readlinkSync(currentLinkPath);
+    fs.renameSync(versionsPath, versionsAwayPath);
+    fs.unlinkSync(currentLinkPath);
+    fs.symlinkSync(SKILL_DIR, currentLinkPath, 'dir');
+    const redirectedReport = await inspectDoctor(project, {
+      now: new Date(NOW.getTime() + 90_000),
+      version: '0.9.0',
+      userHome,
+    });
+    const redirectedLink = redirectedReport.checks.find((check) => check.id === 'install.project.codex');
+    assert.equal(redirectedLink.status, 'fail');
+    assert.match(redirectedLink.detail, /does not match manifest version/i);
+    fs.unlinkSync(currentLinkPath);
+    fs.symlinkSync(currentTarget, currentLinkPath, 'dir');
+    fs.renameSync(versionsAwayPath, versionsPath);
+
+    write(manifestPath, '{bad json');
+    const corruptReport = await inspectDoctor(project, {
+      now: new Date(NOW.getTime() + 120_000),
+      version: '0.9.0',
+      userHome,
+    });
+    const corruptLink = corruptReport.checks.find((check) => check.id === 'install.project.codex');
+    assert.equal(corruptLink.status, 'fail');
+    assert.match(corruptLink.detail, /manifest is invalid/i);
+    assert.match(corruptLink.next, /install --project/);
+
+    const wrongOwner = JSON.parse(manifestText);
+    wrongOwner.owner = 'another-tool';
+    write(manifestPath, `${JSON.stringify(wrongOwner, null, 2)}\n`);
+    const wrongOwnerReport = await inspectDoctor(project, {
+      now: new Date(NOW.getTime() + 150_000),
+      version: '0.9.0',
+      userHome,
+    });
+    const wrongOwnerLink = wrongOwnerReport.checks.find((check) => check.id === 'install.project.codex');
+    assert.equal(wrongOwnerLink.status, 'fail');
+    assert.match(wrongOwnerLink.detail, /not owned by Gantt Dashboard/i);
+
+    write(manifestPath, manifestText);
+    const stylesPath = path.join(
+      managedRoot,
+      'versions',
+      '0.9.0',
+      'gantt-dashboard',
+      'assets',
+      'dashboard',
+      'styles.css',
+    );
+    const originalStyles = fs.readFileSync(stylesPath, 'utf8');
+    const tamperedStyles = `${originalStyles[0] === 'x' ? 'y' : 'x'}${originalStyles.slice(1)}`;
+    write(stylesPath, tamperedStyles);
+    const tamperedReport = await inspectDoctor(project, {
+      now: new Date(NOW.getTime() + 170_000),
+      version: '0.9.0',
+      userHome,
+    });
+    const tamperedLink = tamperedReport.checks.find((check) => check.id === 'install.project.codex');
+    assert.equal(tamperedLink.status, 'fail');
+    assert.match(tamperedLink.detail, /runtime\.json/i);
+    write(stylesPath, originalStyles);
+
+    const mismatchedVersion = JSON.parse(manifestText);
+    mismatchedVersion.version = '0.8.3';
+    mismatchedVersion.previousVersion = null;
+    write(manifestPath, `${JSON.stringify(mismatchedVersion, null, 2)}\n`);
+    const mismatchReport = await inspectDoctor(project, {
+      now: new Date(NOW.getTime() + 190_000),
+      version: '0.9.0',
+      userHome,
+    });
+    const mismatchLink = mismatchReport.checks.find((check) => check.id === 'install.project.codex');
+    assert.equal(mismatchLink.status, 'fail');
+    assert.match(mismatchLink.detail, /does not match manifest version/i);
+
+    write(manifestPath, manifestText);
+    fs.rmSync(path.join(managedRoot, 'current', 'version.json'));
+    const incompleteReport = await inspectDoctor(project, {
+      now: new Date(NOW.getTime() + 180_000),
+      version: '0.9.0',
+      userHome,
+    });
+    assert.equal(
+      incompleteReport.checks.find((check) => check.id === 'install.project.codex').status,
+      'fail',
+    );
+
+    fs.rmSync(manifestPath);
+    const missingManifestReport = await inspectDoctor(project, {
+      now: new Date(NOW.getTime() + 210_000),
+      version: '0.9.0',
+      userHome,
+    });
+    const missingManifestLink = missingManifestReport.checks.find(
+      (check) => check.id === 'install.project.codex',
+    );
+    assert.equal(missingManifestLink.status, 'fail');
+    assert.match(missingManifestLink.detail, /install\.json is missing/i);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
   }
 });
 

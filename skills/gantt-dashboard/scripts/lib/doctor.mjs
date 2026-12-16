@@ -127,49 +127,73 @@ function runtimeChecks(facts = {}, version = '') {
 
 function installChecks(facts = {}) {
   return (facts.skillLinks ?? []).map((link) => {
-    const label = `${link.host} Skill link`;
+    const id = link.id ?? `install.${link.host}`;
+    const label = link.scope === 'project'
+      ? `project ${link.host} Skill link`
+      : `${link.host} Skill link`;
+    const modeFlag = link.scope === 'project' ? '--project' : '--global';
+    const installCommand = `npx gantt-dashboard@latest install ${modeFlag}`;
     if (!link.exists) {
       return doctorCheck({
-        id: `install.${link.host}`,
+        id,
         group: 'install',
         status: 'warn',
         title: label,
         detail: `No Skill link found at ${link.path}.`,
-        next: 'Run ./install.sh to link the portable Skill for this host.',
+        next: `Run ${installCommand}, or ./install.sh from a Git checkout.`,
       });
     }
     if (link.isSymlink && !link.targetExists) {
       return doctorCheck({
-        id: `install.${link.host}`,
+        id,
         group: 'install',
         status: 'fail',
         title: label,
         detail: `Broken symlink at ${link.path}.`,
-        next: 'Re-run ./install.sh or remove the broken link.',
+        next: `Remove the broken link, then run ${installCommand}.`,
       });
     }
     if (!link.targetHasSkill) {
       return doctorCheck({
-        id: `install.${link.host}`,
+        id,
         group: 'install',
         status: 'fail',
         title: label,
         detail: `${link.path} does not point to a complete Gantt Dashboard Skill.`,
-        next: 'Re-run ./install.sh so the link targets this checkout.',
+        next: `Reinstall with ${installCommand}.`,
+      });
+    }
+    if (link.managedInstall?.invalid) {
+      return doctorCheck({
+        id,
+        group: 'install',
+        status: 'fail',
+        title: label,
+        detail: `Managed install manifest is invalid: ${link.managedInstall.error}.`,
+        next: `Repair or remove the managed install, then run ${installCommand}.`,
+      });
+    }
+    if (link.managedInstall) {
+      return doctorCheck({
+        id,
+        group: 'install',
+        status: 'pass',
+        title: label,
+        detail: `${link.path} points to managed Gantt Dashboard v${link.managedInstall.version}.`,
       });
     }
     if (!link.sameSkill) {
       return doctorCheck({
-        id: `install.${link.host}`,
+        id,
         group: 'install',
         status: 'warn',
         title: label,
         detail: `${link.path} points to a different valid checkout at ${link.target}.`,
-        next: 'Re-run ./install.sh from the checkout you want to use.',
+        next: `Remove or replace the different checkout link, then run ${installCommand}.`,
       });
     }
     return doctorCheck({
-      id: `install.${link.host}`,
+      id,
       group: 'install',
       status: 'pass',
       title: label,
@@ -196,7 +220,7 @@ function hookCheck(id, title, hook, next) {
       status: 'warn',
       title,
       detail: `${hook.path} is not valid JSON; the host may ignore the managed hook.`,
-      next: 'Repair the host config manually, then re-run ./install.sh --with-adapters.',
+      next: 'Repair the host config manually, then run npx gantt-dashboard@latest install --global --with-adapters.',
     });
   }
   if (!hook.installed) {
@@ -236,13 +260,13 @@ function adapterChecks(facts = {}) {
       'adapters.codex_hook',
       'Codex SessionStart hook',
       adapters.codexHook,
-      'Optional: run ./install.sh --global --with-adapters.',
+      'Optional: run npx gantt-dashboard@latest install --global --with-adapters.',
     ),
     hookCheck(
       'adapters.claude_hook',
       'Claude Code SessionStart hook',
       adapters.claudeHook,
-      'Optional: run ./install.sh --global --with-adapters.',
+      'Optional: run npx gantt-dashboard@latest install --global --with-adapters.',
     ),
     doctorCheck({
       id: 'adapters.project_instructions',
@@ -252,7 +276,7 @@ function adapterChecks(facts = {}) {
       detail: projectInstructionDetail,
       next: projectInstructionStatus === 'pass'
         ? null
-        : 'Optional: run ./install.sh --project --with-adapters.',
+        : 'Optional: run npx gantt-dashboard@latest install --project --with-adapters.',
     }),
   ];
 }

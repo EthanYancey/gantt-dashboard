@@ -76,6 +76,9 @@ Your Agent replies in your language. New here? [Install Gantt Dashboard](#instal
 - **Read-only health check.** `gantt-dashboard doctor` checks runtime, Skill
   links, host adapters, project state, local server health, and export
   availability without changing files or starting services.
+- **Safe one-command install.** `npx gantt-dashboard` installs the bundled
+  Skill, upgrades with rollback protection, and uninstalls only the links and
+  adapter entries owned by the managed installation.
 - **Optional five-step workflow.** Inspect a conservative `generic` or `coding`
   profile suggestion, then confirm it before creating `WORKFLOW.md`. Align,
   Plan/Spec, Parallel Tracks/Worktrees, Review, and Retro are always derived
@@ -98,16 +101,17 @@ Your Agent replies in your language. New here? [Install Gantt Dashboard](#instal
 
 ## Verified evidence
 
-Verified in **v0.8.3** on macOS arm64 + Node.js 26, with GitHub Actions on
+Verified in **v0.9.0** on macOS arm64 + Node.js 26, with GitHub Actions on
 Node.js 20 and 22.
 
 | Area | Verified evidence | Scope |
 |---|---|---|
-| Automated tests | `npm test`: 127 passed, 1 guarded local acceptance test skipped; guarded acceptance passes 1/1 when explicitly enabled | Node.js 20/22 CI + local |
-| Performance | Idle dashboard server: **56.8 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **24.3 ms** | macOS arm64 + Node.js 26, local observation |
+| Automated tests | `npm test`: 152 passed, 1 guarded local acceptance test skipped; guarded acceptance passes 1/1 when explicitly enabled | Node.js 20/22 CI + local |
+| Performance | Idle dashboard server: **57.3 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **14.1 ms** | macOS arm64 + Node.js 26, local observation |
 | Responsive layout | 1440 / 1120 / 390 px: `scrollWidth == innerWidth`, five workflow steps rendered | Headless Chrome |
 | Offline exports | Interactive HTML, PNG, PDF, and editable PPTX; workflow/goal/task content stays aligned | Automated + browser tests |
 | Agent harnesses | Codex, Claude Code, DeepSeek harness, WorkBuddy-style harness, and arbitrary JSONL share the same workflow and gate contract | Contract tests |
+| Managed npm installer | Global/project install, upgrade, rollback, uninstall, lock recovery, ownership checks, and failure rollback | Automated tests |
 | Real-project acceptance | Private local multi-stage project passed read-only inspection plus temporary-copy gates, reviews, Retro, and exports; original tracking hashes stayed unchanged | Local macOS, guarded env test |
 
 Performance and responsive numbers are single-machine observations, not
@@ -120,19 +124,69 @@ node skills/gantt-dashboard/scripts/gantt-dashboard.mjs doctor --home "$PWD"
 
 ## Install
 
+### One-command npm install (recommended)
+
+Published package: [gantt-dashboard on npm](https://www.npmjs.com/package/gantt-dashboard).
+
+Install the Skill for all local hosts:
+
+```bash
+npx gantt-dashboard@latest install --global
+```
+
+Project-local installation:
+
+```bash
+npx gantt-dashboard@latest install --project
+```
+
+The npm installer copies the bundled Skill into a versioned managed store and
+links all supported hosts to its stable `current` pointer:
+
+- macOS: `~/Library/Application Support/Gantt Dashboard/installer/`
+- Linux: `${XDG_DATA_HOME:-~/.local/share}/gantt-dashboard/`
+- Windows: `%LOCALAPPDATA%\Gantt Dashboard\installer\`
+- Project mode: `<project>/.gantt-dashboard/installer/`
+
+`current` points to `versions/<version>/gantt-dashboard`. The installer writes
+an ownership manifest, uses an install lock, switches `current` through one
+atomic symlink replacement on POSIX (staged replacement with rollback on
+Windows), and keeps the previous version for rollback. Re-running a newer
+package version upgrades without touching unrelated links or config.
+
+Manage the npm installation:
+
+```bash
+npx gantt-dashboard@latest install --rollback
+npx gantt-dashboard@latest uninstall --global
+npx gantt-dashboard@latest uninstall --project
+```
+
+Rollback switches `current` back to the retained previous version and cannot
+be combined with `--with-adapters`; adapters already use the stable `current`
+path. Uninstall removes only links, versions, and adapter entries recorded in
+`install.json`. Pass `--with-adapters` to uninstall to also clean managed
+adapter entries when the manifest did not record them. Existing unowned links
+are never overwritten; uninstall the old checkout installation first if you
+are migrating.
+
+The installer does not use an automatic npm `postinstall`. Installation is
+always an explicit user command, and the installed CLI makes no network
+requests.
+
 ### Let your agent install it
 
 Paste this into a local coding agent:
 
 ```text
-Clone https://github.com/YanCeyMichael/gantt-dashboard.git into a local
-folder, run ./install.sh from that checkout, and tell me when the skill links
-are ready. Do not install extra packages.
+Run npx gantt-dashboard@latest install --global, then run
+npx gantt-dashboard@latest doctor --home "$PWD" --json, and tell me when ready.
+Do not install extra packages beyond this npm command.
 ```
 
 Then restart the agent session so it reloads its skills.
 
-### From the terminal
+### From a git checkout
 
 ```bash
 git clone https://github.com/YanCeyMichael/gantt-dashboard.git
@@ -140,7 +194,7 @@ cd gantt-dashboard
 ./install.sh
 ```
 
-The default `--global` install links the self-contained skill into:
+The checkout installer links the self-contained Skill directly to:
 
 - `~/.agents/skills/gantt-dashboard`
 - `~/.codex/skills/gantt-dashboard`
@@ -154,9 +208,11 @@ Project-local installation:
 
 ### Optional host adapters
 
-Host adapter installation is explicit and opt-in:
+Host adapter installation is explicit and opt-in for both install modes:
 
 ```bash
+npx gantt-dashboard@latest install --global --with-adapters
+npx gantt-dashboard@latest install --project --with-adapters
 ./install.sh --global --with-adapters
 ./install.sh --project --with-adapters
 ```

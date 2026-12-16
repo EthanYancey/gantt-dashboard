@@ -213,7 +213,8 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.equal(pkg.name, 'gantt-dashboard');
   assert.equal(pkg.version, '0.9.0');
   assert.equal(skillVersion, pkg.version);
-  assert.equal(pkg.bin['gantt-dashboard'], './skills/gantt-dashboard/scripts/gantt-dashboard.mjs');
+  assert.equal(pkg.bin['gantt-dashboard'], 'skills/gantt-dashboard/scripts/gantt-dashboard.mjs');
+  assert.equal(pkg.repository.url, 'git+https://github.com/YanCeyMichael/gantt-dashboard.git');
   assert.equal(pkg.scripts.postinstall, undefined);
   assert.equal(pkg.publishConfig.access, 'public');
   assert.ok(pkg.files.includes('skills/gantt-dashboard'));

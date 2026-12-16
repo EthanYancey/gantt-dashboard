@@ -24,6 +24,13 @@ import {
   verifyRuntimeManifest,
 } from './runtime-inventory.mjs';
 import { writeJsonAtomic } from './store.mjs';
+import {
+  MANAGED_UPDATE_ENTRIES,
+  clearStagedUpdate,
+  ensureDefaultUpdatePolicy,
+  loadUpdateReady,
+} from './update-store.mjs';
+import { compareVersions } from './update-policy.mjs';
 
 const LIB_DIR = path.dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_SKILL_SOURCE_DIR = path.resolve(LIB_DIR, '..', '..');
@@ -769,6 +776,7 @@ export async function installSkill({
   env = process.env,
   version,
   sourceSkillDir = DEFAULT_SKILL_SOURCE_DIR,
+  installRoot = null,
   withAdapters = false,
   rollback = false,
   now = new Date(),
@@ -779,13 +787,18 @@ export async function installSkill({
     throw new ValidationError('Install mode must be global or project.', 'mode');
   }
   const resolvedProjectHome = projectHome ? path.resolve(projectHome) : null;
-  const root = resolveInstallRoot({
-    mode,
-    projectHome: resolvedProjectHome,
-    userHome,
-    platform,
-    env,
-  });
+  if (installRoot != null && !path.isAbsolute(String(installRoot))) {
+    throw new ValidationError('Install root override must be an absolute path.', 'installRoot');
+  }
+  const root = installRoot == null
+    ? resolveInstallRoot({
+      mode,
+      projectHome: resolvedProjectHome,
+      userHome,
+      platform,
+      env,
+    })
+    : path.resolve(installRoot);
   const paths = managedInstallPaths(root);
   const linkDefinitions = hostSkillLinkPaths({
     mode,
@@ -928,7 +941,8 @@ export async function installSkill({
       });
       adapters('install');
     }
-    const timestamp = now instanceof Date ? now.toISOString() : new Date(now).toISOString();
+    const nowDate = now instanceof Date ? now : new Date(now);
+    const timestamp = nowDate.toISOString();
     const nextManifest = normalizeInstallManifest({
       schemaVersion: INSTALLER_SCHEMA_VERSION,
       owner: INSTALLER_OWNER,
@@ -963,6 +977,23 @@ export async function installSkill({
       cleanupWarnings.push(`Could not prune an old version: ${error?.message ?? String(error)}`);
     }
     cleanupWarnings.push(...removeStaleCurrentArtifacts(paths, platform));
+    let updatePolicy = null;
+    let updatePolicyPrompt = null;
+    try {
+      const policyResult = ensureDefaultUpdatePolicy(paths.root, { now: nowDate });
+      updatePolicy = policyResult.policy;
+      updatePolicyPrompt = policyResult.prompt;
+    } catch (error) {
+      cleanupWarnings.push(`Could not prepare update policy: ${error?.message ?? String(error)}`);
+    }
+    try {
+      const ready = loadUpdateReady(paths.root);
+      if (ready && compareVersions(normalizedVersion, ready.version) >= 0) {
+        clearStagedUpdate(paths.root, { version: ready.version });
+      }
+    } catch (error) {
+      cleanupWarnings.push(`Could not clear a stale staged update: ${error?.message ?? String(error)}`);
+    }
     if (copied.backupParent) {
       try {
         fs.rmSync(copied.backupParent, { recursive: true, force: true });
@@ -986,6 +1017,8 @@ export async function installSkill({
       reinstalled,
       prunedVersions: pruned,
       cleanupWarnings,
+      updatePolicy,
+      updatePolicyPrompt,
     };
   } catch (error) {
     if (adapterSnapshot) restoreAdapterFiles(adapterSnapshot);
@@ -1061,6 +1094,7 @@ export async function uninstallSkill({
   let removedLinks = [];
   let movedVersionsPath = null;
   let movedManifestPath = null;
+  const movedUpdatePaths = [];
   try {
     const lockedRootState = inspectRootState(paths);
     const manifest = lockedRootState.manifest;
@@ -1105,6 +1139,13 @@ export async function uninstallSkill({
       if (pathEntryExists(paths.manifestPath)) {
         fs.renameSync(paths.manifestPath, stagedManifestPath);
         movedManifestPath = stagedManifestPath;
+      }
+      for (const name of MANAGED_UPDATE_ENTRIES) {
+        const sourcePath = path.join(paths.root, name);
+        if (!pathEntryExists(sourcePath)) continue;
+        const stagedPath = path.join(path.dirname(paths.root), `.${path.basename(paths.root)}-uninstall-${lock.token}.${name}`);
+        fs.renameSync(sourcePath, stagedPath);
+        movedUpdatePaths.push({ sourcePath, stagedPath });
       }
       if (currentTarget) {
         let currentStat;
@@ -1151,6 +1192,15 @@ export async function uninstallSkill({
           // Best-effort transaction rollback.
         }
       }
+      for (const { sourcePath, stagedPath } of movedUpdatePaths) {
+        if (!pathEntryExists(sourcePath) && pathEntryExists(stagedPath)) {
+          try {
+            fs.renameSync(stagedPath, sourcePath);
+          } catch {
+            // Best-effort transaction rollback.
+          }
+        }
+      }
       if (currentTarget && !pathEntryExists(paths.currentLink)) {
         try {
           createLink(currentTarget, paths.currentLink, platform);
@@ -1173,7 +1223,12 @@ export async function uninstallSkill({
       cleanupWarnings,
       rootRemoved: false,
     };
-    for (const stagedPath of [movedManifestPath, movedVersionsPath]) {
+    const stagedCleanupPaths = [
+      movedManifestPath,
+      movedVersionsPath,
+      ...movedUpdatePaths.map(({ stagedPath }) => stagedPath),
+    ];
+    for (const stagedPath of stagedCleanupPaths) {
       if (!stagedPath) continue;
       try {
         if (!pathEntryExists(stagedPath)) continue;

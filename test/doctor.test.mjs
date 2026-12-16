@@ -17,6 +17,7 @@ import {
   installSkill,
 } from '../skills/gantt-dashboard/scripts/lib/installer-runtime.mjs';
 import { startServer } from '../skills/gantt-dashboard/scripts/lib/server.mjs';
+import { readSkillVersion } from '../skills/gantt-dashboard/scripts/lib/version.mjs';
 import {
   configureWorkspaceWorkflowProfile,
   initWorkspace,
@@ -25,6 +26,7 @@ import {
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SKILL_DIR = path.resolve(HERE, '..', 'skills', 'gantt-dashboard');
 const NOW = new Date('2026-12-16T00:00:00.000Z');
+const CURRENT_VERSION = readSkillVersion();
 
 function tempDir(prefix = 'gtd-doctor-') {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -164,18 +166,18 @@ test('doctor recognizes owned managed global and project installs without false 
       userHome,
       platform: 'darwin',
       env: { GANTT_DASHBOARD_INSTALL_ROOT: path.join(root, 'global-store') },
-      version: '0.9.7',
+      version: CURRENT_VERSION,
       sourceSkillDir: DEFAULT_SKILL_SOURCE_DIR,
       now: NOW,
     });
     const globalReport = await inspectDoctor(root, {
       now: NOW,
-      version: '0.9.7',
+      version: CURRENT_VERSION,
       userHome,
     });
     const globalLink = globalReport.checks.find((check) => check.id === 'install.codex');
     assert.equal(globalLink.status, 'pass');
-    assert.match(globalLink.detail, /managed Gantt Dashboard v0\.9\.7/);
+    assert.ok(globalLink.detail.includes(`managed Gantt Dashboard v${CURRENT_VERSION}`));
 
     const project = path.join(root, 'project');
     fs.mkdirSync(project, { recursive: true });
@@ -184,18 +186,18 @@ test('doctor recognizes owned managed global and project installs without false 
       projectHome: project,
       userHome,
       platform: 'darwin',
-      version: '0.9.7',
+      version: CURRENT_VERSION,
       sourceSkillDir: DEFAULT_SKILL_SOURCE_DIR,
       now: new Date(NOW.getTime() + 60_000),
     });
     const projectReport = await inspectDoctor(project, {
       now: new Date(NOW.getTime() + 60_000),
-      version: '0.9.7',
+      version: CURRENT_VERSION,
       userHome,
     });
     const projectLink = projectReport.checks.find((check) => check.id === 'install.project.codex');
     assert.equal(projectLink.status, 'pass');
-    assert.match(projectLink.detail, /managed Gantt Dashboard v0\.9\.7/);
+    assert.ok(projectLink.detail.includes(`managed Gantt Dashboard v${CURRENT_VERSION}`));
 
     const managedRoot = path.join(project, '.gantt-dashboard', 'installer');
     const manifestPath = path.join(managedRoot, 'install.json');
@@ -209,7 +211,7 @@ test('doctor recognizes owned managed global and project installs without false 
     fs.symlinkSync(SKILL_DIR, currentLinkPath, 'dir');
     const redirectedReport = await inspectDoctor(project, {
       now: new Date(NOW.getTime() + 90_000),
-      version: '0.9.7',
+      version: CURRENT_VERSION,
       userHome,
     });
     const redirectedLink = redirectedReport.checks.find((check) => check.id === 'install.project.codex');
@@ -222,7 +224,7 @@ test('doctor recognizes owned managed global and project installs without false 
     write(manifestPath, '{bad json');
     const corruptReport = await inspectDoctor(project, {
       now: new Date(NOW.getTime() + 120_000),
-      version: '0.9.7',
+      version: CURRENT_VERSION,
       userHome,
     });
     const corruptLink = corruptReport.checks.find((check) => check.id === 'install.project.codex');
@@ -235,7 +237,7 @@ test('doctor recognizes owned managed global and project installs without false 
     write(manifestPath, `${JSON.stringify(wrongOwner, null, 2)}\n`);
     const wrongOwnerReport = await inspectDoctor(project, {
       now: new Date(NOW.getTime() + 150_000),
-      version: '0.9.7',
+      version: CURRENT_VERSION,
       userHome,
     });
     const wrongOwnerLink = wrongOwnerReport.checks.find((check) => check.id === 'install.project.codex');
@@ -246,7 +248,7 @@ test('doctor recognizes owned managed global and project installs without false 
     const stylesPath = path.join(
       managedRoot,
       'versions',
-      '0.9.7',
+      CURRENT_VERSION,
       'gantt-dashboard',
       'assets',
       'dashboard',
@@ -257,7 +259,7 @@ test('doctor recognizes owned managed global and project installs without false 
     write(stylesPath, tamperedStyles);
     const tamperedReport = await inspectDoctor(project, {
       now: new Date(NOW.getTime() + 170_000),
-      version: '0.9.7',
+      version: CURRENT_VERSION,
       userHome,
     });
     const tamperedLink = tamperedReport.checks.find((check) => check.id === 'install.project.codex');
@@ -271,7 +273,7 @@ test('doctor recognizes owned managed global and project installs without false 
     write(manifestPath, `${JSON.stringify(mismatchedVersion, null, 2)}\n`);
     const mismatchReport = await inspectDoctor(project, {
       now: new Date(NOW.getTime() + 190_000),
-      version: '0.9.7',
+      version: CURRENT_VERSION,
       userHome,
     });
     const mismatchLink = mismatchReport.checks.find((check) => check.id === 'install.project.codex');
@@ -282,7 +284,7 @@ test('doctor recognizes owned managed global and project installs without false 
     fs.rmSync(path.join(managedRoot, 'current', 'version.json'));
     const incompleteReport = await inspectDoctor(project, {
       now: new Date(NOW.getTime() + 180_000),
-      version: '0.9.7',
+      version: CURRENT_VERSION,
       userHome,
     });
     assert.equal(
@@ -293,7 +295,7 @@ test('doctor recognizes owned managed global and project installs without false 
     fs.rmSync(manifestPath);
     const missingManifestReport = await inspectDoctor(project, {
       now: new Date(NOW.getTime() + 210_000),
-      version: '0.9.7',
+      version: CURRENT_VERSION,
       userHome,
     });
     const missingManifestLink = missingManifestReport.checks.find(
@@ -324,13 +326,13 @@ test('doctor recognizes a managed project through a symlinked project path', asy
       projectHome: realProject,
       userHome,
       platform: 'darwin',
-      version: '0.9.7',
+      version: CURRENT_VERSION,
       sourceSkillDir: DEFAULT_SKILL_SOURCE_DIR,
       now: NOW,
     });
     const report = await inspectDoctor(linkedProject, {
       now: new Date(NOW.getTime() + 60_000),
-      version: '0.9.7',
+      version: CURRENT_VERSION,
       userHome,
     });
     assert.equal(report.ok, true);
@@ -542,6 +544,7 @@ test('doctor reports a healthy managed local server', async () => {
       syncIntervalMs: 0,
       open: false,
       now: () => NOW,
+      version: '0.8.2',
     });
     try {
       const report = await inspectDoctor(root, {

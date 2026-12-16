@@ -98,6 +98,65 @@ entries even when the manifest did not record them. Existing unowned links
 must be removed by their original installer first. Rollback verifies the
 retained copy's file inventory and hashes before switching.
 
+## Update policy and low-frequency update prompt
+
+Managed installs keep background update preparation off by default. When no
+policy exists, the first install or upgrade returns `updatePolicyPrompt` in
+JSON until the user makes one explicit choice:
+
+1. Ask once in the user's language, using `question` / `questionZh`. State that
+   background preparation never installs automatically and never uploads
+   project content. Default to off.
+2. If the user allows it, run:
+
+   ```bash
+   $GTD version policy enable --json
+   ```
+
+   If the user declines, run:
+
+   ```bash
+   $GTD version policy disable --json
+   ```
+
+3. Never enable background download without that explicit answer, and do not
+   ask again after consent is recorded. The answer survives upgrades and
+   rollbacks.
+
+When enabled, only an already-running dashboard server may prepare an update.
+It checks at most once per 24 hours while no browser client is connected,
+downloads a SHA-512-verified package into the managed install root, and never
+extracts, executes, or installs it. No updater daemon or extra process is
+started. A server that was already running uses the new policy after its next
+restart; enabling policy does not start a server. A failed check backs off for
+at least 6 hours.
+
+After a normal tracking response, when the project is tracked and the user is
+not answering a goal, scope, acceptance, task-tree, workflow, hard-gate, close,
+or export confirmation, run:
+
+```bash
+$GTD version prompt --home "$PWD" --claim --json
+```
+
+This local-only command enforces the seven-day prompt cooldown, 15-minute
+quiet period, and confirmation gates. If `shouldAsk` is true, ask once using
+the returned `prompt.question` / `prompt.questionZh` and its three options:
+
+- Update now: only after the user explicitly agrees, run
+  `$GTD version install --home "$PWD" --confirm --json`.
+- Ask later: run `$GTD version decide later --home "$PWD" --json`.
+- Skip this version: run `$GTD version decide skip --home "$PWD" --json`.
+
+`version install` requires `--confirm`, preserves the previous version for
+rollback, stops the current project's stale dashboard server, and reports that
+the Agent session must restart. If `serverStopped` is true, run
+`$GTD ensure --home "$PWD" --json` to reopen the dashboard with the new
+version. Use `version status --home "$PWD" --json` for local version/server
+state. `version check --json` is an explicit network check; it downloads
+nothing and never enables policy. Git-checkout installs use `git pull` and
+never use npm background preparation.
+
 ## Proactive tracking offer
 
 When this skill is active and the user starts a multi-step or outcome-based
@@ -729,7 +788,11 @@ workflow, or files. Ambiguous evidence stays in `suggestions.json`.
 - Never mark a task complete from a guess. Store ambiguity in
   `suggestions.json`.
 - Do not include real project logs or state in a public example.
-- Do not make network requests at dashboard runtime; all assets are local.
+- Keep dashboard assets and normal tracking local. Do not make external
+  requests except when the user explicitly enables background update
+  preparation or runs `version check`; background preparation is limited to
+  the fixed npm registry, checks metadata/tarball integrity, and never
+  installs automatically.
 - Do not expose the server beyond `127.0.0.1`.
 - Never auto-delete an empty task; ask and require explicit confirmation.
 - Never allow a sixth active task to start silently.

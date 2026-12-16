@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { buildAdapterContext } from './adapter.mjs';
 import { doctorExitMeta, formatDoctorReport } from './doctor.mjs';
@@ -11,7 +12,23 @@ import {
   exportCurrentSnapshot,
   UnsupportedEnvironmentError,
 } from './export.mjs';
-import { ensureServer, startServer, stopServer } from './server.mjs';
+import {
+  checkServerHealth,
+  ensureServer,
+  readServerRegistry,
+  startServer,
+  stopServer,
+} from './server.mjs';
+import {
+  buildVersionStatusLocal,
+  checkForUpdate,
+  claimVersionPrompt,
+  installStagedUpdate,
+  recordVersionDecision,
+  setUpdatePolicy,
+} from './update-runtime.mjs';
+import { resolveManagedInstall } from './update-store.mjs';
+import { SKILL_DIR, packageVersion } from './version.mjs';
 import {
   addWorkspaceWorkflowRetro,
   addWorkspaceWorkflowReview,
@@ -55,6 +72,7 @@ const BOOLEAN_FLAGS = new Set([
   'project',
   'with-adapters',
   'rollback',
+  'claim',
 ]);
 const REPEATABLE_FLAGS = new Set([
   'source',
@@ -140,6 +158,12 @@ Usage:
   gantt-dashboard doctor [--home DIR] [--json]
   gantt-dashboard install [--global|--project] [--with-adapters] [--rollback] [--json]
   gantt-dashboard uninstall [--global|--project] [--with-adapters] [--json]
+  gantt-dashboard version status [--home DIR] [--json]
+  gantt-dashboard version check [--json]
+  gantt-dashboard version policy enable|disable [--global|--project] [--json]
+  gantt-dashboard version prompt [--home DIR] [--claim] [--json]
+  gantt-dashboard version decide later|skip [--home DIR] [--json]
+  gantt-dashboard version install [--home DIR] --confirm [--json]
   gantt-dashboard adapter context [--home DIR] [--json]
   gantt-dashboard export FORMAT --out PATH [--home DIR] [--lang zh|en] [--json]
 
@@ -161,6 +185,7 @@ Commands:
   doctor  Run read-only runtime, install, adapter, project, server, and export checks.
   install Install this npm package's bundled Skill into the managed version store.
   uninstall Remove only the managed npm installation, links, and owned adapters.
+  version Inspect versions, update policy, staged updates, or install a confirmed update.
   adapter Emit the proactive tracking reminder for a host hook.
   export  Export html, png, pdf, or pptx.
 `;
@@ -202,21 +227,6 @@ function parseArgv(argv) {
     else positional.push(arg);
   }
   return { command, flags, positional };
-}
-
-function packageVersion() {
-  for (const file of [
-    path.resolve(LIB_DIR, '..', '..', 'version.json'),
-    path.resolve(LIB_DIR, '..', '..', '..', '..', 'package.json'),
-  ]) {
-    try {
-      const version = JSON.parse(fs.readFileSync(file, 'utf8')).version;
-      if (typeof version === 'string' && version.trim()) return version.trim();
-    } catch {
-      // Try the next version source.
-    }
-  }
-  return '0.0.0';
 }
 
 function findProjectHome(flags, cwd) {
@@ -371,6 +381,13 @@ function formatSnapshot(snapshot) {
 
 function writeLine(stream, line) {
   stream.write(`${line}\n`);
+}
+
+function formatUpdatePolicy(policy) {
+  if (!policy) return 'not available';
+  if (policy.consent === 'allowed') return 'background downloads enabled (explicit consent)';
+  if (policy.consent === 'declined') return 'background downloads off (user declined)';
+  return 'background downloads off (not answered)';
 }
 
 function outputSummary(io, flags, payload, humanText) {
@@ -1039,7 +1056,20 @@ function validateInstallerFlags(flags, { allowRollback = false } = {}) {
   }
 }
 
-async function runInstall(flags, cwd, io, now) {
+async function promptForUpdatePolicy(stdin, stdout, prompt) {
+  if (!stdin?.isTTY || !stdout?.isTTY || !prompt) return null;
+  const readline = createInterface({ input: stdin, output: stdout });
+  try {
+    const answer = await readline.question(`${prompt.question} [y/N] `);
+    return /^(?:y|yes)$/i.test(answer.trim());
+  } catch {
+    return null;
+  } finally {
+    readline.close();
+  }
+}
+
+async function runInstall(flags, cwd, io, now, stdin) {
   validateInstallerFlags(flags, { allowRollback: true });
   const mode = installModeFromFlags(flags);
   if (flags.rollback && flags['with-adapters']) {
@@ -1056,6 +1086,18 @@ async function runInstall(flags, cwd, io, now) {
     rollback: Boolean(flags.rollback),
     now: now(),
   });
+  if (!flags.json && result.updatePolicyPrompt) {
+    const allow = await promptForUpdatePolicy(stdin, io.stdout, result.updatePolicyPrompt);
+    if (allow != null) {
+      const policyResult = setUpdatePolicy({
+        root: result.root,
+        allow,
+        now: now(),
+      });
+      result.updatePolicy = policyResult.policy;
+      result.updatePolicyPrompt = null;
+    }
+  }
   const lines = [];
   if (result.action === 'rolled_back') {
     lines.push(`Rolled back Gantt Dashboard to v${result.version} (${result.mode}).`);
@@ -1068,6 +1110,14 @@ async function runInstall(flags, cwd, io, now) {
   }
   lines.push(`Current: ${result.currentLink}`);
   lines.push(`Skill: ${result.skillPath}`);
+  if (result.updatePolicy) {
+    lines.push(`Update policy: ${formatUpdatePolicy(result.updatePolicy)}`);
+  }
+  if (result.updatePolicyPrompt) {
+    lines.push(`Update policy question (asked once): ${result.updatePolicyPrompt.question}`);
+    lines.push('Enable: npx gantt-dashboard@latest version policy enable --json');
+    lines.push('Keep off: npx gantt-dashboard@latest version policy disable --json');
+  }
   for (const warning of result.cleanupWarnings ?? []) {
     lines.push(`Warning: ${warning}`);
   }
@@ -1095,6 +1145,286 @@ async function runUninstall(flags, cwd, io, now) {
     text = `No managed Gantt Dashboard installation found for ${result.mode} mode.\n`;
   }
   outputSummary(io, flags, result, text);
+}
+
+function validateVersionFlags(flags, allowed, subcommand) {
+  const unknown = Object.keys(flags).find((name) => !allowed.has(name));
+  if (unknown) {
+    throw new ValidationError(
+      `Unknown flag for version ${subcommand}: --${unknown}`,
+      'flag',
+    );
+  }
+}
+
+function optionalProjectHome(flags, cwd) {
+  if (flags.home) return path.resolve(cwd, flags.home);
+  const home = findProjectHome({}, cwd);
+  return fs.existsSync(path.join(home, '.gantt-dashboard', 'project.json')) ? home : null;
+}
+
+async function serverVersionStatus(home, installedVersion) {
+  if (!home) {
+    return {
+      running: false,
+      registryPresent: false,
+      stale: false,
+      version: null,
+      url: null,
+      pid: null,
+    };
+  }
+  const registry = readServerRegistry(home);
+  if (!registry) {
+    return {
+      running: false,
+      registryPresent: false,
+      stale: false,
+      version: null,
+      url: null,
+      pid: null,
+    };
+  }
+  const health = registry.url
+    ? await checkServerHealth(registry.url, home, { timeoutMs: 600 })
+    : null;
+  const version = health?.version ?? registry.version ?? null;
+  return {
+    running: Boolean(health),
+    registryPresent: true,
+    stale: Boolean(health && version !== installedVersion),
+    version,
+    url: registry.url ?? null,
+    pid: Number(registry.pid) || null,
+  };
+}
+
+function formatVersionStatus(result) {
+  const lines = [
+    `Installed: v${result.installed.version} (${result.installed.mode})`,
+  ];
+  if (result.installed.previousVersion) {
+    lines.push(`Rollback version: v${result.installed.previousVersion}`);
+  }
+  if (result.policy) {
+    lines.push(`Update policy: ${formatUpdatePolicy(result.policy)}`);
+  }
+  lines.push(
+    result.staged
+      ? `Staged update: v${result.staged.version} (verified, awaiting confirmation)`
+      : 'Staged update: none',
+  );
+  lines.push(
+    result.latest?.version
+      ? `Last check: v${result.latest.version} (${result.latest.status})`
+      : 'Last check: not checked',
+  );
+  if (result.server?.running) {
+    const serverVersion = result.server.version ? `v${result.server.version}` : 'unknown version';
+    lines.push(
+      `Dashboard server: ${serverVersion}${result.server.stale ? ' (stale; reopen after upgrade)' : ' (current)'}`,
+    );
+  } else if (result.server?.registryPresent) {
+    lines.push('Dashboard server: registry exists, but the server is not healthy');
+  } else {
+    lines.push('Dashboard server: not running');
+  }
+  if (result.policyPrompt) {
+    lines.push(`Update policy question (asked once): ${result.policyPrompt.question}`);
+  }
+  return `${lines.join('\n')}\n`;
+}
+
+async function runVersion(flags, positional, cwd, io, now, fetchImpl) {
+  const subcommand = positional[0];
+  if (!subcommand) {
+    throw new ValidationError(
+      'Usage: gantt-dashboard version status|check|policy|prompt|decide|install ...',
+      'kind',
+    );
+  }
+  if (subcommand === 'status') {
+    validateVersionFlags(flags, new Set(['home', 'json', 'help', 'version']), 'status');
+    const home = optionalProjectHome(flags, cwd);
+    const result = buildVersionStatusLocal({
+      home,
+      skillDir: SKILL_DIR,
+      now: now(),
+    });
+    result.server = await serverVersionStatus(home, result.installed.version);
+    outputSummary(io, flags, result, formatVersionStatus(result));
+    return 0;
+  }
+  if (subcommand === 'check') {
+    validateVersionFlags(flags, new Set(['json', 'help', 'version']), 'check');
+    const result = await checkForUpdate({
+      skillDir: SKILL_DIR,
+      fetchImpl,
+      now: now(),
+    });
+    let text;
+    if (result.status === 'unavailable') {
+      text = `Update check unavailable: ${result.error}\nInstalled: v${result.currentVersion}\n`;
+    } else {
+      const lines = [
+        `Installed: v${result.currentVersion}`,
+        `Latest: v${result.latestVersion}`,
+        `Status: ${result.status}`,
+      ];
+      if (result.updateAvailable) lines.push(`Recommended: ${result.recommendedAction}`);
+      text = `${lines.join('\n')}\n`;
+    }
+    outputSummary(io, flags, result, text);
+    return 0;
+  }
+  if (subcommand === 'policy') {
+    if (positional.length !== 2 || !['enable', 'disable'].includes(positional[1])) {
+      throw new ValidationError(
+        'Usage: gantt-dashboard version policy enable|disable [--global|--project] [--json]',
+        'arguments',
+      );
+    }
+    validateVersionFlags(
+      flags,
+      new Set(['global', 'project', 'json', 'help', 'version']),
+      'policy',
+    );
+    const scopeMode = flags.global || flags.project ? installModeFromFlags(flags) : null;
+    const install = resolveManagedInstall({
+      skillDir: SKILL_DIR,
+      scopeMode,
+      projectHome: findProjectHome({}, cwd),
+    });
+    if (!install) {
+      throw new ValidationError(
+        'No managed Gantt Dashboard installation was found. Run install first.',
+        'install',
+      );
+    }
+    const result = setUpdatePolicy({
+      root: install.root,
+      allow: positional[1] === 'enable',
+      now: now(),
+    });
+    const text = [
+      `Update policy: ${formatUpdatePolicy(result.policy)}`,
+      `Scope: ${install.mode}`,
+      `Root: ${install.root}`,
+      result.policy.backgroundDownload
+        ? 'Activation: the running dashboard server will use this policy after its next restart.'
+        : 'Activation: background preparation is disabled.',
+      '',
+    ].join('\n');
+    outputSummary(io, flags, result, text);
+    return 0;
+  }
+  if (subcommand === 'prompt') {
+    validateVersionFlags(flags, new Set(['home', 'claim', 'json', 'help', 'version']), 'prompt');
+    const home = findProjectHome(flags, cwd);
+    requireProject(home);
+    const result = claimVersionPrompt({
+      home,
+      skillDir: SKILL_DIR,
+      claim: Boolean(flags.claim),
+      now: now(),
+    });
+    let text;
+    if (result.shouldAsk && result.prompt) {
+      text = [
+        result.prompt.question,
+        ...result.prompt.options.map((option) => `- ${option.label}: ${option.command}`),
+        '',
+      ].join('\n');
+    } else {
+      text = `No update prompt: ${result.reason}\n`;
+    }
+    outputSummary(io, flags, result, text);
+    return 0;
+  }
+  if (subcommand === 'decide') {
+    if (positional.length !== 2 || !['later', 'skip'].includes(positional[1])) {
+      throw new ValidationError(
+        'Usage: gantt-dashboard version decide later|skip [--home DIR] [--json]',
+        'arguments',
+      );
+    }
+    validateVersionFlags(flags, new Set(['home', 'json', 'help', 'version']), 'decide');
+    const home = findProjectHome(flags, cwd);
+    requireProject(home);
+    const result = recordVersionDecision({
+      home,
+      decision: positional[1],
+      skillDir: SKILL_DIR,
+      now: now(),
+    });
+    const text = [
+      `Staged update v${result.version}: ${result.decision}`,
+      result.deferredUntil ? `Next prompt after: ${result.deferredUntil}` : null,
+      '',
+    ].filter((line) => line != null).join('\n');
+    outputSummary(io, flags, result, text);
+    return 0;
+  }
+  if (subcommand === 'install') {
+    if (positional.length !== 1) {
+      throw new ValidationError(
+        'Usage: gantt-dashboard version install [--home DIR] --confirm [--json]',
+        'arguments',
+      );
+    }
+    validateVersionFlags(flags, new Set(['home', 'confirm', 'json', 'help', 'version']), 'install');
+    if (!flags.confirm) {
+      throw new ValidationError(
+        'User confirmation is required for a staged update. Re-run with --confirm after the user agrees.',
+        'confirm',
+      );
+    }
+    const home = optionalProjectHome(flags, cwd);
+    const install = resolveManagedInstall({
+      skillDir: SKILL_DIR,
+      projectHome: home,
+    });
+    if (!install) {
+      throw new ValidationError(
+        'No managed Gantt Dashboard installation was found. Run install first.',
+        'install',
+      );
+    }
+    const result = await installStagedUpdate({
+      home: home ?? (install.mode === 'project' ? path.resolve(install.root, '..', '..') : null),
+      skillDir: SKILL_DIR,
+      now: now(),
+    });
+    const stopHome = home ?? (install.mode === 'project' ? path.resolve(install.root, '..', '..') : null);
+    let serverStopped = false;
+    let serverStopWarning = null;
+    if (stopHome) {
+      try {
+        const stop = await stopServer({ home: stopHome });
+        serverStopped = Boolean(stop.stopped);
+      } catch (error) {
+        serverStopWarning = error?.message ?? String(error);
+      }
+    }
+    const payload = {
+      ...result,
+      serverStopped,
+      serverStopWarning,
+    };
+    const lines = [
+      `Updated Gantt Dashboard to v${result.version} (${result.mode}).`,
+      `Previous version retained: v${result.previousVersion}`,
+      result.serverStopped
+        ? 'Stopped the old local dashboard server; run ensure to reopen it with the new version.'
+        : null,
+      result.serverStopWarning ? `Warning: could not stop the old dashboard server: ${result.serverStopWarning}` : null,
+      'Restart this Agent session before relying on the updated Skill instructions.',
+      '',
+    ].filter((line) => line != null).join('\n');
+    outputSummary(io, flags, payload, lines);
+    return 0;
+  }
+  throw new ValidationError(`Unknown version command: ${subcommand}`, 'kind');
 }
 
 function runAdapter(flags, positional, cwd, io) {
@@ -1233,6 +1563,7 @@ export async function runCli(argv, {
   stderr = process.stderr,
   stdin = process.stdin,
   now = () => new Date(),
+  fetchImpl = fetch,
 } = {}) {
   const io = { stdout, stderr };
   let flags = {};
@@ -1284,6 +1615,13 @@ export async function runCli(argv, {
       if (positional.length) {
         throw new ValidationError('Usage: gantt-dashboard uninstall [--global|--project] [--with-adapters] [--json]', 'arguments');
       }
+    } else if (command === 'version') {
+      if (!positional.length) {
+        throw new ValidationError(
+          'Usage: gantt-dashboard version status|check|policy|prompt|decide|install ...',
+          'kind',
+        );
+      }
     } else if (command === 'adapter') {
       if (positional.length !== 1 || positional[0] !== 'context') {
         throw new ValidationError('Usage: gantt-dashboard adapter context [--home DIR] [--json]', 'kind');
@@ -1315,8 +1653,9 @@ export async function runCli(argv, {
     else if (command === 'ensure') await runEnsure(flags, cwd, io);
     else if (command === 'stop') await runStop(flags, cwd, io);
     else if (command === 'doctor') exitCode = await runDoctor(flags, cwd, io, now);
-    else if (command === 'install') await runInstall(flags, cwd, io, now);
+    else if (command === 'install') await runInstall(flags, cwd, io, now, stdin);
     else if (command === 'uninstall') await runUninstall(flags, cwd, io, now);
+    else if (command === 'version') await runVersion(flags, positional, cwd, io, now, fetchImpl);
     else if (command === 'goal') runGoal(flags, positional, cwd, io, now);
     else if (command === 'workflow') runWorkflow(flags, positional, cwd, io, now);
     else if (command === 'adapter') runAdapter(flags, positional, cwd, io);

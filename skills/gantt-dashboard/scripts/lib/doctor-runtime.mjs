@@ -307,10 +307,11 @@ async function serverFacts(home, { fetchImpl = fetch } = {}) {
   if (!valid) {
     return { registryExists: true, registryValid: false, healthy: false };
   }
-  const healthy = Boolean(await checkServerHealth(registry.url, home, {
+  const health = await checkServerHealth(registry.url, home, {
     fetchImpl,
     timeoutMs: 600,
-  }));
+  });
+  const healthy = Boolean(health);
   return {
     registryExists: true,
     registryValid: true,
@@ -318,6 +319,8 @@ async function serverFacts(home, { fetchImpl = fetch } = {}) {
     url: registry.url,
     pid: Number(registry.pid),
     port: Number(registry.port),
+    version: health?.version ?? registry.version ?? null,
+    registryVersion: registry.version ?? null,
   };
 }
 

@@ -212,7 +212,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(license, /Copyright \(c\) 2026 EthanYancey/);
   assert.match(workflow, /node-version: \[20, 22\]/);
   assert.equal(pkg.name, 'gantt-dashboard');
-  assert.equal(pkg.version, '0.9.7');
+  assert.equal(pkg.version, '0.10.0');
   assert.equal(skillVersion, pkg.version);
   assert.equal(pkg.bin['gantt-dashboard'], 'skills/gantt-dashboard/scripts/gantt-dashboard.mjs');
   assert.equal(pkg.repository.url, 'git+https://github.com/EthanYancey/gantt-dashboard.git');
@@ -245,6 +245,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(spec, /### 3\.15 Release-triggered npm publishing/);
   assert.match(spec, /### 3\.16 Browser regression gate/);
   assert.match(spec, /### 3\.17 Scenario recipes and privacy card/);
+  assert.match(spec, /### 3\.18 Opt-in background update preparation/);
   assert.match(spec, /uninstall --with-adapters/);
   assert.match(spec, /eight evidence areas/);
   assert.match(readme, /--with-adapters/);
@@ -267,6 +268,9 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(skill, /Five-step workflow layer/);
   assert.match(skill, /WORKFLOW\.md/);
   assert.match(skill, /workflow inspect/);
+  assert.match(skill, /Update policy and low-frequency update prompt/);
+  assert.match(skill, /version prompt --home/);
+  assert.match(skill, /version install --home/);
   assert.match(readme, /WorkBuddy-style/);
   assert.match(readme, /## Scenario recipes/);
   assert.match(readme, /recipes\/coding-project\.md/);
@@ -289,6 +293,10 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(readme, /npx gantt-dashboard@latest install --project/);
   assert.match(readme, /npx gantt-dashboard@latest install --rollback/);
   assert.match(readme, /npx gantt-dashboard@latest uninstall --global/);
+  assert.match(readme, /### Update Gantt Dashboard/);
+  assert.match(readme, /version policy enable/);
+  assert.match(readme, /version install --confirm/);
+  assert.match(readme, /at most once per 24 hours/i);
   assert.match(readme, /Rollback[\s\S]*cannot\s+be combined with `--with-adapters`/);
   assert.match(readme, /Library\/Application Support\/Gantt Dashboard\/installer\//);
   assert.match(readme, /XDG_DATA_HOME/);
@@ -316,7 +324,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   }
   assert.match(readme, /### Automated npm releases/);
   assert.match(readme, /No `NPM_TOKEN` or long-lived npm credential is stored in GitHub/);
-  assert.match(readme, /npm test`: 162 passed, 1 guarded local acceptance test skipped/);
+  assert.match(readme, /npm test`: 182 passed, 1 guarded local acceptance test skipped/);
   assert.match(readme, /npm run test:browser`: 3 passed/);
   assert.match(readme, /Playwright is a devDependency; it is excluded from the npm tarball/);
   assert.match(readme, /Manual stage open\/closed choices survive live updates/);

@@ -6,9 +6,16 @@ import { fileURLToPath } from 'node:url';
 import { logSourcesSignature } from './logs.mjs';
 import { dashboardPath, writeJsonAtomic } from './store.mjs';
 import { readSnapshot, requireProject, syncWorkspace } from './workspace.mjs';
+import {
+  loadUpdatePolicy,
+  managedInstallForSkillDir,
+} from './update-store.mjs';
+import { prepareBackgroundUpdate } from './update-runtime.mjs';
+import { readSkillVersion } from './version.mjs';
 
 const LIB_DIR = path.dirname(fileURLToPath(import.meta.url));
 const CLI_ENTRY = path.resolve(LIB_DIR, '..', 'gantt-dashboard.mjs');
+const SKILL_DIR = path.resolve(LIB_DIR, '..', '..');
 const SERVER_REGISTRY_FILE = 'server.json';
 export const DEFAULT_ASSETS_DIR = path.resolve(LIB_DIR, '..', '..', 'assets', 'dashboard');
 
@@ -144,6 +151,7 @@ function writeServerRegistry(home, info) {
     port: info.port,
     url: info.url,
     pid: info.pid,
+    version: info.version,
     startedAt: info.startedAt,
   });
 }
@@ -237,19 +245,40 @@ function serverLockPath(home) {
   return dashboardPath(home, 'server.lock');
 }
 
-async function existingServerResult(registry, home, openMode, { fetchImpl, spawnImpl }) {
+async function existingServerResult(
+  registry,
+  home,
+  openMode,
+  { fetchImpl, spawnImpl, expectedVersion = null },
+) {
   if (!registry?.url || registry.home !== home) return null;
   const health = await checkServerHealth(registry.url, home, { fetchImpl });
   if (!health) return null;
+  if (expectedVersion && health.version !== expectedVersion) {
+    return {
+      ok: false,
+      stale: true,
+      home,
+      url: registry.url,
+      port: Number(registry.port) || null,
+      pid: Number(registry.pid) || null,
+      version: health.version ?? null,
+    };
+  }
   const opened = openMode === 'system' ? openSystemBrowser(registry.url, { spawnImpl }) : false;
   return {
     ok: true,
+    stale: false,
     home,
     url: registry.url,
     port: Number(registry.port) || null,
     reused: true,
     pid: Number(registry.pid) || null,
     opened,
+    version: health.version ?? registry.version ?? null,
+    serverVersion: health.version ?? registry.version ?? null,
+    replacedStale: false,
+    previousServerVersion: null,
   };
 }
 
@@ -261,19 +290,27 @@ export async function ensureServer({
   open = 'none',
   spawnImpl = spawn,
   fetchImpl = fetch,
+  killImpl = process.kill,
   cliPath = CLI_ENTRY,
   nodePath = process.execPath,
+  expectedVersion = readSkillVersion(SKILL_DIR),
 } = {}) {
   const resolvedHome = path.resolve(home);
   requireProject(resolvedHome);
   const openMode = open === 'system' ? 'system' : 'none';
+  let replacedStale = false;
+  let previousServerVersion = null;
   const registry = readServerRegistry(resolvedHome);
-  const existing = await existingServerResult(registry, resolvedHome, openMode, { fetchImpl, spawnImpl });
-  if (existing) return existing;
-  if (registry) {
-    fs.rmSync(serverRegistryPath(resolvedHome), { force: true });
-  } else if (fs.existsSync(serverRegistryPath(resolvedHome))) {
-    fs.rmSync(serverRegistryPath(resolvedHome), { force: true });
+  const existing = await existingServerResult(registry, resolvedHome, openMode, {
+    fetchImpl,
+    spawnImpl,
+    expectedVersion,
+  });
+  if (existing && !existing.stale) return existing;
+  if (!existing) {
+    if (registry || fs.existsSync(serverRegistryPath(resolvedHome))) {
+      fs.rmSync(serverRegistryPath(resolvedHome), { force: true });
+    }
   }
 
   const lockPath = serverLockPath(resolvedHome);
@@ -290,9 +327,9 @@ export async function ensureServer({
         readServerRegistry(resolvedHome),
         resolvedHome,
         openMode,
-        { fetchImpl, spawnImpl },
+        { fetchImpl, spawnImpl, expectedVersion },
       );
-      if (concurrent) return concurrent;
+      if (concurrent && !concurrent.stale) return concurrent;
       try {
         const stat = fs.statSync(lockPath);
         if (Date.now() - stat.mtimeMs > 5000) fs.rmSync(lockPath, { force: true });
@@ -310,9 +347,36 @@ export async function ensureServer({
       readServerRegistry(resolvedHome),
       resolvedHome,
       openMode,
-      { fetchImpl, spawnImpl },
+      { fetchImpl, spawnImpl, expectedVersion },
     );
-    if (lockedExisting) return lockedExisting;
+    if (lockedExisting && !lockedExisting.stale) return lockedExisting;
+    if (lockedExisting?.stale) {
+      previousServerVersion = lockedExisting.version;
+      const stopped = await stopServer({
+        home: resolvedHome,
+        fetchImpl,
+        killImpl,
+        expectedPid: lockedExisting.pid,
+      });
+      if (stopped.changed) {
+        const refreshed = await existingServerResult(
+          readServerRegistry(resolvedHome),
+          resolvedHome,
+          openMode,
+          { fetchImpl, spawnImpl, expectedVersion },
+        );
+        if (refreshed && !refreshed.stale) return refreshed;
+        if (refreshed?.stale) {
+          await stopServer({
+            home: resolvedHome,
+            fetchImpl,
+            killImpl,
+            expectedPid: refreshed.pid,
+          });
+        }
+      }
+      replacedStale = true;
+    }
     if (fs.existsSync(serverRegistryPath(resolvedHome))) {
       fs.rmSync(serverRegistryPath(resolvedHome), { force: true });
     }
@@ -351,6 +415,10 @@ export async function ensureServer({
       reused: false,
       pid: Number(ready.pid ?? stored?.pid ?? child.pid) || null,
       opened,
+      version: expectedVersion,
+      serverVersion: expectedVersion,
+      replacedStale,
+      previousServerVersion,
     };
   } finally {
     try {
@@ -371,6 +439,7 @@ export async function stopServer({
   killImpl = process.kill,
   fetchImpl = fetch,
   waitMs = 2000,
+  expectedPid = null,
 } = {}) {
   const resolvedHome = path.resolve(home);
   const registry = readServerRegistry(resolvedHome);
@@ -380,6 +449,17 @@ export async function stopServer({
       fs.rmSync(serverRegistryPath(resolvedHome), { force: true });
     }
     return { ok: true, home: resolvedHome, stopped: false, cleaned, pid: null, url: null };
+  }
+  if (expectedPid != null && Number(registry.pid) !== Number(expectedPid)) {
+    return {
+      ok: true,
+      home: resolvedHome,
+      stopped: false,
+      cleaned: false,
+      changed: true,
+      pid: null,
+      url: registry.url ?? null,
+    };
   }
   if (registry.home !== resolvedHome || !Number.isInteger(Number(registry.pid)) || Number(registry.pid) <= 0) {
     fs.rmSync(serverRegistryPath(resolvedHome), { force: true });
@@ -435,9 +515,17 @@ export async function startServer({
   syncLogOptions = {},
   assetsDir = DEFAULT_ASSETS_DIR,
   now = () => new Date(),
+  backgroundUpdate = true,
+  backgroundUpdateDelayMs = 45_000,
+  backgroundUpdateRetryMs = 60_000,
+  backgroundUpdateRunner = prepareBackgroundUpdate,
+  backgroundUpdateInstall = managedInstallForSkillDir(SKILL_DIR),
+  updateFetchImpl = fetch,
+  version = readSkillVersion(SKILL_DIR),
 } = {}) {
   const resolvedHome = path.resolve(home);
   requireProject(resolvedHome);
+  const serverVersion = version;
 
   const clients = new Set();
   const timers = new Set();
@@ -510,7 +598,12 @@ export async function startServer({
     const pathname = parsed.pathname;
 
     if (pathname === '/api/health') {
-      sendJson(response, 200, { ok: true, home: resolvedHome, syncError: lastSyncError });
+      sendJson(response, 200, {
+        ok: true,
+        home: resolvedHome,
+        version: serverVersion,
+        syncError: lastSyncError,
+      });
       return;
     }
     if (pathname === '/api/state') {
@@ -598,6 +691,7 @@ export async function startServer({
     port: actualPort,
     url,
     pid: process.pid,
+    version: serverVersion,
     startedAt: new Date(now()).toISOString(),
   });
 
@@ -650,13 +744,53 @@ export async function startServer({
     }, syncIntervalMs);
   }
 
+  let updateTimer = null;
+  const updateAbortController = new AbortController();
+  let backgroundUpdateEnabled = false;
+  if (backgroundUpdate && backgroundUpdateInstall?.root && backgroundUpdateInstall?.mode) {
+    try {
+      const policy = loadUpdatePolicy(backgroundUpdateInstall.root, { now: now() }).policy;
+      backgroundUpdateEnabled = Boolean(policy.backgroundDownload && policy.consent === 'allowed');
+    } catch {
+      backgroundUpdateEnabled = false;
+    }
+  }
+  const scheduleBackgroundUpdate = (delayMs) => {
+    if (!backgroundUpdateEnabled || closed) return;
+    clearTimeout(updateTimer);
+    updateTimer = setTimeout(async () => {
+      updateTimer = null;
+      if (closed) return;
+      if (clients.size > 0) {
+        scheduleBackgroundUpdate(backgroundUpdateRetryMs);
+        return;
+      }
+      try {
+        await backgroundUpdateRunner({
+          skillDir: SKILL_DIR,
+          fetchImpl: updateFetchImpl,
+          now: now(),
+          signal: updateAbortController.signal,
+        });
+      } catch {
+        // Background update preparation is always non-blocking and fail-open.
+      }
+    }, Math.max(0, delayMs));
+    updateTimer.unref?.();
+  };
+  if (backgroundUpdateEnabled) {
+    scheduleBackgroundUpdate(backgroundUpdateDelayMs);
+  }
+
   const close = () => {
     if (closed) return closedPromise;
     closed = true;
+    updateAbortController.abort();
     clearIdleTimers();
     clearInterval(pollTimer);
     clearInterval(heartbeatTimer);
     if (syncTimer) clearInterval(syncTimer);
+    if (updateTimer) clearTimeout(updateTimer);
     for (const response of clients) {
       try {
         response.end();

@@ -371,7 +371,7 @@ function projectChecks(facts = {}) {
   return checks;
 }
 
-function serverChecks(facts = {}) {
+function serverChecks(facts = {}, version = '') {
   const server = facts.server ?? {};
   if (!server.registryExists) {
     return [doctorCheck({
@@ -401,6 +401,16 @@ function serverChecks(facts = {}) {
       title: 'Local dashboard server',
       detail: `Registry points to ${server.url ?? 'an unknown URL'}, but the local health check failed.`,
       next: 'Run gantt-dashboard stop --json, then ensure --json.',
+    })];
+  }
+  if (version && server.version !== version) {
+    return [doctorCheck({
+      id: 'server.health',
+      group: 'server',
+      status: 'warn',
+      title: 'Local dashboard server',
+      detail: `Healthy at ${server.url}${server.pid ? ` (pid ${server.pid})` : ''}, but it is running ${server.version ? `v${server.version}` : 'an older unknown version'} while the installed Skill is v${version}.`,
+      next: 'Stop and reopen the dashboard to use the installed Skill version.',
     })];
   }
   return [doctorCheck({
@@ -464,7 +474,7 @@ export function buildDoctorReport({
     ...installChecks(facts),
     ...adapterChecks(facts),
     ...projectChecks(facts),
-    ...serverChecks(facts),
+    ...serverChecks(facts, version),
     ...exportChecks(facts),
   ];
   const summary = { pass: 0, warn: 0, fail: 0, info: 0 };

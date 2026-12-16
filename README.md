@@ -79,6 +79,11 @@ Your Agent replies in your language. New here? [Install Gantt Dashboard](#instal
 - **Safe one-command install.** `npx gantt-dashboard` installs the bundled
   Skill, upgrades with rollback protection, and uninstalls only the links and
   adapter entries owned by the managed installation.
+- **Opt-in update preparation.** The first managed install or upgrade asks
+  once whether background preparation is allowed; it stays off by default.
+  When enabled, an idle local dashboard server can verify and stage a package
+  without installing it. Installation still requires explicit confirmation,
+  and no update process runs when the dashboard server is inactive.
 - **Optional five-step workflow.** Inspect a conservative `generic` or `coding`
   profile suggestion, then confirm it before creating `WORKFLOW.md`. Align,
   Plan/Spec, Parallel Tracks/Worktrees, Review, and Retro are always derived
@@ -125,18 +130,18 @@ published npm package.
 
 ## Verified evidence
 
-Verified in **v0.9.7** on macOS arm64 + Node.js 26, with GitHub Actions on
+Verified in **v0.10.0** on macOS arm64 + Node.js 26, with GitHub Actions on
 Node.js 20 and 22.
 
 | Area | Verified evidence | Scope |
 |---|---|---|
-| Automated tests | `npm test`: 162 passed, 1 guarded local acceptance test skipped; guarded acceptance passes 1/1 when explicitly enabled | Node.js 20/22 CI + local |
+| Automated tests | `npm test`: 182 passed, 1 guarded local acceptance test skipped; guarded acceptance passes 1/1 when explicitly enabled | Node.js 20/22 CI + local |
 | Browser regressions | `npm run test:browser`: 3 passed; stage state, filters, live dialog, removal notice, responsive layout, and offline HTML | Playwright Chromium + CI |
-| Performance | Idle dashboard server: **61.3 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **22.0 ms** | macOS arm64 + Node.js 26, local observation |
+| Performance | Idle dashboard server: **59.9 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **12.6 ms** | macOS arm64 + Node.js 26, local observation |
 | Responsive layout | 1440 / 1120 / 390 px: `scrollWidth == innerWidth`, five workflow steps rendered | Playwright Chromium + CI |
 | Offline exports | Interactive HTML, full-task PNG within the 8M-pixel budget with explicit overflow, PDF, and editable PPTX; workflow/goal/task content stays aligned | Automated + browser tests |
 | Agent harnesses | Codex, Claude Code, DeepSeek harness, WorkBuddy-style harness, and arbitrary JSONL share the same workflow and gate contract | Contract tests |
-| Managed npm installer | Global/project install, upgrade, rollback, uninstall, lock recovery, ownership checks, and failure rollback | Automated tests |
+| Managed npm installer | Global/project install, upgrade, rollback, uninstall, lock recovery, ownership checks, update consent/staging, safe extraction, and failure rollback | Automated tests |
 | Real-project acceptance | Private local multi-stage project passed read-only inspection plus temporary-copy gates, reviews, Retro, and exports; original tracking hashes stayed unchanged | Local macOS, guarded env test |
 
 Performance and responsive numbers are single-machine observations, not
@@ -197,8 +202,55 @@ are never overwritten; uninstall the old checkout installation first if you
 are migrating.
 
 The installer does not use an automatic npm `postinstall`. Installation is
-always an explicit user command, and the installed CLI makes no network
-requests.
+always an explicit user command.
+
+### Update Gantt Dashboard
+
+When no policy exists, the first managed install or upgrade creates a disabled
+update policy and returns one policy question. The Agent may ask once whether
+background update preparation is allowed. Use the installed Skill CLI (`$GTD`
+in `SKILL.md`; it resolves to
+`<install-root>/current/scripts/gantt-dashboard.mjs`). Keep the default off
+with:
+
+```bash
+GTD="node /absolute/path/to/current/scripts/gantt-dashboard.mjs"
+$GTD version policy disable
+```
+
+Allow background preparation only after explicit consent:
+
+```bash
+$GTD version policy enable
+```
+
+With background preparation enabled, an already-running dashboard server may
+check npm at most once per day while no browser client is connected. It
+downloads and verifies a newer package into the managed installation root but
+never extracts, executes, or installs it. No separate updater daemon or
+background process is started. A server that was already running uses the new
+policy after its next restart; enabling the policy does not start a server.
+
+Inspect local state, explicitly check npm, or install a verified staged update:
+
+```bash
+$GTD version status --json
+$GTD version check --json
+$GTD version prompt --claim --json
+$GTD version decide later|skip --json
+$GTD version install --confirm --json
+```
+
+`version status` is local-only. `version check` is the only synchronous
+network check and does not download anything. `version prompt` returns an
+offer only after a verified update exists, persisted goal/workflow gates are
+safe, recent project activity has settled, and the seven-day cooldown has
+elapsed; the Agent must not call it during an interactive goal, plan,
+task-tree, workflow, gate, close, or export confirmation.
+`version install` refuses without `--confirm`, preserves the previous version
+for rollback, stops the current project's stale dashboard server, and reports
+that a new Agent session is required. Git-checkout installs use `git pull` and
+never use npm background preparation.
 
 ### Let your agent install it
 
@@ -207,6 +259,9 @@ Paste this into a local coding agent:
 ```text
 Run npx gantt-dashboard@latest install --global, then run
 npx gantt-dashboard@latest doctor --home "$PWD" --json, and tell me when ready.
+If the install output contains updatePolicyPrompt, ask me once whether to allow
+background update preparation. Keep it off unless I explicitly agree, then run
+the matching `version policy enable` or `version policy disable` command.
 Do not install extra packages beyond this npm command.
 ```
 
@@ -580,8 +635,10 @@ loads with a warning and is never fixed automatically.
 | WorkBuddy-style harnesses | Install the skill; use the shared `adapter context` command or a project instruction block; import generic JSONL events |
 | Any local shell/Node agent | Read `SKILL.md`; add the one-line `adapter context` hook where supported |
 
-`skills/gantt-dashboard/` is self-contained and portable. This version
-is intentionally local-only and does not include MCP or a remote API.
+`skills/gantt-dashboard/` is self-contained and portable. This version is
+local-first, uses no MCP or remote API, and makes no update-network request
+unless the user explicitly enables background preparation or runs
+`version check`.
 All harnesses share the same CLI, `GOAL.md`, `WORKFLOW.md`, evidence gates,
 suggestions, dashboard URL, and export contract; host integration only changes
 how the short reminder is delivered.
@@ -591,11 +648,11 @@ how the short reminder is delivered.
 | Question | Behavior |
 |---|---|
 | **What does it read?** | Configured source folders/files and Git history; project docs such as README, SPEC/PRD, AGENTS/CLAUDE, tickets, plans, and TODO/BACKLOG files; `.gantt-dashboard/` state; and explicitly supplied logs. For automatic session discovery it lists local Codex/Claude JSONL files and reads up to the first 30 lines to match cwd; only cwd-matched or explicitly supplied sessions are fully parsed as evidence. Unrelated folders are not scanned. |
-| **What does it write?** | Normal tracking writes only under `<home>/.gantt-dashboard/`. Requested exports write only to the chosen output path. Explicit `install` commands also write the platform app-data version store, manifest/runtime hash files, `current` pointer, and owned host Skill links. `--with-adapters` is explicit opt-in and edits only marked hook entries or instruction blocks. Source documents and Git history are never overwritten. |
-| **Does it access the network?** | No at runtime: the server binds `127.0.0.1` only, with no CDN, telemetry, upload, remote API, or MCP service. `npx`/npm installation and GitHub Release/npm publication use the network only when you invoke those flows. |
+| **What does it write?** | Normal tracking writes only under `<home>/.gantt-dashboard/`. Requested exports write only to the chosen output path. Explicit `install` commands also write the platform app-data version store, manifest/runtime hash files, `current` pointer, owned host Skill links, and a disabled update policy. Opt-in update preparation may add policy/state metadata, a verified staged tarball, and temporary extraction files there. `--with-adapters` is explicit opt-in and edits only marked hook entries or instruction blocks. Source documents and Git history are never overwritten. |
+| **Does it access the network?** | By default, no: the server binds `127.0.0.1` only, with no CDN, telemetry, upload, remote API, or MCP service. `npx`/npm installation and GitHub Release/npm publication use the network only when you invoke those flows. After explicit `version policy enable`, an already-running idle dashboard server may request package metadata and a SHA-512-verified tarball from `registry.npmjs.org` at most once per 24 hours; it sends no project content. `version check` is an explicit manual request and downloads nothing. |
 | **How are logs handled?** | Fully parsed sessions are reduced to summaries, task titles/statuses, test counts, and timestamps; raw transcripts are not rendered in the dashboard. Common secret patterns and `KEY=value` assignments are redacted in normalized workspace events and test commands, and summaries are capped at 500 characters. Locally authored or imported task titles, notes, and `.gantt-dashboard/` state remain plaintext and are not fully redacted—do not put secrets there and protect local file access. |
-| **How do I uninstall?** | Managed install: `npx gantt-dashboard@latest uninstall --global` or `--project`; checkout install: `./install.sh --uninstall`. Add `--with-adapters` to clean managed hooks/blocks. Uninstall removes only owned links, versions, and marked adapter entries; project tracking data remains until you remove it. |
-| **What happens on failure or rollback?** | Corrupt JSON is preserved as `*.corrupt-<timestamp>`, ambiguous evidence stays in `suggestions.json`, and failed/missing logs do not crash the run. Managed upgrades can use `install --rollback`; failed installs restore prior links/adapters and first-install roots. `doctor` is read-only. |
+| **How do I uninstall?** | Managed install: `npx gantt-dashboard@latest uninstall --global` or `--project`; checkout install: `./install.sh --uninstall`. Add `--with-adapters` to clean managed hooks/blocks. Uninstall removes only owned links, versions, update policy/state/staging data, and marked adapter entries; project tracking data remains until you remove it. |
+| **What happens on failure or rollback?** | Corrupt JSON is preserved as `*.corrupt-<timestamp>`, ambiguous evidence stays in `suggestions.json`, and failed/missing logs do not crash the run. Update-check failures back off and leave tracking untouched; unsafe or corrupt staged packages are refused before installation. Managed upgrades can use `install --rollback`; failed installs restore prior links/adapters, update data, and first-install roots. `doctor` is read-only. |
 
 The browser UI is read-only; mutation happens through the local CLI, Agent, or
 local files. Public examples remain synthetic, and Gantt Dashboard is not a

@@ -14,6 +14,7 @@ import {
   startServer,
   stopServer,
 } from '../skills/gantt-dashboard/scripts/lib/server.mjs';
+import { readSkillVersion } from '../skills/gantt-dashboard/scripts/lib/version.mjs';
 
 const NOW = new Date('2026-12-15T00:00:00.000Z');
 
@@ -237,6 +238,7 @@ test('ensure reports launch failures without leaving a registry', async () => {
 
 test('system browser fallback is used only when requested', async () => {
   const root = tempDir();
+  const currentVersion = readSkillVersion();
   const calls = [];
   const fakeSpawn = (command, args, options) => {
     calls.push({ command, args, options });
@@ -254,12 +256,13 @@ test('system browser fallback is used only when requested', async () => {
       port: 4321,
       url: 'http://127.0.0.1:4321/',
       pid: 4321,
+      version: currentVersion,
       startedAt: NOW.toISOString(),
     }));
     const fetchImpl = async () => ({
       ok: true,
       async json() {
-        return { ok: true, home: path.resolve(root) };
+        return { ok: true, home: path.resolve(root), version: currentVersion };
       },
     });
     const result = await ensureServer({
@@ -280,6 +283,7 @@ test('system browser fallback is used only when requested', async () => {
       port: 4321,
       url: 'http://127.0.0.1:4321/',
       pid: 4321,
+      version: currentVersion,
       startedAt: NOW.toISOString(),
     }));
     const quiet = await ensureServer({

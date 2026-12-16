@@ -617,3 +617,42 @@ and PPTX.
 - Historical docs consistency: `docs/tickets/T13-readme-and-github-presentation.md`.
 - Guardrail: `test/packaging.test.mjs` identity test.
 - External metadata: GitHub repository Homepage.
+
+## 2026-12-17 — T37 Opt-in Background Update Preparation
+
+### Durable lessons
+
+1. **Download and installation must remain separate states.** A staged tarball
+   is untrusted bytes until metadata, origin, version, size, and SHA-512
+   integrity are rechecked again at explicit install time. Background work
+   may download and verify; it must never extract, execute, or switch
+   `current`.
+2. **Reuse the existing dashboard process.** Background preparation belongs
+   inside the already-running localhost server with an unref'ed idle timer.
+   Adding an updater daemon would violate the low-memory/portable boundary.
+3. **Privacy text changes with the network boundary.** Default-off consent,
+   fixed registry origin, no project payload, 24-hour checks, 6-hour failure
+   backoff, and no automatic installation are product contracts, not
+   implementation details.
+4. **Low-frequency prompting needs hard gates, not random chance.** Require a
+   verified staged update, explicit policy consent, no pending confirmation,
+   a 15-minute quiet period, a 7-day cooldown, and per-version skip. The Agent
+   must never interrupt goal, plan, workflow, gate, close, or export
+   confirmations.
+5. **Versioned runtime behavior must be visible.** Record server version in
+   `server.json` and `/api/health`; replace stale owned servers on `ensure`;
+   report that a new Agent session is required after installation.
+6. **Tests must follow the current Skill version.** Never hardcode the previous
+   package version when installing the real Skill source; derive it from
+   `version.json` so a release bump does not masquerade as a source failure.
+
+### Where lessons live
+
+- Update contract: `SPEC.md` section 3.18.
+- Policy and safety guardrails: `skills/gantt-dashboard/SKILL.md`, README
+  `Update Gantt Dashboard`, and `Privacy & permissions`.
+- Runtime: `update-policy.mjs`, `update-package.mjs`, `update-store.mjs`,
+  `update-runtime.mjs`, `server.mjs`, and `installer-runtime.mjs`.
+- Guardrails: `test/update-policy.test.mjs`, `test/update-package.test.mjs`,
+  `test/update-runtime.test.mjs`, `test/update-server.test.mjs`,
+  `test/version-cli.test.mjs`, and packaging/privacy tests.

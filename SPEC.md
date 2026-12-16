@@ -35,7 +35,8 @@ offline exports, CLI, and harness integrations follow as implementation proof.
 ## 2. Non-Goals
 
 - Not a multi-user SaaS, issue tracker, or replacement for Jira/Linear.
-- Not a cloud service; no telemetry, accounts, or network calls at runtime.
+- Not a cloud service; no telemetry or accounts. Normal tracking makes no
+  network calls; opt-in background update preparation is defined in 3.18.
 - Not an autonomous planner that silently invents scope or marks work complete.
 - Not a general-purpose spreadsheet or BI tool.
 - Not an MCP server in the first release; MCP can be added later without
@@ -724,8 +725,10 @@ Skill installation lifecycle without an automatic `postinstall` hook.
     `<install-root>/current/scripts/gantt-dashboard.mjs` path, not the npx
     cache or source checkout.
 - Network and portability:
-  - Runtime remains local-only; `install` and `uninstall` do not call remote
-    services. `npx` selects/downloads package versions before CLI execution.
+  - Default runtime remains local-only; the explicit opt-in update path in
+    3.18 is the only runtime exception. `install` and `uninstall` do not call
+    remote services. `npx` selects/downloads package versions before CLI
+    execution.
   - `install.sh` remains the Git-checkout installation path.
   - Installed copies include `skills/gantt-dashboard/version.json`, so
     `--version` and `doctor` report the installed version without requiring the
@@ -823,10 +826,90 @@ expanding the runtime package.
   - README has one `Privacy & permissions` table covering what is read, what
     is written, network access, log redaction, uninstall, and failure/rollback.
   - `SKILL.md` and `SPEC.md` agree with the README facts; the browser remains
-    read-only, runtime remains local-only, and installer/uninstall behavior
-    remains ownership-scoped.
+    read-only, default runtime remains local-only apart from the explicit
+    opt-in update path in 3.18, and installer/uninstall behavior remains
+    ownership-scoped.
   - Suggestions 6 (comparison matrix) and 9–11 (CHANGELOG, feedback loop,
     GIF/video assets) are intentionally out of scope for this release.
+
+### 3.18 Opt-in background update preparation
+
+Managed npm installs can prepare a verified update without interrupting
+tracking, while keeping background network access off by default.
+
+- Policy:
+  - The first managed install or upgrade creates `update-policy.json` with
+    `backgroundDownload: false` and `consent: "unasked"` only when no policy
+    already exists. The install result and SKILL instruct the Agent to ask the
+    user once whether background preparation is allowed.
+  - `version policy enable` records `consent: "allowed"` and
+    `backgroundDownload: true`; `version policy disable` records
+    `consent: "declined"` and keeps background download off. Enabling policy
+    does not start a server; an already-running server uses the new policy
+    after its next restart.
+  - The choice survives upgrades and rollbacks. A missing policy defaults to
+    off. No background request occurs before explicit opt-in.
+- Background preparation:
+  - Only the already-running managed localhost dashboard server schedules a
+    check; no updater daemon or additional process is created.
+  - The server schedules one unref'ed timer and checks only while no browser
+    client is connected. It does not block `/api/state`, `/api/events`, or
+    server startup.
+  - With policy allowed, no verified update staged, and at least 24 hours since
+    the last successful check, the server requests the official npm registry
+    metadata for `<package>/latest`.
+  - A newer stable version is downloaded from an allowlisted HTTPS npm
+    tarball URL into the managed install root. Package name, version,
+    SHA-512 integrity, size limit, and file location are verified. The tarball
+    is never extracted, executed, or installed in the background.
+  - Network failure, timeout, malformed metadata, or integrity failure keeps
+    the current install active and backs off for at least 6 hours.
+  - Git-checkout installs report `git pull` guidance and never run npm
+    background preparation.
+- Prompting:
+  - `version prompt --home DIR --claim --json` returns `shouldAsk: true` only
+    when a verified staged version is newer than the installed version, the
+    version is not skipped, the user has allowed background preparation, the
+    seven-day prompt/decision window has elapsed, the persisted goal and
+    workflow confirmation states are safe, and the tracked project has not
+    been updated in the preceding 15 minutes.
+  - `--claim` atomically records the prompt attempt so the same version is not
+    repeatedly offered. The Agent must not call it during goal, scope,
+    acceptance, task-tree, workflow, hard-gate, close, or export confirmation.
+  - `version decide later` suppresses the prompt for seven days.
+    `version decide skip` suppresses that version.
+- Confirmed installation:
+  - `version install --home DIR --confirm --json` refuses without `--confirm`.
+  - It re-verifies the staged tarball, safely extracts only
+    `package/skills/gantt-dashboard/`, verifies version and required runtime
+    files, and uses the existing atomic managed installer for the same scope.
+  - Traversal, absolute paths, symlinks, hardlinks, special files, excessive
+    entries, and excessive decompressed size are rejected before managed
+    versions are touched.
+  - Successful installation keeps the previous version for
+    `install --rollback`, clears staged files, stops the project's stale
+    managed dashboard server when present, and reports that the Agent session
+    must restart before the new instructions are guaranteed active.
+- Inspection:
+  - `version status --home DIR --json` is local-only and reports installed
+    version/scope, update policy, staged update, running-server version, and
+    whether the server is stale.
+  - `version check --json` is the only synchronous network check. It sends no
+    project data and neither downloads nor installs.
+  - `server.json` and `/api/health` include the server's runtime version.
+    `ensure` replaces an owned healthy server whose version differs from the
+    current installed version.
+  - `doctor` remains read-only and makes no update network request.
+- Managed files and privacy:
+  - `update-policy.json`, `update-state.json`, `update-ready.json`, and
+    `updates/` live in the managed install root, never in project tracking
+    state.
+  - The browser stays read-only and `.gantt-dashboard/` tracking data is not
+    mutated by update checks, downloads, prompting, or installation.
+  - Uninstall removes these owned update entries transactionally and restores
+    them if the uninstall fails.
+  - The network endpoint is fixed to `registry.npmjs.org`; no telemetry,
+    project path, goal, task, log, or usage data is sent.
 
 ## 4. Architecture and Data Flow
 
@@ -877,6 +960,12 @@ manual CLI    ──────────────────────
   normalization rules.
 - `installer-runtime`: atomic npm Skill installation, lock handling, ownership
   checks, rollback, uninstall, and adapter path orchestration.
+- `update-policy`: version comparison and pure policy, cooldown, prompt-gate,
+  and update-status decisions.
+- `update-package`: bounded npm metadata fetch, integrity-verified tarball
+  download, and safe extraction of the Skill subtree.
+- `update-runtime`: managed-install detection, update policy/state persistence,
+  background preparation, prompt claiming, staged installation, and cleanup.
 - `export`: offline PNG/PDF/PPTX export adapters.
 - `cli`: small command interface used by any agent harness.
 
@@ -914,8 +1003,19 @@ manual CLI    ──────────────────────
 `.gantt-dashboard/server.json`
 
 - runtime-only registry for the managed localhost dashboard: home, host,
-  port, URL, PID, and start timestamp. Created by `serve`/`ensure`; removed on
-  graceful close and replaced when stale.
+  port, URL, PID, runtime version, and start timestamp. Created by
+  `serve`/`ensure`; removed on graceful close and replaced when stale or from
+  an older Skill version.
+
+Managed install update files
+
+- `<install-root>/update-policy.json`: explicit background-download consent
+  and policy. Missing means disabled.
+- `<install-root>/update-state.json`: last check/backoff, prompt cooldown,
+  deferred/skipped versions, and last known latest version.
+- `<install-root>/update-ready.json`: one integrity-verified staged package
+  descriptor. It is never an installation signal.
+- `<install-root>/updates/`: staged package and temporary extraction.
 
 All writes are atomic (temporary file in the same directory then rename).
 
@@ -984,6 +1084,12 @@ gantt-dashboard stop [--home DIR] [--json]
 gantt-dashboard doctor [--home DIR] [--json]
 gantt-dashboard install [--global|--project] [--with-adapters] [--rollback] [--json]
 gantt-dashboard uninstall [--global|--project] [--with-adapters] [--json]
+gantt-dashboard version status [--home DIR] [--json]
+gantt-dashboard version check [--json]
+gantt-dashboard version policy enable|disable [--global|--project] [--json]
+gantt-dashboard version prompt [--home DIR] [--claim] [--json]
+gantt-dashboard version decide later|skip [--home DIR] [--json]
+gantt-dashboard version install [--home DIR] --confirm [--json]
 gantt-dashboard adapter context [--home DIR] [--json]
 gantt-dashboard export html --out PATH
 gantt-dashboard export png  --out PATH
@@ -1018,6 +1124,8 @@ lines are skipped with a diagnostic and never crash the run.
 - how to inspect documents and map outcomes to stages/tasks
 - how to update state only with evidence
 - how to start the local dashboard
+- how to ask once for update-policy consent and how to run the local
+  low-frequency staged-update prompt without interrupting confirmations
 - privacy and safety boundaries
 
 The skill is usable by any harness that can read `SKILL.md` and run Node.js.
@@ -1048,11 +1156,29 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 - Empty-task removal: require `--confirm`; reject non-empty tasks unless
   `--force` is also supplied.
 - Invalid event: reject before appending to `events.jsonl`.
+- Update check unavailable or invalid: keep the installed version, report a
+  typed non-blocking result, and leave tracking untouched.
+- Staged tarball corrupt or unsafe: refuse installation, retain the current
+  install, and clear only invalid staged data when safe.
+- Old dashboard server after installation: explicit `version install` stops
+  the project's stale owned server; any later `ensure` replaces a version
+  mismatch before reusing it.
 
 ## 7. Security and Privacy Boundaries
 
 - Local-only by default: server binds `127.0.0.1`, no telemetry, no external
-  resources, no upload.
+  resources, no upload. With the default update policy, the CLI and server
+  make no update-network requests.
+- Background update preparation is opt-in. After explicit enablement, only an
+  already-running managed dashboard server may request package metadata and a
+  verified npm tarball, at most once per 24 hours while idle. Requests contain
+  only the package request and use the fixed `registry.npmjs.org` origin; no
+  project paths, goals, tasks, logs, or usage data are sent. Background
+  download never executes or installs code.
+- Manual update checks are explicit and synchronous. Installation of a staged
+  package requires `version install --confirm`; package extraction rejects
+  path traversal, links, special files, excessive entries, and excessive
+  decompressed size.
 - Source reads are limited to configured sources plus explicitly enabled local
   agent log roots.
 - Agent logs are filtered by recorded working directory matching the project
@@ -1072,8 +1198,8 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
   write only to the chosen path. Source documents and Git history are never
   overwritten.
 - Explicit managed installation also writes the platform app-data version
-  store, manifest/runtime hash files, `current` pointer, and owned host Skill
-  links.
+  store, manifest/runtime hash files, `current` pointer, owned host Skill
+  links, and (when absent) a disabled update policy.
 - Export libraries execute locally and are loaded only on demand.
 - The public repository contains synthetic examples only; real project data
   from FluentTalk is never committed.
@@ -1221,7 +1347,7 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
     hides it when unconfigured, auto-refreshes, and keeps exports
     representation aligned.
 54. `npm test`, `npm run test:browser`, portable Skill validator,
-    `npm pack --dry-run`, GitHub Actions, and release `v0.9.7` pass with
+    `npm pack --dry-run`, GitHub Actions, and release `v0.10.0` pass with
     memory/latency budgets unchanged.
 55. Codified harness compatibility smoke tests cover Codex, Claude Code,
     DeepSeek harness, WorkBuddy-style generic harnesses, and arbitrary JSONL
@@ -1239,12 +1365,12 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
     Chinese meaning; exit codes are `0 (success / 成功)`, `1 (fail / 失败)`,
     and `2 (invalid usage / 参数错误)`.
 60. README shows a GitHub Markdown `Verified evidence` table between
-    `What it gives you` and `Install`, with `Verified in v0.9.7` matching
+    `What it gives you` and `Install`, with `Verified in v0.10.0` matching
     `package.json`, eight evidence areas, local/CI environment scope,
     reproducible commands, and anonymized real-project acceptance.
     `AGENTS.md` requires refreshing it on every version bump, and packaging
     tests fail on version drift.
-61. npm package `gantt-dashboard@0.9.7` is publicly installable and
+61. npm package `gantt-dashboard@0.10.0` is publicly installable and
     `npx gantt-dashboard@latest install --global` links the bundled Skill into
     all three supported host directories without an automatic npm postinstall.
 62. Managed installation uses platform-appropriate roots, versioned copies,
@@ -1259,8 +1385,9 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
     restore links, adapters, versions, and first-install roots.
 65. Adapter hooks and instruction blocks reference the stable managed
     `current/scripts/gantt-dashboard.mjs` path and survive npx cache cleanup.
-66. Existing CLI behavior, `install.sh`, local-only runtime, and zero runtime
-    dependencies remain unchanged; installed `--version` reports `0.9.7`.
+66. Existing CLI behavior, `install.sh`, default local-only runtime, and zero
+    runtime dependencies remain unchanged; installed `--version` reports
+    `0.10.0`.
 67. Doctor validates managed global and project links against the normalized
     manifest, current pointer, shared runtime inventory, and hashed installed
     runtime; corrupt manifests and incomplete copies fail, while valid managed
@@ -1305,6 +1432,31 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
     consistent with `SPEC.md` and `SKILL.md`.
 81. Recipe docs, screenshots, generator, browser tests, and Playwright remain
     absent from the published npm tarball.
+82. A fresh managed install or upgrade creates a disabled update policy and
+    returns one policy prompt; an explicit enable/disable choice survives
+    upgrades and rollbacks and is never replaced by an automatic decision.
+83. With policy disabled, no background updater timer or network request is
+    created. Enrollment is explicit, and `version check` is the only
+    synchronous network check.
+84. When enabled, an idle managed dashboard server prepares a newer package
+    at most once per 24 hours without spawning another process, extracting or
+    executing the package, or mutating project tracking data; failures back
+    off for at least 6 hours.
+85. Background package preparation accepts only the fixed HTTPS npm origin,
+    verifies package identity/version/SHA-512 integrity/size, and never
+    installs or clears the current version automatically.
+86. Low-frequency prompting requires a verified staged update, explicit
+    policy consent, no pending goal/task-tree/workflow/close confirmation, no
+    recent project activity for 15 minutes, a 7-day cooldown, and no skip for
+    that version. Later and skip decisions suppress future prompts locally.
+87. `version install` rejects missing `--confirm`, re-verifies and safely
+    extracts only allowed regular files, rejects traversal/links/special
+    entries/oversized archives, installs atomically into the same scope,
+    retains rollback, clears staged data, and reports session restart required.
+88. `server.json` and `/api/health` expose the running version; `ensure`
+    replaces an owned stale server; `version status` and default `doctor`
+    remain local-only; uninstall removes owned update policy/state/staging
+    transactionally.
 
 ## 9. Rollout, Rollback, and Migration
 
@@ -1319,7 +1471,8 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 - New plan/event/remove commands are additive; existing state schemas and CLI
   calls remain valid.
 - `server.json` is ephemeral and ignored by state reads; no migration is
-  required for existing projects.
+  required for existing projects. A server registry without a version is
+  treated as stale when `ensure` runs after upgrading a managed Skill.
 - The branding rename updates repository links, package metadata, Skill paths,
   hooks, logos, and examples, but leaves `.gantt-dashboard/` state unchanged.
 - Workflow v1 uses additive, optional files and fields. Existing projects

@@ -93,6 +93,9 @@ test('privacy card and recipe generator stay aligned with the repository contrac
   assert.match(readme, /install --rollback/);
   assert.match(readme, /Uninstall removes only owned links/);
   assert.match(readme, /Corrupt JSON is preserved/);
+  assert.match(readme, /version policy enable/);
+  assert.match(readme, /registry\.npmjs\.org/);
+  assert.match(readme, /at most once per 24 hours/i);
 
   assert.match(skill, /Read configured sources/);
   assert.match(skill, /first 30 header lines/);
@@ -100,7 +103,11 @@ test('privacy card and recipe generator stay aligned with the repository contrac
   assert.match(skill, /Locally authored or\s+imported titles/);
   assert.match(skill, /install --rollback/);
   assert.match(skill, /Corrupt JSON is preserved/);
+  assert.match(skill, /never\s+extracts, executes, or installs it/i);
+  assert.match(skill, /version prompt --home/);
+  assert.match(skill, /version install --home/);
   assert.match(spec, /### 3\.17 Scenario recipes and privacy card/);
+  assert.match(spec, /### 3\.18 Opt-in background update preparation/);
   assert.match(spec, /1440 × 1000/);
   assert.match(spec, /Privacy & permissions/);
 

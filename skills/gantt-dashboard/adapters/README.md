@@ -38,6 +38,12 @@ For active projects, the emitted instruction also tells the agent to run
 enabling them. Derived five-step status, reviews, test evidence, Retro
 writebacks, and one-way approvals use the same local CLI in every harness.
 
+For active projects, the adapter instructs the Agent to run
+`version prompt --home "$PWD" --claim --json` after a normal non-confirmation
+response. The command is local-only and returns an offer at most once per
+version/cooldown. Background update preparation remains opt-in; the Agent must
+never enable it or install a staged update without an explicit user decision.
+
 Use `./install.sh --uninstall --with-adapters` to remove only entries/blocks
 marked by this project. Unrelated hooks, settings, and instructions are
 preserved.

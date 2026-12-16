@@ -5,7 +5,7 @@
 - Add `.github/workflows/publish.yml` triggered by stable GitHub Release
   `published` events.
 - Use npm Trusted Publishing with GitHub OIDC:
-  - repository: `YanCeyMichael/gantt-dashboard`
+  - repository: `EthanYancey/gantt-dashboard`
   - workflow filename: `publish.yml`
   - environment: none
   - allowed direct action: `npm publish`

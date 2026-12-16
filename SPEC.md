@@ -748,7 +748,7 @@ matching npm package through GitHub Actions and npm Trusted Publishing.
   - The dependent `publish` job (`needs: browser`) alone has `id-token: write`
     with `contents: read`.
   - npm Trusted Publisher is configured for repository
-    `YanCeyMichael/gantt-dashboard`, workflow filename `publish.yml`, no
+    `EthanYancey/gantt-dashboard`, workflow filename `publish.yml`, no
     environment, and direct `npm publish` permission.
   - No `NPM_TOKEN`, `NODE_AUTH_TOKEN`, OTP, or other long-lived npm credential
     is stored in GitHub.

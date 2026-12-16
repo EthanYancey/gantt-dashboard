@@ -40,7 +40,7 @@
   dashboard without source changes.
 - Full automated tests pass.
 - Commit history exists and `main` is pushed to
-  `git@github.com:YanCeyMichael/gantt-dashboard.git`.
+  `git@github.com:EthanYancey/gantt-dashboard.git`.
 
 ## Risk
 

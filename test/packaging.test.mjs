@@ -212,10 +212,10 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(license, /Copyright \(c\) 2026 YanCeyMichael/);
   assert.match(workflow, /node-version: \[20, 22\]/);
   assert.equal(pkg.name, 'gantt-dashboard');
-  assert.equal(pkg.version, '0.9.4');
+  assert.equal(pkg.version, '0.9.5');
   assert.equal(skillVersion, pkg.version);
   assert.equal(pkg.bin['gantt-dashboard'], 'skills/gantt-dashboard/scripts/gantt-dashboard.mjs');
-  assert.equal(pkg.repository.url, 'git+https://github.com/YanCeyMichael/gantt-dashboard.git');
+  assert.equal(pkg.repository.url, 'git+https://github.com/EthanYancey/gantt-dashboard.git');
   assert.equal(pkg.scripts.test, 'node --test');
   assert.equal(pkg.scripts['test:browser'], 'playwright test');
   assert.equal(pkg.scripts['generate:recipes'], 'node scripts/generate-recipe-assets.mjs');

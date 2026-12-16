@@ -125,7 +125,7 @@ published npm package.
 
 ## Verified evidence
 
-Verified in **v0.9.4** on macOS arm64 + Node.js 26, with GitHub Actions on
+Verified in **v0.9.5** on macOS arm64 + Node.js 26, with GitHub Actions on
 Node.js 20 and 22.
 
 | Area | Verified evidence | Scope |
@@ -215,7 +215,7 @@ Then restart the agent session so it reloads its skills.
 ### From a git checkout
 
 ```bash
-git clone https://github.com/YanCeyMichael/gantt-dashboard.git
+git clone https://github.com/EthanYancey/gantt-dashboard.git
 cd gantt-dashboard
 ./install.sh
 ```
@@ -689,7 +689,7 @@ One-time npm package setup:
 
 1. Open the package's **Settings → Trusted Publisher** page on npm.
 2. Add a **GitHub Actions** connection with:
-   - Organization or user: `YanCeyMichael`
+   - Organization or user: `EthanYancey`
    - Repository: `gantt-dashboard`
    - Workflow filename: `publish.yml`
    - Environment name: leave empty

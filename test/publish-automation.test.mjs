@@ -113,7 +113,7 @@ test('publish workflow uses release-triggered OIDC publishing with least privile
     && packIndex < publishIndex,
   );
   assert.match(readme, /One-time npm package setup/);
-  assert.match(readme, /Organization or user: `YanCeyMichael`/);
+  assert.match(readme, /Organization or user: `EthanYancey`/);
   assert.match(readme, /Repository: `gantt-dashboard`/);
   assert.match(readme, /Workflow filename: `publish\.yml`/);
   assert.match(readme, /Allow npm publish/);

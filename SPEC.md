@@ -16,6 +16,12 @@ not answer the practical questions:
 live, low-memory HTML dashboard from a project's goal, documents, source
 folders, Git history, and local AI-agent logs.
 
+The user-facing promise is value-first: **Keep the goal aligned. See real
+progress. Know when it will finish.** (`让目标不跑偏，让进展看得懂，让完成日期有依据。`)
+README, Skill routing metadata, Codex metadata, and the GitHub repository
+description lead with that outcome; the five-step workflow, local dashboard,
+offline exports, CLI, and harness integrations follow as implementation proof.
+
 ### 1.1 Brand and identifiers
 
 - User-facing product, Skill display, dashboard, export, and repository
@@ -978,13 +984,17 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
     hides it when unconfigured, auto-refreshes, and keeps exports
     representation aligned.
 54. `npm test`, portable Skill validator, `npm pack --dry-run`, GitHub Actions,
-    and release `v0.8.0` pass with memory/latency budgets unchanged.
+    and release `v0.8.1` pass with memory/latency budgets unchanged.
 55. Codified harness compatibility smoke tests cover Codex, Claude Code,
     DeepSeek harness, WorkBuddy-style generic harnesses, and arbitrary JSONL
     event sources through the same CLI/state/workflow contract.
 56. Local FluentTalk acceptance verifies read-only workflow inspection against
     the real project, plus write/gate scenarios in a temporary copy with
     original project state and files unchanged.
+57. README, `SKILL.md` description, `openai.yaml`, and GitHub Description lead
+    with the same user-value promise; technical implementation details follow
+    as secondary proof, and the first screen includes a copyable 60-second
+    Agent prompt.
 
 ## 9. Rollout, Rollback, and Migration
 

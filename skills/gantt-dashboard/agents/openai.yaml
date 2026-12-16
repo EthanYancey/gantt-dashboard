@@ -1,7 +1,7 @@
 interface:
   display_name: "Gantt Dashboard"
-  short_description: "Track goals and a five-step workflow in a live local Gantt dashboard"
+  short_description: "Keep AI projects aligned from goal to finish date with live evidence"
   icon_small: "./assets/dashboard/favicon.svg"
   icon_large: "./assets/logo-light.svg"
   brand_color: "#3157FF"
-  default_prompt: "Use $gantt-dashboard to confirm the goal, track its progress and five-step workflow, and keep the live dashboard updated."
+  default_prompt: "Use $gantt-dashboard to confirm the goal and scope, track evidence-backed progress, explain the expected finish date, and keep the live local dashboard updated."

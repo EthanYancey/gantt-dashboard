@@ -186,6 +186,7 @@ test('installer removes checkout-owned retired Skill links before linking the cu
 
 test('packaging includes skill metadata, license, docs, CI, example, and preview', () => {
   const skill = fs.readFileSync(path.join(SKILL_DIR, 'SKILL.md'), 'utf8');
+  const openai = fs.readFileSync(path.join(SKILL_DIR, 'agents', 'openai.yaml'), 'utf8');
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
   const license = fs.readFileSync(path.join(ROOT, 'LICENSE'), 'utf8');
   const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/test.yml'), 'utf8');
@@ -201,7 +202,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(license, /Copyright \(c\) 2026 YanCeyMichael/);
   assert.match(workflow, /node-version: \[20, 22\]/);
   assert.equal(pkg.name, 'gantt-dashboard');
-  assert.equal(pkg.version, '0.8.0');
+  assert.equal(pkg.version, '0.8.1');
   assert.equal(pkg.bin['gantt-dashboard'], './skills/gantt-dashboard/scripts/gantt-dashboard.mjs');
   assert.match(readme, /--with-adapters/);
   assert.match(readme, /ensure --home/);
@@ -227,6 +228,23 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(readme, /Optional five-step workflow/);
   assert.match(readme, /WORKFLOW\.md/);
   assert.match(readme, /Adopt the workflow mid-project/);
+  assert.match(readme, /Keep the goal aligned\. See real progress\. Know when it will finish\./);
+  assert.match(readme, /让目标不跑偏，让进展看得懂，让完成日期有依据。/);
+  assert.match(readme, /\*\*Stay aligned\.\*\*/);
+  assert.match(readme, /\*\*See real progress\.\*\*/);
+  assert.match(readme, /\*\*Know when it will finish\.\*\*/);
+  assert.match(readme, /How it works:<\/strong> Five-step workflow · Live local dashboard · HTML \/ PNG \/ PDF \/ PPTX · Codex \/ Claude Code \/ DeepSeek \/ WorkBuddy · Zero-dependency local CLI/);
+  assert.match(readme, /### Try it in 60 seconds/);
+  assert.match(readme, /Use @gantt-dashboard to track this goal: <describe the outcome>\./);
+  const valueIndex = readme.indexOf('Keep the goal aligned. See real progress. Know when it will finish.');
+  const promptIndex = readme.indexOf('### Try it in 60 seconds');
+  const technicalIndex = readme.indexOf('Gantt Dashboard is a portable Agent Skill');
+  assert.ok(valueIndex >= 0 && valueIndex < promptIndex && promptIndex < technicalIndex);
+  assert.match(skill, /Keep AI-assisted projects aligned from goal to finish date/);
+  assert.match(skill, /Keep the goal aligned\. See real progress\. Know when it will finish\./);
+  assert.match(skill, /让目标不跑偏，让进展看得懂，让完成日期有依据。/);
+  assert.match(openai, /short_description: "Keep AI projects aligned from goal to finish date with live evidence"/);
+  assert.match(openai, /default_prompt: "Use \$gantt-dashboard to confirm the goal and scope, track evidence-backed progress, explain the expected finish date/);
   assert.match(skill, /V0\.25/);
   assert.match(readme, /one stage per turn/i);
   assert.match(readme, /plan inspect/);

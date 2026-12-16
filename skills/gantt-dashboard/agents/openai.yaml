@@ -1,7 +1,7 @@
 interface:
   display_name: "Gantt Dashboard"
-  short_description: "Track goals with a live local Gantt dashboard"
+  short_description: "Track goals and a five-step workflow in a live local Gantt dashboard"
   icon_small: "./assets/dashboard/favicon.svg"
   icon_large: "./assets/logo-light.svg"
   brand_color: "#3157FF"
-  default_prompt: "Use $gantt-dashboard to track this goal and keep its live progress dashboard updated."
+  default_prompt: "Use $gantt-dashboard to confirm the goal, track its progress and five-step workflow, and keep the live dashboard updated."

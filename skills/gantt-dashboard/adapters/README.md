@@ -28,6 +28,15 @@ and never starts a server.
   reads an instruction file, use `--project --with-adapters` for an existing
   `AGENTS.md` / `CLAUDE.md`, or paste the `adapter context` text into that
   file.
+- **DeepSeek harness and WorkBuddy-style harnesses:** use the same
+  `adapter context --fail-open` command or managed instruction block. Native
+  Codex/Claude sessions and generic JSONL events feed the same evidence and
+  workflow gates; harness identity never creates a separate state model.
+
+For active projects, the emitted instruction also tells the agent to run
+`workflow inspect --json` and confirm `WORKFLOW.md` or hard gates before
+enabling them. Derived five-step status, reviews, test evidence, Retro
+writebacks, and one-way approvals use the same local CLI in every harness.
 
 Use `./install.sh --uninstall --with-adapters` to remove only entries/blocks
 marked by this project. Unrelated hooks, settings, and instructions are

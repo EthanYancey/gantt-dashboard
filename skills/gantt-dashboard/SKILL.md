@@ -15,7 +15,8 @@ natural-language examples).
 
 Turn an existing project into a current, evidence-backed dashboard. The skill
 works at any project stage and is designed for Codex, Claude Code, DeepSeek
-harness, and any agent that can read this file and run Node.js 20+.
+harness, WorkBuddy-style harnesses, and any agent that can read this file and
+run Node.js 20+.
 
 ## Core principles
 

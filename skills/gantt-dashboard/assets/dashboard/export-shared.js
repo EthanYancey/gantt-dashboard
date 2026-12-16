@@ -266,6 +266,118 @@ export function requirementStatusLabel(status, lang) {
   return translate(lang, keys[status] ?? 'status_open');
 }
 
+export function workflowProfileLabel(profile, lang) {
+  return translate(lang, profile === 'coding' ? 'workflow_profile_coding' : 'workflow_profile_generic');
+}
+
+export function workflowStepLabel(workflow, stepOrId, lang) {
+  const id = typeof stepOrId === 'string' ? stepOrId : stepOrId?.id;
+  const key = `workflow_${workflow?.profile === 'coding' ? 'coding' : 'generic'}_${id}`;
+  const translated = translate(lang, key);
+  if (translated !== key) return translated;
+  if (typeof stepOrId === 'object' && stepOrId?.label) return stepOrId.label;
+  return String(id ?? '');
+}
+
+export function workflowStatusLabel(status, lang) {
+  const key = `workflow_status_${status}`;
+  const translated = translate(lang, key);
+  return translated === key ? String(status ?? '').replaceAll('_', ' ') : translated;
+}
+
+export function workflowGateSummary(workflow, lang) {
+  const gates = workflow?.gates ?? {};
+  const mode = translate(lang, gates.mode === 'hard' ? 'workflow_gates_hard' : 'workflow_gates_advisory');
+  const required = (gates.required ?? []).map((id) => workflowStepLabel(workflow, id, lang));
+  return `${mode} · ${translate(lang, 'workflow_required', {
+    gates: required.length ? required.join(', ') : translate(lang, 'workflow_none'),
+  })}`;
+}
+
+export function workflowNextLabel(nextStep, lang) {
+  if (!nextStep) return null;
+  const key = `workflow_next_${nextStep}`;
+  const translated = translate(lang, key);
+  return translated === key ? nextStep : translated;
+}
+
+export function workflowBlockerText(blocker, lang) {
+  const key = `workflow_blocker_${blocker?.type}`;
+  const translated = translate(lang, key, { task: blocker?.taskId ?? '—' });
+  if (translated !== key) return translated;
+  return blocker?.message ?? '';
+}
+
+export function workflowReasonText(reason, lang, stepId = '') {
+  const value = String(reason ?? '');
+  if (lang !== 'zh') return value;
+  const replacements = stepId === 'align'
+    ? [
+      [/^GOAL\.md is not confirmed\.$/, 'GOAL.md 尚未确认。'],
+      [/^Confirmed goal is missing scope or acceptance criteria\.$/, '已确认目标缺少范围或验收条件。'],
+      [/^Confirmed goal, scope, and acceptance criteria are present\.$/, '已确认目标、范围与验收条件。'],
+      [/^(\d+) key decision\(s\) recorded\.$/, '已记录 $1 项关键决策。'],
+      [/^(\d+) preserved behavior item\(s\) recorded\.$/, '已记录 $1 项保留行为。'],
+    ]
+    : stepId === 'spec'
+      ? [
+        [/^Spec gate waived: (.*)$/, '计划门禁已豁免：$1'],
+        [/^No confirmed task plan exists yet\.$/, '尚无已确认的任务计划。'],
+        [/^Approved task plan is present\.$/, '已有确认的任务计划。'],
+        [/^(\d+) SPEC\/PRD file\(s\) and (\d+) ticket file\(s\) detected\.$/, '检测到 $1 个规格/PRD 文件与 $2 个工单文件。'],
+        [/^Coding profile has tasks but no SPEC\/PRD or ticket documents were detected\.$/, '编码 Profile 已有任务，但未检测到规格/PRD 或工单文档。'],
+      ]
+      : stepId === 'tracks'
+        ? [
+          [/^Confirmed track bindings are recorded\.$/, '已记录确认的轨道绑定。'],
+          [/^No in-progress task requires a track yet\.$/, '当前没有需要轨道的进行中任务。'],
+          [/^Every in-progress task has a confirmed track or waiver\.$/, '每个进行中任务都有已确认的轨道或豁免。'],
+          [/^Track bindings are missing for: (.*)\.$/, '以下任务缺少轨道绑定：$1。'],
+          [/^In-progress tasks have no confirmed track: (.*)\.$/, '进行中任务尚无确认轨道：$1。'],
+        ]
+        : stepId === 'review'
+          ? [
+            [/^(\d+) test suite\(s\) are failing\.$/, '有 $1 个测试套件失败。'],
+            [/^At least one structured review requested changes\.$/, '至少一项结构化审查要求修改。'],
+            [/^A one-way risk review is waiting for user approval\.$/, '单向门风险正在等待用户批准。'],
+            [/^Review work has started; no task is complete yet\.$/, '审查已开始，但尚无任务完成。'],
+            [/^No completed task requires review yet\.$/, '尚无已完成任务需要审查。'],
+            [/^Every completed task has a passing review or waiver\.$/, '所有已完成任务都有通过审查或豁免。'],
+            [/^Completed tasks have no structured review records\.$/, '已完成任务尚无结构化审查记录。'],
+            [/^Some completed tasks still need a review or approval\.$/, '部分已完成任务仍需审查或批准。'],
+          ]
+          : [
+            [/^(\d+) retrospective record\(s\) recorded\.$/, '已记录 $1 条复盘。'],
+            [/^No completed stage, milestone, or project yet\.$/, '尚无已完成阶段、里程碑或项目。'],
+            [/^Required retrospective records are complete\.$/, '所需复盘记录已齐备。'],
+            [/^Retro missing for: (.*)\.$/, '以下范围缺少复盘：$1。'],
+          ];
+  for (const [pattern, replacement] of replacements) {
+    if (pattern.test(value)) return value.replace(pattern, replacement);
+  }
+  return value;
+}
+
+export function workflowRiskLabel(risk, lang) {
+  if (risk === 'one-way') return translate(lang, 'workflow_risk_one_way');
+  if (risk === 'two-way') return translate(lang, 'workflow_risk_two_way');
+  return translate(lang, 'unknown');
+}
+
+export function workflowApprovalLabel(review, lang) {
+  const approval = review?.approval ?? 'not_required';
+  if (approval === 'approved') {
+    return translate(lang, 'workflow_approval_approved', { approver: review?.approvedBy ?? '—' });
+  }
+  const key = `workflow_approval_${approval}`;
+  const translated = translate(lang, key);
+  return translated === key ? String(approval).replaceAll('_', ' ') : translated;
+}
+
+export function workflowKindLabel(kind, lang) {
+  return translate(lang, kind === 'worktree' ? 'workflow_kind_worktree' : 'workflow_kind_track');
+}
+
 function addSlideBase(pptx, title, subtitle = '') {
   const slide = pptx.addSlide();
   slide.background = { color: 'F2F4F8' };
@@ -844,6 +956,86 @@ function addDetailSlide(pptx, snapshot, lang) {
   });
 }
 
+function workflowStatusColor(status) {
+  if (status === 'complete' || status === 'passed') return '13975F';
+  if (status === 'in_progress') return '3157FF';
+  if (status === 'waived') return 'B7791F';
+  if (status === 'needs_changes' || status === 'blocked') return 'C7463A';
+  return '64748B';
+}
+
+function addWorkflowSlide(pptx, snapshot, lang) {
+  const workflow = snapshot.workflow;
+  const slide = addSlideBase(
+    pptx,
+    translate(lang, 'workflow_title'),
+    workflowGateSummary(workflow, lang),
+  );
+  const steps = (workflow.steps ?? []).slice(0, 5);
+  const gap = 0.13;
+  const cardW = (12.43 - gap * 4) / 5;
+  steps.forEach((step, index) => {
+    const x = 0.45 + index * (cardW + gap);
+    const y = 1.48;
+    const color = workflowStatusColor(step.status);
+    slide.addShape(pptx.ShapeType.roundRect, {
+      x, y, w: cardW, h: 3.72, rectRadius: 0.13,
+      fill: { color: 'FFFFFF' }, line: { color: 'E0E6EF', width: 1 },
+    });
+    slide.addShape(pptx.ShapeType.roundRect, {
+      x: x + 0.16, y: y + 0.18, w: 0.38, h: 0.28, rectRadius: 0.08,
+      fill: { color: 'EEF2FF' }, line: { color: 'DDE5FF', width: 0.5 },
+    });
+    slide.addText(String(index + 1).padStart(2, '0'), {
+      x: x + 0.18, y: y + 0.23, w: 0.34, h: 0.17,
+      fontFace: 'Aptos', fontSize: 8.5, bold: true, color: '3157FF', align: 'center',
+    });
+    slide.addText(clip(workflowStepLabel(workflow, step, lang), 23), {
+      x: x + 0.14, y: y + 0.63, w: cardW - 0.28, h: 0.42,
+      fontFace: 'Aptos Display', fontSize: 13.5, bold: true, color: '111827',
+    });
+    addChip(
+      pptx,
+      slide,
+      workflowStatusLabel(step.status, lang),
+      x + 0.14,
+      y + 1.13,
+      cardW - 0.28,
+      color,
+      'FFFFFF',
+      7.6,
+    );
+    const reasonLines = (step.reasons ?? [])
+      .slice(0, 3)
+      .map((reason) => `• ${clip(workflowReasonText(reason, lang, step.id), 84)}`);
+    slide.addText(reasonLines.join('\n'), {
+      x: x + 0.16, y: y + 1.62, w: cardW - 0.32, h: 1.82,
+      fontFace: 'Aptos', fontSize: 8, color: '475569', valign: 'top', breakLine: false,
+    });
+  });
+  const blockers = workflow.gates?.blockers ?? [];
+  const next = workflowNextLabel(workflow.nextStep, lang);
+  slide.addShape(pptx.ShapeType.roundRect, {
+    x: 0.45, y: 5.48, w: 12.43, h: 1.35, rectRadius: 0.13,
+    fill: { color: blockers.length ? 'FFF1EE' : 'EFF4FF' },
+    line: { color: blockers.length ? 'F4C7C0' : 'D7E2FF', width: 1 },
+  });
+  slide.addText(next
+    ? translate(lang, 'workflow_next', { step: next })
+    : translate(lang, 'workflow_status_complete'), {
+    x: 0.72, y: 5.72, w: 4.2, h: 0.3,
+    fontFace: 'Aptos Display', fontSize: 13, bold: true,
+    color: blockers.length ? '9C2F29' : '2442C6',
+  });
+  const blockerLines = blockers.slice(0, 3).map((blocker) => `• ${clip(workflowBlockerText(blocker, lang), 94)}`);
+  slide.addText(blockerLines.length
+    ? blockerLines.join('\n')
+    : workflowGateSummary(workflow, lang), {
+    x: 0.74, y: 6.1, w: 11.8, h: 0.52,
+    fontFace: 'Aptos', fontSize: 8.5, color: blockers.length ? '9C2F29' : '475569', valign: 'top',
+  });
+}
+
 export function buildPptxPresentation(pptx, snapshot, lang = 'en') {
   const project = snapshot.project;
   const state = snapshot.state;
@@ -860,6 +1052,7 @@ export function buildPptxPresentation(pptx, snapshot, lang = 'en') {
   };
 
   addHeroSlide(pptx, snapshot, lang);
+  if (snapshot.workflow?.configured) addWorkflowSlide(pptx, snapshot, lang);
   addProgressSlides(pptx, snapshot, lang);
 
   const schedule = buildSchedule(snapshot);

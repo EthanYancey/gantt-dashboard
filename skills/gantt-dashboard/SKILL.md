@@ -241,6 +241,10 @@ flag. Missing evidence is shown as `not_detected` or `insufficient_evidence`.
 confirmed Key Decisions and Preserved Behavior. Hard gates apply to task
 start, task completion, plan import, explicit events, and automatic log sync;
 blocked background updates become suggestions instead of mutating progress.
+The dashboard adds one default-collapsed Workflow block inside the overview
+only when configured, and task details show confirmed tracks/worktrees,
+latest Review, risk approval, and waivers. PNG, PDF, and PPTX exports include
+the same workflow state.
 
 ## Workflow
 

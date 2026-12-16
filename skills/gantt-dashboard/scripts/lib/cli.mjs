@@ -95,7 +95,7 @@ Usage:
   gantt-dashboard workflow set profile --profile generic|coding --confirm [--home DIR] [--json]
   gantt-dashboard workflow set gates --mode advisory|hard
                                       [--require spec,tracks,review,retro] --confirm [--home DIR] [--json]
-  gantt-dashboard workflow set track --task ID --kind track|worktree
+  gantt-dashboard workflow set track --task ID [--kind track|worktree]
                                       [--label TEXT] [--path PATH] [--branch NAME] --confirm [--home DIR] [--json]
   gantt-dashboard workflow set waiver --scope spec|tracks|review|retro
                                       [--task ID] [--ref ID] --reason TEXT --approved-by NAME --confirm [--home DIR] [--json]

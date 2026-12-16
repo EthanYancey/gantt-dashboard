@@ -802,6 +802,32 @@ suite without changing the runtime product.
   - `PLAYWRIGHT_CHANNEL=chrome` can opt into a local system Chrome; CI uses the
     pinned Playwright Chromium installed explicitly by the workflow.
 
+### 3.17 Scenario recipes and privacy card
+
+Public onboarding explains how to start from real user situations without
+expanding the runtime package.
+
+- Recipe library:
+  - `recipes/README.md` links six independently readable recipes: coding
+    project, non-code goal, multi-folder project, mid-project adoption, goal
+    change, and five parallel tasks.
+  - Every recipe contains input context, a copyable prompt, the Agent's
+    confirmation/workflow behavior, expected output, a dedicated screenshot,
+    and verification/cleanup commands.
+  - `scripts/generate-recipe-assets.mjs` builds synthetic temporary projects,
+    serves the real dashboard on `127.0.0.1`, and captures six `1440 × 1000`
+    screenshots under `recipes/assets/` using Playwright Chromium.
+  - Recipes and screenshots are repository-only teaching assets; they are not
+    included in the npm tarball and contain no private project data.
+- Privacy and permissions card:
+  - README has one `Privacy & permissions` table covering what is read, what
+    is written, network access, log redaction, uninstall, and failure/rollback.
+  - `SKILL.md` and `SPEC.md` agree with the README facts; the browser remains
+    read-only, runtime remains local-only, and installer/uninstall behavior
+    remains ownership-scoped.
+  - Suggestions 6 (comparison matrix) and 9–11 (CHANGELOG, feedback loop,
+    GIF/video assets) are intentionally out of scope for this release.
+
 ## 4. Architecture and Data Flow
 
 ```text
@@ -1030,12 +1056,24 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 - Source reads are limited to configured sources plus explicitly enabled local
   agent log roots.
 - Agent logs are filtered by recorded working directory matching the project
-  home or configured source roots; other sessions are ignored unless explicitly
-  linked.
+  home or configured source roots. Automatic discovery lists local JSONL files
+  and reads up to the first 30 header lines to determine cwd; only matched or
+  explicitly linked sessions are fully parsed as evidence.
 - Only summaries, timestamps, task references, and evidence paths are written
-  into activity/state. Secrets in log content are not copied.
+  into activity/state. Common secret patterns and `KEY=value` assignments are
+  redacted in normalized workspace events and test commands; summaries are
+  capped at 500 characters, and raw prompt/tool transcripts are not rendered
+  into the dashboard. Locally authored or imported titles, notes, and
+  `.gantt-dashboard/` files remain plaintext, are not fully redacted, and rely
+  on user-controlled filesystem permissions.
 - The browser UI is read-only; state mutation happens through local CLI or
   files.
+- Normal tracking writes only `<home>/.gantt-dashboard/`; requested exports
+  write only to the chosen path. Source documents and Git history are never
+  overwritten.
+- Explicit managed installation also writes the platform app-data version
+  store, manifest/runtime hash files, `current` pointer, and owned host Skill
+  links.
 - Export libraries execute locally and are loaded only on demand.
 - The public repository contains synthetic examples only; real project data
   from FluentTalk is never committed.
@@ -1045,6 +1083,11 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
   confirmation.
 - Host adapters are opt-in; installing or uninstalling them only edits marked
   entries/blocks and never removes unrelated user configuration.
+- Uninstall removes only owned links, managed versions, and marked adapters;
+  project tracking data remains. Managed installs support `install --rollback`,
+  and failed transactional installs restore prior links/adapters.
+- Corrupt JSON is preserved as `*.corrupt-<timestamp>`; ambiguous evidence stays
+  in `suggestions.json`; `doctor` is read-only.
 - Adapter hooks do not read user prompts or agent logs; they inspect only the
   existence of project tracking and emit a short static instruction.
 
@@ -1178,7 +1221,7 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
     hides it when unconfigured, auto-refreshes, and keeps exports
     representation aligned.
 54. `npm test`, `npm run test:browser`, portable Skill validator,
-    `npm pack --dry-run`, GitHub Actions, and release `v0.9.3` pass with
+    `npm pack --dry-run`, GitHub Actions, and release `v0.9.4` pass with
     memory/latency budgets unchanged.
 55. Codified harness compatibility smoke tests cover Codex, Claude Code,
     DeepSeek harness, WorkBuddy-style generic harnesses, and arbitrary JSONL
@@ -1196,12 +1239,12 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
     Chinese meaning; exit codes are `0 (success / 成功)`, `1 (fail / 失败)`,
     and `2 (invalid usage / 参数错误)`.
 60. README shows a GitHub Markdown `Verified evidence` table between
-    `What it gives you` and `Install`, with `Verified in v0.9.3` matching
+    `What it gives you` and `Install`, with `Verified in v0.9.4` matching
     `package.json`, eight evidence areas, local/CI environment scope,
     reproducible commands, and anonymized real-project acceptance.
     `AGENTS.md` requires refreshing it on every version bump, and packaging
     tests fail on version drift.
-61. npm package `gantt-dashboard@0.9.3` is publicly installable and
+61. npm package `gantt-dashboard@0.9.4` is publicly installable and
     `npx gantt-dashboard@latest install --global` links the bundled Skill into
     all three supported host directories without an automatic npm postinstall.
 62. Managed installation uses platform-appropriate roots, versioned copies,
@@ -1217,7 +1260,7 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 65. Adapter hooks and instruction blocks reference the stable managed
     `current/scripts/gantt-dashboard.mjs` path and survive npx cache cleanup.
 66. Existing CLI behavior, `install.sh`, local-only runtime, and zero runtime
-    dependencies remain unchanged; installed `--version` reports `0.9.3`.
+    dependencies remain unchanged; installed `--version` reports `0.9.4`.
 67. Doctor validates managed global and project links against the normalized
     manifest, current pointer, shared runtime inventory, and hashed installed
     runtime; corrupt manifests and incomplete copies fail, while valid managed
@@ -1252,6 +1295,16 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 77. `.github/workflows/test.yml` runs a browser regression job, and
     `.github/workflows/publish.yml` gates the `publish` job on a read-only
     browser job with `needs: browser`.
+78. `recipes/README.md` links six scenario recipes, each containing input,
+    copyable prompt, Agent behavior, expected result, screenshot, and
+    verification/cleanup guidance.
+79. Six synthetic screenshots exist under `recipes/assets/`, are `1440 × 1000`,
+    and can be regenerated by `npm run generate:recipes` without private data.
+80. README contains one `Privacy & permissions` card covering reads, writes,
+    network behavior, log handling/redaction, uninstall, and failure/rollback,
+    consistent with `SPEC.md` and `SKILL.md`.
+81. Recipe docs, screenshots, generator, browser tests, and Playwright remain
+    absent from the published npm tarball.
 
 ## 9. Rollout, Rollback, and Migration
 

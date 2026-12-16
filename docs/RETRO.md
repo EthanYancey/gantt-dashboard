@@ -563,3 +563,33 @@ and PPTX.
 - Repository rule: `AGENTS.md` Tests and documentation section.
 - Product/release contract: `SPEC.md` sections 3.15 and 3.16, `README.md`
   Development and Verified evidence.
+
+## 2026-12-16 — T35 Scenario Recipes and Privacy & Permissions Card
+
+### Durable lessons
+
+1. **Recipes are executable contracts.** A useful recipe names the copyable
+   prompt, the Agent confirmation sequence, the expected artifacts, and the
+   verification commands. Do not reduce it to a feature description.
+2. **Generate screenshots from the real dashboard, not mockups.** A dev-only
+   generator can create synthetic temporary projects, serve them on localhost,
+   force a deterministic time/light theme, and capture the actual rendered UI.
+3. **Keep teaching assets out of runtime distribution.** `recipes/` and the
+   generator live in the repository but not in the npm tarball; only Playwright
+   remains a pinned development dependency.
+4. **Privacy wording must stay code-faithful.** Verify read scopes, write
+   targets, redaction patterns, uninstall ownership, and rollback paths before
+   summarizing them. Local `.gantt-dashboard/` plaintext must be stated
+   explicitly.
+5. **Documentation links and asset dimensions need tests.** Packaging tests
+   should fail when a recipe link, required section, synthetic screenshot, or
+   package exclusion drifts.
+
+### Where lessons live
+
+- Recipes and screenshots: `recipes/README.md`, `recipes/*.md`,
+  `recipes/assets/*.png`.
+- Generator: `scripts/generate-recipe-assets.mjs` (`npm run generate:recipes`).
+- Privacy card: `README.md` `Privacy & permissions`, `SPEC.md` sections 3.17
+  and 7, `skills/gantt-dashboard/SKILL.md` Safety boundaries.
+- Guardrails: `test/recipes-privacy.test.mjs` and `test/packaging.test.mjs`.

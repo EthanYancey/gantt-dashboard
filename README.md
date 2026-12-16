@@ -103,17 +103,36 @@ Your Agent replies in your language. New here? [Install Gantt Dashboard](#instal
   checks stage disclosure, live task details, responsive layout, and offline
   HTML in CI and before every npm release; Playwright stays development-only
   and never enters the runtime package.
+- **Copyable scenario recipes.** Six synthetic walkthroughs cover coding,
+  non-code, multi-folder, mid-project, goal-change, and five-parallel-task
+  setups, each with a prompt, expected Agent behavior, and screenshot.
+
+## Scenario recipes
+
+Browse [recipes/README.md](recipes/README.md) for six copyable setups:
+
+| Scenario | What it demonstrates |
+|---|---|
+| [Coding project](recipes/coding-project.md) | Repository tracking with tests and the coding workflow profile |
+| [Non-code goal](recipes/non-code-goal.md) | Research, writing, or operations without forcing code artifacts |
+| [Multi-folder project](recipes/multi-folder-project.md) | One outcome across several tracked source folders |
+| [Mid-project adoption](recipes/mid-project-adoption.md) | Start tracking an already-running project without resetting progress |
+| [Goal change](recipes/goal-change.md) | Confirm a scope change, then merge new work separately |
+| [Five parallel tasks](recipes/five-parallel-tasks.md) | Run five active tracks while refusing a silent sixth |
+
+Recipe docs and images live under `recipes/` and are excluded from the
+published npm package.
 
 ## Verified evidence
 
-Verified in **v0.9.3** on macOS arm64 + Node.js 26, with GitHub Actions on
+Verified in **v0.9.4** on macOS arm64 + Node.js 26, with GitHub Actions on
 Node.js 20 and 22.
 
 | Area | Verified evidence | Scope |
 |---|---|---|
-| Automated tests | `npm test`: 158 passed, 1 guarded local acceptance test skipped; guarded acceptance passes 1/1 when explicitly enabled | Node.js 20/22 CI + local |
+| Automated tests | `npm test`: 160 passed, 1 guarded local acceptance test skipped; guarded acceptance passes 1/1 when explicitly enabled | Node.js 20/22 CI + local |
 | Browser regressions | `npm run test:browser`: 3 passed; stage state, filters, live dialog, removal notice, responsive layout, and offline HTML | Playwright Chromium + CI |
-| Performance | Idle dashboard server: **61.3 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **12.8 ms** | macOS arm64 + Node.js 26, local observation |
+| Performance | Idle dashboard server: **61.2 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **13.6 ms** | macOS arm64 + Node.js 26, local observation |
 | Responsive layout | 1440 / 1120 / 390 px: `scrollWidth == innerWidth`, five workflow steps rendered | Playwright Chromium + CI |
 | Offline exports | Interactive HTML, full-task PNG within the 8M-pixel budget with explicit overflow, PDF, and editable PPTX; workflow/goal/task content stays aligned | Automated + browser tests |
 | Agent harnesses | Codex, Claude Code, DeepSeek harness, WorkBuddy-style harness, and arbitrary JSONL share the same workflow and gate contract | Contract tests |
@@ -567,18 +586,20 @@ All harnesses share the same CLI, `GOAL.md`, `WORKFLOW.md`, evidence gates,
 suggestions, dashboard URL, and export contract; host integration only changes
 how the short reminder is delivered.
 
-## Privacy and boundaries
+## Privacy & permissions
 
-- Runtime binds `127.0.0.1` only; no CDN, telemetry, or external requests.
-- The browser is read-only; mutate state through the CLI, Agent, or local files.
-- Only `<home>/.gantt-dashboard/` is written by normal use.
-- Source documents and Git history are never overwritten.
-- Evidence with ambiguous matches stays in `suggestions.json`.
-- Empty tasks are never deleted automatically.
-- Public examples remain synthetic. A real project's state stays local.
-- Host adapters are explicit opt-in, fail-open, and modify only marked
-  entries/blocks; they read no prompts or logs and start no daemon.
-- Not a SaaS or replacement for Jira, Linear, or GitHub Projects.
+| Question | Behavior |
+|---|---|
+| **What does it read?** | Configured source folders/files and Git history; project docs such as README, SPEC/PRD, AGENTS/CLAUDE, tickets, plans, and TODO/BACKLOG files; `.gantt-dashboard/` state; and explicitly supplied logs. For automatic session discovery it lists local Codex/Claude JSONL files and reads up to the first 30 lines to match cwd; only cwd-matched or explicitly supplied sessions are fully parsed as evidence. Unrelated folders are not scanned. |
+| **What does it write?** | Normal tracking writes only under `<home>/.gantt-dashboard/`. Requested exports write only to the chosen output path. Explicit `install` commands also write the platform app-data version store, manifest/runtime hash files, `current` pointer, and owned host Skill links. `--with-adapters` is explicit opt-in and edits only marked hook entries or instruction blocks. Source documents and Git history are never overwritten. |
+| **Does it access the network?** | No at runtime: the server binds `127.0.0.1` only, with no CDN, telemetry, upload, remote API, or MCP service. `npx`/npm installation and GitHub Release/npm publication use the network only when you invoke those flows. |
+| **How are logs handled?** | Fully parsed sessions are reduced to summaries, task titles/statuses, test counts, and timestamps; raw transcripts are not rendered in the dashboard. Common secret patterns and `KEY=value` assignments are redacted in normalized workspace events and test commands, and summaries are capped at 500 characters. Locally authored or imported task titles, notes, and `.gantt-dashboard/` state remain plaintext and are not fully redacted—do not put secrets there and protect local file access. |
+| **How do I uninstall?** | Managed install: `npx gantt-dashboard@latest uninstall --global` or `--project`; checkout install: `./install.sh --uninstall`. Add `--with-adapters` to clean managed hooks/blocks. Uninstall removes only owned links, versions, and marked adapter entries; project tracking data remains until you remove it. |
+| **What happens on failure or rollback?** | Corrupt JSON is preserved as `*.corrupt-<timestamp>`, ambiguous evidence stays in `suggestions.json`, and failed/missing logs do not crash the run. Managed upgrades can use `install --rollback`; failed installs restore prior links/adapters and first-install roots. `doctor` is read-only. |
+
+The browser UI is read-only; mutation happens through the local CLI, Agent, or
+local files. Public examples remain synthetic, and Gantt Dashboard is not a
+SaaS or replacement for Jira, Linear, or GitHub Projects.
 
 ## Project files
 
@@ -592,6 +613,7 @@ skills/gantt-dashboard/
   scripts/lib/             scanner, planner, evidence, forecast, server, export
   assets/dashboard/        local UI and pinned PptxGenJS bundle
 examples/demo-project/     synthetic demo
+recipes/                   six scenario recipes + synthetic screenshots (not packaged)
 SPEC.md                    product and engineering spec
 docs/tickets/              implementation tickets
 .github/workflows/         test and release-triggered npm publishing
@@ -635,6 +657,8 @@ npx playwright install chromium
 npm run test:browser
 # Optional on macOS/Linux: reuse an installed Chrome instead of Chromium
 PLAYWRIGHT_CHANNEL=chrome npm run test:browser
+# Regenerate the six recipe screenshots from synthetic projects
+npm run generate:recipes
 ```
 
 The browser suite starts a synthetic project on `127.0.0.1` and verifies the

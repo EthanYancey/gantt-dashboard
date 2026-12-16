@@ -712,7 +712,20 @@ workflow, or files. Ambiguous evidence stays in `suggestions.json`.
 ## Safety boundaries
 
 - Never delete or overwrite source documents, Git history, or unrelated files.
-- The only default project mutation is `<home>/.gantt-dashboard/`.
+- Read configured sources, project docs, Git history, explicit logs, and
+  `.gantt-dashboard/`. For automatic session discovery, list local
+  Codex/Claude JSONL files and read up to the first 30 header lines to match
+  cwd; fully parse only cwd-matched or explicitly supplied sessions. Do not
+  scan unrelated folders.
+- The only default project mutation is `<home>/.gantt-dashboard/`; requested
+  exports write only to the chosen output path.
+- Log handling stores summaries, task titles/statuses, test counts, and
+  timestamps—not raw transcripts in the dashboard. Common secret patterns and
+  `KEY=value` assignments are redacted in normalized workspace events and test
+  commands; summaries are capped at 500 characters. Locally authored or
+  imported titles, notes, and `.gantt-dashboard/` state remain plaintext and
+  are not fully redacted—do not store secrets there and protect filesystem
+  access.
 - Never mark a task complete from a guess. Store ambiguity in
   `suggestions.json`.
 - Do not include real project logs or state in a public example.
@@ -722,6 +735,10 @@ workflow, or files. Ambiguous evidence stays in `suggestions.json`.
 - Never allow a sixth active task to start silently.
 - Install or edit host hooks only when the user explicitly asks for
   `--with-adapters`; preserve unrelated hooks and settings.
+- Uninstall removes only owned links, versions, and marked adapter entries;
+  project tracking data remains. Managed installs support `install --rollback`,
+  and failed installs restore prior links/adapters.
+- Corrupt JSON is preserved as `*.corrupt-<timestamp>`; `doctor` is read-only.
 - Adapter hooks run fail-open, inspect only tracking existence, and never read
   prompts or logs.
 - This version is local-only and does not expose MCP or a remote service.

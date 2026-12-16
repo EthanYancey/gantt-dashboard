@@ -36,6 +36,9 @@
 - DOM, event-listener, SSE, responsive, or offline-HTML interaction changes
   must also pass `npm run test:browser`. Playwright is development/CI-only and
   must never enter the published runtime package.
+- When the dashboard UI changes, regenerate the six synthetic recipe
+  screenshots with `npm run generate:recipes`. Keep `recipes/` and the
+  generator out of the npm tarball.
 - `.github/workflows/test.yml` and `.github/workflows/publish.yml` must keep
   the browser regression gate; the npm publish job must depend on it and must
   be the only job with `id-token: write`.

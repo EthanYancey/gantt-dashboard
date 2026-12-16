@@ -212,12 +212,13 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(license, /Copyright \(c\) 2026 YanCeyMichael/);
   assert.match(workflow, /node-version: \[20, 22\]/);
   assert.equal(pkg.name, 'gantt-dashboard');
-  assert.equal(pkg.version, '0.9.3');
+  assert.equal(pkg.version, '0.9.4');
   assert.equal(skillVersion, pkg.version);
   assert.equal(pkg.bin['gantt-dashboard'], 'skills/gantt-dashboard/scripts/gantt-dashboard.mjs');
   assert.equal(pkg.repository.url, 'git+https://github.com/YanCeyMichael/gantt-dashboard.git');
   assert.equal(pkg.scripts.test, 'node --test');
   assert.equal(pkg.scripts['test:browser'], 'playwright test');
+  assert.equal(pkg.scripts['generate:recipes'], 'node scripts/generate-recipe-assets.mjs');
   assert.equal(pkg.devDependencies['@playwright/test'], '1.66.0');
   assert.equal(pkg.dependencies, undefined);
   assert.equal(lock.version, pkg.version);
@@ -233,6 +234,8 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.ok(pkg.files.includes('skills/gantt-dashboard'));
   assert.equal(pkg.files.some((entry) => entry.startsWith('test')), false);
   assert.equal(pkg.files.some((entry) => entry.startsWith('browser-tests')), false);
+  assert.equal(pkg.files.some((entry) => entry.startsWith('recipes')), false);
+  assert.equal(pkg.files.includes('scripts'), false);
   assert.equal(pkg.files.includes('playwright.config.mjs'), false);
   assert.match(workflow, /browser:\s*\n\s*runs-on: ubuntu-latest/);
   assert.match(workflow, /run: npm ci --ignore-scripts/);
@@ -241,6 +244,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(spec, /### 3\.14 npm distribution and managed Skill installer/);
   assert.match(spec, /### 3\.15 Release-triggered npm publishing/);
   assert.match(spec, /### 3\.16 Browser regression gate/);
+  assert.match(spec, /### 3\.17 Scenario recipes and privacy card/);
   assert.match(spec, /uninstall --with-adapters/);
   assert.match(spec, /eight evidence areas/);
   assert.match(readme, /--with-adapters/);
@@ -264,6 +268,16 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(skill, /WORKFLOW\.md/);
   assert.match(skill, /workflow inspect/);
   assert.match(readme, /WorkBuddy-style/);
+  assert.match(readme, /## Scenario recipes/);
+  assert.match(readme, /recipes\/coding-project\.md/);
+  assert.match(readme, /recipes\/five-parallel-tasks\.md/);
+  assert.match(readme, /## Privacy & permissions/);
+  assert.match(readme, /What does it read\?/);
+  assert.match(readme, /What does it write\?/);
+  assert.match(readme, /Does it access the network\?/);
+  assert.match(readme, /How are logs handled\?/);
+  assert.match(readme, /How do I uninstall\?/);
+  assert.match(readme, /What happens on failure or rollback\?/);
   assert.match(readme, /Optional five-step workflow/);
   assert.match(readme, /WORKFLOW\.md/);
   assert.match(readme, /Adopt the workflow mid-project/);
@@ -302,7 +316,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   }
   assert.match(readme, /### Automated npm releases/);
   assert.match(readme, /No `NPM_TOKEN` or long-lived npm credential is stored in GitHub/);
-  assert.match(readme, /npm test`: 158 passed, 1 guarded local acceptance test skipped/);
+  assert.match(readme, /npm test`: 160 passed, 1 guarded local acceptance test skipped/);
   assert.match(readme, /npm run test:browser`: 3 passed/);
   assert.match(readme, /Playwright is a devDependency; it is excluded from the npm tarball/);
   assert.match(readme, /Manual stage open\/closed choices survive live updates/);

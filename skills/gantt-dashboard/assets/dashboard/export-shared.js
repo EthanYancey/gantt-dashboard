@@ -956,7 +956,7 @@ function addDetailSlide(pptx, snapshot, lang) {
   });
 }
 
-function workflowStatusColor(status) {
+export function workflowStatusColor(status) {
   if (status === 'complete' || status === 'passed') return '13975F';
   if (status === 'in_progress') return '3157FF';
   if (status === 'waived') return 'B7791F';

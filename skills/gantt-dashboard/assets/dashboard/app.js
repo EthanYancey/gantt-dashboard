@@ -35,6 +35,7 @@ import {
   workflowReasonText,
   workflowRiskLabel,
   workflowStatusLabel,
+  workflowStatusColor,
   workflowStepLabel,
 } from './export-shared.js';
 
@@ -1217,7 +1218,7 @@ export function buildPngDataUrl(data, language = lang, documentRef = document) {
       clipText(
         ctx,
         `${workflowProfileLabel(workflow.profile, language)} · ${workflowGateSummary(workflow, language)}`,
-        shellW - 470,
+        shellW - 590,
       ),
       shellX + 210,
       workflowY + 28,
@@ -1247,15 +1248,7 @@ export function buildPngDataUrl(data, language = lang, documentRef = document) {
     steps.forEach((step, index) => {
       const x = shellX + 24 + index * (stepW + stepGap);
       const y = workflowY + 44;
-      const color = step.status === 'complete' || step.status === 'passed'
-        ? '#13975f'
-        : step.status === 'in_progress'
-          ? '#3157ff'
-          : step.status === 'waived'
-            ? '#b7791f'
-            : step.status === 'needs_changes' || step.status === 'blocked'
-              ? '#c7463a'
-              : '#64748b';
+      const color = `#${workflowStatusColor(step.status)}`;
       ctx.fillStyle = '#f8fafc';
       roundedRect(ctx, x, y, stepW, 50, 10);
       ctx.fill();

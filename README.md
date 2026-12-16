@@ -125,12 +125,12 @@ published npm package.
 
 ## Verified evidence
 
-Verified in **v0.9.5** on macOS arm64 + Node.js 26, with GitHub Actions on
+Verified in **v0.9.6** on macOS arm64 + Node.js 26, with GitHub Actions on
 Node.js 20 and 22.
 
 | Area | Verified evidence | Scope |
 |---|---|---|
-| Automated tests | `npm test`: 160 passed, 1 guarded local acceptance test skipped; guarded acceptance passes 1/1 when explicitly enabled | Node.js 20/22 CI + local |
+| Automated tests | `npm test`: 161 passed, 1 guarded local acceptance test skipped; guarded acceptance passes 1/1 when explicitly enabled | Node.js 20/22 CI + local |
 | Browser regressions | `npm run test:browser`: 3 passed; stage state, filters, live dialog, removal notice, responsive layout, and offline HTML | Playwright Chromium + CI |
 | Performance | Idle dashboard server: **61.2 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **13.6 ms** | macOS arm64 + Node.js 26, local observation |
 | Responsive layout | 1440 / 1120 / 390 px: `scrollWidth == innerWidth`, five workflow steps rendered | Playwright Chromium + CI |

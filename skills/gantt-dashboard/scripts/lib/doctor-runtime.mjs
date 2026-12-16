@@ -95,6 +95,14 @@ function managedInstallForLink(linkPath, resolvedTarget) {
   if (path.basename(target) !== INSTALL_CURRENT_NAME) return null;
   const root = path.dirname(target);
   const manifestPath = path.join(root, INSTALL_MANIFEST_FILENAME);
+  const canonicalEntryPath = (entryPath) => {
+    const resolved = path.resolve(entryPath);
+    try {
+      return path.join(fs.realpathSync(path.dirname(resolved)), path.basename(resolved));
+    } catch {
+      return resolved;
+    }
+  };
   let managedShaped = false;
   try {
     managedShaped = fs.lstatSync(path.join(root, INSTALL_CURRENT_NAME)).isSymbolicLink()
@@ -145,9 +153,9 @@ function managedInstallForLink(linkPath, resolvedTarget) {
       };
     }
     const ownedLink = manifest.links.find((link) => (
-      path.resolve(link.path) === path.resolve(linkPath)
+      canonicalEntryPath(link.path) === canonicalEntryPath(linkPath)
     ));
-    if (!ownedLink || path.resolve(ownedLink.target) !== path.resolve(target)) {
+    if (!ownedLink || canonicalEntryPath(ownedLink.target) !== canonicalEntryPath(target)) {
       return {
         invalid: true,
         root,

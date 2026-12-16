@@ -33,6 +33,12 @@
 - Run `npm test` (Node 20+). Server tests bind ephemeral localhost ports.
 - Add behavior tests under `test/` for every domain, CLI, server, or export
   change.
+- DOM, event-listener, SSE, responsive, or offline-HTML interaction changes
+  must also pass `npm run test:browser`. Playwright is development/CI-only and
+  must never enter the published runtime package.
+- `.github/workflows/test.yml` and `.github/workflows/publish.yml` must keep
+  the browser regression gate; the npm publish job must depend on it and must
+  be the only job with `id-token: write`.
 - When the CLI, state schema, or user-facing dashboard changes, update
   `SPEC.md`, `README.md`, and `skills/gantt-dashboard/SKILL.md`.
 

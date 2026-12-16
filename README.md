@@ -99,17 +99,22 @@ Your Agent replies in your language. New here? [Install Gantt Dashboard](#instal
   or editable PPTX using the same visual hierarchy.
 - **No lock-in.** The confirmed goal is plain Markdown; state is plain
   JSON/JSONL inside `<project>/.gantt-dashboard/`.
+- **Regression-guarded interactions.** A committed Chromium browser suite
+  checks stage disclosure, live task details, responsive layout, and offline
+  HTML in CI and before every npm release; Playwright stays development-only
+  and never enters the runtime package.
 
 ## Verified evidence
 
-Verified in **v0.9.2** on macOS arm64 + Node.js 26, with GitHub Actions on
+Verified in **v0.9.3** on macOS arm64 + Node.js 26, with GitHub Actions on
 Node.js 20 and 22.
 
 | Area | Verified evidence | Scope |
 |---|---|---|
 | Automated tests | `npm test`: 158 passed, 1 guarded local acceptance test skipped; guarded acceptance passes 1/1 when explicitly enabled | Node.js 20/22 CI + local |
-| Performance | Idle dashboard server: **61.2 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **11.3 ms** | macOS arm64 + Node.js 26, local observation |
-| Responsive layout | 1440 / 1120 / 390 px: `scrollWidth == innerWidth`, five workflow steps rendered | Headless Chrome |
+| Browser regressions | `npm run test:browser`: 3 passed; stage state, filters, live dialog, removal notice, responsive layout, and offline HTML | Playwright Chromium + CI |
+| Performance | Idle dashboard server: **61.3 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **12.8 ms** | macOS arm64 + Node.js 26, local observation |
+| Responsive layout | 1440 / 1120 / 390 px: `scrollWidth == innerWidth`, five workflow steps rendered | Playwright Chromium + CI |
 | Offline exports | Interactive HTML, full-task PNG within the 8M-pixel budget with explicit overflow, PDF, and editable PPTX; workflow/goal/task content stays aligned | Automated + browser tests |
 | Agent harnesses | Codex, Claude Code, DeepSeek harness, WorkBuddy-style harness, and arbitrary JSONL share the same workflow and gate contract | Contract tests |
 | Managed npm installer | Global/project install, upgrade, rollback, uninstall, lock recovery, ownership checks, and failure rollback | Automated tests |
@@ -120,6 +125,7 @@ universal guarantees. Functional claims are enforced by automated tests and CI.
 
 ```bash
 npm test
+npm run test:browser
 node skills/gantt-dashboard/scripts/gantt-dashboard.mjs doctor --home "$PWD"
 ```
 
@@ -590,6 +596,8 @@ SPEC.md                    product and engineering spec
 docs/tickets/              implementation tickets
 .github/workflows/         test and release-triggered npm publishing
 scripts/                   release and Skill validation
+playwright.config.mjs      development-only browser test configuration
+browser-tests/             Chromium regression suite (not packaged)
 ```
 
 Project state:
@@ -618,21 +626,37 @@ dashboard, confirmed `GOAL.md` synchronization, detached `ensure`/`stop`, host
 adapters, offline
 HTML/PNG/PDF/PPTX exports, installer, and packaging.
 
+`npm test` is dependency-free and discovers only `test/`. Browser regressions
+are a separate development/CI gate:
+
+```bash
+npm ci
+npx playwright install chromium
+npm run test:browser
+# Optional on macOS/Linux: reuse an installed Chrome instead of Chromium
+PLAYWRIGHT_CHANNEL=chrome npm run test:browser
+```
+
+The browser suite starts a synthetic project on `127.0.0.1` and verifies the
+live DOM/SSE interaction contracts plus the exported static HTML from
+`file://`. Playwright is a devDependency; it is excluded from the npm tarball
+and from the installed Skill/CLI runtime.
+
 CLI PNG/PDF requires Playwright and can fall back to an installed Chrome/Edge
 channel. The browser export buttons need no extra package.
 
 ### Automated npm releases
 
 Publishing a stable GitHub Release tagged `vX.Y.Z` triggers
-`.github/workflows/publish.yml`. The workflow:
+`.github/workflows/publish.yml`. The workflow uses two jobs:
 
-1. Checks out the release tag.
-2. Verifies that the tag, `package.json`, and
-   `skills/gantt-dashboard/version.json` all report the same stable version.
-3. Validates the portable Skill and runs the full test suite.
-4. Runs `npm pack --dry-run`.
-5. Publishes `gantt-dashboard@X.Y.Z` with npm Trusted Publishing (OIDC) and
-   provenance.
+1. A read-only `browser` job checks out the release tag, verifies that the tag,
+   `package.json`, and `skills/gantt-dashboard/version.json` match, validates
+   the portable Skill, installs locked dev dependencies, runs `npm test` and
+   `npm run test:browser`, and verifies package contents.
+2. A `publish` job with `needs: browser` rechecks version, Skill, and package
+   contents, then publishes `gantt-dashboard@X.Y.Z` with npm Trusted Publishing
+   (OIDC) and provenance. Only this job has `id-token: write`.
 
 No `NPM_TOKEN` or long-lived npm credential is stored in GitHub. Pre-releases
 are skipped so they cannot move the `latest` dist-tag accidentally.
@@ -656,6 +680,8 @@ future stable GitHub Releases.
 - PptxGenJS 4.0.1 — MIT — vendored under
   `skills/gantt-dashboard/assets/dashboard/vendor/pptxgenjs/`.
   Its license is included beside the bundle.
+- Playwright Test 1.66.0 — Apache-2.0 — development/CI only; not bundled in the
+  published npm package.
 
 ## License
 

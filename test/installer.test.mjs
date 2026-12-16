@@ -461,7 +461,7 @@ test('global adapters point to the stable current CLI and installed version is s
       userHome,
       platform: 'darwin',
       env: { GANTT_DASHBOARD_INSTALL_ROOT: root },
-      version: '0.9.2',
+      version: '0.9.3',
       sourceSkillDir: DEFAULT_SKILL_SOURCE_DIR,
       withAdapters: true,
       now: NOW,
@@ -471,7 +471,7 @@ test('global adapters point to the stable current CLI and installed version is s
     assert.ok(hooks.includes(cliPath));
     assert.equal(hooks.includes(DEFAULT_SKILL_SOURCE_DIR), false);
     const version = execFileSync(process.execPath, [cliPath, '--version'], { encoding: 'utf8' }).trim();
-    assert.equal(version, '0.9.2');
+    assert.equal(version, '0.9.3');
 
     const uninstalled = await uninstallSkill({
       mode: 'global',
@@ -498,7 +498,7 @@ test('CLI installs and uninstalls a project-local Skill and reports not-installe
     const installed = JSON.parse(installIo.out());
     assert.equal(installed.action, 'installed');
     assert.equal(installed.mode, 'project');
-    assert.equal(installed.version, '0.9.2');
+    assert.equal(installed.version, '0.9.3');
     assert.equal(exists(installed.currentLink), true);
 
     const uninstallIo = memoryIo();
@@ -544,7 +544,7 @@ test('CLI upgrades then rolls back a project install while keeping adapters on c
       'install', '--project', '--json',
     ], { cwd: project, ...upgradeIo, now: () => new Date(NOW.getTime() + 60_000) }), 0, upgradeIo.err());
     const upgraded = JSON.parse(upgradeIo.out());
-    assert.equal(upgraded.version, '0.9.2');
+    assert.equal(upgraded.version, '0.9.3');
     assert.equal(upgraded.previousVersion, '0.8.3');
     assert.equal(upgraded.withAdapters, true);
     let agents = fs.readFileSync(path.join(project, 'AGENTS.md'), 'utf8');
@@ -559,7 +559,7 @@ test('CLI upgrades then rolls back a project install while keeping adapters on c
     const rolledBack = JSON.parse(rollbackIo.out());
     assert.equal(rolledBack.action, 'rolled_back');
     assert.equal(rolledBack.version, '0.8.3');
-    assert.equal(rolledBack.previousVersion, '0.9.2');
+    assert.equal(rolledBack.previousVersion, '0.9.3');
     assert.equal(rolledBack.withAdapters, true);
     assert.match(fs.readFileSync(path.join(root, 'current', 'SKILL.md'), 'utf8'), /v083/);
     agents = fs.readFileSync(path.join(project, 'AGENTS.md'), 'utf8');
@@ -621,7 +621,7 @@ test('failed first install rolls back links, adapters, versions, and install roo
       userHome,
       platform: 'darwin',
       env: { GANTT_DASHBOARD_INSTALL_ROOT: root },
-      version: '0.9.2',
+      version: '0.9.3',
       sourceSkillDir: DEFAULT_SKILL_SOURCE_DIR,
       withAdapters: true,
       now: new Date(Number.NaN),
@@ -1072,7 +1072,7 @@ test('human install output surfaces post-commit cleanup warnings', {
       'install', '--project',
     ], { cwd: project, ...io, now: () => new Date(NOW.getTime() + 120_000) }), 0, io.err());
     assert.match(io.out(), /Warning: Could not prune an old version:/);
-    assert.equal(readManifest(second.root).version, '0.9.2');
+    assert.equal(readManifest(second.root).version, '0.9.3');
   } finally {
     if (lockedDir && fs.existsSync(lockedDir)) fs.chmodSync(lockedDir, 0o755);
     fs.rmSync(temp, { recursive: true, force: true });

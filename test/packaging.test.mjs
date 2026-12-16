@@ -197,6 +197,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   const license = fs.readFileSync(path.join(ROOT, 'LICENSE'), 'utf8');
   const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/test.yml'), 'utf8');
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  const lock = JSON.parse(fs.readFileSync(path.join(ROOT, 'package-lock.json'), 'utf8'));
   const skillVersion = JSON.parse(
     fs.readFileSync(path.join(SKILL_DIR, 'version.json'), 'utf8'),
   ).version;
@@ -211,18 +212,37 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(license, /Copyright \(c\) 2026 YanCeyMichael/);
   assert.match(workflow, /node-version: \[20, 22\]/);
   assert.equal(pkg.name, 'gantt-dashboard');
-  assert.equal(pkg.version, '0.9.2');
+  assert.equal(pkg.version, '0.9.3');
   assert.equal(skillVersion, pkg.version);
   assert.equal(pkg.bin['gantt-dashboard'], 'skills/gantt-dashboard/scripts/gantt-dashboard.mjs');
   assert.equal(pkg.repository.url, 'git+https://github.com/YanCeyMichael/gantt-dashboard.git');
+  assert.equal(pkg.scripts.test, 'node --test');
+  assert.equal(pkg.scripts['test:browser'], 'playwright test');
+  assert.equal(pkg.devDependencies['@playwright/test'], '1.66.0');
+  assert.equal(pkg.dependencies, undefined);
+  assert.equal(lock.version, pkg.version);
+  assert.equal(lock.packages[''].version, pkg.version);
+  assert.equal(lock.packages[''].devDependencies['@playwright/test'], '1.66.0');
+  assert.match(
+    lock.packages['node_modules/@playwright/test'].resolved,
+    /^https:\/\/registry\.npmjs\.org\//,
+  );
   assert.equal(pkg.scripts.postinstall, undefined);
   assert.equal(pkg.publishConfig.access, 'public');
   assert.equal(pkg.publishConfig.registry, 'https://registry.npmjs.org/');
   assert.ok(pkg.files.includes('skills/gantt-dashboard'));
+  assert.equal(pkg.files.some((entry) => entry.startsWith('test')), false);
+  assert.equal(pkg.files.some((entry) => entry.startsWith('browser-tests')), false);
+  assert.equal(pkg.files.includes('playwright.config.mjs'), false);
+  assert.match(workflow, /browser:\s*\n\s*runs-on: ubuntu-latest/);
+  assert.match(workflow, /run: npm ci --ignore-scripts/);
+  assert.match(workflow, /run: npx playwright install --with-deps chromium/);
+  assert.match(workflow, /run: npm run test:browser/);
   assert.match(spec, /### 3\.14 npm distribution and managed Skill installer/);
   assert.match(spec, /### 3\.15 Release-triggered npm publishing/);
+  assert.match(spec, /### 3\.16 Browser regression gate/);
   assert.match(spec, /uninstall --with-adapters/);
-  assert.match(spec, /seven evidence areas/);
+  assert.match(spec, /eight evidence areas/);
   assert.match(readme, /--with-adapters/);
   assert.match(readme, /ensure --home/);
   assert.match(readme, /adapter context --fail-open/);
@@ -270,6 +290,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(readme, /\| Area \| Verified evidence \| Scope \|/);
   for (const area of [
     'Automated tests',
+    'Browser regressions',
     'Performance',
     'Responsive layout',
     'Offline exports',
@@ -282,6 +303,8 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(readme, /### Automated npm releases/);
   assert.match(readme, /No `NPM_TOKEN` or long-lived npm credential is stored in GitHub/);
   assert.match(readme, /npm test`: 158 passed, 1 guarded local acceptance test skipped/);
+  assert.match(readme, /npm run test:browser`: 3 passed/);
+  assert.match(readme, /Playwright is a devDependency; it is excluded from the npm tarball/);
   assert.match(readme, /Manual stage open\/closed choices survive live updates/);
   assert.match(readme, /PNG grows beyond 40 tasks/);
   assert.match(spec, /8,000,000-pixel budget/);
@@ -298,6 +321,8 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(agents, /Every version bump must update `Verified in vX\.Y\.Z`/);
   assert.match(agents, /test\/packaging\.test\.mjs` must fail when the README evidence version drifts/);
   assert.match(agents, /Never add `NPM_TOKEN`, `NODE_AUTH_TOKEN`, OTPs/);
+  assert.match(agents, /must also pass `npm run test:browser`/);
+  assert.match(agents, /only job with `id-token: write`/);
   assert.match(readme, /Keep the goal aligned\. See real progress\. Know when it will finish\./);
   assert.match(readme, /让目标不跑偏，让进展看得懂，让完成日期有依据。/);
   assert.match(readme, /\*\*Stay aligned\.\*\*/);

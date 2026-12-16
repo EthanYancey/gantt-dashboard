@@ -1,3 +1,5 @@
 .playwright-cli/
 node_modules/
+playwright-report/
+test-results/
 .DS_Store

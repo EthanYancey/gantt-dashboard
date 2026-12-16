@@ -76,23 +76,40 @@ test('publish workflow uses release-triggered OIDC publishing with least privile
   assert.match(workflow, /RELEASE_TAG: \$\{\{ github\.event\.release\.tag_name \}\}/);
   assert.match(workflow, /node scripts\/verify-release-version\.mjs "\$RELEASE_TAG"/);
   assert.match(workflow, /run: node scripts\/validate-skill\.mjs/);
+  assert.match(workflow, /run: npm ci --ignore-scripts/);
+  assert.match(workflow, /run: npx playwright install --with-deps chromium/);
   assert.match(workflow, /run: npm test/);
+  assert.match(workflow, /run: npm run test:browser/);
   assert.match(workflow, /run: npm pack --dry-run/);
   assert.match(workflow, /run: npm publish --access public --provenance/);
+  assert.match(workflow, /needs: browser/);
   assert.doesNotMatch(workflow, /NODE_AUTH_TOKEN|NPM_TOKEN|secrets\.|--otp|_authToken/i);
-  assert.doesNotMatch(workflow, /npm ci/);
+
+  const browserJob = workflow.slice(
+    workflow.indexOf('  browser:'),
+    workflow.indexOf('  publish:'),
+  );
+  const publishJob = workflow.slice(workflow.indexOf('  publish:'));
+  assert.match(browserJob, /permissions:\s*\n\s*contents: read/);
+  assert.doesNotMatch(browserJob, /id-token: write/);
+  assert.match(publishJob, /permissions:\s*\n\s*contents: read\s*\n\s*id-token: write/);
 
   const verifyIndex = workflow.indexOf('verify-release-version.mjs');
   const validateIndex = workflow.indexOf('validate-skill.mjs');
+  const installIndex = workflow.indexOf('npm ci --ignore-scripts');
+  const browserInstallIndex = workflow.indexOf('npx playwright install --with-deps chromium');
   const testIndex = workflow.indexOf('run: npm test');
+  const browserTestIndex = workflow.indexOf('run: npm run test:browser');
   const packIndex = workflow.indexOf('run: npm pack --dry-run');
   const publishIndex = workflow.indexOf('npm publish --access public --provenance');
   assert.ok(
     verifyIndex >= 0
     && verifyIndex < validateIndex
-    && validateIndex < testIndex
-    && verifyIndex < testIndex
-    && testIndex < packIndex
+    && validateIndex < installIndex
+    && installIndex < browserInstallIndex
+    && browserInstallIndex < testIndex
+    && testIndex < browserTestIndex
+    && browserTestIndex < packIndex
     && packIndex < publishIndex,
   );
   assert.match(readme, /One-time npm package setup/);

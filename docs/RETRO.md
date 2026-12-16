@@ -528,3 +528,38 @@ and PPTX.
 - Product/export contract: `SPEC.md` sections 3.7 and 3.8.
 - Agent guidance: `skills/gantt-dashboard/SKILL.md`.
 - Release evidence: `README.md` `Verified evidence`.
+
+## 2026-12-16 — T34 Browser Regression Gate
+
+### Durable lessons
+
+1. **DOM event wiring needs a real-browser contract test.** Pure helpers and
+   rendered markup tests cannot prove trusted `toggle` events, modal inertness,
+   SSE-driven rerenders, or dialog lifecycle. Keep a committed Chromium suite
+   for these interactions.
+2. **Keep the fast test path dependency-free and cross-platform.** Keep browser
+   specs outside `test/` (`browser-tests/`) so `npm test` can stay plain
+   `node --test`, which works on Windows and Node 20 without shell globbing.
+3. **Test the user's real interaction path.** A modal dialog makes background
+   language controls inert. Browser tests must close the dialog before using
+   background controls instead of calling hidden DOM methods directly.
+4. **Gate releases without widening publish privileges.** Run dependency
+   installation and browser tests in a read-only `browser` job; make the
+   `publish` job depend on it (`needs: browser`) and keep `id-token: write`
+   only on that publish job.
+5. **Keep Playwright out of runtime.** Pin `@playwright/test` as a
+   devDependency with an official-registry lockfile, use
+   `npm ci --ignore-scripts`, install Chromium explicitly, and verify the
+   published package file whitelist excludes tests/config.
+6. **Exercise offline HTML in a browser too.** The static export uses the same
+   inline dashboard logic, so the browser gate should load it from `file://`
+   and verify filters, view switching, language, and task details.
+
+### Where lessons live
+
+- Browser gate: `browser-tests/dashboard.spec.mjs` and `playwright.config.mjs`.
+- CI/release wiring: `.github/workflows/test.yml` and
+  `.github/workflows/publish.yml`.
+- Repository rule: `AGENTS.md` Tests and documentation section.
+- Product/release contract: `SPEC.md` sections 3.15 and 3.16, `README.md`
+  Development and Verified evidence.

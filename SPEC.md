@@ -738,12 +738,15 @@ matching npm package through GitHub Actions and npm Trusted Publishing.
 
 - Trigger and scope:
   - `.github/workflows/publish.yml` runs on `release: types: [published]`.
-  - The job is skipped when `github.event.release.prerelease` is true, so a
+  - Jobs are skipped when `github.event.release.prerelease` is true, so a
     pre-release cannot move the `latest` dist-tag.
   - `concurrency.group: npm-publish` serializes release publishes and does not
     cancel an in-progress publish.
 - Authentication:
-  - GitHub OIDC uses `id-token: write`; repository contents remain `read`.
+  - The `browser` job has only `contents: read`; it cannot request a GitHub
+    OIDC token.
+  - The dependent `publish` job (`needs: browser`) alone has `id-token: write`
+    with `contents: read`.
   - npm Trusted Publisher is configured for repository
     `YanCeyMichael/gantt-dashboard`, workflow filename `publish.yml`, no
     environment, and direct `npm publish` permission.
@@ -756,14 +759,48 @@ matching npm package through GitHub Actions and npm Trusted Publishing.
   - `scripts/verify-release-version.mjs` requires a stable `vX.Y.Z` tag and
     exact equality with `package.json.version` and
     `skills/gantt-dashboard/version.json`.
-  - `npm test`, Skill validation, and `npm pack --dry-run` run before
-    `npm publish --access public --provenance`.
+  - The `browser` job validates version and Skill metadata, installs locked
+    development dependencies, runs `npm test` and `npm run test:browser`, and
+    verifies package contents before the `publish` job can start.
+  - The `publish` job rechecks version, Skill metadata, and package contents,
+    then runs `npm publish --access public --provenance`.
 - Failure behavior:
   - Version or test failure stops before npm receives a publish request.
   - A wrong npm Trusted Publisher binding fails the publish job without
     modifying the repository.
   - Rollback is disabling the workflow or removing the npm Trusted Publisher
     entry; previously published npm versions remain immutable.
+
+### 3.16 Browser regression gate
+
+Dashboard DOM and SSE behavior is protected by a real-browser regression
+suite without changing the runtime product.
+
+- Test layering:
+  - `npm test` runs `node --test` and remains dependency-free and usable on
+    Node.js 20+; browser specs live outside `test/` so default discovery never
+    loads Playwright tests.
+  - `npm run test:browser` runs Playwright against a synthetic local project
+    on `127.0.0.1`, with no private project data and no external requests from
+    the dashboard.
+  - `@playwright/test` is pinned in `devDependencies` with `package-lock.json`;
+    it is excluded from the published npm tarball and never loaded by the
+    installed CLI or Skill.
+- Covered browser contracts:
+  - Manual stage disclosure survives live updates, language switches, and
+    Progress/Gantt view changes.
+  - Filter changes open matching stages and All restores default rules.
+  - Open task details refresh in place and close with a localized notice when
+    the task is removed.
+  - Playwright Chromium checks 1440/1120/390 widths for no horizontal overflow
+    and five workflow steps.
+  - Exported static HTML remains interactive from `file://`.
+- CI and release enforcement:
+  - `.github/workflows/test.yml` has a dedicated browser job.
+  - `.github/workflows/publish.yml` runs the browser job before the publish
+    job and fails closed when a browser regression fails.
+  - `PLAYWRIGHT_CHANNEL=chrome` can opt into a local system Chrome; CI uses the
+    pinned Playwright Chromium installed explicitly by the workflow.
 
 ## 4. Architecture and Data Flow
 
@@ -1140,8 +1177,9 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 53. Dashboard shows a collapsed Workflow summary and task detail evidence,
     hides it when unconfigured, auto-refreshes, and keeps exports
     representation aligned.
-54. `npm test`, portable Skill validator, `npm pack --dry-run`, GitHub Actions,
-    and release `v0.9.2` pass with memory/latency budgets unchanged.
+54. `npm test`, `npm run test:browser`, portable Skill validator,
+    `npm pack --dry-run`, GitHub Actions, and release `v0.9.3` pass with
+    memory/latency budgets unchanged.
 55. Codified harness compatibility smoke tests cover Codex, Claude Code,
     DeepSeek harness, WorkBuddy-style generic harnesses, and arbitrary JSONL
     event sources through the same CLI/state/workflow contract.
@@ -1158,12 +1196,12 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
     Chinese meaning; exit codes are `0 (success / 成功)`, `1 (fail / 失败)`,
     and `2 (invalid usage / 参数错误)`.
 60. README shows a GitHub Markdown `Verified evidence` table between
-    `What it gives you` and `Install`, with `Verified in v0.9.2` matching
-    `package.json`, seven evidence areas, local/CI environment scope,
+    `What it gives you` and `Install`, with `Verified in v0.9.3` matching
+    `package.json`, eight evidence areas, local/CI environment scope,
     reproducible commands, and anonymized real-project acceptance.
     `AGENTS.md` requires refreshing it on every version bump, and packaging
     tests fail on version drift.
-61. npm package `gantt-dashboard@0.9.2` is publicly installable and
+61. npm package `gantt-dashboard@0.9.3` is publicly installable and
     `npx gantt-dashboard@latest install --global` links the bundled Skill into
     all three supported host directories without an automatic npm postinstall.
 62. Managed installation uses platform-appropriate roots, versioned copies,
@@ -1179,7 +1217,7 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 65. Adapter hooks and instruction blocks reference the stable managed
     `current/scripts/gantt-dashboard.mjs` path and survive npx cache cleanup.
 66. Existing CLI behavior, `install.sh`, local-only runtime, and zero runtime
-    dependencies remain unchanged; installed `--version` reports `0.9.2`.
+    dependencies remain unchanged; installed `--version` reports `0.9.3`.
 67. Doctor validates managed global and project links against the normalized
     manifest, current pointer, shared runtime inventory, and hashed installed
     runtime; corrupt manifests and incomplete copies fail, while valid managed
@@ -1203,6 +1241,17 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 73. PNG export includes more than 40 tasks when within the 8,000,000-pixel
     canvas budget. When the budget is exceeded, it shows an explicit localized
     omitted-task count and does not silently truncate the remaining tasks.
+74. `npm test` runs dependency-free default Node discovery over `test/` on
+    Node.js 20+; browser specs live under `browser-tests/`.
+75. `npm run test:browser` runs pinned Playwright Chromium against a synthetic
+    `127.0.0.1` project and covers stage disclosure continuity, filters, live
+    task details, removal notice, responsive widths, and offline HTML
+    interactions.
+76. Playwright and browser tests stay in development/CI only and are absent
+    from the published npm package and installed runtime.
+77. `.github/workflows/test.yml` runs a browser regression job, and
+    `.github/workflows/publish.yml` gates the `publish` job on a read-only
+    browser job with `needs: browser`.
 
 ## 9. Rollout, Rollback, and Migration
 

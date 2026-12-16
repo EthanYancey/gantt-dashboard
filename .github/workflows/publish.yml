@@ -4,19 +4,59 @@ on:
   release:
     types: [published]
 
-permissions:
-  contents: read
-  id-token: write
-
 concurrency:
   group: npm-publish
   cancel-in-progress: false
 
 jobs:
+  browser:
+    if: ${{ !github.event.release.prerelease }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Verify release tag and package versions
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: node scripts/verify-release-version.mjs "$RELEASE_TAG"
+
+      - name: Validate portable Skill
+        run: node scripts/validate-skill.mjs
+
+      - name: Install test dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Install browser for regression tests
+        run: npx playwright install --with-deps chromium
+
+      - name: Run tests
+        run: npm test
+
+      - name: Run browser regression tests
+        run: npm run test:browser
+
+      - name: Verify package contents
+        run: npm pack --dry-run
+
   publish:
+    needs: browser
     if: ${{ !github.event.release.prerelease }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v6
         with:
@@ -36,9 +76,6 @@ jobs:
 
       - name: Validate portable Skill
         run: node scripts/validate-skill.mjs
-
-      - name: Run tests
-        run: npm test
 
       - name: Verify package contents
         run: npm pack --dry-run

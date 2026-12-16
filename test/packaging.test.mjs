@@ -211,7 +211,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(license, /Copyright \(c\) 2026 YanCeyMichael/);
   assert.match(workflow, /node-version: \[20, 22\]/);
   assert.equal(pkg.name, 'gantt-dashboard');
-  assert.equal(pkg.version, '0.9.0');
+  assert.equal(pkg.version, '0.9.1');
   assert.equal(skillVersion, pkg.version);
   assert.equal(pkg.bin['gantt-dashboard'], 'skills/gantt-dashboard/scripts/gantt-dashboard.mjs');
   assert.equal(pkg.repository.url, 'git+https://github.com/YanCeyMichael/gantt-dashboard.git');
@@ -220,6 +220,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.equal(pkg.publishConfig.registry, 'https://registry.npmjs.org/');
   assert.ok(pkg.files.includes('skills/gantt-dashboard'));
   assert.match(spec, /### 3\.14 npm distribution and managed Skill installer/);
+  assert.match(spec, /### 3\.15 Release-triggered npm publishing/);
   assert.match(spec, /uninstall --with-adapters/);
   assert.match(spec, /seven evidence areas/);
   assert.match(readme, /--with-adapters/);
@@ -278,7 +279,9 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   ]) {
     assert.match(readme, new RegExp(`\\| ${area} \\|`));
   }
-  assert.match(readme, /npm test`: 152 passed, 1 guarded local acceptance test skipped/);
+  assert.match(readme, /### Automated npm releases/);
+  assert.match(readme, /No `NPM_TOKEN` or long-lived npm credential is stored in GitHub/);
+  assert.match(readme, /npm test`: 155 passed, 1 guarded local acceptance test skipped/);
   assert.match(readme, /Idle dashboard server: \*\*\d+\.\d MB RSS\*\*/);
   assert.match(readme, /real-project `workflow inspect`: \*\*\d+\.\d ms\*\*/);
   assert.match(readme, /1440 \/ 1120 \/ 390 px/);
@@ -290,6 +293,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(agents, /## Verified evidence synchronization/);
   assert.match(agents, /Every version bump must update `Verified in vX\.Y\.Z`/);
   assert.match(agents, /test\/packaging\.test\.mjs` must fail when the README evidence version drifts/);
+  assert.match(agents, /Never add `NPM_TOKEN`, `NODE_AUTH_TOKEN`, OTPs/);
   assert.match(readme, /Keep the goal aligned\. See real progress\. Know when it will finish\./);
   assert.match(readme, /让目标不跑偏，让进展看得懂，让完成日期有依据。/);
   assert.match(readme, /\*\*Stay aligned\.\*\*/);

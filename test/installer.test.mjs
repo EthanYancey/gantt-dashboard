@@ -32,7 +32,7 @@ function write(file, text) {
   fs.writeFileSync(file, text, 'utf8');
 }
 
-function createSourceSkill(root, marker, version = '0.9.0') {
+function createSourceSkill(root, marker, version = '0.9.1') {
   for (const relativePath of REQUIRED_RUNTIME_FILES) {
     let content = `# ${relativePath}\n`;
     if (relativePath === 'SKILL.md') content = `# Skill ${marker}\n`;
@@ -106,11 +106,11 @@ test('installer path, retention, and manifest rules are deterministic', () => {
       path.join(path.resolve('/tmp/project'), '.claude', 'skills', 'gantt-dashboard'),
     ],
   );
-  assert.deepEqual(retainedInstallVersions({ version: '0.9.0', previousVersion: '0.8.3' }), ['0.9.0', '0.8.3']);
+  assert.deepEqual(retainedInstallVersions({ version: '0.9.1', previousVersion: '0.8.3' }), ['0.9.1', '0.8.3']);
   const manifest = normalizeInstallManifest({
     schemaVersion: 1,
     owner: 'gantt-dashboard',
-    version: '0.9.0',
+    version: '0.9.1',
     previousVersion: null,
     mode: 'global',
     installRoot: '/tmp/store',
@@ -135,12 +135,12 @@ test('install copies the Skill to a stable store, links all hosts, and survives 
       userHome,
       platform: 'darwin',
       env,
-      version: '0.9.0',
+      version: '0.9.1',
       sourceSkillDir: source,
       now: NOW,
     });
     assert.equal(result.action, 'installed');
-    assert.equal(result.version, '0.9.0');
+    assert.equal(result.version, '0.9.1');
     assert.equal(result.previousVersion, null);
     assert.equal(fs.realpathSync(result.currentLink), fs.realpathSync(result.skillPath));
     const manifest = readManifest(result.root);
@@ -159,7 +159,7 @@ test('install copies the Skill to a stable store, links all hosts, and survives 
       userHome,
       platform: 'darwin',
       env,
-      version: '0.9.0',
+      version: '0.9.1',
       sourceSkillDir: replacement,
       now: new Date(NOW.getTime() + 60_000),
     });
@@ -251,7 +251,7 @@ test('install refuses unowned Skill links without changing them', async () => {
       userHome,
       platform: 'darwin',
       env: { GANTT_DASHBOARD_INSTALL_ROOT: root },
-      version: '0.9.0',
+      version: '0.9.1',
       sourceSkillDir: source,
       now: NOW,
     }), /unowned Skill link/i);
@@ -282,7 +282,7 @@ test('install lock rejects concurrent installs and recovers stale locks', async 
       userHome,
       platform: 'darwin',
       env: { GANTT_DASHBOARD_INSTALL_ROOT: root },
-      version: '0.9.0',
+      version: '0.9.1',
       sourceSkillDir: source,
       now: NOW,
       lockTimeoutMs: 80,
@@ -300,7 +300,7 @@ test('install lock rejects concurrent installs and recovers stale locks', async 
       userHome,
       platform: 'darwin',
       env: { GANTT_DASHBOARD_INSTALL_ROOT: root },
-      version: '0.9.0',
+      version: '0.9.1',
       sourceSkillDir: source,
       now: NOW,
     });
@@ -326,7 +326,7 @@ test('fresh unreadable install lock is treated as in progress, not stale', async
       userHome,
       platform: 'darwin',
       env: { GANTT_DASHBOARD_INSTALL_ROOT: root },
-      version: '0.9.0',
+      version: '0.9.1',
       sourceSkillDir: source,
       now: NOW,
       lockTimeoutMs: 80,
@@ -357,7 +357,7 @@ test('live first-install lock prevents preflight from rejecting in-progress vers
       userHome,
       platform: 'darwin',
       env: { GANTT_DASHBOARD_INSTALL_ROOT: root },
-      version: '0.9.0',
+      version: '0.9.1',
       sourceSkillDir: source,
       now: NOW,
       lockTimeoutMs: 80,
@@ -383,7 +383,7 @@ test('install rejects a corrupt manifest without adopting the root', async () =>
       userHome,
       platform: 'darwin',
       env: { GANTT_DASHBOARD_INSTALL_ROOT: root },
-      version: '0.9.0',
+      version: '0.9.1',
       sourceSkillDir: source,
       now: NOW,
     });
@@ -419,7 +419,7 @@ test('project install links local hosts, installs stable adapter CLI, and uninst
       projectHome: project,
       userHome,
       platform: 'darwin',
-      version: '0.9.0',
+      version: '0.9.1',
       sourceSkillDir: source,
       withAdapters: true,
       now: NOW,
@@ -461,7 +461,7 @@ test('global adapters point to the stable current CLI and installed version is s
       userHome,
       platform: 'darwin',
       env: { GANTT_DASHBOARD_INSTALL_ROOT: root },
-      version: '0.9.0',
+      version: '0.9.1',
       sourceSkillDir: DEFAULT_SKILL_SOURCE_DIR,
       withAdapters: true,
       now: NOW,
@@ -471,7 +471,7 @@ test('global adapters point to the stable current CLI and installed version is s
     assert.ok(hooks.includes(cliPath));
     assert.equal(hooks.includes(DEFAULT_SKILL_SOURCE_DIR), false);
     const version = execFileSync(process.execPath, [cliPath, '--version'], { encoding: 'utf8' }).trim();
-    assert.equal(version, '0.9.0');
+    assert.equal(version, '0.9.1');
 
     const uninstalled = await uninstallSkill({
       mode: 'global',
@@ -498,7 +498,7 @@ test('CLI installs and uninstalls a project-local Skill and reports not-installe
     const installed = JSON.parse(installIo.out());
     assert.equal(installed.action, 'installed');
     assert.equal(installed.mode, 'project');
-    assert.equal(installed.version, '0.9.0');
+    assert.equal(installed.version, '0.9.1');
     assert.equal(exists(installed.currentLink), true);
 
     const uninstallIo = memoryIo();
@@ -544,7 +544,7 @@ test('CLI upgrades then rolls back a project install while keeping adapters on c
       'install', '--project', '--json',
     ], { cwd: project, ...upgradeIo, now: () => new Date(NOW.getTime() + 60_000) }), 0, upgradeIo.err());
     const upgraded = JSON.parse(upgradeIo.out());
-    assert.equal(upgraded.version, '0.9.0');
+    assert.equal(upgraded.version, '0.9.1');
     assert.equal(upgraded.previousVersion, '0.8.3');
     assert.equal(upgraded.withAdapters, true);
     let agents = fs.readFileSync(path.join(project, 'AGENTS.md'), 'utf8');
@@ -559,7 +559,7 @@ test('CLI upgrades then rolls back a project install while keeping adapters on c
     const rolledBack = JSON.parse(rollbackIo.out());
     assert.equal(rolledBack.action, 'rolled_back');
     assert.equal(rolledBack.version, '0.8.3');
-    assert.equal(rolledBack.previousVersion, '0.9.0');
+    assert.equal(rolledBack.previousVersion, '0.9.1');
     assert.equal(rolledBack.withAdapters, true);
     assert.match(fs.readFileSync(path.join(root, 'current', 'SKILL.md'), 'utf8'), /v083/);
     agents = fs.readFileSync(path.join(project, 'AGENTS.md'), 'utf8');
@@ -621,7 +621,7 @@ test('failed first install rolls back links, adapters, versions, and install roo
       userHome,
       platform: 'darwin',
       env: { GANTT_DASHBOARD_INSTALL_ROOT: root },
-      version: '0.9.0',
+      version: '0.9.1',
       sourceSkillDir: DEFAULT_SKILL_SOURCE_DIR,
       withAdapters: true,
       now: new Date(Number.NaN),
@@ -650,7 +650,7 @@ test('uninstall restores adapters when a host link changes before removal', asyn
       projectHome: project,
       userHome,
       platform: 'darwin',
-      version: '0.9.0',
+      version: '0.9.1',
       sourceSkillDir: source,
       withAdapters: true,
       now: NOW,
@@ -758,7 +758,7 @@ test('failed first install removes earlier host links created in the same transa
       userHome,
       platform: 'darwin',
       env: { GANTT_DASHBOARD_INSTALL_ROOT: root },
-      version: '0.9.0',
+      version: '0.9.1',
       sourceSkillDir: source,
       now: NOW,
     }), /permission denied|operation not permitted/i);
@@ -909,7 +909,7 @@ test('uninstall staging failure restores adapters, links, and managed files', {
       projectHome: project,
       userHome,
       platform: 'darwin',
-      version: '0.9.0',
+      version: '0.9.1',
       sourceSkillDir: source,
       withAdapters: true,
       now: NOW,
@@ -928,7 +928,7 @@ test('uninstall staging failure restores adapters, links, and managed files', {
     fs.chmodSync(dashboardDir, 0o755);
     assert.equal(fs.existsSync(path.join(installed.root, 'install.json')), true);
     assert.equal(fs.existsSync(path.join(installed.root, 'current')), true);
-    assert.equal(fs.existsSync(path.join(installed.root, 'versions', '0.9.0')), true);
+    assert.equal(fs.existsSync(path.join(installed.root, 'versions', '0.9.1')), true);
     assert.equal(fs.readFileSync(agentsPath, 'utf8'), agentsInstalled);
     assert.equal(fs.readlinkSync(path.join(project, '.codex', 'skills', 'gantt-dashboard')), installed.currentLink);
   } finally {
@@ -950,7 +950,7 @@ test('install rejects a source missing required runtime files before creating th
       userHome,
       platform: 'darwin',
       env: { GANTT_DASHBOARD_INSTALL_ROOT: root },
-      version: '0.9.0',
+      version: '0.9.1',
       sourceSkillDir: source,
       now: NOW,
     }), /Skill source is incomplete/i);
@@ -975,7 +975,7 @@ test('uninstall --with-adapters cleans managed adapter entries not recorded in i
       projectHome: project,
       userHome,
       platform: 'darwin',
-      version: '0.9.0',
+      version: '0.9.1',
       sourceSkillDir: source,
       now: NOW,
     });
@@ -1015,7 +1015,7 @@ test('human uninstall output reports a retained managed root and its warning', a
       projectHome: project,
       userHome,
       platform: 'darwin',
-      version: '0.9.0',
+      version: '0.9.1',
       sourceSkillDir: source,
       now: NOW,
     });
@@ -1072,7 +1072,7 @@ test('human install output surfaces post-commit cleanup warnings', {
       'install', '--project',
     ], { cwd: project, ...io, now: () => new Date(NOW.getTime() + 120_000) }), 0, io.err());
     assert.match(io.out(), /Warning: Could not prune an old version:/);
-    assert.equal(readManifest(second.root).version, '0.9.0');
+    assert.equal(readManifest(second.root).version, '0.9.1');
   } finally {
     if (lockedDir && fs.existsSync(lockedDir)) fs.chmodSync(lockedDir, 0o755);
     fs.rmSync(temp, { recursive: true, force: true });

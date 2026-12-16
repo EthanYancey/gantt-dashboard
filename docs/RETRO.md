@@ -468,3 +468,34 @@ and PPTX.
 - Agent instructions: `skills/gantt-dashboard/SKILL.md` `Managed npm
   installation`.
 - Release evidence: `README.md` `Verified evidence`.
+
+## 2026-12-16 — T32 Release-Triggered npm Publishing
+
+### Durable lessons
+
+1. **A GitHub Release is not an npm publish by itself.** Bind a dedicated
+   release workflow to npm Trusted Publishing; never assume GitHub and npm
+   state are synchronized.
+2. **Gate publishing on three equal versions.** The release tag,
+   `package.json.version`, and bundled `skills/gantt-dashboard/version.json`
+   must match before tests or publish start.
+3. **Keep release authority in GitHub OIDC, not stored secrets.** The workflow
+   needs `contents: read` and `id-token: write`; no `NPM_TOKEN`,
+   `NODE_AUTH_TOKEN`, or OTP handling belongs in the repository.
+4. **Grant only direct publish, not dist-tag management.** A release workflow
+   calls `npm publish`; it does not need separate `npm dist-tag` permission.
+5. **Skip prereleases unless explicitly designed.** Publishing a prerelease
+   without a separate tag strategy can move `latest` unexpectedly.
+6. **Make the publish workflow testable without network.** A pure version-gate
+   module and workflow contract tests catch tag drift, missing OIDC
+   permissions, stored tokens, wrong Node versions, or publish-before-test
+   ordering before GitHub runs them.
+
+### Where lessons live
+
+- Workflow: `.github/workflows/publish.yml`.
+- Version gate: `scripts/verify-release-version.mjs` and
+  `test/publish-automation.test.mjs`.
+- Product/release contract: `SPEC.md` section 3.15 and `README.md`
+  `Automated npm releases`.
+- Repository rule: `AGENTS.md` GitHub release synchronization.

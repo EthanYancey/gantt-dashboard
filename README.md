@@ -101,13 +101,13 @@ Your Agent replies in your language. New here? [Install Gantt Dashboard](#instal
 
 ## Verified evidence
 
-Verified in **v0.9.0** on macOS arm64 + Node.js 26, with GitHub Actions on
+Verified in **v0.9.1** on macOS arm64 + Node.js 26, with GitHub Actions on
 Node.js 20 and 22.
 
 | Area | Verified evidence | Scope |
 |---|---|---|
-| Automated tests | `npm test`: 152 passed, 1 guarded local acceptance test skipped; guarded acceptance passes 1/1 when explicitly enabled | Node.js 20/22 CI + local |
-| Performance | Idle dashboard server: **57.3 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **14.1 ms** | macOS arm64 + Node.js 26, local observation |
+| Automated tests | `npm test`: 155 passed, 1 guarded local acceptance test skipped; guarded acceptance passes 1/1 when explicitly enabled | Node.js 20/22 CI + local |
+| Performance | Idle dashboard server: **57.4 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **15.2 ms** | macOS arm64 + Node.js 26, local observation |
 | Responsive layout | 1440 / 1120 / 390 px: `scrollWidth == innerWidth`, five workflow steps rendered | Headless Chrome |
 | Offline exports | Interactive HTML, PNG, PDF, and editable PPTX; workflow/goal/task content stays aligned | Automated + browser tests |
 | Agent harnesses | Codex, Claude Code, DeepSeek harness, WorkBuddy-style harness, and arbitrary JSONL share the same workflow and gate contract | Contract tests |
@@ -587,6 +587,8 @@ skills/gantt-dashboard/
 examples/demo-project/     synthetic demo
 SPEC.md                    product and engineering spec
 docs/tickets/              implementation tickets
+.github/workflows/         test and release-triggered npm publishing
+scripts/                   release and Skill validation
 ```
 
 Project state:
@@ -617,6 +619,36 @@ HTML/PNG/PDF/PPTX exports, installer, and packaging.
 
 CLI PNG/PDF requires Playwright and can fall back to an installed Chrome/Edge
 channel. The browser export buttons need no extra package.
+
+### Automated npm releases
+
+Publishing a stable GitHub Release tagged `vX.Y.Z` triggers
+`.github/workflows/publish.yml`. The workflow:
+
+1. Checks out the release tag.
+2. Verifies that the tag, `package.json`, and
+   `skills/gantt-dashboard/version.json` all report the same stable version.
+3. Validates the portable Skill and runs the full test suite.
+4. Runs `npm pack --dry-run`.
+5. Publishes `gantt-dashboard@X.Y.Z` with npm Trusted Publishing (OIDC) and
+   provenance.
+
+No `NPM_TOKEN` or long-lived npm credential is stored in GitHub. Pre-releases
+are skipped so they cannot move the `latest` dist-tag accidentally.
+
+One-time npm package setup:
+
+1. Open the package's **Settings → Trusted Publisher** page on npm.
+2. Add a **GitHub Actions** connection with:
+   - Organization or user: `YanCeyMichael`
+   - Repository: `gantt-dashboard`
+   - Workflow filename: `publish.yml`
+   - Environment name: leave empty
+3. Under **Allowed actions**, check **Allow npm publish** and leave
+   **Allow npm dist-tag** unchecked.
+
+The workflow filename is exact and case-sensitive. No npm token is needed for
+future stable GitHub Releases.
 
 ## Third-party notices
 

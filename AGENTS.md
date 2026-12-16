@@ -47,6 +47,11 @@ GitHub project, not just the local checkout.
 - Commit and push `main`.
 - Create/push the matching version tag and publish the GitHub Release with
   concise notes describing the change.
+- Publishing a stable GitHub Release tagged `vX.Y.Z` must trigger
+  `.github/workflows/publish.yml`, which verifies tag/package/Skill version
+  equality, runs tests, and publishes npm through Trusted Publishing (OIDC).
+- Never add `NPM_TOKEN`, `NODE_AUTH_TOKEN`, OTPs, or long-lived npm credentials
+  to this repository's publish workflow.
 - Verify GitHub Actions for the final pushed commit and report the result.
 - If GitHub authentication or network access is unavailable, report the exact
   blocker and pending commits/tag/release; never silently leave GitHub stale.

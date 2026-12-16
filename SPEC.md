@@ -722,6 +722,40 @@ Skill installation lifecycle without an automatic `postinstall` hook.
     `--version` and `doctor` report the installed version without requiring the
     repository package file.
 
+### 3.15 Release-triggered npm publishing
+
+Publishing a stable GitHub Release tagged `vX.Y.Z` automatically publishes the
+matching npm package through GitHub Actions and npm Trusted Publishing.
+
+- Trigger and scope:
+  - `.github/workflows/publish.yml` runs on `release: types: [published]`.
+  - The job is skipped when `github.event.release.prerelease` is true, so a
+    pre-release cannot move the `latest` dist-tag.
+  - `concurrency.group: npm-publish` serializes release publishes and does not
+    cancel an in-progress publish.
+- Authentication:
+  - GitHub OIDC uses `id-token: write`; repository contents remain `read`.
+  - npm Trusted Publisher is configured for repository
+    `YanCeyMichael/gantt-dashboard`, workflow filename `publish.yml`, no
+    environment, and direct `npm publish` permission.
+  - No `NPM_TOKEN`, `NODE_AUTH_TOKEN`, OTP, or other long-lived npm credential
+    is stored in GitHub.
+- Release gate:
+  - Checkout uses the published release tag with persisted credentials
+    disabled.
+  - Node.js 24 provides npm CLI support for Trusted Publishing.
+  - `scripts/verify-release-version.mjs` requires a stable `vX.Y.Z` tag and
+    exact equality with `package.json.version` and
+    `skills/gantt-dashboard/version.json`.
+  - `npm test`, Skill validation, and `npm pack --dry-run` run before
+    `npm publish --access public --provenance`.
+- Failure behavior:
+  - Version or test failure stops before npm receives a publish request.
+  - A wrong npm Trusted Publisher binding fails the publish job without
+    modifying the repository.
+  - Rollback is disabling the workflow or removing the npm Trusted Publisher
+    entry; previously published npm versions remain immutable.
+
 ## 4. Architecture and Data Flow
 
 ```text
@@ -1098,7 +1132,7 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
     hides it when unconfigured, auto-refreshes, and keeps exports
     representation aligned.
 54. `npm test`, portable Skill validator, `npm pack --dry-run`, GitHub Actions,
-    and release `v0.9.0` pass with memory/latency budgets unchanged.
+    and release `v0.9.1` pass with memory/latency budgets unchanged.
 55. Codified harness compatibility smoke tests cover Codex, Claude Code,
     DeepSeek harness, WorkBuddy-style generic harnesses, and arbitrary JSONL
     event sources through the same CLI/state/workflow contract.
@@ -1115,12 +1149,12 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
     Chinese meaning; exit codes are `0 (success / 成功)`, `1 (fail / 失败)`,
     and `2 (invalid usage / 参数错误)`.
 60. README shows a GitHub Markdown `Verified evidence` table between
-    `What it gives you` and `Install`, with `Verified in v0.9.0` matching
+    `What it gives you` and `Install`, with `Verified in v0.9.1` matching
     `package.json`, seven evidence areas, local/CI environment scope,
     reproducible commands, and anonymized real-project acceptance.
     `AGENTS.md` requires refreshing it on every version bump, and packaging
     tests fail on version drift.
-61. npm package `gantt-dashboard@0.9.0` is publicly installable and
+61. npm package `gantt-dashboard@0.9.1` is publicly installable and
     `npx gantt-dashboard@latest install --global` links the bundled Skill into
     all three supported host directories without an automatic npm postinstall.
 62. Managed installation uses platform-appropriate roots, versioned copies,
@@ -1136,11 +1170,20 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 65. Adapter hooks and instruction blocks reference the stable managed
     `current/scripts/gantt-dashboard.mjs` path and survive npx cache cleanup.
 66. Existing CLI behavior, `install.sh`, local-only runtime, and zero runtime
-    dependencies remain unchanged; installed `--version` reports `0.9.0`.
+    dependencies remain unchanged; installed `--version` reports `0.9.1`.
 67. Doctor validates managed global and project links against the normalized
     manifest, current pointer, shared runtime inventory, and hashed installed
     runtime; corrupt manifests and incomplete copies fail, while valid managed
     links are not misreported as checkout drift.
+68. Publishing a stable GitHub Release `vX.Y.Z` automatically publishes
+    `gantt-dashboard@X.Y.Z` to npm via GitHub OIDC Trusted Publishing; no
+    long-lived npm token is stored in GitHub.
+69. The publish workflow rejects prerelease tags and fails before publishing
+    when the tag, `package.json.version`, or
+    `skills/gantt-dashboard/version.json` disagree, or when tests fail.
+70. The publish workflow has only `contents: read` and `id-token: write`,
+    checks out the release tag without persisted credentials, validates package
+    contents, and publishes with provenance.
 
 ## 9. Rollout, Rollback, and Migration
 

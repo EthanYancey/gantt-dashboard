@@ -4,6 +4,13 @@ import crypto from 'node:crypto';
 
 export const DASHBOARD_DIRNAME = '.gantt-dashboard';
 
+export function isBoardStorageHome(home) {
+  const resolved = path.resolve(home);
+  const boardsDir = path.dirname(resolved);
+  return path.basename(boardsDir) === 'boards'
+    && path.basename(path.dirname(boardsDir)) === DASHBOARD_DIRNAME;
+}
+
 export class CorruptStateError extends Error {
   constructor(filePath, backupPath, cause) {
     super(`Corrupt JSON state preserved at ${backupPath}`);
@@ -16,7 +23,10 @@ export class CorruptStateError extends Error {
 }
 
 export function dashboardDir(home) {
-  return path.join(path.resolve(home), DASHBOARD_DIRNAME);
+  const resolved = path.resolve(home);
+  return isBoardStorageHome(resolved)
+    ? resolved
+    : path.join(resolved, DASHBOARD_DIRNAME);
 }
 
 export function dashboardPath(home, filename) {
@@ -149,7 +159,20 @@ export function loadState(home) {
 }
 
 export function saveState(home, state) {
-  writeJsonAtomic(dashboardPath(home, 'state.json'), state);
+  let diskRevision = 0;
+  try {
+    const existing = JSON.parse(fs.readFileSync(dashboardPath(home, 'state.json'), 'utf8'));
+    diskRevision = Number.isInteger(Number(existing?.revision)) ? Number(existing.revision) : 0;
+  } catch {
+    // First write or unreadable state: revision continues from caller if valid.
+  }
+  const callerRevision = Number.isInteger(Number(state?.revision)) ? Number(state.revision) : 0;
+  const next = {
+    ...state,
+    revision: Math.max(diskRevision, callerRevision) + 1,
+  };
+  writeJsonAtomic(dashboardPath(home, 'state.json'), next);
+  return next;
 }
 
 export function loadActivity(home) {

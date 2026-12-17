@@ -2,11 +2,12 @@
 name: gantt-dashboard
 description: >
   Keep AI-assisted projects aligned from goal to finish date: confirm goal and
-  scope, track evidence-backed progress with a five-step workflow, and show
-  explainable completion estimates in a live local dashboard. Use when the user
-  asks for project progress, status, roadmap, Gantt view, completion estimate,
-  parallel task tracking, or wants an agent to track an outcome across folders,
-  repositories, documents, and AI-agent logs.
+  scope, track multiple outcome-scoped boards and evidence-backed progress with
+  a five-step workflow, rebase plans without losing history, and show
+  explainable completion estimates in a live local dashboard with quiet
+  Quick actions. Use when the user asks for project progress, status, roadmap,
+  Gantt view, completion estimate, parallel task tracking, or wants an agent to
+  track an outcome across folders, repositories, documents, and AI-agent logs.
 ---
 
 # Gantt Dashboard
@@ -45,17 +46,61 @@ usually one of:
 - `~/.codex/skills/gantt-dashboard`
 - `~/.claude/skills/gantt-dashboard`
 
-Throughout this file, `$GTD` means running the CLI from the installed skill
+Throughout this file, `$GD` means running the CLI from the installed skill
 directory:
 
 ```bash
-GTD="node /absolute/path/to/gantt-dashboard/scripts/gantt-dashboard.mjs"
-$GTD --help
+GD="node /absolute/path/to/gantt-dashboard/scripts/gantt-dashboard.mjs"
+$GD --help
 ```
 
 If the current working directory is already the skill directory, use
-`GTD="node scripts/gantt-dashboard.mjs"`. If `gantt-dashboard` is linked into
-your `PATH`, `$GTD` can simply be `gantt-dashboard`.
+`GD="node scripts/gantt-dashboard.mjs"`. If `gantt-dashboard` is linked into
+your `PATH`, `$GD` can simply be `gantt-dashboard`.
+
+## Multiple tracked goals
+
+One project folder can track several outcome-scoped goals without creating
+multiple working folders:
+
+```bash
+$GD goal list --home "$PWD" --json
+$GD goal use website --home "$PWD"          # changes the default explicitly
+$GD status --home "$PWD" --goal-id website # one-off selection
+```
+
+The registry index is `.gantt-dashboard/goals.json`. Additional boards live
+under `.gantt-dashboard/boards/<goal-id>/`; the goal text, tasks, history,
+workflow, and exports remain isolated. A legacy single-goal board is read as
+the implicit `main` goal without migration.
+
+When the user's wording suggests another goal, a new goal, a goal switch, or a
+scope change, inspect `goal list --json` and ask one confirmation question
+before acting. Use `--goal-id` for that one operation. Run `goal use` only
+when the user explicitly asks to change the default. Never silently switch,
+duplicate, archive, or rewrite a goal.
+
+## Quick actions: L0 + L2
+
+One canonical six-row catalog is shared by the Agent and dashboard:
+progress, switch, plan, goal, board, and export.
+
+- **L0:** the live dashboard always exposes a collapsed Quick actions panel.
+  Open it to read the six rows or copy a natural-language prompt.
+- **L2:** the Agent shows the same table only on first use, after a goal
+  create/switch, after seven days without it, when the user says “快捷”, or
+  when entering an unfamiliar plan/goal workflow. Routine progress updates stay
+  quiet.
+
+```bash
+$GD help prompt --home "$PWD" --goal-id main --claim --json
+$GD help prompt --home "$PWD" --goal-id main --trigger explicit --claim --json
+```
+
+Show the table only when `kind` is `table`. If the update prompt takes
+precedence, `help prompt` returns `suppressedBy: "update_prompt"` and the
+Agent handles that update prompt first. The help cooldown is stored separately
+from task state in `.gantt-dashboard/help-state.json`.
 
 ## Health check
 
@@ -63,7 +108,7 @@ Run the read-only doctor before troubleshooting installation, project, server,
 or export problems:
 
 ```bash
-$GTD doctor --home "$PWD" --json
+$GD doctor --home "$PWD" --json
 ```
 
 It checks Runtime, Install, Adapters, Project, Server, and Exports without
@@ -110,13 +155,13 @@ JSON until the user makes one explicit choice:
 2. If the user allows it, run:
 
    ```bash
-   $GTD version policy enable --json
+   $GD version policy enable --json
    ```
 
    If the user declines, run:
 
    ```bash
-   $GTD version policy disable --json
+   $GD version policy disable --json
    ```
 
 3. Never enable background download without that explicit answer, and do not
@@ -136,7 +181,7 @@ not answering a goal, scope, acceptance, task-tree, workflow, hard-gate, close,
 or export confirmation, run:
 
 ```bash
-$GTD version prompt --home "$PWD" --claim --json
+$GD version prompt --home "$PWD" --claim --json
 ```
 
 This local-only command enforces the seven-day prompt cooldown, 15-minute
@@ -144,14 +189,14 @@ quiet period, and confirmation gates. If `shouldAsk` is true, ask once using
 the returned `prompt.question` / `prompt.questionZh` and its three options:
 
 - Update now: only after the user explicitly agrees, run
-  `$GTD version install --home "$PWD" --confirm --json`.
-- Ask later: run `$GTD version decide later --home "$PWD" --json`.
-- Skip this version: run `$GTD version decide skip --home "$PWD" --json`.
+  `$GD version install --home "$PWD" --confirm --json`.
+- Ask later: run `$GD version decide later --home "$PWD" --json`.
+- Skip this version: run `$GD version decide skip --home "$PWD" --json`.
 
 `version install` requires `--confirm`, preserves the previous version for
 rollback, stops the current project's stale dashboard server, and reports that
 the Agent session must restart. If `serverStopped` is true, run
-`$GTD ensure --home "$PWD" --json` to reopen the dashboard with the new
+`$GD ensure --home "$PWD" --json` to reopen the dashboard with the new
 version. Use `version status --home "$PWD" --json` for local version/server
 state. `version check --json` is an explicit network check; it downloads
 nothing and never enables policy. Git-checkout installs use `git pull` and
@@ -171,7 +216,7 @@ consent:
    user confirms. If the user declines, do not ask again for the same goal in
    this session.
 3. If the project is already tracked, do not ask again whether to track it.
-   Run `$GTD goal inspect --home "$PWD" --json`. If `GOAL.md` is unconfirmed or
+   Run `$GD goal inspect --home "$PWD" --json`. If `GOAL.md` is unconfirmed or
    pending, or context candidates differ, start the guided goal confirmation
    immediately instead of reporting progress metrics first.
 4. Confirm one stage at a time: goal first, then scope (including optional PRD
@@ -180,11 +225,11 @@ consent:
    before evaluating progress.
 5. After `GOAL.md` is confirmed, present task-tree changes separately and wait
    for separate plan confirmation. For an existing tracked project, run
-   `$GTD plan inspect --home "$PWD" --file plan.json --json` first and include
+   `$GD plan inspect --home "$PWD" --file plan.json --json` first and include
    the explanation required by the task-tree change contract below. After
    plan confirmation:
    - create or merge the confirmed plan;
-   - run `$GTD ensure --home "$PWD" --json`;
+   - run `$GD ensure --home "$PWD" --json`;
    - open the returned `url` in the host's built-in browser or in-app browser
      tool when available;
    - if no browser tool exists, run `ensure` with `--open system` or give the
@@ -192,7 +237,7 @@ consent:
 6. `ensure` reuses a healthy server for the same project and returns the same
    URL. Do not start a second server. Updates refresh automatically through
    SSE/polling; do not manually refresh or restart after each update. Use
-   `$GTD stop --home "$PWD"` only when the user wants to stop the server early.
+   `$GD stop --home "$PWD"` only when the user wants to stop the server early.
 7. At most five tasks can be `in_progress`; include that limit in the offer.
 
 `gantt-dashboard adapter context` emits the same short reminder from host
@@ -209,7 +254,7 @@ goal, or when a host adapter has activated this skill for a multi-step goal:
 
 1. Search the conversation, project documents, logs, Git context, and existing
    state for candidate goal, in-scope work, exclusions, and acceptance criteria.
-   Run `$GTD goal inspect --home "$PWD" --json` for document candidates without
+   Run `$GD goal inspect --home "$PWD" --json` for document candidates without
    writing anything.
 2. If `goalState.status` is not `confirmed`, or `confirmationFlow.nextStep` is
    present, do not begin with percentages, forecasts, or task-plan changes.
@@ -232,7 +277,7 @@ goal, or when a host adapter has activated this skill for a multi-step goal:
    answers.
 4. After `GOAL.md` is confirmed, evaluate current progress and draft stage/task
    changes. Never show a bare task tree. For an existing tracked project, run
-   `$GTD plan inspect --home "$PWD" --file plan.json --json` and follow the
+   `$GD plan inspect --home "$PWD" --file plan.json --json` and follow the
    task-tree change contract below. Present task-tree changes separately from
    goal confirmation and ask for separate permission before `init`,
    `plan merge`, `add stage`, or `add task`. Never combine “confirm goal and
@@ -245,7 +290,7 @@ goal, or when a host adapter has activated this skill for a multi-step goal:
    sixth `in_progress` task; ask the user which task to pause or finish first.
 8. When all tasks are complete, ask whether to close tracking and remove
    `GOAL.md`. Only after confirmation run
-   `$GTD goal close --reason completed --home "$PWD" --confirm`. Before deleting
+   `$GD goal close --reason completed --home "$PWD" --confirm`. Before deleting
    or archiving the tracked goal, ask for confirmation and use
    `--reason deleted|archived --confirm`.
 
@@ -280,7 +325,7 @@ For an existing tracked project, represent the proposed work as a plan JSON
 file and run:
 
 ```bash
-$GTD plan inspect --home "$PWD" --file plan.json --json
+$GD plan inspect --home "$PWD" --file plan.json --json
 ```
 
 `plan inspect` is read-only. It returns `summary`, `changes`, and `notice`.
@@ -296,14 +341,14 @@ The shared internal steps are `align`, `spec`, `tracks`, `review`, and `retro`.
 The `generic` profile displays Align, Plan, Parallel Tracks, Review, Retro; the
 `coding` profile displays Grill, Spec, Worktrees, Review, Retro.
 
-1. Run `$GTD workflow inspect --home "$PWD" --json`. This is read-only. It
+1. Run `$GD workflow inspect --home "$PWD" --json`. This is read-only. It
    suggests `generic` or `coding` from conservative local signals and may list
    local Git worktree candidates without changing them.
 2. Explain the suggestion and ask before confirming a profile or gates:
 
    ```bash
-   $GTD workflow set profile --profile coding --home "$PWD" --confirm
-   $GTD workflow set gates --mode hard --require review,retro \
+   $GD workflow set profile --profile coding --home "$PWD" --confirm
+   $GD workflow set gates --mode hard --require review,retro \
      --home "$PWD" --confirm
    ```
 
@@ -312,7 +357,7 @@ The `generic` profile displays Align, Plan, Parallel Tracks, Review, Retro; the
 3. Bind confirmed tracks or local worktrees:
 
    ```bash
-   $GTD workflow set track --task T01 --kind track --label "Core track" \
+   $GD workflow set track --task T01 --kind track --label "Core track" \
      --home "$PWD" --confirm
    ```
 
@@ -320,7 +365,7 @@ The `generic` profile displays Align, Plan, Parallel Tracks, Review, Retro; the
    `one-way` risk requires explicit user confirmation and an approver:
 
    ```bash
-   $GTD workflow review --task T01 --standards pass --spec pass \
+   $GD workflow review --task T01 --standards pass --spec pass \
      --risk two-way --evidence "unit tests" --home "$PWD"
    ```
 
@@ -331,17 +376,17 @@ The `generic` profile displays Align, Plan, Parallel Tracks, Review, Retro; the
    until explicitly confirmed:
 
    ```bash
-   $GTD workflow retro --scope stage --ref delivery --summary "What changed" \
+   $GD workflow retro --scope stage --ref delivery --summary "What changed" \
      --lesson "Keep evidence structured" \
      --writeback "SPEC.md:Record the durable rule" --home "$PWD"
-   $GTD workflow set writeback --id WB01 --status approved \
+   $GD workflow set writeback --id WB01 --status approved \
      --home "$PWD" --confirm
    ```
 
 Waivers are explicit exceptions with a reason and approver:
 
 ```bash
-$GTD workflow set waiver --scope review --task T01 \
+$GD workflow set waiver --scope review --task T01 \
   --reason "Approved exception" --approved-by "Project owner" \
   --home "$PWD" --confirm
 ```
@@ -392,7 +437,7 @@ After confirmation, create `GOAL.md`, the runtime projections, and the
 confirmed task tree atomically without a placeholder:
 
 ```bash
-$GTD init \
+$GD init \
   --home "$PWD" \
   --goal "Ship the agreed outcome" \
   --scope "Core workflow" \
@@ -403,7 +448,7 @@ $GTD init \
   --plan plan.json
 
 # Or pass the same JSON through stdin:
-$GTD init --home "$PWD" --goal "Ship the agreed outcome" \
+$GD init --home "$PWD" --goal "Ship the agreed outcome" \
   --scope "Core workflow" --acceptance "Acceptance tests pass" --plan -
 ```
 
@@ -416,8 +461,8 @@ automatically.
 For a new dashboard in the current project folder:
 
 ```bash
-$GTD goal inspect --home "$PWD" --json   # candidate-only; writes nothing
-$GTD init --home "$PWD" \
+$GD goal inspect --home "$PWD" --json   # candidate-only; writes nothing
+$GD init --home "$PWD" \
   --goal "User-confirmed goal" \
   --scope "Confirmed in-scope item" \
   --acceptance "User-confirmed acceptance criterion"
@@ -427,7 +472,7 @@ For a project spanning several folders, choose one home directory and add
 sources explicitly:
 
 ```bash
-$GTD init \
+$GD init \
   --home /path/to/project-home \
   --goal "User-confirmed outcome" \
   --scope "User-confirmed scope item" \
@@ -464,9 +509,9 @@ If `.gantt-dashboard/` already exists, run `sync` instead.
 Use a confirmed plan merge for multiple stages or tasks:
 
 ```bash
-$GTD plan inspect --home "$PWD" --file plan.json --json  # read-only preview
-$GTD plan merge --home "$PWD" --file plan.json
-$GTD plan merge --home "$PWD" --file -
+$GD plan inspect --home "$PWD" --file plan.json --json  # read-only preview
+$GD plan merge --home "$PWD" --file plan.json
+$GD plan merge --home "$PWD" --file -
 ```
 
 Run `plan inspect` first and apply the task-tree change explanation contract:
@@ -479,24 +524,56 @@ match by global ID first and normalized title within the stage second. Matching
 tasks preserve status, progress, evidence, and timestamps; the merge only fills
 missing metadata such as effort, dates, dependencies, or blocker text.
 
+### Rename, move, or move work out of scope
+
+`plan inspect` and `plan merge` also accept a `rebase` object. Inspect first;
+merge only after confirmation:
+
+```json
+{
+  "rebase": {
+    "renameStages": [{ "id": "build", "title": "Build and verify" }],
+    "renameGroups": [{ "stageId": "build", "groupId": "core", "title": "Core flow" }],
+    "moveTasks": [{ "taskId": "T01", "stageId": "ship", "groupId": "release" }],
+    "obsoleteTasks": [{ "taskId": "T02", "reason": "Dropped from agreed scope" }],
+    "obsoleteStages": [{
+      "stageId": "legacy",
+      "reason": "Superseded deliverable",
+      "moveTasksTo": null
+    }]
+  }
+}
+```
+
+- `obsoleteStages[].moveTasksTo` is required. Use a destination `{ "stageId": ...,
+  "groupId": ... }` to keep its tasks active, or `null` to archive both the
+  stage and its tasks.
+- Removed tasks and stages are retained in `state.obsolete` with reason,
+  timestamp, original location, and last progress. They are excluded from
+  active totals, forecast, concurrency, workflow gates, PNG/PDF/PPTX exports,
+  and the current-work calculations. The HTML dashboard shows them only in a
+  collapsed “Moved out of scope” panel.
+- `remove task --confirm` remains the physical deletion path for an empty
+  placeholder, after explicit user confirmation.
+
 For a small addition:
 
 ```bash
-$GTD add stage --home "$PWD" --title "Validation"
-$GTD add task --home "$PWD" --title "Run device checks" \
+$GD add stage --home "$PWD" --title "Validation"
+$GD add task --home "$PWD" --title "Run device checks" \
   --stage Validation --effort 2 --due 2026-12-18
 ```
 
 If the user confirms abandoning an empty task:
 
 ```bash
-$GTD remove task define-goal --home "$PWD" --confirm
+$GD remove task define-goal --home "$PWD" --confirm
 ```
 
 `remove task` requires `--confirm` and refuses non-empty tasks unless `--force`
 is also supplied. The agent must obtain user confirmation before using either.
 
-At most five tasks may be `in_progress`. A sixth start through `update`,
+At most five tasks may be `in_progress` in each active goal. A sixth start through `update`,
 `add task`, `plan merge`, or `init --plan` returns exit code 2 and does not
 mutate state. External logs never bypass the limit; `sync` records an
 over-limit start as a `concurrency_limit_exceeded` suggestion. If an old
@@ -507,7 +584,7 @@ the user which tasks to pause; do not change them automatically.
 
 The scanner creates a draft. Before treating it as authoritative:
 
-1. Run `$GTD goal inspect --home "$PWD" --json`. `GOAL.md` is the only
+1. Run `$GD goal inspect --home "$PWD" --json`. `GOAL.md` is the only
    authoritative goal record; `project.json` and `state.json` are synchronized
    projections. Never treat scanned README/PRD text or legacy projections as
    confirmed.
@@ -519,7 +596,7 @@ The scanner creates a draft. Before treating it as authoritative:
    confirmed, update `GOAL.md`:
 
    ```bash
-   $GTD goal confirm --home "$PWD" \
+   $GD goal confirm --home "$PWD" \
      --goal "User-confirmed goal" \
      --scope "In-scope item" \
      --out-of-scope "Excluded item" \
@@ -528,7 +605,7 @@ The scanner creates a draft. Before treating it as authoritative:
    ```
 
    For a reviewed edit already in `GOAL.md`, use
-   `$GTD goal confirm --home "$PWD" --from-file .gantt-dashboard/GOAL.md --confirm`.
+   `$GD goal confirm --home "$PWD" --from-file .gantt-dashboard/GOAL.md --confirm`.
 3. Read `state.json`. Confirm stage names, task titles, weights, dates, and
    dependencies make sense for the actual project.
 4. Fix or enrich task state by editing `state.json` or using the CLI. Keep only
@@ -547,10 +624,10 @@ ticket buckets when the project has clearer product phases.
 Use the CLI when work status changes:
 
 ```bash
-$GTD update \
+$GD update \
   --home "$PWD" --task T01 --status done --note "Merged parser implementation"
 
-$GTD update \
+$GD update \
   --home "$PWD" --task T02 --status in_progress --progress 60
 ```
 
@@ -571,11 +648,11 @@ Evidence policy:
 For other harnesses, record process events without hand-writing JSONL:
 
 ```bash
-$GTD event --home "$PWD" --type activity --task T04 \
+$GD event --home "$PWD" --type activity --task T04 \
   --source deepseek-harness --summary "Updated parser"
-$GTD event --home "$PWD" --type waiting --task T04 \
+$GD event --home "$PWD" --type waiting --task T04 \
   --source deepseek-harness --summary "Waiting for user decision"
-$GTD event --home "$PWD" --type test.result --name "unit tests" \
+$GD event --home "$PWD" --type test.result --name "unit tests" \
   --command "npm test" --status passed --passed-count 18 --failed-count 0
 ```
 
@@ -588,13 +665,13 @@ for task status/progress changes, not raw task events.
 Use the CLI for supplementary records:
 
 ```bash
-$GTD add requirement --home "$PWD" --text "Export must work offline" --task T04
-$GTD add test --home "$PWD" --name "npm test" --command "npm test" --status passed
-$GTD add decision --home "$PWD" --text "Keep runtime local" --status made
+$GD add requirement --home "$PWD" --text "Export must work offline" --task T04
+$GD add test --home "$PWD" --name "npm test" --command "npm test" --status passed
+$GD add decision --home "$PWD" --text "Keep runtime local" --status made
 
-$GTD set requirement R01 --home "$PWD" --status done
-$GTD set test TEST-01 --home "$PWD" --status passed --command "npm test"
-$GTD set decision D01 --home "$PWD" --status made
+$GD set requirement R01 --home "$PWD" --status done
+$GD set test TEST-01 --home "$PWD" --status passed --command "npm test"
+$GD set decision D01 --home "$PWD" --status made
 ```
 
 Supported requirement statuses: `open`, `in_progress`, `done`, `deferred`.
@@ -612,7 +689,7 @@ Checks are derived, never manually edited:
 Refresh discovered records without resetting task progress:
 
 ```bash
-$GTD sync --home "$PWD" --docs
+$GD sync --home "$PWD" --docs
 ```
 
 `sync --docs` refreshes only requirements, tests, and decisions. It never
@@ -625,7 +702,7 @@ tree updates separately.
 ### 6. Sync logs and Git history
 
 ```bash
-$GTD sync --home "$PWD"
+$GD sync --home "$PWD"
 ```
 
 The sync reads:
@@ -654,21 +731,25 @@ summary.
 For agent sessions, start or reuse one lightweight detached server:
 
 ```bash
-$GTD ensure --home "$PWD" --json
+$GD ensure --home "$PWD" --json
 ```
 
 The JSON includes `url`, `port`, `reused`, `pid`, and `opened`. Open `url` in
 the host's built-in browser when available. If the host has no browser tool,
-use `$GTD ensure --home "$PWD" --open system --json` or show the URL. Reuse the
+use `$GD ensure --home "$PWD" --open system --json` or show the URL. Reuse the
 returned URL; repeated calls do not start another server. Use
-`$GTD stop --home "$PWD"` to stop the managed server. `ensure` starts no MCP
+`$GD stop --home "$PWD"` to stop the managed server. `ensure` starts no MCP
 server, watcher, or always-on daemon; it reuses the existing 60-minute idle
 shutdown.
+
+For a multi-goal project, pass `--goal-id <id>` or open the returned URL with
+`?goal=<id>`. One project server serves every board. The dashboard goal
+selector changes the query parameter without opening another port.
 
 For foreground manual use:
 
 ```bash
-$GTD serve \
+$GD serve \
   --home "$PWD" --port 4276
 ```
 
@@ -697,6 +778,10 @@ The server binds only `127.0.0.1`. It serves a responsive bilingual dashboard:
   summary stays aligned across HTML, PNG, and PPTX. PNG grows to include every
   task within an 8,000,000-pixel budget; if exceeded, one explicit localized
   row reports the omitted count and points to HTML, PPTX, or PDF.
+- a visible goal selector when a project has multiple goals, a collapsed
+  Quick actions panel, and a collapsed “Moved out of scope” archive only when
+  obsolete data exists. Obsolete items stay out of current-work exports and
+  all active totals.
 
 The page updates automatically when state changes (SSE, with polling fallback).
 State changes normally appear within two seconds. The server stops after 60
@@ -705,13 +790,13 @@ idle minutes by default; `--idle-minutes 0` disables idle shutdown.
 ### 8. Export
 
 ```bash
-$GTD export html \
+$GD export html \
   --home "$PWD" --out reports/status.html --lang zh
-$GTD export pptx \
+$GD export pptx \
   --home "$PWD" --out reports/status.pptx --lang zh
-$GTD export png \
+$GD export png \
   --home "$PWD" --out reports/status.png
-$GTD export pdf \
+$GD export pdf \
   --home "$PWD" --out reports/status.pdf
 ```
 
@@ -742,11 +827,13 @@ Supplementary
   Tests + explicit status/counts
   Decisions
   Derived checks
+Obsolete archive
+  Tasks + stages with reason, timestamp, original location, and last progress
 ```
 
 Tasks contain id, title, status, progress, effort, optional dates, dependencies,
 and evidence. Effort is hours or points; missing effort falls back to weight 1.
-At most five tasks can be `in_progress` at once. Empty-task detection is
+At most five tasks can be `in_progress` at once in each active goal. Empty-task detection is
 conservative: `define-goal`, or a task whose title is empty/equal to its ID
 with no dates, dependencies, effort, evidence, blocker, or requirement/test
 links while `not_started`.
@@ -796,6 +883,10 @@ workflow, or files. Ambiguous evidence stays in `suggestions.json`.
 - Do not expose the server beyond `127.0.0.1`.
 - Never auto-delete an empty task; ask and require explicit confirmation.
 - Never allow a sixth active task to start silently.
+- Never silently switch goals or change the default goal; ask once when wording
+  is ambiguous, and preserve one-off selection with `--goal-id`.
+- Never physically delete non-empty work when the user means “out of scope”;
+  archive it with `plan rebase` and a reason.
 - Install or edit host hooks only when the user explicitly asks for
   `--with-adapters`; preserve unrelated hooks and settings.
 - Uninstall removes only owned links, versions, and marked adapter entries;

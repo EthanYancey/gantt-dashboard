@@ -49,10 +49,10 @@ for approval before writing state. Open one live dashboard for the project.
 ## Verify and clean up
 
 ```bash
-GTD="npx gantt-dashboard@latest"
-$GTD doctor --home "/path/to/project-home" --json
-$GTD status --home "/path/to/project-home" --json
-$GTD stop --home "/path/to/project-home"
+GD="npx gantt-dashboard@latest"
+$GD doctor --home "/path/to/project-home" --json
+$GD status --home "/path/to/project-home" --json
+$GD stop --home "/path/to/project-home"
 ```
 
 Use the project home path, not an individual source folder, for dashboard

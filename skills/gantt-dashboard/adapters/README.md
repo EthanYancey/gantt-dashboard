@@ -38,11 +38,20 @@ For active projects, the emitted instruction also tells the agent to run
 enabling them. Derived five-step status, reviews, test evidence, Retro
 writebacks, and one-way approvals use the same local CLI in every harness.
 
+For multi-goal projects, `adapter context --json` also reports the current
+default goal and other tracked goals. The Agent asks one confirmation when user
+wording suggests another goal or a scope change, uses `--goal-id` for a
+one-off operation, and changes the default only after an explicit request.
+
 For active projects, the adapter instructs the Agent to run
 `version prompt --home "$PWD" --claim --json` after a normal non-confirmation
 response. The command is local-only and returns an offer at most once per
 version/cooldown. Background update preparation remains opt-in; the Agent must
 never enable it or install a staged update without an explicit user decision.
+When no update prompt is due, the Agent runs `help prompt --home "$PWD" --claim
+--json` and shows the six-row quick-action table only when its L2 trigger
+returns `kind: "table"`. Routine updates, cooldown, and update-prompt
+precedence stay quiet.
 
 Use `./install.sh --uninstall --with-adapters` to remove only entries/blocks
 marked by this project. Unrelated hooks, settings, and instructions are

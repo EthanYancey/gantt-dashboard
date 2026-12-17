@@ -212,7 +212,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(license, /Copyright \(c\) 2026 EthanYancey/);
   assert.match(workflow, /node-version: \[20, 22\]/);
   assert.equal(pkg.name, 'gantt-dashboard');
-  assert.equal(pkg.version, '0.10.0');
+  assert.equal(pkg.version, '0.11.0');
   assert.equal(skillVersion, pkg.version);
   assert.equal(pkg.bin['gantt-dashboard'], 'skills/gantt-dashboard/scripts/gantt-dashboard.mjs');
   assert.equal(pkg.repository.url, 'git+https://github.com/EthanYancey/gantt-dashboard.git');
@@ -324,8 +324,8 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   }
   assert.match(readme, /### Automated npm releases/);
   assert.match(readme, /No `NPM_TOKEN` or long-lived npm credential is stored in GitHub/);
-  assert.match(readme, /npm test`: 182 passed, 1 guarded local acceptance test skipped/);
-  assert.match(readme, /npm run test:browser`: 3 passed/);
+  assert.match(readme, /npm test`: 192 tests, 191 passed, 1 guarded local acceptance test skipped/);
+  assert.match(readme, /npm run test:browser`: 4 passed/);
   assert.match(readme, /Playwright is a devDependency; it is excluded from the npm tarball/);
   assert.match(readme, /Manual stage open\/closed choices survive live updates/);
   assert.match(readme, /PNG grows beyond 40 tasks/);

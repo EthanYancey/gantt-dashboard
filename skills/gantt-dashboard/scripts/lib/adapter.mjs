@@ -2,6 +2,12 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  goalRegistryPath,
+  listGoalSummaries,
+  readGoalRegistry,
+  resolveGoal,
+} from './goal-registry.mjs';
 import { dashboardPath } from './store.mjs';
 
 const LIB_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -25,7 +31,10 @@ export function genericHookCommand({ nodePath = 'node', cliPath = CLI_ENTRY } = 
 function findTrackedHome(cwd) {
   let current = path.resolve(cwd);
   while (true) {
-    if (fs.existsSync(dashboardPath(current, 'project.json'))) return current;
+    if (
+      fs.existsSync(dashboardPath(current, 'project.json'))
+      || fs.existsSync(goalRegistryPath(current))
+    ) return current;
     const parent = path.dirname(current);
     if (parent === current) return null;
     current = parent;
@@ -41,15 +50,40 @@ function projectNameFor(home) {
   }
 }
 
-function trackedInstruction({ home, cliPath, projectName }) {
+function goalRoutingFor(home) {
+  const registry = readGoalRegistry(home);
+  if (!registry) return null;
+  const selected = resolveGoal(registry, null);
+  const summaries = listGoalSummaries(home);
+  return {
+    selected,
+    goals: summaries.map((goal) => ({
+      id: goal.id,
+      name: goal.name,
+      goal: goal.goal,
+      status: goal.status,
+      isDefault: goal.isDefault,
+    })),
+  };
+}
+
+function trackedInstruction({ home, cliPath, projectName, routing }) {
   const label = projectName ? `${projectName} (${home})` : home;
+  const currentGoal = routing?.selected?.id ?? 'main';
+  const goalLabel = routing?.goals?.find((goal) => goal.id === currentGoal);
+  const otherGoals = (routing?.goals ?? []).filter((goal) => goal.id !== currentGoal);
   return [
     'GANTT DASHBOARD — TRACKING ACTIVE',
     `Project: ${label}`,
+    `Current goal: ${currentGoal}${goalLabel?.goal ? ` — ${goalLabel.goal}` : ''}`,
+    otherGoals.length
+      ? `Other tracked goals: ${otherGoals.map((goal) => `${goal.id} (${goal.status})`).join(', ')}`
+      : 'Other tracked goals: none',
     `CLI: node ${shellQuote(cliPath)}`,
     'Do not ask again whether to track this project.',
+    'Run goal list --home <project> --json when user wording suggests another goal, a new goal, a goal switch, or a scope change. Ask one confirmation question before acting; never switch silently. Use --goal-id only for that operation. Run goal use only when the user explicitly says to change the default goal.',
     'When the user continues this goal or asks for progress, run:',
-    `  node ${shellQuote(cliPath)} ensure --home ${shellQuote(home)} --json`,
+    `  node ${shellQuote(cliPath)} ensure --home ${shellQuote(home)} --goal-id ${shellQuote(currentGoal)} --json`,
     `  node ${shellQuote(cliPath)} goal inspect --home ${shellQuote(home)} --json`,
     'Open the returned localhost URL in your built-in browser/in-app browser tool when available. Otherwise run ensure with --open system or show the URL.',
     'Reuse the returned URL; do not start another server. Updates refresh automatically. Keep at most 5 tasks in_progress.',
@@ -57,7 +91,7 @@ function trackedInstruction({ home, cliPath, projectName }) {
     `Optional five-step workflow: run node ${shellQuote(cliPath)} workflow inspect --home ${shellQuote(home)} --json and explain its generic/coding suggestion. Never create WORKFLOW.md before user confirmation through workflow set profile --confirm. Five steps are evidence-derived; record structured workflow review, explicit test results, Retro writebacks, and one-way approvals with the CLI. Confirmations and hard gates apply identically in every shell-capable harness.`,
     `Before showing any task tree or merge preview, never present a bare tree. Run node ${shellQuote(cliPath)} plan inspect --home ${shellQuote(home)} --file plan.json --json for tracked projects, then explain in the user language: (1) why it appeared, naming the concrete gap between current tree and verified project evidence; (2) what confirmation will do, naming destination stage(s), preserved existing progress/evidence, and the boundary for continued tracking; (3) cancellation changes nothing; (4) ask explicitly whether to merge into those destination stage(s) and continue tracking. If summary.changed is false, show no task-tree prompt.`,
     'If goalState.readyToClose is true, ask whether to close tracking and delete GOAL.md. If the user deletes or archives the goal, ask for confirmation first. Only after confirmation run goal close with --reason completed|archived|deleted and --confirm.',
-    `After a normal tracking response that is not a goal/plan/workflow/gate/close/export confirmation, run node ${shellQuote(cliPath)} version prompt --home ${shellQuote(home)} --claim --json. Ask only when shouldAsk is true, using its localized question and options; never enable background updates without an explicit user answer, and restart the Agent session after a confirmed install.`,
+    `After a normal tracking response that is not a goal/plan/workflow/gate/close/export confirmation, run node ${shellQuote(cliPath)} version prompt --home ${shellQuote(home)} --claim --json. Ask only when shouldAsk is true, using its localized question and options; never enable background updates without an explicit user answer, and restart the Agent session after a confirmed install. Only when no update prompt is due, run node ${shellQuote(cliPath)} help prompt --home ${shellQuote(home)} --goal-id ${shellQuote(currentGoal)} --claim --json; show its six-row table only when kind is "table". Use --trigger explicit when the user says "快捷", and --trigger unfamiliar for a new plan/goal workflow.`,
   ].join('\n');
 }
 
@@ -78,7 +112,8 @@ export function buildAdapterContext({ home, cwd = process.cwd(), cliPath = CLI_E
   let tracked = false;
   if (home) {
     targetHome = path.resolve(cwd, home);
-    tracked = fs.existsSync(dashboardPath(targetHome, 'project.json'));
+    tracked = fs.existsSync(dashboardPath(targetHome, 'project.json'))
+      || fs.existsSync(goalRegistryPath(targetHome));
   } else {
     const trackedHome = findTrackedHome(cwd);
     if (trackedHome) {
@@ -88,15 +123,20 @@ export function buildAdapterContext({ home, cwd = process.cwd(), cliPath = CLI_E
       targetHome = path.resolve(cwd);
     }
   }
-  const projectName = tracked ? projectNameFor(targetHome) : null;
+  const routing = tracked ? goalRoutingFor(targetHome) : null;
+  const projectName = tracked
+    ? (projectNameFor(targetHome) ?? routing?.goals?.find((goal) => goal.isDefault)?.name ?? null)
+    : null;
   const instruction = tracked
-    ? trackedInstruction({ home: targetHome, cliPath, projectName })
+    ? trackedInstruction({ home: targetHome, cliPath, projectName, routing })
     : untrackedInstruction({ home: targetHome, cliPath });
   return {
     ok: true,
     tracked,
     home: targetHome,
     projectName,
+    goalId: routing?.selected?.id ?? null,
+    goals: routing?.goals ?? [],
     cliPath,
     instruction,
   };
@@ -112,7 +152,7 @@ export function buildInstructionBlock({ cliPath = CLI_ENTRY } = {}) {
     '',
     'When the user starts a multi-step or outcome-based goal and this project has no `.gantt-dashboard` tracking, ask once in the user\'s language whether to track it and state that at most 5 tasks can run in parallel. Do not create `.gantt-dashboard` files or start a server before confirmation. If the user declines, do not ask again for the same goal in this session.',
     '',
-    `If tracking is active, do not ask again whether to track. Run \`${cli} goal inspect --home "$PWD" --json\` first. If confirmationFlow.nextStep exists, do not begin with progress or the task plan; start a short guided confirmation immediately. Ask one stage per turn in the user's language: goal, then scope (including optional PRD coverage and exclusions), then acceptance criteria. Only after all are confirmed run \`${cli} goal confirm --confirm\`. Present task-tree changes separately. Before showing a task tree, run \`${cli} plan inspect --home "$PWD" --file plan.json --json\`, explain why it appeared with concrete project evidence, explain what confirming merges into which destination stage(s) and how tracking continues, state that cancellation changes nothing, and ask explicitly before \`plan merge\`. Skip the prompt when \`summary.changed\` is false. Run \`${cli} workflow inspect --home "$PWD" --json\` and ask before creating \`WORKFLOW.md\` or enabling hard gates; never mark derived steps complete manually. When all tasks are complete, ask before \`goal close --reason completed --confirm\`. Run \`${cli} ensure --json\`, open the returned localhost URL in the host's built-in browser when available (fallback: \`--open system\`), and reuse the same URL. Updates refresh automatically. After a non-confirmation tracking response, run \`${cli} version prompt --home "$PWD" --claim --json\`; ask only when \`shouldAsk\` is true, and never enable background updates without explicit user consent.`,
+    `If tracking is active, do not ask again whether to track. Run \`${cli} goal list --home "$PWD" --json\` when wording suggests another goal, a new goal, a goal switch, or a scope change; ask one confirmation before acting, use --goal-id for a one-off operation, and run goal use only when the user explicitly changes the default. Run \`${cli} goal inspect --home "$PWD" --json\` first. If confirmationFlow.nextStep exists, do not begin with progress or the task plan; start a short guided confirmation immediately. Ask one stage per turn in the user's language: goal, then scope (including optional PRD coverage and exclusions), then acceptance criteria. Only after all are confirmed run \`${cli} goal confirm --confirm\`. Present task-tree changes separately. Before showing a task tree, run \`${cli} plan inspect --home "$PWD" --file plan.json --json\`, explain why it appeared with concrete project evidence, explain what confirming merges into which destination stage(s) and how tracking continues, state that cancellation changes nothing, and ask explicitly before \`plan merge\`. Skip the prompt when \`summary.changed\` is false. Use plan rebase to rename stages/groups, move tasks, or move obsolete tasks/stages out of active scope while preserving them in the collapsed archive. Run \`${cli} workflow inspect --home "$PWD" --json\` and ask before creating \`WORKFLOW.md\` or enabling hard gates; never mark derived steps complete manually. When all tasks are complete, ask before \`goal close --reason completed --confirm\`. Run \`${cli} ensure --json\`, open the returned localhost URL in the host's built-in browser when available (fallback: \`--open system\`), and reuse the same URL. Updates refresh automatically. After a non-confirmation tracking response, run \`${cli} version prompt --home "$PWD" --claim --json\`; ask only when \`shouldAsk\` is true, and never enable background updates without explicit user consent. When no update prompt is due, run \`${cli} help prompt --home "$PWD" --claim --json\` and show the six-row table only when kind is "table"; use --trigger explicit for "快捷" and --trigger unfamiliar for new plan/goal flows.`,
     INSTRUCTION_END,
   ].join('\n');
 }

@@ -48,11 +48,11 @@ evidence, timestamps, or history.
 ## Verify and clean up
 
 ```bash
-GTD="npx gantt-dashboard@latest"
-$GTD goal inspect --home "$PWD" --json
-$GTD plan inspect --home "$PWD" --file plan.json --json
-$GTD status --home "$PWD" --json
-$GTD stop --home "$PWD"
+GD="npx gantt-dashboard@latest"
+$GD goal inspect --home "$PWD" --json
+$GD plan inspect --home "$PWD" --file plan.json --json
+$GD status --home "$PWD" --json
+$GD stop --home "$PWD"
 ```
 
 Never overwrite `GOAL.md` directly for an unconfirmed change.

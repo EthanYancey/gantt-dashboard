@@ -19,6 +19,12 @@ import {
   verifyRuntimeManifest,
 } from './runtime-inventory.mjs';
 import {
+  goalRegistryPath,
+  goalStorageHome,
+  readGoalRegistry,
+  resolveGoal,
+} from './goal-registry.mjs';
+import {
   checkServerHealth,
   serverRegistryPath,
 } from './server.mjs';
@@ -255,9 +261,31 @@ function parseJsonWithoutMutation(filePath) {
 
 function projectFacts(home, { now }) {
   const projectPath = dashboardPath(home, 'project.json');
-  const statePath = dashboardPath(home, 'state.json');
-  if (!fs.existsSync(projectPath)) {
+  const registryPath = goalRegistryPath(home);
+  let registry;
+  try {
+    registry = readGoalRegistry(home);
+  } catch (error) {
+    if (fs.existsSync(registryPath)) {
+      return {
+        tracked: true,
+        error: `goals.json cannot be read safely: ${error?.message ?? String(error)}`,
+      };
+    }
+    registry = null;
+  }
+  if (!registry && !fs.existsSync(projectPath)) {
     return { tracked: false };
+  }
+  const selected = registry ? resolveGoal(registry, null) : null;
+  const storageHome = selected ? goalStorageHome(home, selected) : home;
+  const activeProjectPath = dashboardPath(storageHome, 'project.json');
+  const statePath = dashboardPath(storageHome, 'state.json');
+  if (!fs.existsSync(activeProjectPath)) {
+    return {
+      tracked: true,
+      error: `project.json is missing for default goal ${selected?.id ?? 'main'}.`,
+    };
   }
   if (!fs.existsSync(statePath)) {
     return { tracked: true, error: 'state.json is missing.' };
@@ -265,16 +293,24 @@ function projectFacts(home, { now }) {
   try {
     // Parse without store.readJson so a corrupt file is never renamed by a
     // read-only doctor run.
-    parseJsonWithoutMutation(projectPath);
+    parseJsonWithoutMutation(activeProjectPath);
     parseJsonWithoutMutation(statePath);
-    const suggestionsPath = dashboardPath(home, 'suggestions.json');
+    if (fs.existsSync(registryPath)) parseJsonWithoutMutation(registryPath);
+    const suggestionsPath = dashboardPath(storageHome, 'suggestions.json');
     if (fs.existsSync(suggestionsPath)) {
       parseAnyJsonWithoutMutation(suggestionsPath);
     }
-    const snapshot = readSnapshot(home, { now });
+    const snapshot = readSnapshot(storageHome, { now });
+    const missingGoalBoards = (registry?.goals ?? [])
+      .filter((goal) => ['active', 'completed'].includes(goal.status))
+      .filter((goal) => !fs.existsSync(dashboardPath(goalStorageHome(home, goal), 'project.json')))
+      .map((goal) => goal.id);
     return {
       tracked: true,
       error: null,
+      goalCount: registry?.goals.length ?? 1,
+      defaultGoalId: registry?.defaultGoalId ?? 'main',
+      missingGoalBoards,
       name: snapshot.project?.name ?? null,
       goalStatus: snapshot.goalState?.status ?? 'unconfirmed',
       workflowStatus: snapshot.workflowState?.status ?? 'unconfigured',

@@ -304,6 +304,20 @@ function projectChecks(facts = {}) {
     })];
   }
   const checks = [];
+  if ((project.goalCount ?? 1) > 1 || project.defaultGoalId && project.defaultGoalId !== 'main') {
+    checks.push(doctorCheck({
+      id: 'project.goals',
+      group: 'project',
+      status: project.missingGoalBoards?.length ? 'fail' : 'pass',
+      title: 'Tracked goals',
+      detail: project.missingGoalBoards?.length
+        ? `${project.goalCount} goals registered; missing boards: ${project.missingGoalBoards.join(', ')}.`
+        : `${project.goalCount} goals registered; default goal: ${project.defaultGoalId}.`,
+      next: project.missingGoalBoards?.length
+        ? 'Restore the missing goal board or repair goals.json before selecting that goal.'
+        : null,
+    }));
+  }
   const goalStatus = project.goalStatus ?? 'unconfirmed';
   checks.push(doctorCheck({
     id: 'project.goal',

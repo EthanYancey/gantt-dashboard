@@ -36,7 +36,7 @@ Your Agent replies in your language. New here? [Install Gantt Dashboard](#instal
 3. After you confirm that plan, it opens the live local dashboard. No tracking files are created and no server starts before confirmation.
 
 <p align="center">
-  <a href="assets/dashboard-overview.png"><img src="assets/dashboard-overview.png" width="260" alt="Unified overview with the project goal, collapsed scope summary, integrated timing, vertical stage progress, KPI band, and five-step workflow"></a>
+  <a href="assets/dashboard-overview.png"><img src="assets/dashboard-overview.png" width="260" alt="Unified overview with the project goal, collapsed scope summary, integrated timing, vertical stage progress, KPI band, workflow summary, and Quick actions"></a>
   <a href="assets/dashboard-goal-scope.png"><img src="assets/dashboard-goal-scope.png" width="260" alt="Expanded confirmed goal scope showing in-scope work, acceptance criteria, out-of-scope boundaries, and tracked sources"></a>
   <a href="assets/dashboard-progress.png"><img src="assets/dashboard-progress.png" width="260" alt="Progress view with colored task lanes and status filters"></a>
   <a href="assets/dashboard-details.png"><img src="assets/dashboard-details.png" width="260" alt="Task details with its confirmed worktree, two-axis review, one-way risk approval, waivers, and linked requirements"></a>
@@ -71,6 +71,18 @@ Your Agent replies in your language. New here? [Install Gantt Dashboard](#instal
   confirming will merge and continue tracking, and asks an explicit question
   naming the destination stage/scope. Matching tasks keep their status,
   progress, evidence, and timestamps.
+- **Multiple goals in one project.** Keep several outcome-scoped boards under
+  one `.gantt-dashboard/` folder. Each goal has isolated tasks, goal authority,
+  workflow, history, and exports; the Agent confirms before switching or
+  changing the default, while one-off work can name `--goal-id`.
+- **Plan rebase without losing history.** Rename stages or groups, move tasks,
+  and move superseded tasks or stages out of active scope with a reason. The
+  archive remains traceable but is excluded from progress, ETA, concurrency,
+  gates, and current-work PNG/PDF/PPTX exports.
+- **Quiet, discoverable shortcuts.** A collapsed six-row Quick actions panel
+  stays in the dashboard for L0 discovery. The Agent shows the same table only
+  on first use, goal change, a seven-day gap, an explicit “快捷”, or an
+  unfamiliar workflow—never on ordinary progress updates.
 - **Evidence-gated tracking.** Explicit updates are applied. Ambiguous or
   unmatched agent activity stays in `suggestions.json` for review.
 - **Read-only health check.** `gantt-dashboard doctor` checks runtime, Skill
@@ -91,8 +103,10 @@ Your Agent replies in your language. New here? [Install Gantt Dashboard](#instal
   results, waivers, local worktree bindings, and Retro writeback proposals stay
   traceable. Advisory gates inform by default; hard gates can block task start,
   completion, plan import, log sync, and goal close.
-- **Safe concurrency.** At most five tasks can be `in_progress` at once. Empty
-  tasks are reported for confirmation and are never deleted automatically.
+- **Safe concurrency.** At most five tasks can be `in_progress` in each active
+  goal. Independent per-goal short locks prevent lost writes without making
+  different goals block each other. Empty tasks are reported for confirmation
+  and are never deleted automatically.
 - **Single lightweight dashboard.** `ensure` starts or reuses one detached
   localhost server per project, returns its URL for the agent's built-in
   browser (or `--open system`), and relies on the existing 60-minute idle
@@ -130,19 +144,19 @@ published npm package.
 
 ## Verified evidence
 
-Verified in **v0.10.0** on macOS arm64 + Node.js 26, with GitHub Actions on
+Verified in **v0.11.0** on macOS arm64 + Node.js 26, with GitHub Actions on
 Node.js 20 and 22.
 
 | Area | Verified evidence | Scope |
 |---|---|---|
-| Automated tests | `npm test`: 182 passed, 1 guarded local acceptance test skipped; guarded acceptance passes 1/1 when explicitly enabled | Node.js 20/22 CI + local |
-| Browser regressions | `npm run test:browser`: 3 passed; stage state, filters, live dialog, removal notice, responsive layout, and offline HTML | Playwright Chromium + CI |
-| Performance | Idle dashboard server: **59.9 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **12.6 ms** | macOS arm64 + Node.js 26, local observation |
-| Responsive layout | 1440 / 1120 / 390 px: `scrollWidth == innerWidth`, five workflow steps rendered | Playwright Chromium + CI |
-| Offline exports | Interactive HTML, full-task PNG within the 8M-pixel budget with explicit overflow, PDF, and editable PPTX; workflow/goal/task content stays aligned | Automated + browser tests |
+| Automated tests | `npm test`: 192 tests, 191 passed, 1 guarded local acceptance test skipped; guarded acceptance passes 1/1 when explicitly enabled | Node.js 20/22 CI + local |
+| Browser regressions | `npm run test:browser`: 4 passed; stage state, filters, live dialog, removal notice, multi-goal selector, Quick actions, obsolete archive, responsive layout, and offline HTML | Playwright Chromium + CI |
+| Performance | Idle dashboard server: **60.4 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **14.5 ms** median | macOS arm64 + Node.js 26, local observation |
+| Responsive layout | 1440 / 1120 / 390 px: `scrollWidth == innerWidth`, five workflow steps rendered, six Quick actions and archived scope fit without overflow | Playwright Chromium + CI |
+| Offline exports | Interactive HTML, full-task PNG within the 8M-pixel budget with explicit overflow, PDF, and editable PPTX; multi-goal shell, Quick actions, workflow/goal/task content stays aligned, active totals exclude obsolete work | Automated + browser tests |
 | Agent harnesses | Codex, Claude Code, DeepSeek harness, WorkBuddy-style harness, and arbitrary JSONL share the same workflow and gate contract | Contract tests |
 | Managed npm installer | Global/project install, upgrade, rollback, uninstall, lock recovery, ownership checks, update consent/staging, safe extraction, and failure rollback | Automated tests |
-| Real-project acceptance | Private local multi-stage project passed read-only inspection plus temporary-copy gates, reviews, Retro, and exports; original tracking hashes stayed unchanged | Local macOS, guarded env test |
+| Real-project acceptance | Private local multi-stage project passed read-only inspection plus temporary-copy gates, reviews, Retro, and exports; original tracking hashes stayed unchanged | Local macOS, guarded env test, 1/1 passed |
 
 Performance and responsive numbers are single-machine observations, not
 universal guarantees. Functional claims are enforced by automated tests and CI.
@@ -208,20 +222,20 @@ always an explicit user command.
 
 When no policy exists, the first managed install or upgrade creates a disabled
 update policy and returns one policy question. The Agent may ask once whether
-background update preparation is allowed. Use the installed Skill CLI (`$GTD`
+background update preparation is allowed. Use the installed Skill CLI (`$GD`
 in `SKILL.md`; it resolves to
 `<install-root>/current/scripts/gantt-dashboard.mjs`). Keep the default off
 with:
 
 ```bash
-GTD="node /absolute/path/to/current/scripts/gantt-dashboard.mjs"
-$GTD version policy disable
+GD="node /absolute/path/to/current/scripts/gantt-dashboard.mjs"
+$GD version policy disable
 ```
 
 Allow background preparation only after explicit consent:
 
 ```bash
-$GTD version policy enable
+$GD version policy enable
 ```
 
 With background preparation enabled, an already-running dashboard server may
@@ -234,11 +248,11 @@ policy after its next restart; enabling the policy does not start a server.
 Inspect local state, explicitly check npm, or install a verified staged update:
 
 ```bash
-$GTD version status --json
-$GTD version check --json
-$GTD version prompt --claim --json
-$GTD version decide later|skip --json
-$GTD version install --confirm --json
+$GD version status --json
+$GD version check --json
+$GD version prompt --claim --json
+$GD version decide later|skip --json
+$GD version install --confirm --json
 ```
 
 `version status` is local-only. `version check` is the only synchronous
@@ -421,7 +435,7 @@ skip the preview.
 ```
 
 ```bash
-GTD="node skills/gantt-dashboard/scripts/gantt-dashboard.mjs"
+GD="node skills/gantt-dashboard/scripts/gantt-dashboard.mjs"
 ```
 
 ### Check your setup with doctor
@@ -429,8 +443,8 @@ GTD="node skills/gantt-dashboard/scripts/gantt-dashboard.mjs"
 Run a read-only health check before or after tracking starts:
 
 ```bash
-$GTD doctor --home "$PWD"
-$GTD doctor --home "$PWD" --json
+$GD doctor --home "$PWD"
+$GD doctor --home "$PWD" --json
 ```
 
 `doctor` groups checks into Runtime, Install, Adapters, Project, Server, and
@@ -451,7 +465,7 @@ For a new project, `init --plan` writes the confirmed tree atomically without
 creating the `define-goal` placeholder:
 
 ```bash
-$GTD init \
+$GD init \
   --home "$PWD" \
   --goal "Ship the agreed outcome" \
   --scope "Core workflow" \
@@ -463,26 +477,78 @@ $GTD init \
 For an existing project:
 
 ```bash
-$GTD plan inspect --home "$PWD" --file more-work.json  # preview only; writes nothing
-$GTD plan merge --home "$PWD" --file more-work.json
-$GTD plan merge --home "$PWD" --file -   # read JSON from stdin
+$GD plan inspect --home "$PWD" --file more-work.json  # preview only; writes nothing
+$GD plan merge --home "$PWD" --file more-work.json
+$GD plan merge --home "$PWD" --file -   # read JSON from stdin
 ```
+
+### Multiple goals in one project
+
+```bash
+$GD goal list --home "$PWD" --json
+$GD init --home "$PWD" --goal-id website --goal "Ship the website" --plan plan.json
+$GD status --home "$PWD" --goal-id website --json
+$GD goal use website --home "$PWD"     # explicit default change only
+```
+
+The registry at `.gantt-dashboard/goals.json` stores only indexes. Additional
+boards live under `.gantt-dashboard/boards/<goal-id>/`. Existing single-goal
+projects continue as the implicit `main` goal without migration. One local
+server serves every board; the dashboard's goal selector changes `?goal=<id>`
+without opening another port.
+
+### Rename, move, and archive scope
+
+`plan inspect` previews and `plan merge` applies a `rebase` object:
+
+```json
+{
+  "rebase": {
+    "renameStages": [{ "id": "build", "title": "Build and verify" }],
+    "moveTasks": [{ "taskId": "T01", "stageId": "ship", "groupId": "release" }],
+    "obsoleteTasks": [{ "taskId": "T02", "reason": "Dropped from agreed scope" }],
+    "obsoleteStages": [{
+      "stageId": "legacy",
+      "reason": "Superseded deliverable",
+      "moveTasksTo": null
+    }]
+  }
+}
+```
+
+`obsoleteStages[].moveTasksTo` is either an explicit destination or `null` to
+archive the stage and its tasks together. Archived items keep their original
+location, reason, timestamp, and last progress in the collapsed “Moved out of
+scope” section, but never count toward active totals or ETA.
+
+### Quick actions
+
+```bash
+$GD help prompt --home "$PWD" --goal-id main --claim --json
+$GD help prompt --home "$PWD" --goal-id main --trigger explicit --claim --json
+```
+
+The six rows are progress, switch, plan, goal, board, and export. The
+dashboard always exposes them in a default-collapsed panel with copyable
+natural-language prompts. The Agent shows the same table only when the CLI
+returns `kind: "table"`; routine progress updates stay silent, and a due update
+prompt takes precedence.
 
 ### Track progress
 
 ```bash
-$GTD update --home "$PWD" --task T01 --status in_progress --progress 60 \
+$GD update --home "$PWD" --task T01 --status in_progress --progress 60 \
   --note "Core flow implemented"
-$GTD update --home "$PWD" --task T01 --status done \
+$GD update --home "$PWD" --task T01 --status done \
   --note "Merged core flow"
 
-$GTD add stage --home "$PWD" --title "Validation"
-$GTD add task --home "$PWD" --title "Run device checks" \
+$GD add stage --home "$PWD" --title "Validation"
+$GD add task --home "$PWD" --title "Run device checks" \
   --stage Validation --effort 2 --due 2026-12-18
 
-$GTD event --home "$PWD" --type activity --task T01 \
+$GD event --home "$PWD" --type activity --task T01 \
   --source deepseek-harness --summary "Inspected parser"
-$GTD event --home "$PWD" --type test.result --name "unit tests" \
+$GD event --home "$PWD" --type test.result --name "unit tests" \
   --command "npm test" --status passed --passed-count 18 --failed-count 0
 ```
 
@@ -492,7 +558,7 @@ to `.gantt-dashboard/events.jsonl`.
 Remove an empty task only after confirming with the user:
 
 ```bash
-$GTD remove task define-goal --home "$PWD" --confirm
+$GD remove task define-goal --home "$PWD" --confirm
 ```
 
 Non-empty tasks require `--force` in addition to `--confirm`.
@@ -500,15 +566,15 @@ Non-empty tasks require `--force` in addition to `--confirm`.
 ### Open and export
 
 ```bash
-$GTD ensure --home "$PWD" --json
-$GTD ensure --home "$PWD" --open system --json   # no built-in browser tool
-$GTD stop --home "$PWD"
-$GTD serve --home "$PWD"                        # manual foreground server
+$GD ensure --home "$PWD" --json
+$GD ensure --home "$PWD" --open system --json   # no built-in browser tool
+$GD stop --home "$PWD"
+$GD serve --home "$PWD"                        # manual foreground server
 
-$GTD export html --home "$PWD" --out reports/status.html --lang zh
-$GTD export png  --home "$PWD" --out reports/status.png
-$GTD export pdf  --home "$PWD" --out reports/status.pdf
-$GTD export pptx --home "$PWD" --out reports/status.pptx --lang zh
+$GD export html --home "$PWD" --out reports/status.html --lang zh
+$GD export png  --home "$PWD" --out reports/status.png
+$GD export pdf  --home "$PWD" --out reports/status.pdf
+$GD export pptx --home "$PWD" --out reports/status.pptx --lang zh
 ```
 
 The server binds only `127.0.0.1`. The exported HTML embeds CSS, JavaScript,
@@ -516,6 +582,10 @@ the snapshot, and inert PptxGenJS source, and works offline from `file://`.
 `ensure` returns `{ ok, home, url, port, reused, pid, opened }` and never starts
 a second server when the project's existing server is healthy. The dashboard
 refreshes automatically; manual browser refresh is unnecessary.
+
+For a multi-goal project, `ensure` can be called with `--goal-id <id>` and
+returns a URL carrying `?goal=<id>`. Reuse that server; do not start one per
+goal.
 
 ### Adopt the workflow mid-project
 
@@ -543,30 +613,33 @@ added or switched between profiles.
 ### More commands
 
 ```bash
-$GTD sync --home "$PWD"              # rescan Git and matching agent logs
-$GTD sync --home "$PWD" --docs       # refresh requirements, tests, decisions only
-$GTD goal inspect --home "$PWD" --json
-$GTD plan inspect --home "$PWD" --file plan.json --json  # read-only diff + notice
-$GTD goal confirm --home "$PWD" --goal "User-confirmed goal" \
+$GD sync --home "$PWD"              # rescan Git and matching agent logs
+$GD sync --home "$PWD" --docs       # refresh requirements, tests, decisions only
+$GD goal inspect --home "$PWD" --json
+$GD plan inspect --home "$PWD" --file plan.json --json  # read-only diff + notice
+$GD goal confirm --home "$PWD" --goal "User-confirmed goal" \
   --scope "Core workflow" --acceptance "Tests pass" \
   --key-decision "Keep runtime local" \
   --preserved-behavior "Existing boards remain readable" --confirm
-$GTD workflow inspect --home "$PWD" --json  # read-only profile suggestion + derived steps
-$GTD workflow set profile --profile coding --home "$PWD" --confirm
-$GTD workflow set gates --mode hard --require review,retro --home "$PWD" --confirm
-$GTD workflow set track --task T01 --kind track --label "Core track" --home "$PWD" --confirm
-$GTD workflow review --task T01 --standards pass --spec pass --risk two-way --home "$PWD"
-$GTD workflow retro --scope stage --ref delivery --summary "Stage retro" --home "$PWD"
-$GTD workflow set waiver --scope review --task T01 --reason "Approved exception" \
+$GD workflow inspect --home "$PWD" --json  # read-only profile suggestion + derived steps
+$GD workflow set profile --profile coding --home "$PWD" --confirm
+$GD workflow set gates --mode hard --require review,retro --home "$PWD" --confirm
+$GD workflow set track --task T01 --kind track --label "Core track" --home "$PWD" --confirm
+$GD workflow review --task T01 --standards pass --spec pass --risk two-way --home "$PWD"
+$GD workflow retro --scope stage --ref delivery --summary "Stage retro" --home "$PWD"
+$GD workflow set waiver --scope review --task T01 --reason "Approved exception" \
   --approved-by "Project owner" --home "$PWD" --confirm
-$GTD goal close --home "$PWD" --reason completed --confirm
-$GTD add requirement --home "$PWD" --text "Export must work offline"
-$GTD set requirement R01 --home "$PWD" --status done
-$GTD adapter context --fail-open                    # host hook reminder text
-$GTD doctor --home "$PWD" --json                    # read-only setup and health report
+$GD goal close --home "$PWD" --reason completed --confirm
+$GD add requirement --home "$PWD" --text "Export must work offline"
+$GD set requirement R01 --home "$PWD" --status done
+$GD adapter context --fail-open                    # host hook reminder text
+$GD goal list --home "$PWD" --json                 # lightweight goal index
+$GD goal use website --home "$PWD"                 # explicit default change
+$GD help prompt --home "$PWD" --claim --json       # L2 shortcut trigger
+$GD doctor --home "$PWD" --json                    # read-only setup and health report
 ```
 
-Run `$GTD --help` for every flag. `SPEC.md` and
+Run `$GD --help` for every flag. `SPEC.md` and
 `skills/gantt-dashboard/SKILL.md` document the full state and workflow.
 
 ## What the dashboard shows
@@ -575,6 +648,9 @@ Run `$GTD --help` for every flag. `SPEC.md` and
 |---|---|
 | **Overview shell** | One bounded block: blue confirmed-goal summary with collapsed in-scope, acceptance, out-of-scope, and source counts, plus current-stage summary, integrated timing, weighted completion, and vertical stage progress |
 | **Workflow summary** | A default-collapsed row inside the overview shell when `WORKFLOW.md` is configured: profile, advisory/hard gate mode, required gates, next action, five derived step cards, and any gate blockers. Task details add track/worktree, latest Review, risk/approval, and waivers |
+| **Goal selector** | Appears when one project tracks multiple goals; switches boards through `?goal=<id>` on the same local server |
+| **Quick actions** | Default-collapsed six-row catalog with copyable prompts for progress, switch, plan, goal, board, and export |
+| **Moved out of scope** | Default-collapsed traceability archive shown only when obsolete tasks or stages exist; excluded from active totals, ETA, concurrency, gates, and current-work exports |
 | **KPI band** | Tasks and working time always show; requirements and tests appear when present, reflowing the white band from two to four columns |
 | **Progress / Gantt** | Colored task lanes, status filters, collapsible stages, timeline axis, and live task details; manual stage state survives refresh and filters open matching stages |
 | **Requirements / Checks** | Documented requirements, task links, test health, evidence coverage, and forecast reliability |

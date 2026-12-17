@@ -56,6 +56,9 @@ let taskFilter = 'all';
 let requirementFilter = 'all';
 let showAllRequirements = false;
 let openTaskId = null;
+let dashboardGoals = [];
+let currentGoalId = null;
+let stateRequestSeq = 0;
 const disclosureOverrides = {
   progress: {},
   gantt: {},
@@ -135,6 +138,71 @@ export function filterSnapshotTasks(data, filter) {
         .filter((stage) => (stage.groups?.length ?? 0) + (stage.tasks?.length ?? 0) > 0),
     },
   };
+}
+
+function recordLanguageValue(value, language) {
+  if (value && typeof value === 'object') {
+    return value[language] ?? value.en ?? value.zh ?? '';
+  }
+  return String(value ?? '');
+}
+
+export function buildQuickActionsMarkup(data, language = 'en') {
+  const rows = Array.isArray(data?.quickActions) ? data.quickActions : [];
+  return rows.map((row) => {
+    const word = recordLanguageValue(row.word, language);
+    const label = recordLanguageValue(row.label, language);
+    const prompt = recordLanguageValue(row.prompt, language);
+    return `<button type="button" class="quick-action-row" data-copy-prompt="${escapeHtml(prompt)}">
+      <span class="quick-action-word">${escapeHtml(word)}</span>
+      <span class="quick-action-copy">
+        <strong>${escapeHtml(label)}</strong>
+        <span>${escapeHtml(prompt)}</span>
+      </span>
+      <span class="quick-action-action">${escapeHtml(translate(language, 'quick_actions_copy'))}</span>
+    </button>`;
+  }).join('');
+}
+
+export function obsoleteItemCount(data) {
+  const obsolete = data?.state?.obsolete ?? {};
+  return (obsolete.tasks?.length ?? 0) + (obsolete.stages?.length ?? 0);
+}
+
+export function buildObsoleteMarkup(data, language = 'en') {
+  const obsolete = data?.state?.obsolete ?? {};
+  const tasks = Array.isArray(obsolete.tasks) ? obsolete.tasks : [];
+  const stages = Array.isArray(obsolete.stages) ? obsolete.stages : [];
+  if (!tasks.length && !stages.length) return '';
+  const taskMarkup = tasks.length
+    ? `<section class="obsolete-group">
+        <h3>${escapeHtml(translate(language, 'obsolete_tasks'))}</h3>
+        <ul class="obsolete-list">${tasks.map((task) => {
+          const location = task.originalLocation ?? {};
+          const locationText = [location.stageTitle, location.groupTitle].filter(Boolean).join(' / ');
+          return `<li>
+            <div class="obsolete-item-head">
+              <strong>${escapeHtml(task.id)} · ${escapeHtml(task.title)}</strong>
+              <span>${escapeHtml(statusLabel(language, task.status))} · ${Math.round(taskProgress(task))}%</span>
+            </div>
+            <p>${escapeHtml(translate(language, 'obsolete_reason', { reason: task.reason ?? '—' }))}${locationText ? ` · ${escapeHtml(translate(language, 'obsolete_original', { stage: locationText }))}` : ''}</p>
+          </li>`;
+        }).join('')}</ul>
+      </section>`
+    : '';
+  const stageMarkup = stages.length
+    ? `<section class="obsolete-group">
+        <h3>${escapeHtml(translate(language, 'obsolete_stages'))}</h3>
+        <ul class="obsolete-list">${stages.map((stage) => `<li>
+          <div class="obsolete-item-head">
+            <strong>${escapeHtml(stage.title)}</strong>
+            <span>${escapeHtml(translate(language, 'obsolete_stage_tasks', { count: stage.taskIds?.length ?? 0 }))}</span>
+          </div>
+          <p>${escapeHtml(translate(language, 'obsolete_reason', { reason: stage.reason ?? '—' }))}</p>
+        </li>`).join('')}</ul>
+      </section>`
+    : '';
+  return `${taskMarkup}${stageMarkup}`;
 }
 
 export function etaDisplay(data, language = 'en') {
@@ -457,6 +525,8 @@ function renderStaticLabels() {
   document.getElementById('export-pptx').textContent = translate(lang, 'export_pptx');
   const close = document.getElementById('task-dialog-close');
   if (close) close.setAttribute('aria-label', translate(lang, 'close'));
+  const goalSelect = document.getElementById('goal-select');
+  if (goalSelect) goalSelect.setAttribute('aria-label', translate(lang, 'goal_switcher_label'));
   setConnection(connectionState);
 }
 
@@ -473,6 +543,58 @@ function setHtml(id, html) {
 function setHidden(id, hidden) {
   const el = document.getElementById(id);
   if (el) el.hidden = hidden;
+}
+
+function renderGoalPicker() {
+  const picker = document.getElementById('goal-picker');
+  const select = document.getElementById('goal-select');
+  if (!picker || !select) return;
+  if (isStatic || dashboardGoals.length === 0) {
+    picker.hidden = true;
+    select.innerHTML = '';
+    return;
+  }
+  picker.hidden = dashboardGoals.length <= 1;
+  const visibleGoals = dashboardGoals.filter((goal) => (
+    ['active', 'completed'].includes(goal.status) || goal.id === currentGoalId
+  ));
+  select.innerHTML = visibleGoals.map((goal) => {
+    const status = translate(lang, `goal_status_${goal.status}`);
+    const name = goal.name && goal.name !== goal.id ? `${goal.name} (${goal.id})` : goal.id;
+    return `<option value="${escapeHtml(goal.id)}">${escapeHtml(`${name} · ${status}`)}</option>`;
+  }).join('');
+  if (currentGoalId) select.value = currentGoalId;
+}
+
+function renderQuickActions(data) {
+  const details = document.getElementById('quick-actions');
+  const body = document.getElementById('quick-actions-body');
+  const meta = document.getElementById('quick-actions-meta');
+  if (!details || !body) return;
+  const markup = buildQuickActionsMarkup(data, lang);
+  const rows = Array.isArray(data?.quickActions) ? data.quickActions : [];
+  details.hidden = rows.length === 0;
+  body.innerHTML = markup;
+  if (meta) {
+    meta.textContent = rows.length
+      ? translate(lang, 'quick_actions_meta', { count: rows.length })
+      : '';
+  }
+}
+
+function renderObsolete(data) {
+  const details = document.getElementById('obsolete-panel');
+  const body = document.getElementById('obsolete-body');
+  const count = document.getElementById('obsolete-count');
+  if (!details || !body) return;
+  const total = obsoleteItemCount(data);
+  details.hidden = total === 0;
+  body.innerHTML = buildObsoleteMarkup(data, lang);
+  if (count) {
+    count.textContent = total
+      ? translate(lang, 'obsolete_meta', { count: total })
+      : '';
+  }
 }
 
 function setConnection(next) {
@@ -835,6 +957,10 @@ function render(data, language = lang) {
     setHtml('goal-scope-body', '');
     const workflowDetails = document.getElementById('workflow-summary');
     if (workflowDetails) workflowDetails.hidden = true;
+    const quickActions = document.getElementById('quick-actions');
+    if (quickActions) quickActions.hidden = true;
+    const obsolete = document.getElementById('obsolete-panel');
+    if (obsolete) obsolete.hidden = true;
     return;
   }
   setText('project-name', data.project.name ?? 'Gantt Dashboard');
@@ -842,6 +968,9 @@ function render(data, language = lang) {
   renderHero(data);
   renderKpis(data);
   renderWorkflow(data);
+  renderQuickActions(data);
+  renderObsolete(data);
+  renderGoalPicker();
   renderWork();
   renderRequirements();
   renderLowerPanels();
@@ -856,13 +985,59 @@ function applySnapshot(data) {
   render(data, lang);
 }
 
-async function fetchState() {
+function apiUrl(pathname) {
+  const query = currentGoalId ? `?goal=${encodeURIComponent(currentGoalId)}` : '';
+  return `${pathname}${query}`;
+}
+
+function replaceQueryParam(name, value) {
+  if (isStatic) return;
   try {
-    const response = await fetch('/api/state', { cache: 'no-store' });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    applySnapshot(await response.json());
+    const params = new URLSearchParams(window.location.search);
+    if (value) params.set(name, value);
+    else params.delete(name);
+    const query = params.toString();
+    window.history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}`);
   } catch {
-    setConnection('reconnecting');
+    // History updates are optional.
+  }
+}
+
+async function fetchGoals() {
+  try {
+    const response = await fetch('/api/goals', { cache: 'no-store' });
+    if (!response.ok) return;
+    const payload = await response.json();
+    dashboardGoals = Array.isArray(payload.goals) ? payload.goals : [];
+    const requested = new URLSearchParams(window.location.search).get('goal');
+    const requestedExists = requested && dashboardGoals.some((goal) => goal.id === requested);
+    currentGoalId = requestedExists
+      ? requested
+      : (payload.defaultGoalId
+        || dashboardGoals.find((goal) => goal.status === 'active')?.id
+        || dashboardGoals[0]?.id
+        || null);
+    if (requested && !requestedExists && currentGoalId) {
+      replaceQueryParam('goal', currentGoalId);
+    }
+    renderGoalPicker();
+  } catch {
+    // Older servers without /api/goals still serve the default board.
+    currentGoalId = new URLSearchParams(window.location.search).get('goal') || null;
+    renderGoalPicker();
+  }
+}
+
+async function fetchState() {
+  const requestId = ++stateRequestSeq;
+  try {
+    const response = await fetch(apiUrl('/api/state'), { cache: 'no-store' });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const data = await response.json();
+    if (requestId !== stateRequestSeq) return;
+    applySnapshot(data);
+  } catch {
+    if (requestId === stateRequestSeq) setConnection('reconnecting');
   }
 }
 
@@ -882,12 +1057,16 @@ function connectEvents() {
     startFallbackPolling();
     return;
   }
-  eventSource = new EventSource('/api/events');
-  eventSource.onopen = () => {
+  if (eventSource) eventSource.close();
+  const source = new EventSource(apiUrl('/api/events'));
+  eventSource = source;
+  source.onopen = () => {
+    if (eventSource !== source) return;
     setConnection('live');
     stopFallbackPolling();
   };
-  eventSource.addEventListener('state', (event) => {
+  source.addEventListener('state', (event) => {
+    if (eventSource !== source) return;
     try {
       applySnapshot(JSON.parse(event.data));
       setConnection('live');
@@ -895,10 +1074,48 @@ function connectEvents() {
       // Wait for the next snapshot if a transient event is malformed.
     }
   });
-  eventSource.onerror = () => {
+  source.onerror = () => {
+    if (eventSource !== source) return;
     setConnection('reconnecting');
     startFallbackPolling();
   };
+}
+
+function setGoal(goalId) {
+  const normalized = String(goalId ?? '').trim();
+  if (!normalized || normalized === currentGoalId || isStatic) return;
+  currentGoalId = normalized;
+  replaceQueryParam('goal', normalized);
+  renderGoalPicker();
+  if (eventSource) {
+    eventSource.close();
+    eventSource = null;
+  }
+  stopFallbackPolling();
+  setConnection('reconnecting');
+  fetchState().then(connectEvents);
+}
+
+async function copyPrompt(text) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.setAttribute('readonly', '');
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.select();
+      const copied = document.execCommand?.('copy');
+      area.remove();
+      if (!copied) throw new Error('Clipboard unavailable');
+    }
+    showToast(translate(lang, 'quick_actions_copied'));
+  } catch {
+    showToast(translate(lang, 'quick_actions_copy_failed'), true);
+  }
 }
 
 export function buildTaskDialogContent(data, taskId, language = 'en') {
@@ -1602,9 +1819,17 @@ function boot() {
   document.getElementById('export-pptx')?.addEventListener('click', withBusy('export-pptx', exportPptx));
   document.getElementById('task-dialog-close')?.addEventListener('click', closeTaskDialog);
   document.getElementById('task-dialog')?.addEventListener('close', () => { openTaskId = null; });
+  document.getElementById('goal-select')?.addEventListener('change', (event) => {
+    setGoal(event.target?.value);
+  });
   document.addEventListener('click', (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (!target) return;
+    const copyButton = target.closest('[data-copy-prompt]');
+    if (copyButton) {
+      copyPrompt(copyButton.getAttribute('data-copy-prompt') ?? '');
+      return;
+    }
     const taskButton = target.closest('[data-task-id]');
     if (taskButton) {
       openTaskDialog(taskButton.getAttribute('data-task-id'));
@@ -1649,6 +1874,7 @@ function boot() {
     getSnapshot: () => snapshot,
     getLanguage: () => lang,
     setLanguage,
+    setGoal,
     setView,
     setTaskFilter,
     openTaskDialog,
@@ -1666,7 +1892,7 @@ function boot() {
     connectionState = 'reconnecting';
     renderStaticLabels();
     clockTimer = setInterval(tickTimers, 1000);
-    fetchState().then(connectEvents);
+    fetchGoals().finally(() => fetchState().then(connectEvents));
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && connectionState !== 'live') fetchState();
     });

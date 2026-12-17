@@ -56,10 +56,10 @@ suggestions.
 ## Verify and clean up
 
 ```bash
-GTD="npx gantt-dashboard@latest"
-$GTD doctor --home "$PWD" --json
-$GTD status --home "$PWD" --json
-$GTD stop --home "$PWD"
+GD="npx gantt-dashboard@latest"
+$GD doctor --home "$PWD" --json
+$GD status --home "$PWD" --json
+$GD stop --home "$PWD"
 ```
 
 Tracking data remains under `.gantt-dashboard/`. Remove it only if you no

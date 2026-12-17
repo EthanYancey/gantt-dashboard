@@ -45,6 +45,25 @@
 - When the CLI, state schema, or user-facing dashboard changes, update
   `SPEC.md`, `README.md`, and `skills/gantt-dashboard/SKILL.md`.
 
+## Iteration quality gates
+
+Every feature and optimization must make the common path better on all three
+axes, not trade one away silently:
+
+- **User experience:** add at most one decision to an ambiguous action; keep
+  unambiguous work zero-extra-step; make state, next action, and recovery
+  visible; never switch goals, delete history, or change scope silently.
+- **Performance:** keep the local runtime on demand and bounded; avoid new
+  resident processes, hot-path full-history scans, duplicate polling, and
+  cross-goal blocking. Inactive or archived goals must not consume recurring
+  work.
+- **Maintenance cost:** keep one canonical source for each catalog, rule, or
+  projection; keep domain logic pure; preserve legacy compatibility through a
+  narrow adapter; and prefer derived state over duplicated stored state.
+
+When a tradeoff cannot satisfy all three, document the affected user or
+engineering consequence and the reason in `SPEC.md` and the active ticket.
+
 ## GitHub release synchronization
 
 This repository has a mandatory release-sync exception: every functional,

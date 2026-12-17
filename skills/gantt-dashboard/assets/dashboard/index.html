@@ -36,6 +36,10 @@
         <p class="eyebrow" data-i18n="project_overview">Project overview</p>
         <h1 id="project-name">Gantt Dashboard</h1>
       </div>
+      <label class="goal-picker" id="goal-picker" hidden>
+        <span class="goal-picker-label" data-i18n="goal_switcher_label">Tracked goal</span>
+        <select id="goal-select" aria-label="Tracked goal"></select>
+      </label>
     </header>
 
     <main>
@@ -124,6 +128,16 @@
           </summary>
           <div class="workflow-body" id="workflow-body"></div>
         </details>
+
+        <details class="quick-actions-summary" id="quick-actions" hidden>
+          <summary>
+            <span class="quick-actions-kicker" data-i18n="quick_actions_title">Quick actions</span>
+            <span class="quick-actions-meta" id="quick-actions-meta"></span>
+            <span class="quick-actions-chevron" aria-hidden="true"></span>
+          </summary>
+          <p class="quick-actions-help" data-i18n="quick_actions_help">Copy a prompt and paste it into your agent.</p>
+          <div class="quick-actions-body" id="quick-actions-body"></div>
+        </details>
       </section>
 
       <section class="panel work-panel" aria-labelledby="work-heading">
@@ -146,6 +160,16 @@
         <div id="work-progress" class="work-view" role="tabpanel" aria-labelledby="view-progress"></div>
         <div id="work-gantt" class="work-view" role="tabpanel" aria-labelledby="view-gantt" hidden></div>
       </section>
+
+      <details class="panel obsolete-panel" id="obsolete-panel" hidden>
+        <summary>
+          <span class="obsolete-title" data-i18n="obsolete_title">Moved out of scope</span>
+          <span class="panel-count" id="obsolete-count"></span>
+          <span class="obsolete-chevron" aria-hidden="true"></span>
+        </summary>
+        <p class="obsolete-note" data-i18n="obsolete_note">Kept for traceability. These items are excluded from active progress, ETA, concurrency, gates, and current-work exports.</p>
+        <div class="obsolete-body" id="obsolete-body"></div>
+      </details>
 
       <section class="lower-grid" id="lower-grid">
         <section class="panel requirements-panel" id="requirements-panel" aria-labelledby="requirements-heading">

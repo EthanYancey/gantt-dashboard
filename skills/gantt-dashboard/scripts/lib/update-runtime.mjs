@@ -74,19 +74,19 @@ function stagedPrompt({ home, ready, currentVersion }) {
         id: 'now',
         label: 'Update now',
         labelZh: '现在更新',
-        command: `$GTD version install --home ${homeArg} --confirm --json`,
+        command: `$GD version install --home ${homeArg} --confirm --json`,
       },
       {
         id: 'later',
         label: 'Ask me in 7 days',
         labelZh: '7 天后提醒',
-        command: `$GTD version decide later --home ${homeArg} --json`,
+        command: `$GD version decide later --home ${homeArg} --json`,
       },
       {
         id: 'skip',
         label: 'Skip this version',
         labelZh: '跳过这个版本',
-        command: `$GTD version decide skip --home ${homeArg} --json`,
+        command: `$GD version decide skip --home ${homeArg} --json`,
       },
     ],
   };

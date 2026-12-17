@@ -7,6 +7,14 @@ import { logSourcesSignature } from './logs.mjs';
 import { dashboardPath, writeJsonAtomic } from './store.mjs';
 import { readSnapshot, requireProject, syncWorkspace } from './workspace.mjs';
 import {
+  goalRegistryPath,
+  goalStorageHome,
+  listGoalSummaries,
+  readGoalRegistry,
+  resolveGoal,
+} from './goal-registry.mjs';
+import { withWorkspaceLock } from './workspace-lock.mjs';
+import {
   loadUpdatePolicy,
   managedInstallForSkillDir,
 } from './update-store.mjs';
@@ -107,7 +115,7 @@ function snapshotFileSignature(home) {
   return ['project.json', 'state.json', 'GOAL.md', 'WORKFLOW.md', 'activity.jsonl', 'history.jsonl', 'suggestions.json']
     .map((filename) => {
       try {
-        const stat = fs.statSync(path.join(path.resolve(home), '.gantt-dashboard', filename));
+        const stat = fs.statSync(dashboardPath(home, filename));
         return `${filename}:${stat.mtimeMs}:${stat.size}`;
       } catch {
         return `${filename}:missing`;
@@ -245,11 +253,22 @@ function serverLockPath(home) {
   return dashboardPath(home, 'server.lock');
 }
 
+function withGoalQuery(url, goalId) {
+  const target = new URL(url);
+  target.searchParams.set('goal', goalId);
+  return target.toString();
+}
+
 async function existingServerResult(
   registry,
   home,
   openMode,
-  { fetchImpl, spawnImpl, expectedVersion = null },
+  {
+    fetchImpl,
+    spawnImpl,
+    expectedVersion = null,
+    selectedUrl = registry?.url ?? null,
+  },
 ) {
   if (!registry?.url || registry.home !== home) return null;
   const health = await checkServerHealth(registry.url, home, { fetchImpl });
@@ -265,12 +284,12 @@ async function existingServerResult(
       version: health.version ?? null,
     };
   }
-  const opened = openMode === 'system' ? openSystemBrowser(registry.url, { spawnImpl }) : false;
+  const opened = openMode === 'system' ? openSystemBrowser(selectedUrl, { spawnImpl }) : false;
   return {
     ok: true,
     stale: false,
     home,
-    url: registry.url,
+    url: selectedUrl,
     port: Number(registry.port) || null,
     reused: true,
     pid: Number(registry.pid) || null,
@@ -284,6 +303,7 @@ async function existingServerResult(
 
 export async function ensureServer({
   home,
+  goalId = null,
   port = 4276,
   idleMinutes = 60,
   syncSeconds = 15,
@@ -296,7 +316,17 @@ export async function ensureServer({
   expectedVersion = readSkillVersion(SKILL_DIR),
 } = {}) {
   const resolvedHome = path.resolve(home);
-  requireProject(resolvedHome);
+  const goalRegistry = readGoalRegistry(resolvedHome);
+  if (!goalRegistry) requireProject(resolvedHome);
+  const selectedGoal = resolveGoal(goalRegistry, goalId);
+  requireProject(goalStorageHome(resolvedHome, selectedGoal));
+  const hasExplicitRegistry = fs.existsSync(goalRegistryPath(resolvedHome));
+  const selectedUrlFor = (url) => (
+    url && hasExplicitRegistry ? withGoalQuery(url, selectedGoal.id) : url
+  );
+  const selectedRegistryUrl = (registry) => (
+    registry?.url ? selectedUrlFor(registry.url) : null
+  );
   const openMode = open === 'system' ? 'system' : 'none';
   let replacedStale = false;
   let previousServerVersion = null;
@@ -305,6 +335,7 @@ export async function ensureServer({
     fetchImpl,
     spawnImpl,
     expectedVersion,
+    selectedUrl: selectedRegistryUrl(registry),
   });
   if (existing && !existing.stale) return existing;
   if (!existing) {
@@ -323,11 +354,17 @@ export async function ensureServer({
     } catch (error) {
       if (error?.code !== 'EEXIST') throw error;
       await new Promise((resolve) => setTimeout(resolve, 100));
+      const concurrentRegistry = readServerRegistry(resolvedHome);
       const concurrent = await existingServerResult(
-        readServerRegistry(resolvedHome),
+        concurrentRegistry,
         resolvedHome,
         openMode,
-        { fetchImpl, spawnImpl, expectedVersion },
+        {
+          fetchImpl,
+          spawnImpl,
+          expectedVersion,
+          selectedUrl: selectedRegistryUrl(concurrentRegistry),
+        },
       );
       if (concurrent && !concurrent.stale) return concurrent;
       try {
@@ -343,11 +380,17 @@ export async function ensureServer({
   }
 
   try {
+    const lockedRegistry = readServerRegistry(resolvedHome);
     const lockedExisting = await existingServerResult(
-      readServerRegistry(resolvedHome),
+      lockedRegistry,
       resolvedHome,
       openMode,
-      { fetchImpl, spawnImpl, expectedVersion },
+      {
+        fetchImpl,
+        spawnImpl,
+        expectedVersion,
+        selectedUrl: selectedRegistryUrl(lockedRegistry),
+      },
     );
     if (lockedExisting && !lockedExisting.stale) return lockedExisting;
     if (lockedExisting?.stale) {
@@ -359,11 +402,17 @@ export async function ensureServer({
         expectedPid: lockedExisting.pid,
       });
       if (stopped.changed) {
+        const refreshedRegistry = readServerRegistry(resolvedHome);
         const refreshed = await existingServerResult(
-          readServerRegistry(resolvedHome),
+          refreshedRegistry,
           resolvedHome,
           openMode,
-          { fetchImpl, spawnImpl, expectedVersion },
+          {
+            fetchImpl,
+            spawnImpl,
+            expectedVersion,
+            selectedUrl: selectedRegistryUrl(refreshedRegistry),
+          },
         );
         if (refreshed && !refreshed.stale) return refreshed;
         if (refreshed?.stale) {
@@ -405,7 +454,7 @@ export async function ensureServer({
     child.stderr?.destroy();
     child.unref?.();
     const stored = readServerRegistry(resolvedHome);
-    const url = ready.url;
+    const url = selectedUrlFor(ready.url);
     const opened = openMode === 'system' ? openSystemBrowser(url, { spawnImpl }) : false;
     return {
       ok: true,
@@ -524,25 +573,58 @@ export async function startServer({
   version = readSkillVersion(SKILL_DIR),
 } = {}) {
   const resolvedHome = path.resolve(home);
-  requireProject(resolvedHome);
+  let registry = readGoalRegistry(resolvedHome);
+  if (!registry) {
+    requireProject(resolvedHome);
+    registry = readGoalRegistry(resolvedHome);
+  }
+  const registrySignature = () => ['goals.json', 'project.json']
+    .map((filename) => {
+      try {
+        const stat = fs.statSync(dashboardPath(resolvedHome, filename));
+        return `${filename}:${stat.mtimeMs}:${stat.size}`;
+      } catch {
+        return `${filename}:missing`;
+      }
+    })
+    .join('|');
+  let currentRegistrySignature = registrySignature();
+  const currentRegistry = () => {
+    const signature = registrySignature();
+    if (signature !== currentRegistrySignature) {
+      registry = readGoalRegistry(resolvedHome);
+      currentRegistrySignature = signature;
+    }
+    return registry;
+  };
+  const defaultGoal = resolveGoal(currentRegistry(), null);
+  requireProject(goalStorageHome(resolvedHome, defaultGoal));
   const serverVersion = version;
 
-  const clients = new Set();
+  const clients = new Map();
   const timers = new Set();
-  let playbackSignature = snapshotFileSignature(resolvedHome);
   let syncInFlight = false;
   let lastSyncError = null;
-  let lastLogSignature = null;
+  const lastLogSignatures = new Map();
   let closed = false;
   let resolveClosed;
   const closedPromise = new Promise((resolve) => {
     resolveClosed = resolve;
   });
 
-  const currentSnapshot = () => readSnapshot(resolvedHome, { now: now() });
-  const currentLogSignature = () => {
+  const goalContext = (goalId = null) => {
+    const activeRegistry = currentRegistry();
+    const goal = resolveGoal(activeRegistry, goalId ?? activeRegistry.defaultGoalId);
+    return {
+      goal,
+      goalId: goal.id,
+      storageHome: goalStorageHome(resolvedHome, goal),
+    };
+  };
+  const currentSnapshot = (goalId) => readSnapshot(goalContext(goalId).storageHome, { now: now() });
+  const currentLogSignature = (goalId) => {
     const base = logSourcesSignature(syncLogOptions);
-    const localEvents = path.join(resolvedHome, '.gantt-dashboard', 'events.jsonl');
+    const localEvents = dashboardPath(goalContext(goalId).storageHome, 'events.jsonl');
     let localSignature = 'missing';
     try {
       const stat = fs.statSync(localEvents);
@@ -557,8 +639,9 @@ export async function startServer({
     response.write(`event: state\ndata: ${JSON.stringify(snapshot)}\n\n`);
   };
 
-  const broadcast = (snapshot) => {
-    for (const response of clients) {
+  const broadcast = (goalId, snapshot) => {
+    for (const [response, meta] of clients) {
+      if (meta.goalId !== goalId) continue;
       try {
         writeStateEvent(response, snapshot);
       } catch {
@@ -606,9 +689,32 @@ export async function startServer({
       });
       return;
     }
+    if (pathname === '/api/goals') {
+      try {
+        const activeRegistry = currentRegistry();
+        sendJson(response, 200, {
+          ok: true,
+          projectHome: resolvedHome,
+          defaultGoalId: activeRegistry.defaultGoalId,
+          goals: listGoalSummaries(resolvedHome, { all: true }),
+        });
+      } catch (error) {
+        sendJson(response, 500, { ok: false, error: error.message, code: 'GOALS_READ_FAILED' });
+      }
+      return;
+    }
+    let requestedContext;
+    if (pathname === '/api/state' || pathname === '/api/events') {
+      try {
+        requestedContext = goalContext(parsed.searchParams.get('goal'));
+      } catch (error) {
+        sendJson(response, 400, { ok: false, error: error.message, code: 'INVALID_GOAL' });
+        return;
+      }
+    }
     if (pathname === '/api/state') {
       try {
-        sendJson(response, 200, currentSnapshot());
+        sendJson(response, 200, currentSnapshot(requestedContext.goalId));
       } catch (error) {
         sendJson(response, 500, { ok: false, error: error.message, code: error.code ?? 'READ_FAILED' });
       }
@@ -622,11 +728,13 @@ export async function startServer({
         'X-Accel-Buffering': 'no',
       });
       response.write('retry: 1000\n\n');
-      clients.add(response);
+      clients.set(response, {
+        goalId: requestedContext.goalId,
+        signature: snapshotFileSignature(requestedContext.storageHome),
+      });
       clearIdleTimers();
       try {
-        const snapshot = currentSnapshot();
-        playbackSignature = snapshotFileSignature(resolvedHome);
+        const snapshot = currentSnapshot(requestedContext.goalId);
         writeStateEvent(response, snapshot);
       } catch (error) {
         response.write(`event: error\ndata: ${JSON.stringify({ message: error.message })}\n\n`);
@@ -697,17 +805,26 @@ export async function startServer({
 
   const pollTimer = setInterval(() => {
     if (closed || clients.size === 0) return;
-    const signature = snapshotFileSignature(resolvedHome);
-    if (signature === playbackSignature) return;
-    playbackSignature = signature;
-    try {
-      broadcast(currentSnapshot());
-    } catch {
-      // A transient corrupt file is reported when the client/API next reads state.
+    const connectedGoals = new Set([...clients.values()].map((meta) => meta.goalId));
+    for (const goalId of connectedGoals) {
+      try {
+        const context = goalContext(goalId);
+        const signature = snapshotFileSignature(context.storageHome);
+        let changed = false;
+        for (const [response, meta] of clients) {
+          if (meta.goalId === goalId && meta.signature !== signature) {
+            meta.signature = signature;
+            changed = true;
+          }
+        }
+        if (changed) broadcast(goalId, currentSnapshot(goalId));
+      } catch {
+        // A transient corrupt file is reported when the client/API next reads state.
+      }
     }
   }, 400);
   const heartbeatTimer = setInterval(() => {
-    for (const response of clients) {
+    for (const [response] of clients) {
       try {
         response.write(': keep-alive\n\n');
       } catch {
@@ -720,23 +837,37 @@ export async function startServer({
   if (syncIntervalMs > 0) {
     syncTimer = setInterval(async () => {
       if (closed || syncInFlight) return;
-      const logSignature = currentLogSignature();
-      if (lastLogSignature && logSignature === lastLogSignature) return;
       syncInFlight = true;
       try {
-        const result = await syncWorkspace(resolvedHome, {
-          now: now(),
-          logOptions: syncLogOptions,
-        });
-        lastSyncError = null;
-        lastLogSignature = logSignature;
-        if (result.newEvents.length) {
-          const snapshot = currentSnapshot();
-          playbackSignature = snapshotFileSignature(resolvedHome);
-          broadcast(snapshot);
+        const activeRegistry = currentRegistry();
+        for (const goal of activeRegistry.goals.filter((item) => item.status === 'active')) {
+          const logSignature = currentLogSignature(goal.id);
+          if (lastLogSignatures.get(goal.id) === logSignature) continue;
+          try {
+            const context = goalContext(goal.id);
+            const result = await withWorkspaceLock(
+              resolvedHome,
+              `goal-${goal.id}`,
+              () => syncWorkspace(context.storageHome, {
+                now: now(),
+                logOptions: syncLogOptions,
+              }),
+            );
+            lastSyncError = null;
+            lastLogSignatures.set(goal.id, logSignature);
+            if (result.newEvents.length) {
+              const signature = snapshotFileSignature(context.storageHome);
+              for (const meta of clients.values()) {
+                if (meta.goalId === goal.id) meta.signature = signature;
+              }
+              broadcast(goal.id, currentSnapshot(goal.id));
+            }
+          } catch (error) {
+            lastLogSignatures.delete(goal.id);
+            lastSyncError = error.message;
+          }
         }
       } catch (error) {
-        lastLogSignature = null;
         lastSyncError = error.message;
       } finally {
         syncInFlight = false;
@@ -791,7 +922,7 @@ export async function startServer({
     clearInterval(heartbeatTimer);
     if (syncTimer) clearInterval(syncTimer);
     if (updateTimer) clearTimeout(updateTimer);
-    for (const response of clients) {
+    for (const [response] of clients) {
       try {
         response.end();
       } catch {

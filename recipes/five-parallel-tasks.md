@@ -47,10 +47,10 @@ Open the local dashboard and update only from explicit evidence.
 ## Verify and clean up
 
 ```bash
-GTD="npx gantt-dashboard@latest"
-$GTD status --home "$PWD" --json
-$GTD doctor --home "$PWD" --json
-$GTD stop --home "$PWD"
+GD="npx gantt-dashboard@latest"
+$GD status --home "$PWD" --json
+$GD doctor --home "$PWD" --json
+$GD stop --home "$PWD"
 ```
 
 The concurrency limit is `5`; it is enforced by CLI and plan-merge paths.

@@ -63,6 +63,7 @@ import {
   recalculateState,
   updateTaskStatus,
 } from './progress.mjs';
+import { quickActionCatalog } from './quick-actions.mjs';
 import {
   appendActivity,
   appendHistory,
@@ -117,6 +118,7 @@ export function dedupeNewEvents(existingEntries, incomingEntries) {
 export function stateSignature(state) {
   return JSON.stringify({
     stages: state.stages ?? [],
+    obsolete: state.obsolete ?? { tasks: [], stages: [] },
     goal: state.goal ?? null,
     inScope: state.inScope ?? [],
     definitionOfDone: state.definitionOfDone ?? [],
@@ -140,10 +142,10 @@ function nowIso(now) {
 
 function persistTaskState(home, state, { ts, event = null, history = true }) {
   const nextState = recalculateState({ ...state, updatedAt: ts });
-  saveState(home, nextState);
+  const savedState = saveState(home, nextState);
   if (event) appendActivity(home, [event]);
-  if (history) appendHistory(home, [progressSnapshot(nextState, ts)]);
-  return nextState;
+  if (history) appendHistory(home, [progressSnapshot(savedState, ts)]);
+  return savedState;
 }
 
 export function requireProject(home) {
@@ -888,11 +890,13 @@ export function readSnapshot(home, { now = new Date() } = {}) {
     goalState,
     workflowState,
     workflow,
+    quickActions: quickActionCatalog(),
     generatedAt: createdAt,
   };
 }
 
 export async function initWorkspace(home, {
+  projectHome = null,
   name,
   goal,
   sources,
@@ -909,6 +913,7 @@ export async function initWorkspace(home, {
   now = new Date(),
 } = {}) {
   const resolvedHome = path.resolve(home);
+  const resolvedProjectHome = projectHome ? path.resolve(projectHome) : resolvedHome;
   if (fs.existsSync(dashboardPath(resolvedHome, 'project.json'))) {
     throw new ValidationError(`Project is already initialized in ${resolvedHome}. Use "sync" to refresh it.`, 'home');
   }
@@ -928,8 +933,8 @@ export async function initWorkspace(home, {
     );
   }
   const baseManifest = createProjectManifest({
-    home: resolvedHome,
-    name: name ?? path.basename(resolvedHome) ?? 'Project',
+    home: resolvedProjectHome,
+    name: name ?? path.basename(resolvedProjectHome) ?? 'Project',
     goal: confirmedGoal.goal,
     inScope: confirmedGoal.inScope,
     definitionOfDone: confirmedGoal.definitionOfDone,
@@ -1026,7 +1031,7 @@ export async function initWorkspace(home, {
     }),
   );
   saveProject(resolvedHome, result.manifest);
-  saveState(resolvedHome, result.state);
+  result.state = saveState(resolvedHome, result.state);
   appendActivity(resolvedHome, result.events);
   fs.appendFileSync(dashboardPath(resolvedHome, 'activity.jsonl'), '');
   appendHistory(resolvedHome, [result.historyEntry]);
@@ -1160,7 +1165,7 @@ export async function syncWorkspace(home, {
   const suggestionsChanged = JSON.stringify(suggestions) !== JSON.stringify(previousSuggestions);
 
   if (stateChanged || supplementaryChanged || newEvents.length) {
-    saveState(home, result.state);
+    result.state = saveState(home, result.state);
     if (newEvents.length) appendActivity(home, newEvents);
     if (stateChanged || newEvents.length) appendHistory(home, [result.historyEntry]);
   }

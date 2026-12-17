@@ -6,10 +6,12 @@ import { pathToFileURL } from 'node:url';
 import { test as base, expect } from '@playwright/test';
 
 import { exportHtmlFile } from '../skills/gantt-dashboard/scripts/lib/export.mjs';
+import { runCli } from '../skills/gantt-dashboard/scripts/lib/cli.mjs';
 import { startServer } from '../skills/gantt-dashboard/scripts/lib/server.mjs';
 import {
   configureWorkspaceWorkflowProfile,
   initWorkspace,
+  mergeWorkspacePlan,
   readSnapshot,
   removeWorkspaceTask,
   updateWorkspace,
@@ -52,6 +54,33 @@ const test = base.extend({
       confirm: true,
       now: new Date('2026-12-16T00:00:01.000Z'),
     });
+    mergeWorkspacePlan(root, {
+      rebase: {
+        obsoleteTasks: [{ taskId: 'T04', reason: 'Synthetic scope trim' }],
+      },
+    }, { now: new Date('2026-12-16T00:00:02.000Z') });
+
+    const secondPlan = path.join(root, 'second-plan.json');
+    fs.writeFileSync(secondPlan, JSON.stringify({
+      stages: [{
+        id: 'second-delivery',
+        title: 'Second delivery',
+        tasks: [{ id: 'S01', title: 'Second goal task', effort: 2 }],
+      }],
+    }), 'utf8');
+    const cliIo = {
+      stdout: { write() {} },
+      stderr: { write() {} },
+    };
+    const secondCode = await runCli([
+      'init', '--home', root, '--goal-id', 'website', '--name', 'Second Goal',
+      '--goal', 'Deliver the second outcome', '--plan', secondPlan, '--no-logs', '--json',
+    ], {
+      cwd: root,
+      ...cliIo,
+      now: () => new Date('2026-12-16T00:00:03.000Z'),
+    });
+    if (secondCode !== 0) throw new Error('Failed to initialize second browser goal');
 
     const server = await startServer({
       home: root,
@@ -204,4 +233,49 @@ test('responsive layouts stay clean and static HTML remains interactive offline'
   await page.locator('#work-progress [data-task-id="T01"]').click();
   await expect(page.locator('#task-dialog')).toHaveJSProperty('open', true);
   await expect(page.locator('#task-dialog-body')).toContainText('已完成');
+});
+
+test('goal selector, quick actions, and obsolete scope work live in one dashboard shell', async ({ dashboard }) => {
+  const { page, root } = dashboard;
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+
+  await expect(page.locator('#goal-picker')).toBeVisible();
+  await expect(page.locator('#goal-select option')).toHaveCount(2);
+  await page.locator('#goal-select').selectOption('website');
+  await expect(page).toHaveURL(/goal=website/);
+  await expect(page.locator('#project-name')).toHaveText('Second Goal');
+  await page.locator('#goal-select').selectOption('main');
+  await expect(page).toHaveURL(/goal=main/);
+  await expect(page.locator('#project-name')).toHaveText('Browser Regression');
+
+  const quickActions = page.locator('#quick-actions');
+  await expect(quickActions).toBeVisible();
+  await expect(quickActions).toHaveJSProperty('open', false);
+  await quickActions.locator('summary').click();
+  await expect(page.locator('.quick-action-row')).toHaveCount(6);
+  await page.locator('.quick-action-row').first().click();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toContain('@gantt-dashboard');
+
+  const obsolete = page.locator('#obsolete-panel');
+  await expect(obsolete).toBeVisible();
+  await expect(obsolete).toHaveJSProperty('open', false);
+  await obsolete.locator('summary').click();
+  await expect(obsolete).toContainText('Pending task');
+  await expect(obsolete).toContainText('Synthetic scope trim');
+  await expect(page.locator('#kpi-tasks-value')).toHaveText('1 of 3');
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const metrics = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth: window.innerWidth,
+  }));
+  expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.innerWidth);
+
+  const exportPath = path.join(root, 'exports', 'multi-goal.html');
+  exportHtmlFile(readSnapshot(root), exportPath, { lang: 'en' });
+  await page.goto(pathToFileURL(exportPath).href);
+  await expect(page.locator('#goal-picker')).toBeHidden();
+  await expect(page.locator('#quick-actions')).toBeVisible();
+  await expect(page.locator('#obsolete-panel')).toBeVisible();
 });

@@ -911,6 +911,88 @@ tracking, while keeping background network access off by default.
   - The network endpoint is fixed to `registry.npmjs.org`; no telemetry,
     project path, goal, task, log, or usage data is sent.
 
+### 3.19 Multi-goal boards, concurrent writes, and plan rebase
+
+One folder may track multiple outcome-scoped goals without splitting the
+project into different working directories.
+
+- Registry and compatibility:
+  - `<project>/.gantt-dashboard/goals.json` indexes goals with
+    `{ id, boardDir, status, createdAt }` and `defaultGoalId`.
+  - A legacy single-goal project without a registry is treated as an implicit
+    active `main` board at the existing root data location. Read-only commands
+    do not rewrite legacy state.
+  - Additional boards live under `.gantt-dashboard/boards/<id>/` and contain
+    their own project, state, GOAL, workflow, history, suggestions, and export
+    inputs. `project.json.home` remains the real project root so sources and
+    Git discovery stay shared.
+  - Goal IDs are validated lowercase slugs. `boardDir` is restricted to `.`
+    or `boards/<id>`; absolute paths and traversal are rejected.
+  - The registry stores no progress, ETA, task, or goal text. `goal list`
+    reads lightweight project/state data on demand.
+- Selection and proactive routing:
+  - All board commands accept `--goal-id <id>`. `goal list --json` returns
+    lightweight target summaries; `goal use <id>` is the only command that
+    changes the default.
+  - The Skill and adapter include the active goal and other goal names. When
+    user wording suggests another goal, a new goal, or a goal/scope change,
+    the Agent asks one confirmation question instead of mutating or silently
+    switching. A one-off operation uses `--goal-id`; content changes still
+    require the existing GOAL.md confirmation flow.
+- Concurrency:
+  - Mutating CLI operations acquire a short lock under
+    `.gantt-dashboard/locks/goal-<id>.lock`, re-read current state, mutate,
+    save, and increment `state.revision`.
+  - Registry changes use a separate short `registry.lock`. Different goals
+    have independent locks.
+  - Server background sync uses the same per-goal lock. Read-only API and
+    browser requests do not lock. Stale locks are recovered by dead PID or
+    age and ownership tokens prevent deleting a live replacement.
+- Single project server:
+  - One localhost server per project serves every goal. `/api/state`,
+    `/api/events`, and `/api/goals` accept/return goal-scoped data via
+    `?goal=<id>`; absent goal resolves to `defaultGoalId`.
+  - `ensure --goal-id <id>` reuses the same project server and returns a URL
+    with the selected goal. The browser goal selector changes `?goal=`.
+- Plan rebase:
+  - A plan may include `rebase` with `renameStages`, `renameGroups`,
+    `moveTasks`, `obsoleteTasks`, and `obsoleteStages`.
+  - `plan inspect` previews all additions, updates, moves, renames, and
+    obsolete operations. `plan merge` applies them atomically after user
+    confirmation.
+  - An obsolete stage must move its tasks to an explicit destination or move
+    them to obsolete with it. Every obsolete operation requires a reason.
+  - Obsolete tasks/stages move to `state.obsolete` with original location,
+    reason, timestamp, and last progress. They remain excluded from active
+    progress, forecast, concurrency, workflow gates, and current-work exports.
+  - The dashboard shows a collapsed “Moved out of scope” section only when
+    non-empty. Empty-task removal continues through `remove task --confirm`.
+- Quick actions and naming:
+  - A canonical six-row catalog is shared by the Agent and dashboard.
+  - L0: dashboard always exposes a collapsed Quick Actions panel with
+    copyable natural-language prompts.
+  - L2: the Agent shows the compact table on first use, after a goal
+    switch/create, after a seven-day gap, when the user says “快捷”, or on an
+    unfamiliar workflow. Routine progress updates show no table.
+  - `help prompt --home DIR --goal-id ID --claim --json` enforces the
+    first-use/7-day/goal-change triggers; update prompts take precedence when
+    both would appear.
+  - Documented shell variable examples use `$GD`; the Skill invocation slug
+    remains `gantt-dashboard`.
+- Iteration guardrails:
+  - UX: unambiguous commands take their existing default path with no extra
+    prompt. Ambiguous cross-goal or scope-changing language adds at most one
+    confirmation. A visible selected-goal label and recovery path prevent
+    silent routing errors.
+  - Performance: the registry remains an index, not a state projection.
+    Read-only requests perform no writes or history scans. Only connected or
+    active goals are polled or synced. Locks, invalidation, and sync failures
+    stay isolated per goal, with no fifth status and no second daemon.
+  - Maintenance: goal routing, plan rebase, obsolete filtering, and quick
+    actions each have one pure domain module and one presented catalog. Legacy
+    root boards stay behind a narrow compatibility adapter. Existing derived
+    progress and forecast remain the only calculation path.
+
 ## 4. Architecture and Data Flow
 
 ```text
@@ -1347,7 +1429,7 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
     hides it when unconfigured, auto-refreshes, and keeps exports
     representation aligned.
 54. `npm test`, `npm run test:browser`, portable Skill validator,
-    `npm pack --dry-run`, GitHub Actions, and release `v0.10.0` pass with
+    `npm pack --dry-run`, GitHub Actions, and release `v0.11.0` pass with
     memory/latency budgets unchanged.
 55. Codified harness compatibility smoke tests cover Codex, Claude Code,
     DeepSeek harness, WorkBuddy-style generic harnesses, and arbitrary JSONL
@@ -1365,12 +1447,12 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
     Chinese meaning; exit codes are `0 (success / 成功)`, `1 (fail / 失败)`,
     and `2 (invalid usage / 参数错误)`.
 60. README shows a GitHub Markdown `Verified evidence` table between
-    `What it gives you` and `Install`, with `Verified in v0.10.0` matching
+    `What it gives you` and `Install`, with `Verified in v0.11.0` matching
     `package.json`, eight evidence areas, local/CI environment scope,
     reproducible commands, and anonymized real-project acceptance.
     `AGENTS.md` requires refreshing it on every version bump, and packaging
     tests fail on version drift.
-61. npm package `gantt-dashboard@0.10.0` is publicly installable and
+61. npm package `gantt-dashboard@0.11.0` is publicly installable and
     `npx gantt-dashboard@latest install --global` links the bundled Skill into
     all three supported host directories without an automatic npm postinstall.
 62. Managed installation uses platform-appropriate roots, versioned copies,
@@ -1387,7 +1469,7 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
     `current/scripts/gantt-dashboard.mjs` path and survive npx cache cleanup.
 66. Existing CLI behavior, `install.sh`, default local-only runtime, and zero
     runtime dependencies remain unchanged; installed `--version` reports
-    `0.10.0`.
+    `0.11.0`.
 67. Doctor validates managed global and project links against the normalized
     manifest, current pointer, shared runtime inventory, and hashed installed
     runtime; corrupt manifests and incomplete copies fail, while valid managed
@@ -1457,6 +1539,30 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
     replaces an owned stale server; `version status` and default `doctor`
     remain local-only; uninstall removes owned update policy/state/staging
     transactionally.
+89. A legacy single-goal workspace opens as implicit `main` without
+    migration. New goals use validated lowercase IDs under
+    `.gantt-dashboard/boards/<id>/`, keep goal/state/workflow/history/exports
+    isolated, and never change the default without explicit `goal use`.
+90. One root server serves every goal through `?goal=<id>`; the dashboard goal
+    selector, `/api/goals`, `/api/state`, and `/api/events` agree on the
+    selected goal. `doctor` reports registry/default/missing-board health
+    without writing.
+91. Mutating CLI and server-sync writes use per-goal short locks, re-read
+    current state, increment `state.revision`, recover stale locks by dead PID
+    or age, and allow different goals to proceed independently.
+92. `plan inspect` and `plan merge` support stage/group renames, task moves,
+    and obsolete tasks or stages with required reasons and destination
+    validation. Obsolete items retain last progress and original location in
+    `state.obsolete`, stay out of active totals/forecast/concurrency/gates and
+    current-work exports, and appear only in a collapsed dashboard archive.
+93. The six-row Quick actions catalog has one source and is shared by the
+    dashboard L0 panel and `help prompt` L2 responses. First use, goal change,
+    seven-day gap, explicit “快捷”, and unfamiliar workflows trigger the table;
+    routine updates stay quiet, update prompts take precedence, and claimed
+    cooldown state stays separate from task state.
+94. Documented shell shorthand is `$GD`; Skill slug remains
+    `gantt-dashboard`. Browser tests cover multi-goal switching, copyable Quick
+    actions, collapsed obsolete scope, and 390 px overflow.
 
 ## 9. Rollout, Rollback, and Migration
 
@@ -1479,5 +1585,8 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
   remain unconfigured until user confirmation; no state migration is required.
 - If a hard gate blocks an automatic log-sync transition, the state is not
   changed and a suggestion is recorded for explicit review.
+- Multi-goal registries and `state.obsolete` are additive: existing single-goal
+  workspaces need no migration, and removing a board remains explicit rather
+  than implicit cleanup.
 - Rollback by reverting the ticket commits; no state migration is required.
 

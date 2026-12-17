@@ -7,7 +7,23 @@ import { doctorExitMeta, formatDoctorReport } from './doctor.mjs';
 import { inspectDoctor } from './doctor-runtime.mjs';
 import { installSkill, uninstallSkill } from './installer-runtime.mjs';
 import { ValidationError } from './manifest.mjs';
+import {
+  addGoalToRegistry,
+  goalRegistryPath,
+  goalStorageHome,
+  listGoalSummaries,
+  normalizeGoalId,
+  readGoalRegistry,
+  resolveGoalContext,
+  setDefaultGoal,
+  setGoalStatus,
+  writeGoalRegistry,
+} from './goal-registry.mjs';
 import { CorruptStateError } from './store.mjs';
+import {
+  claimQuickActionsPrompt,
+  HELP_TRIGGERS,
+} from './quick-actions.mjs';
 import {
   exportCurrentSnapshot,
   UnsupportedEnvironmentError,
@@ -29,6 +45,7 @@ import {
 } from './update-runtime.mjs';
 import { resolveManagedInstall } from './update-store.mjs';
 import { SKILL_DIR, packageVersion } from './version.mjs';
+import { withWorkspaceLock } from './workspace-lock.mjs';
 import {
   addWorkspaceWorkflowRetro,
   addWorkspaceWorkflowReview,
@@ -73,6 +90,7 @@ const BOOLEAN_FLAGS = new Set([
   'with-adapters',
   'rollback',
   'claim',
+  'all',
 ]);
 const REPEATABLE_FLAGS = new Set([
   'source',
@@ -105,6 +123,8 @@ Usage:
   gantt-dashboard sync [--home DIR] [--log FILE ...] [--session FILE ...]
                        [--codex-root DIR ...] [--claude-root DIR ...] [--docs] [--json]
   gantt-dashboard goal inspect [--home DIR] [--json]
+  gantt-dashboard goal list [--home DIR] [--all] [--json]
+  gantt-dashboard goal use ID [--home DIR] [--json]
   gantt-dashboard goal confirm [--home DIR] [--goal TEXT]
                                [--scope TEXT ...] [--out-of-scope TEXT ...]
                                [--acceptance TEXT ...] [--context-ref PATH ...]
@@ -165,6 +185,8 @@ Usage:
   gantt-dashboard version decide later|skip [--home DIR] [--json]
   gantt-dashboard version install [--home DIR] --confirm [--json]
   gantt-dashboard adapter context [--home DIR] [--json]
+  gantt-dashboard help prompt [--home DIR] [--goal-id ID] [--trigger auto|routine|explicit|unfamiliar]
+                              [--lang zh|en] [--claim] [--json]
   gantt-dashboard export FORMAT --out PATH [--home DIR] [--lang zh|en] [--json]
 
 Commands:
@@ -187,6 +209,7 @@ Commands:
   uninstall Remove only the managed npm installation, links, and owned adapters.
   version Inspect versions, update policy, staged updates, or install a confirmed update.
   adapter Emit the proactive tracking reminder for a host hook.
+  help    Get the six-row quick-action table when its L2 trigger applies.
   export  Export html, png, pdf, or pptx.
 `;
 
@@ -233,12 +256,47 @@ function findProjectHome(flags, cwd) {
   if (flags.home) return path.resolve(cwd, flags.home);
   let current = path.resolve(cwd);
   while (true) {
-    if (fs.existsSync(path.join(current, '.gantt-dashboard', 'project.json'))) return current;
+    if (
+      fs.existsSync(path.join(current, '.gantt-dashboard', 'project.json'))
+      || fs.existsSync(path.join(current, '.gantt-dashboard', 'goals.json'))
+    ) return current;
     const parent = path.dirname(current);
     if (parent === current) break;
     current = parent;
   }
   return path.resolve(cwd);
+}
+
+function requireRegisteredProject(projectHome) {
+  const registry = readGoalRegistry(projectHome);
+  if (!registry) {
+    throw new ProjectNotInitializedError(path.resolve(projectHome));
+  }
+  return registry;
+}
+
+function resolveBoardCommand(flags, cwd, { requireTracked = true } = {}) {
+  const projectHome = findProjectHome(flags, cwd);
+  const registry = requireTracked ? requireRegisteredProject(projectHome) : readGoalRegistry(projectHome);
+  if (!registry) return { projectHome, registry: null, goal: null, goalId: null, storageHome: projectHome };
+  const context = resolveGoalContext(projectHome, flags['goal-id'] ?? null);
+  if (requireTracked) requireProject(context.storageHome);
+  return context;
+}
+
+function boardPayload(context, extra = {}) {
+  return {
+    projectHome: context.projectHome,
+    goalId: context.goalId,
+    home: context.storageHome,
+    ...extra,
+  };
+}
+
+function appendGoalQuery(baseUrl, goalId) {
+  const url = new URL(baseUrl);
+  url.searchParams.set('goal', goalId);
+  return url.toString();
 }
 
 function sourceDescriptor(raw, baseDir) {
@@ -399,8 +457,8 @@ function outputSummary(io, flags, payload, humanText) {
 }
 
 async function runInit(flags, cwd, io, now, stdin) {
-  const home = flags.home ? path.resolve(cwd, flags.home) : path.resolve(cwd);
-  const name = flags.name ?? path.basename(home);
+  const projectHome = flags.home ? path.resolve(cwd, flags.home) : path.resolve(cwd);
+  const name = flags.name ?? path.basename(projectHome);
   const goal = String(flags.goal ?? '').trim();
   if (!goal) {
     throw new ValidationError(
@@ -409,29 +467,74 @@ async function runInit(flags, cwd, io, now, stdin) {
     );
   }
   const effortUnit = flags['effort-unit'] ?? 'hours';
-  const sources = flags.source?.length ? flags.source.map((raw) => sourceDescriptor(raw, home)) : undefined;
+  const sources = flags.source?.length ? flags.source.map((raw) => sourceDescriptor(raw, projectHome)) : undefined;
   const plan = flags.plan ? await readJsonInput(flags.plan, { cwd, stdin }) : null;
-  const result = await initWorkspace(home, {
-    name,
-    goal,
-    inScope: flags.scope ?? [],
-    outOfScope: flags['out-of-scope'] ?? [],
-    definitionOfDone: flags.acceptance ?? [],
-    keyDecisions: flags['key-decision'] ?? [],
-    preservedBehavior: flags['preserved-behavior'] ?? [],
-    contextRefs: flags['context-ref'] ?? [],
-    sources,
-    effortUnit,
-    plan,
-    collectEvidence: !flags['no-logs'],
-    logOptions: logOptionsFromFlags(flags),
-    now: now(),
+  const requestedGoalId = flags['goal-id'] ? normalizeGoalId(flags['goal-id'], 'goal-id') : null;
+  const result = await withWorkspaceLock(projectHome, 'registry', async () => {
+    const existing = readGoalRegistry(projectHome);
+    let goalId = requestedGoalId ?? existing?.defaultGoalId ?? 'main';
+    let storageHome = projectHome;
+    let nextRegistry = null;
+    if (existing && requestedGoalId && !existing.goals.some((item) => item.id === requestedGoalId)) {
+      nextRegistry = addGoalToRegistry(existing, { id: requestedGoalId, now: now() });
+      storageHome = goalStorageHome(projectHome, nextRegistry.goals.find((item) => item.id === requestedGoalId));
+    } else if (existing) {
+      const context = resolveGoalContext(projectHome, requestedGoalId);
+      goalId = context.goalId;
+      storageHome = context.storageHome;
+    } else if (goalId !== 'main') {
+      storageHome = path.join(projectHome, '.gantt-dashboard', 'boards', goalId);
+      nextRegistry = {
+        schemaVersion: 1,
+        defaultGoalId: goalId,
+        goals: [{
+          id: goalId,
+          boardDir: `boards/${goalId}`,
+          status: 'active',
+          createdAt: now().toISOString(),
+        }],
+      };
+    }
+    const boardExisted = fs.existsSync(storageHome);
+    try {
+      const initialized = await initWorkspace(storageHome, {
+        projectHome,
+        name,
+        goal,
+        inScope: flags.scope ?? [],
+        outOfScope: flags['out-of-scope'] ?? [],
+        definitionOfDone: flags.acceptance ?? [],
+        keyDecisions: flags['key-decision'] ?? [],
+        preservedBehavior: flags['preserved-behavior'] ?? [],
+        contextRefs: flags['context-ref'] ?? [],
+        sources,
+        effortUnit,
+        plan,
+        collectEvidence: !flags['no-logs'],
+        logOptions: logOptionsFromFlags(flags),
+        now: now(),
+      });
+      if (nextRegistry) writeGoalRegistry(projectHome, nextRegistry);
+      return {
+        ...initialized,
+        projectHome,
+        goalId,
+        storageHome,
+      };
+    } catch (error) {
+      if (!boardExisted && storageHome !== projectHome) {
+        fs.rmSync(storageHome, { recursive: true, force: true });
+      }
+      throw error;
+    }
   });
   const sessionsAccepted = result.evidence.sessions.filter((session) => session.accepted).length;
   const sessionsScanned = result.evidence.sessions.length;
   const payload = {
     ok: true,
-    home,
+    projectHome,
+    goalId: result.goalId,
+    home: result.storageHome,
     project: result.manifest,
     snapshot: result.snapshot,
     diagnostics: result.diagnostics,
@@ -442,7 +545,7 @@ async function runInit(flags, cwd, io, now, stdin) {
   const text = [
     result.planSummary
       ? `Initialized ${result.manifest.name} from confirmed plan (${result.planSummary.addedStages} stages, ${result.planSummary.addedTasks} tasks).`
-      : `Initialized ${result.manifest.name} at ${home}`,
+      : `Initialized ${result.manifest.name} at ${result.storageHome}`,
     ...(result.planSummary
       ? []
       : [
@@ -450,15 +553,15 @@ async function runInit(flags, cwd, io, now, stdin) {
         `Agent sessions: ${sessionsAccepted} accepted / ${sessionsScanned} scanned.`,
       ]),
     formatSnapshot(result.snapshot),
-    `Run "gantt-dashboard ensure --home ${JSON.stringify(home)} --json" to open and reuse the live dashboard.`,
+    `Run "gantt-dashboard ensure --home ${JSON.stringify(projectHome)}${result.goalId === 'main' ? '' : ` --goal-id ${result.goalId}`} --json" to open and reuse the live dashboard.`,
     '',
   ].join('\n');
   outputSummary(io, flags, payload, text);
 }
 
 async function runSync(flags, cwd, io, now) {
-  const home = findProjectHome(flags, cwd);
-  requireProject(home);
+  const context = resolveBoardCommand(flags, cwd);
+  const home = context.storageHome;
   const result = await syncWorkspace(home, {
     now: now(),
     logOptions: logOptionsFromFlags(flags),
@@ -466,7 +569,7 @@ async function runSync(flags, cwd, io, now) {
   });
   const payload = {
     ok: true,
-    home,
+    ...boardPayload(context),
     newEvents: result.newEvents.length,
     snapshot: result.snapshot,
     suggestions: result.suggestions,
@@ -493,8 +596,8 @@ function runAdd(flags, positional, cwd, io, now) {
   if (!['stage', 'task', 'requirement', 'test', 'decision'].includes(kind)) {
     throw new ValidationError(`Unsupported item kind: ${kind}`, 'kind');
   }
-  const home = findProjectHome(flags, cwd);
-  requireProject(home);
+  const context = resolveBoardCommand(flags, cwd);
+  const home = context.storageHome;
   if (kind === 'stage') {
     const result = addWorkspaceStage(home, {
       id: flags.id ?? undefined,
@@ -566,8 +669,8 @@ function runSet(flags, positional, cwd, io, now) {
   if (!Object.keys(patch).length) {
     throw new ValidationError('Provide at least one of --status, --text, --name, --command, or --task.', 'patch');
   }
-  const home = findProjectHome(flags, cwd);
-  requireProject(home);
+  const context = resolveBoardCommand(flags, cwd);
+  const home = context.storageHome;
   const result = setWorkspaceItem(home, kind, id, patch, { now: now() });
   const payload = { ok: true, kind, item: result.item, snapshot: result.snapshot };
   outputSummary(io, flags, payload, `Updated ${kind} ${result.item.id}\n`);
@@ -592,6 +695,21 @@ function formatPlanPreview(result) {
   if (changes.updatedTasks.length) {
     lines.push(`Updated tasks: ${changes.updatedTasks.map((task) => `${task.id} (${task.fields.join(', ')})`).join(', ')}`);
   }
+  if (changes.renamedStages?.length) {
+    lines.push(`Renamed stages: ${changes.renamedStages.map((stage) => `${stage.from} → ${stage.to}`).join(', ')}`);
+  }
+  if (changes.renamedGroups?.length) {
+    lines.push(`Renamed groups: ${changes.renamedGroups.map((group) => `${group.from} → ${group.to}`).join(', ')}`);
+  }
+  if (changes.movedTasks?.length) {
+    lines.push(`Moved tasks: ${changes.movedTasks.map((task) => `${task.taskId} (${task.from.stageTitle} → ${task.to.stageTitle}${task.to.groupTitle ? ` / ${task.to.groupTitle}` : ''})`).join(', ')}`);
+  }
+  if (changes.obsoleteTasks?.length) {
+    lines.push(`Moved out of scope tasks: ${changes.obsoleteTasks.map((task) => `${task.taskId} (${task.reason})`).join(', ')}`);
+  }
+  if (changes.obsoleteStages?.length) {
+    lines.push(`Moved out of scope stages: ${changes.obsoleteStages.map((stage) => `${stage.title} (${stage.reason})`).join(', ')}`);
+  }
   lines.push(`Question: ${notice.question}`);
   return `${lines.join('\n')}\n`;
 }
@@ -604,14 +722,14 @@ async function runPlan(flags, positional, cwd, io, now, stdin) {
   if (!flags.file) {
     throw new ValidationError('--file FILE|- is required for plan inspect or merge.', 'file');
   }
-  const home = findProjectHome(flags, cwd);
-  requireProject(home);
+  const context = resolveBoardCommand(flags, cwd);
+  const home = context.storageHome;
   const plan = await readJsonInput(flags.file, { cwd, stdin });
   if (action === 'inspect') {
     const result = previewWorkspacePlan(home, plan, { now: now() });
     const payload = {
       ok: true,
-      home: result.home,
+      ...boardPayload(context, { home: result.home }),
       previewOnly: true,
       requiresConfirmation: result.notice.requiresConfirmation,
       summary: result.summary,
@@ -624,13 +742,21 @@ async function runPlan(flags, positional, cwd, io, now, stdin) {
   const result = mergeWorkspacePlan(home, plan, { now: now() });
   const payload = {
     ok: true,
-    home,
+    ...boardPayload(context),
     summary: result.summary,
     snapshot: result.snapshot,
   };
-  const text = [
-    `Merged plan: +${result.summary.addedStages} stages, +${result.summary.addedTasks} tasks, ${result.summary.updatedTasks} metadata updates.`,
+  const mergedParts = [
+    `+${result.summary.addedStages} stages`,
+    `+${result.summary.addedTasks} tasks`,
+    `${result.summary.updatedTasks} metadata updates`,
   ];
+  if (result.summary.renamedStages) mergedParts.push(`${result.summary.renamedStages} stage renames`);
+  if (result.summary.renamedGroups) mergedParts.push(`${result.summary.renamedGroups} group renames`);
+  if (result.summary.movedTasks) mergedParts.push(`${result.summary.movedTasks} task moves`);
+  if (result.summary.obsoletedTasks) mergedParts.push(`${result.summary.obsoletedTasks} tasks moved out of scope`);
+  if (result.summary.obsoletedStages) mergedParts.push(`${result.summary.obsoletedStages} stages moved out of scope`);
+  const text = [`Merged plan: ${mergedParts.join(', ')}.`];
   if (result.summary.emptyTasks.length) {
     text.push(`Empty tasks awaiting confirmation: ${result.summary.emptyTasks.map((task) => task.id).join(', ')}`);
   }
@@ -702,8 +828,7 @@ function formatWorkflowInspect(result) {
 
 function runWorkflow(flags, positional, cwd, io, now) {
   const action = positional[0];
-  const home = findProjectHome(flags, cwd);
-  requireProject(home);
+  const home = resolveBoardCommand(flags, cwd).storageHome;
   if (action === 'inspect' && positional.length === 1) {
     const result = inspectWorkspaceWorkflow(home, { now: now() });
     outputSummary(io, flags, result, formatWorkflowInspect(result));
@@ -851,8 +976,8 @@ function runRemove(flags, positional, cwd, io, now) {
   if (positional.length !== 2 || positional[0] !== 'task') {
     throw new ValidationError('Usage: gantt-dashboard remove task ID --confirm [--force]', 'task');
   }
-  const home = findProjectHome(flags, cwd);
-  requireProject(home);
+  const context = resolveBoardCommand(flags, cwd);
+  const home = context.storageHome;
   const result = removeWorkspaceTask(home, positional[1], {
     confirm: Boolean(flags.confirm),
     force: Boolean(flags.force),
@@ -860,7 +985,7 @@ function runRemove(flags, positional, cwd, io, now) {
   });
   const payload = {
     ok: true,
-    home,
+    ...boardPayload(context),
     removed: result.removedTask,
     wasEmpty: result.wasEmpty,
     snapshot: result.snapshot,
@@ -870,8 +995,8 @@ function runRemove(flags, positional, cwd, io, now) {
 
 function runEvent(flags, cwd, io, now) {
   if (!flags.type) throw new ValidationError('--type is required for event.', 'type');
-  const home = findProjectHome(flags, cwd);
-  requireProject(home);
+  const context = resolveBoardCommand(flags, cwd);
+  const home = context.storageHome;
   const result = recordWorkspaceEvent(home, {
     type: flags.type,
     source: flags.source,
@@ -887,7 +1012,7 @@ function runEvent(flags, cwd, io, now) {
   }, { now: now() });
   const payload = {
     ok: true,
-    home,
+    ...boardPayload(context),
     event: result.event,
     applied: result.applied,
     suggestion: result.suggestion ?? null,
@@ -900,7 +1025,8 @@ function runEvent(flags, cwd, io, now) {
 }
 
 function runStatus(flags, cwd, io, now) {
-  const home = findProjectHome(flags, cwd);
+  const context = resolveBoardCommand(flags, cwd);
+  const home = context.storageHome;
   const snapshot = readSnapshot(home, { now: now() });
   if (flags.json) {
     io.stdout.write(`${JSON.stringify(snapshot, null, 2)}\n`);
@@ -914,7 +1040,8 @@ function runStatus(flags, cwd, io, now) {
 }
 
 function runUpdate(flags, cwd, io, now) {
-  const home = findProjectHome(flags, cwd);
+  const context = resolveBoardCommand(flags, cwd);
+  const home = context.storageHome;
   if (!flags.task) throw new ValidationError('--task is required for update.', 'task');
   const status = flags.status ?? null;
   const progress = parseNumberFlag(flags, 'progress', { min: 0, max: 100 });
@@ -930,7 +1057,7 @@ function runUpdate(flags, cwd, io, now) {
   });
   const payload = {
     ok: true,
-    home,
+    ...boardPayload(context),
     task: result.task,
     events: result.events,
     snapshot: result.snapshot,
@@ -944,8 +1071,8 @@ function runUpdate(flags, cwd, io, now) {
 }
 
 async function runServe(flags, cwd, io, now) {
-  const home = findProjectHome(flags, cwd);
-  requireProject(home);
+  const context = resolveBoardCommand(flags, cwd);
+  const home = context.projectHome;
   const port = parseNumberFlag(flags, 'port', { min: 0, max: 65535, integer: true }) ?? 4276;
   const idleMinutes = parseNumberFlag(flags, 'idle-minutes', { min: 0 }) ?? 60;
   const syncSeconds = parseNumberFlag(flags, 'sync-seconds', { min: 0 }) ?? 15;
@@ -958,19 +1085,22 @@ async function runServe(flags, cwd, io, now) {
     syncLogOptions: logOptionsFromFlags(flags),
     now,
   });
-  const payload = { ok: true, home, url: handle.url, port: handle.port, pid: handle.pid };
+  const urlish = (flags['goal-id'] || fs.existsSync(goalRegistryPath(context.projectHome)))
+    ? appendGoalQuery(handle.url, context.goalId)
+    : handle.url;
+  const payload = { ok: true, home, goalId: context.goalId, url: urlish, port: handle.port, pid: handle.pid };
   if (flags.json) {
     io.stdout.write(`${JSON.stringify(payload)}\n`);
   } else {
-    writeLine(io.stdout, `Gantt Dashboard: ${handle.url}`);
+    writeLine(io.stdout, `Gantt Dashboard: ${urlish}`);
     writeLine(io.stdout, `Project: ${home}`);
     writeLine(io.stdout, 'Press Ctrl+C to stop.');
   }
 }
 
 async function runEnsure(flags, cwd, io) {
-  const home = findProjectHome(flags, cwd);
-  requireProject(home);
+  const context = resolveBoardCommand(flags, cwd);
+  const home = context.projectHome;
   const port = parseNumberFlag(flags, 'port', { min: 0, max: 65535, integer: true }) ?? 4276;
   const idleMinutes = parseNumberFlag(flags, 'idle-minutes', { min: 0 }) ?? 60;
   const syncSeconds = parseNumberFlag(flags, 'sync-seconds', { min: 0 }) ?? 15;
@@ -980,6 +1110,7 @@ async function runEnsure(flags, cwd, io) {
   }
   const result = await ensureServer({
     home,
+    goalId: context.goalId,
     port,
     idleMinutes,
     syncSeconds,
@@ -987,6 +1118,9 @@ async function runEnsure(flags, cwd, io) {
   });
   const payload = {
     ...result,
+    goalId: context.goalId,
+    home,
+    url: result.url,
     opened: Boolean(result.opened),
   };
   if (flags.json) {
@@ -1002,7 +1136,7 @@ async function runEnsure(flags, cwd, io) {
 
 async function runStop(flags, cwd, io) {
   const home = findProjectHome(flags, cwd);
-  requireProject(home);
+  requireRegisteredProject(home);
   const result = await stopServer({ home });
   const payload = { ...result, ok: true };
   if (flags.json) {
@@ -1442,9 +1576,110 @@ function runAdapter(flags, positional, cwd, io) {
   }
 }
 
-function runGoal(flags, positional, cwd, io, now) {
+function runHelpPrompt(flags, cwd, io, now) {
+  const allowed = new Set(['home', 'goal-id', 'trigger', 'lang', 'claim', 'json', 'help', 'version']);
+  const unknown = Object.keys(flags).find((name) => !allowed.has(name));
+  if (unknown) {
+    throw new ValidationError(`Unknown flag for help prompt: --${unknown}`, 'flag');
+  }
+  const context = resolveBoardCommand(flags, cwd);
+  const trigger = flags.trigger ?? 'auto';
+  if (!HELP_TRIGGERS.includes(trigger)) {
+    throw new ValidationError(
+      `--trigger must be one of ${HELP_TRIGGERS.join(', ')}.`,
+      'trigger',
+    );
+  }
+  const language = flags.lang === 'zh' ? 'zh' : 'en';
+  let updatePrompt = null;
+  try {
+    updatePrompt = claimVersionPrompt({
+      home: context.projectHome,
+      skillDir: SKILL_DIR,
+      claim: false,
+      now: now(),
+    });
+  } catch {
+    updatePrompt = null;
+  }
+  const result = updatePrompt?.shouldAsk
+    ? {
+      ok: true,
+      show: false,
+      kind: 'none',
+      reason: 'update_prompt',
+      suppressedBy: 'update_prompt',
+      claimed: false,
+      rows: [],
+      catalog: [],
+      goalId: context.goalId,
+      generatedAt: now().toISOString(),
+    }
+    : claimQuickActionsPrompt({
+      home: context.storageHome,
+      goalId: context.goalId,
+      now: now(),
+      trigger,
+      claim: Boolean(flags.claim),
+      language,
+    });
+  const payload = {
+    ...result,
+    projectHome: context.projectHome,
+    home: context.storageHome,
+  };
+  let text;
+  if (result.show) {
+    const header = language === 'zh' ? '快捷操作：' : 'Quick actions:';
+    text = `${[
+      header,
+      ...result.rows.map((row) => `${row.word} | ${row.label} | ${row.prompt}`),
+      '',
+    ].join('\n')}\n`;
+  } else if (result.suppressedBy === 'update_prompt') {
+    text = 'No shortcut table now: the update prompt takes precedence.\n';
+  } else {
+    text = `No shortcut table now (${result.reason}).\n`;
+  }
+  outputSummary(io, flags, payload, text);
+}
+
+async function runGoal(flags, positional, cwd, io, now) {
   const action = positional[0];
-  const home = findProjectHome(flags, cwd);
+  const projectHome = findProjectHome(flags, cwd);
+  if (action === 'list') {
+    requireRegisteredProject(projectHome);
+    const goals = listGoalSummaries(projectHome, { all: Boolean(flags.all) });
+    const payload = { ok: true, projectHome, defaultGoalId: readGoalRegistry(projectHome)?.defaultGoalId ?? null, goals };
+    const text = goals.length
+      ? [
+        'Goals:',
+        ...goals.map((goal) => `  ${goal.isDefault ? '*' : ' '} ${goal.id} | ${goal.status} | ${goal.progress == null ? '—' : `${goal.progress}%`} | ${goal.goal ?? goal.name}`),
+        '',
+      ].join('\n')
+      : 'No tracked goals found.\n';
+    outputSummary(io, flags, payload, text);
+    return;
+  }
+  if (action === 'use') {
+    if (positional.length !== 2) {
+      throw new ValidationError('Usage: gantt-dashboard goal use ID [--json]', 'goalId');
+    }
+    const registry = requireRegisteredProject(projectHome);
+    const result = await withWorkspaceLock(projectHome, 'registry', () => {
+      const next = setDefaultGoal(registry, positional[1]);
+      writeGoalRegistry(projectHome, next);
+      return next;
+    });
+    const payload = { ok: true, projectHome, defaultGoalId: result.defaultGoalId };
+    outputSummary(io, flags, payload, `Default goal: ${result.defaultGoalId}\n`);
+    return;
+  }
+  let home = projectHome;
+  const registry = readGoalRegistry(projectHome);
+  if (registry) {
+    home = resolveGoalContext(projectHome, flags['goal-id'] ?? null).storageHome;
+  }
   if (action === 'inspect') {
     const result = inspectWorkspaceGoal(home, { now: now() });
     if (flags.json) {
@@ -1485,6 +1720,8 @@ function runGoal(flags, positional, cwd, io, now) {
     return;
   }
   if (action === 'confirm') {
+    const context = resolveBoardCommand(flags, cwd);
+    const boardHome = context.storageHome;
     requireProject(home);
     if (flags['from-file'] && (
       flags.goal
@@ -1500,7 +1737,7 @@ function runGoal(flags, positional, cwd, io, now) {
         'from-file',
       );
     }
-    const result = confirmWorkspaceGoal(home, {
+    const result = confirmWorkspaceGoal(boardHome, {
       goal: flags.goal,
       inScope: flags.scope ?? [],
       outOfScope: flags['out-of-scope'] ?? [],
@@ -1521,12 +1758,22 @@ function runGoal(flags, positional, cwd, io, now) {
     return;
   }
   if (action === 'close') {
-    requireProject(home);
-    const result = closeWorkspaceGoal(home, {
+    const context = resolveBoardCommand(flags, cwd);
+    const boardHome = context.storageHome;
+    const result = closeWorkspaceGoal(boardHome, {
       reason: flags.reason,
       confirm: Boolean(flags.confirm),
       now: now(),
     });
+    if (fs.existsSync(goalRegistryPath(context.projectHome))) {
+      await withWorkspaceLock(context.projectHome, 'registry', () => {
+        const current = readGoalRegistry(context.projectHome);
+        const status = flags.reason === 'completed'
+          ? 'completed'
+          : flags.reason === 'deleted' ? 'deleted' : 'archived';
+        writeGoalRegistry(context.projectHome, setGoalStatus(current, context.goalId, status));
+      });
+    }
     outputSummary(
       io,
       flags,
@@ -1535,7 +1782,7 @@ function runGoal(flags, positional, cwd, io, now) {
     );
     return;
   }
-  throw new ValidationError('Usage: gantt-dashboard goal inspect|confirm|close ...', 'kind');
+  throw new ValidationError('Usage: gantt-dashboard goal list|use|inspect|confirm|close ...', 'kind');
 }
 
 async function runExport(flags, positional, cwd, io, now) {
@@ -1547,8 +1794,7 @@ async function runExport(flags, positional, cwd, io, now) {
     throw new ValidationError(`Unsupported export format: ${format}`, 'format');
   }
   if (!flags.out) throw new ValidationError('--out PATH is required for export.', 'out');
-  const home = findProjectHome(flags, cwd);
-  requireProject(home);
+  const home = resolveBoardCommand(flags, cwd).storageHome;
   const lang = flags.lang === 'zh' ? 'zh' : 'en';
   const outPath = path.resolve(cwd, flags.out);
   const result = await exportCurrentSnapshot(home, format, outPath, { lang, now: now() });
@@ -1579,7 +1825,7 @@ export async function runCli(argv, {
       writeLine(stdout, packageVersion());
       return 0;
     }
-    if (flags.help || !command || command === 'help') {
+    if (flags.help || !command || (command === 'help' && positional.length === 0)) {
       stdout.write(HELP_TEXT);
       return command ? 0 : 1;
     }
@@ -1626,9 +1872,17 @@ export async function runCli(argv, {
       if (positional.length !== 1 || positional[0] !== 'context') {
         throw new ValidationError('Usage: gantt-dashboard adapter context [--home DIR] [--json]', 'kind');
       }
+    } else if (command === 'help') {
+      if (positional.length !== 1 || positional[0] !== 'prompt') {
+        throw new ValidationError('Usage: gantt-dashboard help prompt [--home DIR] [--json]', 'kind');
+      }
     } else if (command === 'goal') {
-      if (positional.length !== 1 || !['inspect', 'confirm', 'close'].includes(positional[0])) {
-        throw new ValidationError('Usage: gantt-dashboard goal inspect|confirm|close ...', 'kind');
+      const valid = (
+        (positional.length === 1 && ['list', 'inspect', 'confirm', 'close'].includes(positional[0]))
+        || (positional.length === 2 && positional[0] === 'use')
+      );
+      if (!valid) {
+        throw new ValidationError('Usage: gantt-dashboard goal list|use|inspect|confirm|close ...', 'kind');
       }
     } else if (command === 'workflow') {
       const valid = (
@@ -1645,27 +1899,43 @@ export async function runCli(argv, {
     } else if (positional.length) {
       throw new ValidationError(`Unexpected argument: ${positional[0]}`, 'arguments');
     }
-    if (command === 'init') await runInit(flags, cwd, io, now, stdin);
-    else if (command === 'sync') await runSync(flags, cwd, io, now);
-    else if (command === 'status') runStatus(flags, cwd, io, now);
-    else if (command === 'update') runUpdate(flags, cwd, io, now);
-    else if (command === 'serve') await runServe(flags, cwd, io, now);
-    else if (command === 'ensure') await runEnsure(flags, cwd, io);
-    else if (command === 'stop') await runStop(flags, cwd, io);
-    else if (command === 'doctor') exitCode = await runDoctor(flags, cwd, io, now);
-    else if (command === 'install') await runInstall(flags, cwd, io, now, stdin);
-    else if (command === 'uninstall') await runUninstall(flags, cwd, io, now);
-    else if (command === 'version') await runVersion(flags, positional, cwd, io, now, fetchImpl);
-    else if (command === 'goal') runGoal(flags, positional, cwd, io, now);
-    else if (command === 'workflow') runWorkflow(flags, positional, cwd, io, now);
-    else if (command === 'adapter') runAdapter(flags, positional, cwd, io);
-    else if (command === 'export') await runExport(flags, positional, cwd, io, now);
-    else if (command === 'add') runAdd(flags, positional, cwd, io, now);
-    else if (command === 'set') runSet(flags, positional, cwd, io, now);
-    else if (command === 'plan') await runPlan(flags, positional, cwd, io, now, stdin);
-    else if (command === 'remove') runRemove(flags, positional, cwd, io, now);
-    else if (command === 'event') runEvent(flags, cwd, io, now);
-    else throw new ValidationError(`Unknown command: ${command}`, 'command');
+    const execute = async () => {
+      if (command === 'init') await runInit(flags, cwd, io, now, stdin);
+      else if (command === 'sync') await runSync(flags, cwd, io, now);
+      else if (command === 'status') runStatus(flags, cwd, io, now);
+      else if (command === 'update') runUpdate(flags, cwd, io, now);
+      else if (command === 'serve') await runServe(flags, cwd, io, now);
+      else if (command === 'ensure') await runEnsure(flags, cwd, io);
+      else if (command === 'stop') await runStop(flags, cwd, io);
+      else if (command === 'doctor') exitCode = await runDoctor(flags, cwd, io, now);
+      else if (command === 'install') await runInstall(flags, cwd, io, now, stdin);
+      else if (command === 'uninstall') await runUninstall(flags, cwd, io, now);
+      else if (command === 'version') await runVersion(flags, positional, cwd, io, now, fetchImpl);
+      else if (command === 'goal') await runGoal(flags, positional, cwd, io, now);
+      else if (command === 'workflow') runWorkflow(flags, positional, cwd, io, now);
+      else if (command === 'adapter') runAdapter(flags, positional, cwd, io);
+      else if (command === 'help') runHelpPrompt(flags, cwd, io, now);
+      else if (command === 'export') await runExport(flags, positional, cwd, io, now);
+      else if (command === 'add') runAdd(flags, positional, cwd, io, now);
+      else if (command === 'set') runSet(flags, positional, cwd, io, now);
+      else if (command === 'plan') await runPlan(flags, positional, cwd, io, now, stdin);
+      else if (command === 'remove') runRemove(flags, positional, cwd, io, now);
+      else if (command === 'event') runEvent(flags, cwd, io, now);
+      else throw new ValidationError(`Unknown command: ${command}`, 'command');
+    };
+    const shouldLock = (
+      ['sync', 'update', 'add', 'set', 'remove', 'event'].includes(command)
+      || (command === 'plan' && positional[0] === 'merge')
+      || (command === 'workflow' && positional[0] !== 'inspect')
+      || (command === 'goal' && ['confirm', 'close'].includes(positional[0]))
+      || (command === 'help' && positional[0] === 'prompt' && flags.claim)
+    );
+    if (shouldLock) {
+      const context = resolveBoardCommand(flags, cwd);
+      await withWorkspaceLock(context.projectHome, `goal-${context.goalId}`, execute);
+    } else {
+      await execute();
+    }
     return exitCode;
   } catch (error) {
     if (activeCommand === 'adapter' && flags?.['fail-open']) return 0;

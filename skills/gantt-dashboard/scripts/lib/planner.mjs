@@ -213,19 +213,160 @@ function normalizePlanTask(raw, field) {
   return task;
 }
 
+function optionalList(value, field) {
+  if (value == null) return [];
+  if (!Array.isArray(value)) {
+    throw new ValidationError(`${field} must be an array.`, field);
+  }
+  return value;
+}
+
+function uniqueRefs(items, keyFn, field) {
+  const seen = new Set();
+  for (const item of items) {
+    const key = keyFn(item).toLowerCase();
+    if (seen.has(key)) {
+      throw new ValidationError(`Duplicate reference in ${field}: ${key}`, field);
+    }
+    seen.add(key);
+  }
+}
+
+function normalizePlanRebase(raw) {
+  if (raw == null) {
+    return {
+      renameStages: [],
+      renameGroups: [],
+      moveTasks: [],
+      obsoleteTasks: [],
+      obsoleteStages: [],
+    };
+  }
+  if (typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new ValidationError('plan.rebase must be an object.', 'plan.rebase');
+  }
+  const renameStages = optionalList(raw.renameStages, 'plan.rebase.renameStages')
+    .map((item, index) => {
+      const field = `plan.rebase.renameStages[${index}]`;
+      if (!item || typeof item !== 'object' || Array.isArray(item)) {
+        throw new ValidationError(`${field} must be an object.`, field);
+      }
+      return {
+        id: cleanId(item.id ?? item.stageId, `${field}.id`),
+        title: cleanText(item.title, `${field}.title`, 200),
+      };
+    });
+  const renameGroups = optionalList(raw.renameGroups, 'plan.rebase.renameGroups')
+    .map((item, index) => {
+      const field = `plan.rebase.renameGroups[${index}]`;
+      if (!item || typeof item !== 'object' || Array.isArray(item)) {
+        throw new ValidationError(`${field} must be an object.`, field);
+      }
+      return {
+        stageId: cleanId(item.stageId, `${field}.stageId`),
+        groupId: cleanId(item.groupId, `${field}.groupId`),
+        title: cleanText(item.title, `${field}.title`, 200),
+      };
+    });
+  const moveTasks = optionalList(raw.moveTasks, 'plan.rebase.moveTasks')
+    .map((item, index) => {
+      const field = `plan.rebase.moveTasks[${index}]`;
+      if (!item || typeof item !== 'object' || Array.isArray(item)) {
+        throw new ValidationError(`${field} must be an object.`, field);
+      }
+      return {
+        taskId: cleanId(item.taskId, `${field}.taskId`),
+        stageId: cleanId(item.stageId, `${field}.stageId`),
+        groupId: item.groupId == null || item.groupId === ''
+          ? null
+          : cleanId(item.groupId, `${field}.groupId`),
+      };
+    });
+  const obsoleteTasks = optionalList(raw.obsoleteTasks, 'plan.rebase.obsoleteTasks')
+    .map((item, index) => {
+      const field = `plan.rebase.obsoleteTasks[${index}]`;
+      if (!item || typeof item !== 'object' || Array.isArray(item)) {
+        throw new ValidationError(`${field} must be an object.`, field);
+      }
+      return {
+        taskId: cleanId(item.taskId, `${field}.taskId`),
+        reason: cleanText(item.reason, `${field}.reason`, 500),
+      };
+    });
+  const obsoleteStages = optionalList(raw.obsoleteStages, 'plan.rebase.obsoleteStages')
+    .map((item, index) => {
+      const field = `plan.rebase.obsoleteStages[${index}]`;
+      if (!item || typeof item !== 'object' || Array.isArray(item)) {
+        throw new ValidationError(`${field} must be an object.`, field);
+      }
+      if (!Object.prototype.hasOwnProperty.call(item, 'moveTasksTo')) {
+        throw new ValidationError(
+          `${field}.moveTasksTo is required: use a destination object or null to obsolete its tasks.`,
+          `${field}.moveTasksTo`,
+        );
+      }
+      let moveTasksTo = null;
+      if (item.moveTasksTo != null) {
+        if (typeof item.moveTasksTo !== 'object' || Array.isArray(item.moveTasksTo)) {
+          throw new ValidationError(
+            `${field}.moveTasksTo must be an object or null.`,
+            `${field}.moveTasksTo`,
+          );
+        }
+        moveTasksTo = {
+          stageId: cleanId(item.moveTasksTo.stageId, `${field}.moveTasksTo.stageId`),
+          groupId: item.moveTasksTo.groupId == null || item.moveTasksTo.groupId === ''
+            ? null
+            : cleanId(item.moveTasksTo.groupId, `${field}.moveTasksTo.groupId`),
+        };
+      }
+      return {
+        stageId: cleanId(item.stageId, `${field}.stageId`),
+        reason: cleanText(item.reason, `${field}.reason`, 500),
+        moveTasksTo,
+      };
+    });
+  uniqueRefs(renameStages, (item) => item.id, 'plan.rebase.renameStages');
+  uniqueRefs(renameGroups, (item) => `${item.stageId}:${item.groupId}`, 'plan.rebase.renameGroups');
+  uniqueRefs(moveTasks, (item) => item.taskId, 'plan.rebase.moveTasks');
+  uniqueRefs(obsoleteTasks, (item) => item.taskId, 'plan.rebase.obsoleteTasks');
+  uniqueRefs(obsoleteStages, (item) => item.stageId, 'plan.rebase.obsoleteStages');
+  const moved = new Set(moveTasks.map((item) => item.taskId.toLowerCase()));
+  for (const item of obsoleteTasks) {
+    if (moved.has(item.taskId.toLowerCase())) {
+      throw new ValidationError(
+        `Task ${item.taskId} cannot be both moved and obsoleted in one plan.`,
+        'plan.rebase',
+      );
+    }
+  }
+  return {
+    renameStages,
+    renameGroups,
+    moveTasks,
+    obsoleteTasks,
+    obsoleteStages,
+  };
+}
+
 export function normalizePlanInput(plan) {
   if (!plan || typeof plan !== 'object' || Array.isArray(plan)) {
     throw new ValidationError('Plan must be a JSON object with a stages array.', 'plan');
   }
-  if (!Array.isArray(plan.stages)) {
+  const hasRebase = plan.rebase != null;
+  if (plan.stages == null && !hasRebase) {
     throw new ValidationError('Plan requires a stages array.', 'plan.stages');
   }
-  if (plan.stages.length === 0) {
+  if (plan.stages != null && !Array.isArray(plan.stages)) {
+    throw new ValidationError('Plan requires a stages array.', 'plan.stages');
+  }
+  const rawStages = plan.stages ?? [];
+  if (rawStages.length === 0 && !hasRebase) {
     throw new ValidationError('Plan requires at least one stage.', 'plan.stages');
   }
   const taskIds = new Set();
   const stageIds = new Set();
-  const stages = plan.stages.map((rawStage, stageIndex) => {
+  const stages = rawStages.map((rawStage, stageIndex) => {
     const field = `plan.stages[${stageIndex}]`;
     if (!rawStage || typeof rawStage !== 'object' || Array.isArray(rawStage)) {
       throw new ValidationError(`${field} must be an object.`, field);
@@ -255,7 +396,7 @@ export function normalizePlanInput(plan) {
     });
     return { id, title, tasks };
   });
-  return { stages };
+  return { stages, rebase: normalizePlanRebase(plan.rebase) };
 }
 
 function uniqueStageId(stages, preferred) {
@@ -273,6 +414,7 @@ function uniqueStageId(stages, preferred) {
 function nextTaskId(state, reserved = new Set()) {
   const taken = new Set([
     ...allTasks(state).map((task) => String(task.id).toLowerCase()),
+    ...(state.obsolete?.tasks ?? []).map((task) => String(task.id).toLowerCase()),
     ...[...reserved].map((id) => String(id).toLowerCase()),
   ]);
   let max = 0;
@@ -298,13 +440,223 @@ function findStage(state, ref) {
     ?? null;
 }
 
+function findStageById(state, ref) {
+  const value = String(ref ?? '').trim().toLowerCase();
+  if (!value) return null;
+  return (state.stages ?? []).find((stage) => String(stage.id).toLowerCase() === value) ?? null;
+}
+
 function stageTaskEntries(stage) {
   return [
     ...(stage.tasks ?? []).map((task, index) => ({ task, groupId: null, index })),
     ...(stage.groups ?? []).flatMap((group) => (
-      (group.tasks ?? []).map((task, index) => ({ task, groupId: group.id, index }))
+      (group.tasks ?? []).map((task, index) => ({
+        task,
+        groupId: group.id,
+        groupTitle: group.title,
+        index,
+      }))
     )),
   ];
+}
+
+function findTaskLocation(state, taskId) {
+  const key = String(taskId ?? '').toLowerCase();
+  for (const stage of state.stages ?? []) {
+    const rootIndex = (stage.tasks ?? []).findIndex(
+      (task) => String(task.id).toLowerCase() === key,
+    );
+    if (rootIndex >= 0) {
+      return {
+        stage,
+        group: null,
+        collection: stage.tasks,
+        index: rootIndex,
+        task: stage.tasks[rootIndex],
+      };
+    }
+    for (const group of stage.groups ?? []) {
+      const groupIndex = (group.tasks ?? []).findIndex(
+        (task) => String(task.id).toLowerCase() === key,
+      );
+      if (groupIndex >= 0) {
+        return {
+          stage,
+          group,
+          collection: group.tasks,
+          index: groupIndex,
+          task: group.tasks[groupIndex],
+        };
+      }
+    }
+  }
+  return null;
+}
+
+function findDestination(state, { stageId, groupId }, field) {
+  const stage = findStageById(state, stageId);
+  if (!stage) throw new ValidationError(`Unknown destination stage: ${stageId}`, field);
+  if (groupId == null) {
+    stage.tasks = stage.tasks ?? [];
+    return { stage, group: null, collection: stage.tasks };
+  }
+  const group = (stage.groups ?? []).find(
+    (item) => String(item.id).toLowerCase() === String(groupId).toLowerCase(),
+  );
+  if (!group) throw new ValidationError(`Unknown destination group: ${groupId}`, field);
+  group.tasks = group.tasks ?? [];
+  return { stage, group, collection: group.tasks };
+}
+
+function archiveTask(state, task, stage, group, reason, now) {
+  const id = String(task.id).toLowerCase();
+  state.obsolete = state.obsolete ?? { tasks: [], stages: [] };
+  if (state.obsolete.tasks.some((item) => String(item.id).toLowerCase() === id)) {
+    return false;
+  }
+  state.obsolete.tasks.push({
+    ...structuredClone(task),
+    reason,
+    obsoleteAt: now,
+    originalLocation: {
+      stageId: stage.id,
+      stageTitle: stage.title,
+      groupId: group?.id ?? null,
+      groupTitle: group?.title ?? null,
+    },
+  });
+  return true;
+}
+
+function applyPlanRebase(state, rebase, { now, counts }) {
+  for (const rename of rebase.renameStages) {
+    const stage = findStageById(state, rename.id);
+    if (!stage) throw new ValidationError(`Unknown stage to rename: ${rename.id}`, 'plan.rebase.renameStages');
+    if (normalizedText(stage.title) === normalizedText(rename.title)) continue;
+    const duplicate = (state.stages ?? []).find((item) => (
+      item.id !== stage.id && normalizedText(item.title) === normalizedText(rename.title)
+    ));
+    if (duplicate) {
+      throw new ValidationError(`Stage title already exists: ${rename.title}`, 'plan.rebase.renameStages');
+    }
+    stage.title = rename.title;
+    counts.renamedStages += 1;
+  }
+
+  for (const rename of rebase.renameGroups) {
+    const stage = findStageById(state, rename.stageId);
+    if (!stage) throw new ValidationError(`Unknown stage for group rename: ${rename.stageId}`, 'plan.rebase.renameGroups');
+    const group = (stage.groups ?? []).find(
+      (item) => String(item.id).toLowerCase() === rename.groupId.toLowerCase(),
+    );
+    if (!group) throw new ValidationError(`Unknown group to rename: ${rename.groupId}`, 'plan.rebase.renameGroups');
+    if (normalizedText(group.title) === normalizedText(rename.title)) continue;
+    const duplicate = (stage.groups ?? []).find((item) => (
+      item.id !== group.id && normalizedText(item.title) === normalizedText(rename.title)
+    ));
+    if (duplicate) {
+      throw new ValidationError(`Group title already exists: ${rename.title}`, 'plan.rebase.renameGroups');
+    }
+    group.title = rename.title;
+    counts.renamedGroups += 1;
+  }
+
+  for (const obsolete of rebase.obsoleteTasks) {
+    const location = findTaskLocation(state, obsolete.taskId);
+    if (!location) {
+      if ((state.obsolete?.tasks ?? []).some(
+        (item) => String(item.id).toLowerCase() === obsolete.taskId.toLowerCase(),
+      )) continue;
+      throw new ValidationError(`Unknown task to obsolete: ${obsolete.taskId}`, 'plan.rebase.obsoleteTasks');
+    }
+    archiveTask(state, location.task, location.stage, location.group, obsolete.reason, now);
+    location.collection.splice(location.index, 1);
+    counts.obsoletedTasks += 1;
+  }
+
+  for (const move of rebase.moveTasks) {
+    const location = findTaskLocation(state, move.taskId);
+    if (!location) throw new ValidationError(`Unknown task to move: ${move.taskId}`, 'plan.rebase.moveTasks');
+    const destination = findDestination(state, move, 'plan.rebase.moveTasks');
+    const sameLocation = location.stage.id === destination.stage.id
+      && (location.group?.id ?? null) === (destination.group?.id ?? null);
+    if (sameLocation) continue;
+    const [task] = location.collection.splice(location.index, 1);
+    destination.collection.push(task);
+    counts.movedTasks += 1;
+  }
+
+  const obsoleteStageIds = new Set(
+    rebase.obsoleteStages.map((item) => item.stageId.toLowerCase()),
+  );
+  for (const obsolete of rebase.obsoleteStages) {
+    const index = (state.stages ?? []).findIndex(
+      (stage) => String(stage.id).toLowerCase() === obsolete.stageId.toLowerCase(),
+    );
+    if (index < 0) {
+      if ((state.obsolete?.stages ?? []).some(
+        (stage) => String(stage.id).toLowerCase() === obsolete.stageId.toLowerCase(),
+      )) continue;
+      throw new ValidationError(`Unknown stage to obsolete: ${obsolete.stageId}`, 'plan.rebase.obsoleteStages');
+    }
+    const stage = state.stages[index];
+    if (obsolete.moveTasksTo && obsoleteStageIds.has(obsolete.moveTasksTo.stageId.toLowerCase())) {
+      throw new ValidationError(
+        `Cannot move tasks into ${obsolete.moveTasksTo.stageId}; that stage is also obsoleted.`,
+        'plan.rebase.obsoleteStages',
+      );
+    }
+    if (
+      obsolete.moveTasksTo
+      && String(obsolete.moveTasksTo.stageId).toLowerCase() === String(stage.id).toLowerCase()
+    ) {
+      throw new ValidationError(
+        `Stage ${stage.id} cannot move its tasks back into itself.`,
+        'plan.rebase.obsoleteStages',
+      );
+    }
+    const tasks = stageTaskEntries(stage).map((entry) => ({
+      ...entry,
+      originalStage: stage,
+    }));
+    const archivedTaskIds = [];
+    if (obsolete.moveTasksTo) {
+      const destination = findDestination(
+        state,
+        obsolete.moveTasksTo,
+        'plan.rebase.obsoleteStages',
+      );
+      for (const entry of tasks) destination.collection.push(entry.task);
+      counts.movedTasks += tasks.length;
+    } else {
+      for (const entry of tasks) {
+        archiveTask(
+          state,
+          entry.task,
+          stage,
+          entry.groupId == null
+            ? null
+            : (stage.groups ?? []).find((group) => group.id === entry.groupId),
+          obsolete.reason,
+          now,
+        );
+        archivedTaskIds.push(entry.task.id);
+        counts.obsoletedTasks += 1;
+      }
+    }
+    state.obsolete = state.obsolete ?? { tasks: [], stages: [] };
+    state.obsolete.stages.push({
+      id: stage.id,
+      title: stage.title,
+      originalIndex: index,
+      groups: (stage.groups ?? []).map((group) => ({ id: group.id, title: group.title })),
+      reason: obsolete.reason,
+      obsoleteAt: now,
+      taskIds: archivedTaskIds,
+    });
+    state.stages.splice(index, 1);
+    counts.obsoletedStages += 1;
+  }
 }
 
 function findTaskInStage(stage, title, id = null) {
@@ -369,6 +721,13 @@ export function mergePlanIntoState(inputState, inputPlan, {
   let addedTasks = 0;
   let matchedTasks = 0;
   let updatedTasks = 0;
+  const rebaseCounts = {
+    renamedStages: 0,
+    renamedGroups: 0,
+    movedTasks: 0,
+    obsoletedTasks: 0,
+    obsoletedStages: 0,
+  };
 
   for (const planStage of plan.stages) {
     let stage = planStage.id
@@ -389,6 +748,18 @@ export function mergePlanIntoState(inputState, inputPlan, {
     for (const inputTask of planStage.tasks) {
       let match = inputTask.id ? existingById.get(inputTask.id.toLowerCase()) : null;
       if (!match) match = findTaskInStage(stage, inputTask.title, inputTask.id);
+      if (
+        !match
+        && inputTask.id
+        && (state.obsolete?.tasks ?? []).some(
+          (item) => String(item.id).toLowerCase() === inputTask.id.toLowerCase(),
+        )
+      ) {
+        throw new ValidationError(
+          `Task id already exists in obsolete history: ${inputTask.id}`,
+          'plan.stages',
+        );
+      }
       if (match) {
         matchedTasks += 1;
         const filled = fillTaskMetadata(match.task, inputTask);
@@ -412,6 +783,7 @@ export function mergePlanIntoState(inputState, inputPlan, {
     }
   }
 
+  applyPlanRebase(state, plan.rebase, { now, counts: rebaseCounts });
   state.updatedAt = now;
   const nextState = recalculateState(state);
   assertNoConcurrencyViolation(previousState, nextState);
@@ -422,7 +794,11 @@ export function mergePlanIntoState(inputState, inputPlan, {
       addedTasks,
       matchedTasks,
       updatedTasks,
-      changed: addedStages + addedTasks + updatedTasks > 0,
+      ...(Object.values(rebaseCounts).some(Boolean) ? rebaseCounts : {}),
+      changed: addedStages + addedTasks + updatedTasks
+        + rebaseCounts.renamedStages + rebaseCounts.renamedGroups
+        + rebaseCounts.movedTasks + rebaseCounts.obsoletedTasks
+        + rebaseCounts.obsoletedStages > 0,
       emptyTasks: detectEmptyTasks(nextState),
       concurrency: concurrencyStatus(nextState),
     },
@@ -458,8 +834,13 @@ function taskPreviewSnapshot(task) {
 function indexedTaskLocations(state) {
   const locations = new Map();
   for (const stage of state.stages ?? []) {
-    for (const { task } of stageTaskEntries(stage)) {
-      locations.set(String(task.id).toLowerCase(), { task, stage });
+    for (const { task, groupId, groupTitle } of stageTaskEntries(stage)) {
+      locations.set(String(task.id).toLowerCase(), {
+        task,
+        stage,
+        groupId,
+        groupTitle,
+      });
     }
   }
   return locations;
@@ -472,11 +853,39 @@ function diffTaskTrees(previousState, nextState) {
   const addedStages = (nextState.stages ?? [])
     .filter((stage) => !previousStages.has(String(stage.id).toLowerCase()))
     .map((stage) => ({ id: stage.id, title: stage.title }));
+  const renamedStages = [];
+  for (const stage of nextState.stages ?? []) {
+    const previous = previousStages.get(String(stage.id).toLowerCase());
+    if (previous && previous.title !== stage.title) {
+      renamedStages.push({ id: stage.id, from: previous.title, to: stage.title });
+    }
+  }
+  const previousGroups = new Map();
+  for (const stage of previousState.stages ?? []) {
+    for (const group of stage.groups ?? []) {
+      previousGroups.set(`${stage.id}:${group.id}`.toLowerCase(), group);
+    }
+  }
+  const renamedGroups = [];
+  for (const stage of nextState.stages ?? []) {
+    for (const group of stage.groups ?? []) {
+      const previous = previousGroups.get(`${stage.id}:${group.id}`.toLowerCase());
+      if (previous && previous.title !== group.title) {
+        renamedGroups.push({
+          stageId: stage.id,
+          groupId: group.id,
+          from: previous.title,
+          to: group.title,
+        });
+      }
+    }
+  }
   const previousLocations = indexedTaskLocations(previousState);
   const nextLocations = indexedTaskLocations(nextState);
   const addedTasks = [];
   const updatedTasks = [];
-  for (const [key, { task, stage }] of nextLocations) {
+  const movedTasks = [];
+  for (const [key, { task, stage, groupId, groupTitle }] of nextLocations) {
     const previous = previousLocations.get(key);
     if (!previous) {
       addedTasks.push({
@@ -487,6 +896,27 @@ function diffTaskTrees(previousState, nextState) {
         status: task.status,
       });
       continue;
+    }
+    if (
+      previous.stage.id !== stage.id
+      || (previous.groupId ?? null) !== (groupId ?? null)
+    ) {
+      movedTasks.push({
+        taskId: task.id,
+        title: task.title,
+        from: {
+          stageId: previous.stage.id,
+          stageTitle: previous.stage.title,
+          groupId: previous.groupId ?? null,
+          groupTitle: previous.groupTitle ?? null,
+        },
+        to: {
+          stageId: stage.id,
+          stageTitle: stage.title,
+          groupId: groupId ?? null,
+          groupTitle: groupTitle ?? null,
+        },
+      });
     }
     const before = taskPreviewSnapshot(previous.task);
     const after = taskPreviewSnapshot(task);
@@ -506,7 +936,38 @@ function diffTaskTrees(previousState, nextState) {
       });
     }
   }
-  return { addedStages, addedTasks, updatedTasks };
+  const previousObsoleteTaskIds = new Set(
+    (previousState.obsolete?.tasks ?? []).map((task) => String(task.id).toLowerCase()),
+  );
+  const obsoleteTasks = (nextState.obsolete?.tasks ?? [])
+    .filter((task) => !previousObsoleteTaskIds.has(String(task.id).toLowerCase()))
+    .map((task) => ({
+      taskId: task.id,
+      title: task.title,
+      reason: task.reason,
+      originalLocation: task.originalLocation,
+    }));
+  const previousObsoleteStageIds = new Set(
+    (previousState.obsolete?.stages ?? []).map((stage) => String(stage.id).toLowerCase()),
+  );
+  const obsoleteStages = (nextState.obsolete?.stages ?? [])
+    .filter((stage) => !previousObsoleteStageIds.has(String(stage.id).toLowerCase()))
+    .map((stage) => ({
+      stageId: stage.id,
+      title: stage.title,
+      reason: stage.reason,
+      taskIds: stage.taskIds,
+    }));
+  return {
+    addedStages,
+    renamedStages,
+    addedTasks,
+    renamedGroups,
+    movedTasks,
+    updatedTasks,
+    obsoleteTasks,
+    obsoleteStages,
+  };
 }
 
 function destinationStageTitles(nextState, changes) {
@@ -514,6 +975,7 @@ function destinationStageTitles(nextState, changes) {
     ...changes.addedStages.map((stage) => String(stage.id).toLowerCase()),
     ...changes.addedTasks.map((task) => String(task.stageId).toLowerCase()),
     ...changes.updatedTasks.map((task) => String(task.stageId).toLowerCase()),
+    ...changes.movedTasks.map((task) => String(task.to.stageId).toLowerCase()),
   ]);
   return (nextState.stages ?? [])
     .filter((stage) => affectedStageIds.has(String(stage.id).toLowerCase()))
@@ -524,13 +986,23 @@ function planChangeNotice({ summary, destinationStages }) {
   const requiresConfirmation = Boolean(summary.changed);
   const destinationList = destinationStages.map((title) => `“${title}”`).join(', ');
   const destinationText = destinationList || 'the current task tree';
+  const detailParts = [
+    `${summary.addedStages} new stage(s)`,
+    `${summary.addedTasks} new task(s)`,
+    `${summary.updatedTasks} metadata update(s)`,
+  ];
+  if (summary.renamedStages) detailParts.push(`${summary.renamedStages} stage rename(s)`);
+  if (summary.renamedGroups) detailParts.push(`${summary.renamedGroups} group rename(s)`);
+  if (summary.movedTasks) detailParts.push(`${summary.movedTasks} task move(s)`);
+  if (summary.obsoletedTasks) detailParts.push(`${summary.obsoletedTasks} task obsoletion(s)`);
+  if (summary.obsoletedStages) detailParts.push(`${summary.obsoletedStages} stage obsoletion(s)`);
   return {
     requiresConfirmation,
     reason: requiresConfirmation
-      ? `The existing task tree differs from the proposed plan: ${summary.addedStages} new stage(s), ${summary.addedTasks} new task(s), ${summary.updatedTasks} metadata update(s).`
+      ? `The existing task tree differs from the proposed plan: ${detailParts.join(', ')}.`
       : 'The proposed plan matches the existing task tree; no merge is needed.',
     effect: requiresConfirmation
-      ? `Merge the listed changes into ${destinationText}. Existing status, progress, evidence, and timestamps are preserved; new tasks default to not_started unless the plan specifies otherwise. Continue tracking from the merged task tree.`
+      ? `Merge the listed changes into ${destinationText}. Existing status, progress, evidence, and timestamps are preserved; obsolete items keep their last progress outside active totals; new tasks default to not_started unless the plan specifies otherwise. Continue tracking from the merged task tree.`
       : 'No changes will be written.',
     cancellation: requiresConfirmation
       ? '.gantt-dashboard/state.json stays unchanged and the current board remains the tracking source.'
@@ -604,7 +1076,8 @@ export function addTaskToState(inputState, input, {
     stage = state.stages.find((item) => item.id === created.stage.id);
   }
   if (normalizedInput.id) {
-    const duplicate = allTasks(state).find((task) => String(task.id).toLowerCase() === normalizedInput.id.toLowerCase());
+    const duplicate = [...allTasks(state), ...(state.obsolete?.tasks ?? [])]
+      .find((task) => String(task.id).toLowerCase() === normalizedInput.id.toLowerCase());
     if (duplicate) throw new ValidationError(`Task id already exists: ${normalizedInput.id}`, 'id');
   }
   if (findTaskInStage(stage, normalizedInput.title)) {

@@ -50,11 +50,11 @@ and record only evidence-backed progress from this point forward.
 ## Verify and clean up
 
 ```bash
-GTD="npx gantt-dashboard@latest"
-$GTD goal inspect --home "$PWD" --json
-$GTD status --home "$PWD" --json
-$GTD doctor --home "$PWD" --json
-$GTD stop --home "$PWD"
+GD="npx gantt-dashboard@latest"
+$GD goal inspect --home "$PWD" --json
+$GD status --home "$PWD" --json
+$GD doctor --home "$PWD" --json
+$GD stop --home "$PWD"
 ```
 
 If tracking existed before, confirm the merge preview before running

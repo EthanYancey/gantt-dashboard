@@ -121,6 +121,30 @@ export function calculateStageProgress(stage) {
   return calculateItems(tasks);
 }
 
+export function normalizeObsoleteState(input) {
+  const tasks = Array.isArray(input?.tasks)
+    ? input.tasks.map((task, index) => normalizeTask(task, index))
+    : [];
+  const stages = Array.isArray(input?.stages)
+    ? input.stages.map((stage, index) => ({
+      ...stage,
+      id: String(stage?.id ?? `obsolete-stage-${index + 1}`),
+      title: String(stage?.title ?? `Obsolete stage ${index + 1}`),
+      reason: String(stage?.reason ?? '').trim() || 'Out of scope',
+      obsoleteAt: stage?.obsoleteAt ?? null,
+      originalIndex: Number.isInteger(stage?.originalIndex) ? stage.originalIndex : null,
+      groups: Array.isArray(stage?.groups)
+        ? stage.groups.map((group) => ({
+          id: String(group?.id ?? ''),
+          title: String(group?.title ?? ''),
+        }))
+        : [],
+      taskIds: Array.isArray(stage?.taskIds) ? stage.taskIds.map(String) : [],
+    }))
+    : [];
+  return { tasks, stages };
+}
+
 export function recalculateState(input) {
   const state = structuredClone(input);
   state.stages = (state.stages ?? []).map((stage, stageIndex) => {
@@ -147,6 +171,7 @@ export function recalculateState(input) {
 
   const projectSummary = calculateItems(allTasks(state));
   const supplementary = normalizeSupplementary(state);
+  state.obsolete = normalizeObsoleteState(state.obsolete);
   state.requirements = supplementary.requirements;
   state.tests = supplementary.tests;
   state.decisions = supplementary.decisions;

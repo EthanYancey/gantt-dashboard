@@ -24,6 +24,7 @@ export const REQUIRED_RUNTIME_FILES = Object.freeze([
   'scripts/lib/evidence.mjs',
   'scripts/lib/export.mjs',
   'scripts/lib/forecast.mjs',
+  'scripts/lib/goal-registry.mjs',
   'scripts/lib/goal.mjs',
   'scripts/lib/insights.mjs',
   'scripts/lib/installer-runtime.mjs',
@@ -32,6 +33,7 @@ export const REQUIRED_RUNTIME_FILES = Object.freeze([
   'scripts/lib/manifest.mjs',
   'scripts/lib/planner.mjs',
   'scripts/lib/progress.mjs',
+  'scripts/lib/quick-actions.mjs',
   'scripts/lib/redact.mjs',
   'scripts/lib/runtime-inventory.mjs',
   'scripts/lib/scanner.mjs',
@@ -46,6 +48,7 @@ export const REQUIRED_RUNTIME_FILES = Object.freeze([
   'scripts/lib/version.mjs',
   'scripts/lib/workflow-discovery.mjs',
   'scripts/lib/workflow.mjs',
+  'scripts/lib/workspace-lock.mjs',
   'scripts/lib/workspace.mjs',
   'version.json',
 ]);

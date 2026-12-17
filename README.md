@@ -18,7 +18,24 @@
 
 <p align="center"><strong>How it works:</strong> Five-step workflow · Live local dashboard · HTML / PNG / PDF / PPTX · Codex / Claude Code / DeepSeek / WorkBuddy · Zero-dependency local CLI.</p>
 
+### Recommended when
+
+| User need | What Gantt Dashboard delivers |
+|---|---|
+| “I do not know where this project stands.” | Confirmed goal, scope, live progress, remaining work, and evidence-backed next actions. |
+| “Is this on track? When will it finish?” | Explainable ETA ranges from actual completed work—not guessed dates. |
+| “Track this outcome, even though work already started.” | Mid-project adoption with read-only inspection and staged goal confirmation. |
+| “The goal or plan changed.” | Goal revision, expansion, plan merge/rebase, and traceable out-of-scope reasons. |
+| “Several goals must run in one project.” | Isolated boards in one folder, one server, one selector, and up to five active tasks per goal. |
+| “Keep my project data local.” | `127.0.0.1`, zero runtime dependencies, no telemetry, and HTML/PNG/PDF/PPTX export. |
+
+Chinese prompts work too: “项目进展到哪了？” “是不是延期了？” “还有多久完成？” “帮我追踪这个目标。” “目标变了，重整计划。” “一个项目有多个目标。”
+
+**Not a fit:** team permission management, timesheets/billing, capacity planning, or a static Gantt drawing tool. Use Gantt Dashboard when an AI agent must keep an outcome aligned and evidence-backed.
+
 ### Try it in 60 seconds
+
+**Try without installing:** [Open the live interactive demo](https://ethanyancey.github.io/gantt-dashboard/demo/) — two synthetic goals with goal switching, a Git-style goal trajectory, Quick actions, archived scope, workflow, and ETA.
 
 After installing the Skill, paste this to your Agent:
 
@@ -83,6 +100,10 @@ Your Agent replies in your language. New here? [Install Gantt Dashboard](#instal
   stays in the dashboard for L0 discovery. The Agent shows the same table only
   on first use, goal change, a seven-day gap, an explicit “快捷”, or an
   unfamiliar workflow—never on ordinary progress updates.
+- **Traceable goal evolution.** Goal confirmation, revisions, expansion, plan
+  merges/rebases, out-of-scope reasons, and closing are recorded per goal.
+  A horizontal Git-style graph in the goal overview shows the mainline and
+  side branches; ordinary progress updates remain in the Feed.
 - **Evidence-gated tracking.** Explicit updates are applied. Ambiguous or
   unmatched agent activity stays in `suggestions.json` for review.
 - **Read-only health check.** `gantt-dashboard doctor` checks runtime, Skill
@@ -144,17 +165,17 @@ published npm package.
 
 ## Verified evidence
 
-Verified in **v0.11.0** on macOS arm64 + Node.js 26, with GitHub Actions on
+Verified in **v0.12.0** on macOS arm64 + Node.js 26, with GitHub Actions on
 Node.js 20 and 22.
 
 | Area | Verified evidence | Scope |
 |---|---|---|
-| Automated tests | `npm test`: 192 tests, 191 passed, 1 guarded local acceptance test skipped; guarded acceptance passes 1/1 when explicitly enabled | Node.js 20/22 CI + local |
-| Browser regressions | `npm run test:browser`: 4 passed; stage state, filters, live dialog, removal notice, multi-goal selector, Quick actions, obsolete archive, responsive layout, and offline HTML | Playwright Chromium + CI |
-| Performance | Idle dashboard server: **60.4 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **14.5 ms** median | macOS arm64 + Node.js 26, local observation |
-| Responsive layout | 1440 / 1120 / 390 px: `scrollWidth == innerWidth`, five workflow steps rendered, six Quick actions and archived scope fit without overflow | Playwright Chromium + CI |
-| Offline exports | Interactive HTML, full-task PNG within the 8M-pixel budget with explicit overflow, PDF, and editable PPTX; multi-goal shell, Quick actions, workflow/goal/task content stays aligned, active totals exclude obsolete work | Automated + browser tests |
-| Agent harnesses | Codex, Claude Code, DeepSeek harness, WorkBuddy-style harness, and arbitrary JSONL share the same workflow and gate contract | Contract tests |
+| Automated tests | `npm test`: 199 tests, 198 passed, 1 guarded local acceptance test skipped; guarded acceptance passes 1/1 when explicitly enabled | Node.js 20/22 CI + local |
+| Browser regressions | `npm run test:browser`: 6 passed; stage state, live dialog, multi-goal selector, Quick actions, obsolete archive, goal trajectory graph, two-goal offline demo, responsive layout, and offline HTML | Playwright Chromium + CI |
+| Performance | Idle dashboard server: **60.0 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **11.7 ms** median | macOS arm64 + Node.js 26, local observation |
+| Responsive layout | 1440 / 1120 / 390 px: `scrollWidth == innerWidth`, five workflow steps, six Quick actions, goal trajectory rail, and archived scope fit without page overflow | Playwright Chromium + CI |
+| Offline exports | Interactive HTML, full-task PNG within the 8M-pixel budget with explicit overflow, PDF, and editable PPTX; multi-goal shell, Quick actions, compact trajectory metadata, and workflow/goal/task content stay aligned | Automated + browser tests |
+| Agent harnesses | Codex, Claude Code, DeepSeek harness, WorkBuddy-style harness, and arbitrary JSONL share the same workflow and gate contract; support levels are stated explicitly | Contract tests + support matrix |
 | Managed npm installer | Global/project install, upgrade, rollback, uninstall, lock recovery, ownership checks, update consent/staging, safe extraction, and failure rollback | Automated tests |
 | Real-project acceptance | Private local multi-stage project passed read-only inspection plus temporary-copy gates, reviews, Retro, and exports; original tracking hashes stayed unchanged | Local macOS, guarded env test, 1/1 passed |
 
@@ -327,6 +348,19 @@ Adapters are fail-open, read only tracking existence, and never inspect prompts
 or agent logs. Codex may ask you to trust the hook with `/hooks` before it runs.
 See [adapters/README.md](skills/gantt-dashboard/adapters/README.md) for
 the generic hook contract.
+
+### Harness support matrix
+
+| Harness | Skill discovery | Proactive adapter | Evidence / workflow path |
+|---|---|---|---|
+| **Codex** | Managed links under `~/.codex/skills` and `~/.agents/skills` | Opt-in `SessionStart` hook | Codex JSONL discovery, explicit `--log`, shared CLI state |
+| **Claude Code** | Managed links under `~/.claude/skills` and `~/.agents/skills` | Opt-in `SessionStart` hook | Claude session discovery, explicit `--log`, shared CLI state |
+| **Harnesses using `.agents/skills`** | Shared directory discovery when the harness implements that convention | Generic hook/instruction integration | Same CLI and evidence contract |
+| **DeepSeek harness** | Not claimed as native automatic discovery; load `SKILL.md` or call the CLI from the harness | `adapter context --fail-open` in a shell hook or instruction file | Generic JSONL with `--log`, plus all CLI updates |
+| **WorkBuddy-style harnesses** | Same CLI-compatible path; native plugin discovery is not assumed | Generic hook or project instruction block | Generic JSONL and shared contract tests |
+| **Other shell-capable agents** | Manual `SKILL.md` loading or `npx gantt-dashboard@latest ...` | Optional `adapter context` command | `--log` JSONL, CLI, and file-based local state |
+
+**MCP:** not required. Codex, Claude Code, and the generic harness path execute the same local CLI, state schema, five-step workflow, and evidence gates.
 
 Clean removal (only links owned by this checkout):
 
@@ -647,6 +681,7 @@ Run `$GD --help` for every flag. `SPEC.md` and
 | Block | What it shows |
 |---|---|
 | **Overview shell** | One bounded block: blue confirmed-goal summary with collapsed in-scope, acceptance, out-of-scope, and source counts, plus current-stage summary, integrated timing, weighted completion, and vertical stage progress |
+| **Goal trajectory** | Inside the expanded goal-scope block: collapsed revision/change/latest metadata and a horizontally scrollable Git-style graph with mainline and plan-change branches |
 | **Workflow summary** | A default-collapsed row inside the overview shell when `WORKFLOW.md` is configured: profile, advisory/hard gate mode, required gates, next action, five derived step cards, and any gate blockers. Task details add track/worktree, latest Review, risk/approval, and waivers |
 | **Goal selector** | Appears when one project tracks multiple goals; switches boards through `?goal=<id>` on the same local server |
 | **Quick actions** | Default-collapsed six-row catalog with copyable prompts for progress, switch, plan, goal, board, and export |
@@ -746,6 +781,7 @@ skills/gantt-dashboard/
   scripts/lib/             scanner, planner, evidence, forecast, server, export
   assets/dashboard/        local UI and pinned PptxGenJS bundle
 examples/demo-project/     synthetic demo
+demo/index.html            zero-install two-goal GitHub Pages demo (not packaged)
 recipes/                   six scenario recipes + synthetic screenshots (not packaged)
 SPEC.md                    product and engineering spec
 docs/tickets/              implementation tickets
@@ -765,6 +801,7 @@ Project state:
   events.jsonl
   activity.jsonl
   history.jsonl
+  goal-history.jsonl       # append-only goal/scope/plan trajectory
   suggestions.json
   server.json             # runtime only; removed on graceful close
 ```
@@ -792,6 +829,8 @@ npm run test:browser
 PLAYWRIGHT_CHANNEL=chrome npm run test:browser
 # Regenerate the six recipe screenshots from synthetic projects
 npm run generate:recipes
+# Regenerate the zero-install two-goal public demo
+npm run generate:demo
 ```
 
 The browser suite starts a synthetic project on `127.0.0.1` and verifies the

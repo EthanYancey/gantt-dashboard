@@ -1,6 +1,6 @@
 {
   "name": "gantt-dashboard",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "description": "Gantt Dashboard — local-first project progress and evidence-gated workflow tracking skill for Codex, Claude Code, DeepSeek harness, WorkBuddy-style harnesses, and other shell-capable AI agents.",
   "type": "module",
   "license": "MIT",
@@ -9,7 +9,12 @@
   },
   "keywords": [
     "agent-skill",
+    "agent-skills",
+    "ai-agent",
     "project-management",
+    "project-status",
+    "progress-tracker",
+    "eta",
     "gantt",
     "dashboard",
     "codex",
@@ -43,6 +48,7 @@
   "scripts": {
     "test": "node --test",
     "test:browser": "playwright test",
+    "generate:demo": "node scripts/generate-demo-site.mjs",
     "generate:recipes": "node scripts/generate-recipe-assets.mjs"
   },
   "devDependencies": {

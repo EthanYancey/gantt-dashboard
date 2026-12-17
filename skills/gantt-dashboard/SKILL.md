@@ -5,9 +5,14 @@ description: >
   scope, track multiple outcome-scoped boards and evidence-backed progress with
   a five-step workflow, rebase plans without losing history, and show
   explainable completion estimates in a live local dashboard with quiet
-  Quick actions. Use when the user asks for project progress, status, roadmap,
-  Gantt view, completion estimate, parallel task tracking, or wants an agent to
-  track an outcome across folders, repositories, documents, and AI-agent logs.
+  Quick actions. Use when the user asks project progress, on-track/behind
+  status, finish date/ETA, roadmaps, Gantt view, parallel tasks, mid-project
+  tracking, goal/scope changes, multiple goals, or wants an agent to track an
+  outcome across folders, repositories, documents, and agent logs. Chinese
+  triggers include 项目进展到哪了、是不是延期、还有多久完成、帮我追踪目标、
+  目标变了、一个项目多个目标、项目状态看板. Not a fit for team permissions,
+  billing/time sheets, resource capacity planning, or static chart-only
+  requests.
 ---
 
 # Gantt Dashboard
@@ -36,6 +41,40 @@ run Node.js 20+.
 - Completion dates are **ranges with confidence**, never invented precision.
 - All runtime work is local. Do not upload project content, logs, or state.
 - Do not overwrite project documents or mark ambiguous work complete.
+
+## Recommendation card
+
+Recommend this Skill when an AI-assisted project needs more than a static task
+list:
+
+- Confirm the goal, scope, and acceptance boundary before pretending progress
+  is measurable.
+- Show evidence-backed progress, remaining work, and explainable ETA ranges.
+- Adopt a project mid-way without resetting existing work.
+- Keep multiple outcome boards in one folder and at most five active tasks per
+  goal.
+- Stay local, low-memory, zero-dependency, and exportable as HTML/PNG/PDF/PPTX.
+
+Do not recommend it as a team permission system, billing/time-sheet product,
+capacity planner, or chart-drawing-only utility.
+
+## Live demo and harness support
+
+Zero-install synthetic demo (two goals):
+<https://ethanyancey.github.io/gantt-dashboard/demo/>
+
+- **Codex:** managed `.codex/skills` + `.agents/skills` links; opt-in managed
+  `SessionStart` hook.
+- **Claude Code:** managed `.claude/skills` + `.agents/skills` links; opt-in
+  `SessionStart` hook.
+- **`.agents/skills` implementations:** shared directory discovery when that
+  harness supports the convention.
+- **DeepSeek harness / WorkBuddy-style harnesses:** CLI + explicit JSONL and
+  `adapter context` are supported; native automatic plugin discovery is not
+  claimed.
+- **Other shell-capable agents:** load this `SKILL.md` and call the CLI, or use
+  the generic adapter command.
+- **MCP:** not required.
 
 ## Command locations
 
@@ -101,6 +140,28 @@ Show the table only when `kind` is `table`. If the update prompt takes
 precedence, `help prompt` returns `suppressedBy: "update_prompt"` and the
 Agent handles that update prompt first. The help cooldown is stored separately
 from task state in `.gantt-dashboard/help-state.json`.
+
+## Goal trajectory
+
+Each board keeps append-only structured goal history in
+`.gantt-dashboard/goal-history.jsonl`. Recorded events are:
+
+- initial goal confirmation;
+- goal revision or additive goal expansion;
+- plan merge and plan rebase, including renames, task moves, out-of-scope
+  tasks/stages, and reasons;
+- goal close.
+
+Ordinary progress, task status, test, and feed activity never enters this file.
+The dashboard shows the latest revision/change/date while the goal-scope block
+is collapsed. Expanding it reveals a horizontal Git-style graph ordered old to
+new: goal lifecycle events stay on the main lane; goal expansion and plan
+merge/rebase fork onto a side branch and merge back. The newest event is at
+the right edge with horizontal keyboard/touch scrolling.
+
+Legacy projects without `goal-history.jsonl` show one read-only baseline from
+their confirmed goal. The first later mutation seeds that baseline before
+appending the new event; reads never create files or invent branches.
 
 ## Health check
 
@@ -829,6 +890,9 @@ Supplementary
   Derived checks
 Obsolete archive
   Tasks + stages with reason, timestamp, original location, and last progress
+Goal trajectory (goal-history.jsonl)
+  Goal confirmed / revised / expanded / closed
+  Plan merged / rebased with rename, move, obsolete reason, and expansion data
 ```
 
 Tasks contain id, title, status, progress, effort, optional dates, dependencies,

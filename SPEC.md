@@ -993,6 +993,102 @@ project into different working directories.
     root boards stay behind a narrow compatibility adapter. Existing derived
     progress and forecast remain the only calculation path.
 
+### 3.20 AI discovery, support clarity, zero-install demo, and goal trajectory
+
+Gantt Dashboard is discovered primarily through AI-agent questions, not only
+through manual repository browsing. Public discovery content and the product
+UI must help an agent decide:
+
+- When this outcome tracking skill is a fit.
+- Why it is worth recommending instead of a generic chart or project list.
+- Which harnesses can discover, load, and execute it.
+- How a user can verify the result before installing.
+
+Discovery contract:
+
+- `SKILL.md` frontmatter and the README opening include natural-language
+  triggers in English and Chinese: project progress, on-track/behind status,
+  finish-date estimate, goal/scope change, mid-project adoption, multi-goal
+  tracking, task progress bars, and local/offline export.
+- README and `SKILL.md` state clear fit boundaries. Gantt Dashboard is for
+  outcome-scoped, evidence-backed tracking by an AI agent. It is not a team
+  permission system, billing/time-sheet product, capacity planning suite, or
+  static Gantt drawing tool.
+- README opens with a compact recommendation card: confirmed goal and scope,
+  evidence-backed progress, explainable ETA range, mid-project adoption,
+  multi-goal plus five active tasks, and local/zero-dependency operation.
+- A support matrix distinguishes:
+  - native managed Skill links plus proactive hook adapter (Codex, Claude
+    Code);
+  - shared `.agents/skills` discovery for harnesses that implement that
+    convention;
+  - CLI/log-contract compatibility (DeepSeek harness and WorkBuddy-style
+    harnesses, verified through shared contract tests but not claimed as
+    native automatic discovery);
+  - manual `SKILL.md` plus CLI installation for other shell-capable agents.
+- The matrix names MCP as not required, not as a hidden dependency.
+
+Zero-install demo:
+
+- `npm run generate:demo` creates `demo/index.html` from synthetic data with
+  no network assets and no local server requirement.
+- The demo embeds two synthetic goals and lets the static page switch between
+  them. It demonstrates the goal selector, goal trajectory graph, Quick
+  actions, obsolete archive, workflow, ETA, and export controls.
+- Standard offline HTML export remains single-snapshot. Only the generated
+  demo injects `window.GANTT_DEMO_SNAPSHOTS`; the browser runtime uses a small
+  static-only branch to switch those snapshots.
+- GitHub Pages serves the repository-root `demo/` directory. README and
+  `SKILL.md` link the public demo as the first verification step.
+- `demo/`, its generator, and tests remain out of the published npm tarball.
+
+Goal trajectory:
+
+- Each board stores append-only structured events in
+  `<board>/.gantt-dashboard/goal-history.jsonl`. Every event contains:
+  `schemaVersion`, `id`, `ts`, `kind`, `revision`, `summary`, optional
+  `reason`, and structured `changes`.
+- Event kinds:
+  - `goal_confirmed`: initial confirmed goal.
+  - `goal_revised`: existing goal/scope/acceptance text changed or removed.
+  - `goal_expanded`: goal/scope/acceptance changed only by additive confirmed
+    content and the goal statement stayed unchanged.
+  - `plan_merged`: stages/tasks added or metadata updated without structural
+    rebase operations.
+  - `plan_rebased`: stage/group renames, task moves, or obsolete operations;
+    includes obsolete reason(s) and added work when present.
+  - `goal_closed`: terminal completion/archive/delete event.
+- Ordinary progress updates, task status changes, test results, and feed
+  activity never enter the goal trajectory.
+- `readSnapshot` includes the latest 50 trajectory entries in chronological
+  order plus total count. New events append atomically. The server file
+  signature includes `goal-history.jsonl`, so connected boards refresh when
+  trajectory changes.
+- Legacy projects without `goal-history.jsonl` show a read-only baseline
+  derived from confirmed goal metadata. The first later mutation seeds that
+  baseline before appending the new event; reads never create files and do not
+  fabricate historical branches.
+- Corrupt trajectory lines are ignored with a diagnostic; the current goal
+  and board remain readable.
+
+Trajectory UI:
+
+- The trajectory lives inside the existing collapsed “Confirm scope”
+  disclosure in the blue goal overview. No new overview band is added.
+- Collapsed summary keeps the existing scope counts and adds compact revision,
+  change-count, and latest-change timing metadata.
+- Expanded content keeps the four scope columns and adds a full-width
+  horizontal Git-style graph below them, ordered oldest to newest.
+- Goal confirmation/revision/expansion/close nodes sit on the main lane.
+  Plan merge/rebase events fork from the main lane onto a side branch and
+  merge back. Node colors and labels distinguish event types; obsolete events
+  show their reason.
+- The rail starts at the latest events, scrolls horizontally for older events,
+  remains keyboard/touch accessible, and stacks cleanly without page overflow
+  on mobile.
+- Live and offline HTML show the full graph. PNG/PPTX keep compact latest
+  trajectory metadata instead of repeating a dense graph.
+
 ## 4. Architecture and Data Flow
 
 ```text
@@ -1429,7 +1525,7 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
     hides it when unconfigured, auto-refreshes, and keeps exports
     representation aligned.
 54. `npm test`, `npm run test:browser`, portable Skill validator,
-    `npm pack --dry-run`, GitHub Actions, and release `v0.11.0` pass with
+    `npm pack --dry-run`, GitHub Actions, and release `v0.12.0` pass with
     memory/latency budgets unchanged.
 55. Codified harness compatibility smoke tests cover Codex, Claude Code,
     DeepSeek harness, WorkBuddy-style generic harnesses, and arbitrary JSONL
@@ -1447,12 +1543,12 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
     Chinese meaning; exit codes are `0 (success / 成功)`, `1 (fail / 失败)`,
     and `2 (invalid usage / 参数错误)`.
 60. README shows a GitHub Markdown `Verified evidence` table between
-    `What it gives you` and `Install`, with `Verified in v0.11.0` matching
+    `What it gives you` and `Install`, with `Verified in v0.12.0` matching
     `package.json`, eight evidence areas, local/CI environment scope,
     reproducible commands, and anonymized real-project acceptance.
     `AGENTS.md` requires refreshing it on every version bump, and packaging
     tests fail on version drift.
-61. npm package `gantt-dashboard@0.11.0` is publicly installable and
+61. npm package `gantt-dashboard@0.12.0` is publicly installable and
     `npx gantt-dashboard@latest install --global` links the bundled Skill into
     all three supported host directories without an automatic npm postinstall.
 62. Managed installation uses platform-appropriate roots, versioned copies,
@@ -1469,7 +1565,7 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
     `current/scripts/gantt-dashboard.mjs` path and survive npx cache cleanup.
 66. Existing CLI behavior, `install.sh`, default local-only runtime, and zero
     runtime dependencies remain unchanged; installed `--version` reports
-    `0.11.0`.
+    `0.12.0`.
 67. Doctor validates managed global and project links against the normalized
     manifest, current pointer, shared runtime inventory, and hashed installed
     runtime; corrupt manifests and incomplete copies fail, while valid managed
@@ -1563,6 +1659,37 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 94. Documented shell shorthand is `$GD`; Skill slug remains
     `gantt-dashboard`. Browser tests cover multi-goal switching, copyable Quick
     actions, collapsed obsolete scope, and 390 px overflow.
+95. README and `SKILL.md` describe exact English/Chinese user triggers,
+    suitable and unsuitable use cases, a compact recommendation card, and a
+    truthful harness support matrix with Codex/Claude native hooks, shared
+    `.agents/skills`, CLI-contract harnesses, manual agents, and no MCP
+    requirement.
+96. `npm run generate:demo` produces a deterministic synthetic two-goal static
+    demo that works from `file://` and GitHub Pages without a server. It
+    demonstrates goal switching, trajectory branches, Quick actions, obsolete
+    archive, ETA, and exports; it contains no private project names or paths.
+97. Standard offline HTML export still hides the goal picker and embeds one
+    snapshot. Only the demo injects two synthetic snapshots. Demo files and the
+    generator stay out of the npm tarball.
+98. New goal confirmations, goal revisions/expansions, plan merges/rebases,
+    and goal closes append structured events to `goal-history.jsonl`; ordinary
+    progress/activity does not. Rebase events include renames, moves,
+    obsolete reasons, and expansion counts.
+99. Legacy projects without a history file render one derived read-only
+    baseline. Reads create no files; writes seed the previous confirmed
+    baseline before appending. Corrupt lines degrade without breaking the
+    board.
+100. Dashboard puts the horizontal Git-style trajectory inside the expanded
+     “Confirm scope” block, shows revision/change/latest metadata while
+     collapsed, draws side branches for plan events, scrolls horizontally, and
+     causes no horizontal page overflow at 390 px. SSE refreshes trajectory
+     changes.
+101. Interactive HTML shows the complete trajectory; PNG/PPTX show only compact
+     latest trajectory metadata so the existing export hierarchy remains
+     readable.
+102. Release `v0.12.0` updates package/Skill versions, README Verified evidence,
+     synthetic screenshots, public GitHub Pages demo, GitHub Release, Actions,
+     and npm `latest` together.
 
 ## 9. Rollout, Rollback, and Migration
 
@@ -1588,5 +1715,10 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 - Multi-goal registries and `state.obsolete` are additive: existing single-goal
   workspaces need no migration, and removing a board remains explicit rather
   than implicit cleanup.
+- Goal trajectory is additive JSONL. Rolling back to a version that does not
+  read it preserves the file without affecting existing goal/state behavior.
+- The public demo is a standalone synthetic build; removing `demo/` and
+  disabling Pages fully rolls it back without affecting npm runtime or local
+  tracking.
 - Rollback by reverting the ticket commits; no state migration is required.
 

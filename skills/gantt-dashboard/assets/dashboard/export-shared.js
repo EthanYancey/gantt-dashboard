@@ -201,6 +201,7 @@ function goalSourceList(value) {
 export function goalSummary(snapshot) {
   const project = snapshot?.project ?? {};
   const state = snapshot?.state ?? {};
+  const trajectory = snapshot?.goalTrajectory;
   const stateGoal = String(state.goal ?? '').trim();
   const projectGoal = String(project.goal ?? '').trim();
   const stateInScope = goalStringList(state.inScope);
@@ -209,22 +210,38 @@ export function goalSummary(snapshot) {
   const projectDone = goalStringList(project.definitionOfDone);
   const stateExcluded = goalStringList(state.outOfScope);
   const projectExcluded = goalStringList(project.outOfScope);
-  return {
+  const summary = {
     goal: projectGoal || stateGoal,
     inScope: Array.isArray(project.inScope) ? projectInScope : stateInScope,
     definitionOfDone: Array.isArray(project.definitionOfDone) ? projectDone : stateDone,
     outOfScope: Array.isArray(project.outOfScope) ? projectExcluded : stateExcluded,
     sources: goalSourceList(project.sources ?? state.sources),
   };
+  if (trajectory) {
+    summary.trajectory = {
+      total: Number(trajectory.total) || 0,
+      latestAt: trajectory.entries?.at(-1)?.ts ?? null,
+      latestKind: trajectory.entries?.at(-1)?.kind ?? null,
+    };
+  }
+  return summary;
 }
 
 export function goalScopeMetaText(summary, lang = 'en') {
-  return translate(lang, 'goal_scope_meta', {
+  const base = translate(lang, 'goal_scope_meta', {
     scope: (summary.inScope ?? []).length,
     conditions: summary.definitionOfDone.length,
     excluded: summary.outOfScope.length,
     sources: summary.sources.length,
   });
+  const trajectory = summary.trajectory;
+  if (!trajectory?.total) return base;
+  const latest = trajectory.latestAt ? formatShortDate(lang, trajectory.latestAt) : '—';
+  const key = trajectory.total === 1 ? 'goal_scope_history_meta_one' : 'goal_scope_history_meta';
+  return `${base} · ${translate(lang, key, {
+    count: trajectory.total,
+    date: latest,
+  })}`;
 }
 
 export function goalScopeDisclosureText(summary, lang = 'en') {

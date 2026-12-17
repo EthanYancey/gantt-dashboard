@@ -25,6 +25,7 @@ export const REQUIRED_RUNTIME_FILES = Object.freeze([
   'scripts/lib/export.mjs',
   'scripts/lib/forecast.mjs',
   'scripts/lib/goal-registry.mjs',
+  'scripts/lib/goal-trajectory.mjs',
   'scripts/lib/goal.mjs',
   'scripts/lib/insights.mjs',
   'scripts/lib/installer-runtime.mjs',

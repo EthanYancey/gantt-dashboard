@@ -59,6 +59,7 @@ let openTaskId = null;
 let dashboardGoals = [];
 let currentGoalId = null;
 let stateRequestSeq = 0;
+let demoGoals = [];
 const disclosureOverrides = {
   progress: {},
   gantt: {},
@@ -444,6 +445,86 @@ export function buildGoalScopeMarkup(summary = {}, language = 'en') {
   </div>`;
 }
 
+const TRAJECTORY_BRANCH_KINDS = new Set(['goal_expanded', 'plan_merged', 'plan_rebased']);
+const TRAJECTORY_COLUMN_WIDTH = 198;
+const TRAJECTORY_GAP = 12;
+const TRAJECTORY_STEP = TRAJECTORY_COLUMN_WIDTH + TRAJECTORY_GAP;
+const TRAJECTORY_GRAPH_HEIGHT = 100;
+const TRAJECTORY_MAIN_Y = 20;
+const TRAJECTORY_BRANCH_Y = 52;
+
+export function trajectoryLane(kind) {
+  return TRAJECTORY_BRANCH_KINDS.has(kind) ? 'branch' : 'main';
+}
+
+function trajectoryEntries(data) {
+  const entries = data?.goalTrajectory?.entries;
+  return Array.isArray(entries) ? entries : [];
+}
+
+export function goalTrajectoryMetaText(data, language = 'en') {
+  const entries = trajectoryEntries(data);
+  if (!entries.length) return '';
+  const total = Number(data?.goalTrajectory?.total) || entries.length;
+  const latest = entries.at(-1);
+  const key = total === 1 ? 'goal_trajectory_meta_one' : 'goal_trajectory_meta';
+  return translate(language, key, {
+    revision: latest.revision ?? 1,
+    count: total,
+    date: formatShortDate(language, latest.ts),
+  });
+}
+
+export function buildGoalTrajectoryMarkup(data, language = 'en') {
+  const entries = trajectoryEntries(data);
+  if (!entries.length) return '';
+  const total = Number(data?.goalTrajectory?.total) || entries.length;
+  const width = Math.max(
+    TRAJECTORY_COLUMN_WIDTH,
+    entries.length * TRAJECTORY_STEP - TRAJECTORY_GAP,
+  );
+  const nodeX = (index) => index * TRAJECTORY_STEP + TRAJECTORY_COLUMN_WIDTH / 2;
+  const firstX = nodeX(0);
+  const lastX = nodeX(entries.length - 1);
+  const graphParts = [
+    `<line x1="${firstX}" y1="${TRAJECTORY_MAIN_Y}" x2="${lastX}" y2="${TRAJECTORY_MAIN_Y}" class="trajectory-main-line"/>`,
+  ];
+  entries.forEach((event, index) => {
+    const x = nodeX(index);
+    const lane = trajectoryLane(event.kind);
+    const y = lane === 'branch' ? TRAJECTORY_BRANCH_Y : TRAJECTORY_MAIN_Y;
+    if (lane === 'branch') {
+      const left = Math.max(0, x - 48);
+      const right = Math.min(width, x + 48);
+      graphParts.push(`<path d="M ${left} ${TRAJECTORY_MAIN_Y} C ${x - 24} ${TRAJECTORY_MAIN_Y}, ${x - 24} ${TRAJECTORY_BRANCH_Y}, ${x} ${TRAJECTORY_BRANCH_Y} C ${x + 24} ${TRAJECTORY_BRANCH_Y}, ${x + 24} ${TRAJECTORY_MAIN_Y}, ${right} ${TRAJECTORY_MAIN_Y}" class="trajectory-branch-line"/>`);
+    }
+    graphParts.push(`<line x1="${x}" y1="${y}" x2="${x}" y2="96" class="trajectory-connector ${lane}"/>`);
+    const baseline = Boolean(event.changes?.baseline);
+    graphParts.push(`<circle cx="${x}" cy="${y}" r="6.5" class="trajectory-node ${lane}${baseline ? ' is-baseline' : ''}" data-kind="${escapeHtml(event.kind)}"/>`);
+  });
+  const cards = entries.map((event, index) => {
+    const lane = trajectoryLane(event.kind);
+    const baseline = Boolean(event.changes?.baseline);
+    const kindLabel = translate(language, `goal_trajectory_kind_${event.kind}`);
+    const reason = event.reason
+      ? `<p class="goal-trajectory-reason">${escapeHtml(translate(language, 'goal_trajectory_reason', { reason: event.reason }))}</p>`
+      : '';
+    return `<article class="goal-trajectory-event is-${lane}" role="listitem" data-kind="${escapeHtml(event.kind)}" data-lane="${lane}" data-event-id="${escapeHtml(event.id)}" style="grid-column:${index + 1}">
+      <div class="goal-trajectory-event-head">
+        <span class="goal-trajectory-badge" data-kind="${escapeHtml(event.kind)}">${escapeHtml(kindLabel)}${baseline ? ` · ${escapeHtml(translate(language, 'goal_trajectory_baseline'))}` : ''}</span>
+        <span class="goal-trajectory-version">v${escapeHtml(event.revision ?? 1)} · ${escapeHtml(formatShortDate(language, event.ts))}</span>
+      </div>
+      <strong>${escapeHtml(event.summary)}</strong>
+      ${reason}
+    </article>`;
+  }).join('');
+  return `<div class="goal-trajectory-track" style="width:${width}px;--trajectory-columns:${entries.length}">
+    <svg class="goal-trajectory-graph" width="${width}" height="${TRAJECTORY_GRAPH_HEIGHT}" viewBox="0 0 ${width} ${TRAJECTORY_GRAPH_HEIGHT}" aria-hidden="true">${graphParts.join('')}</svg>
+    <div class="goal-trajectory-events" role="list" style="grid-template-columns:repeat(${entries.length}, ${TRAJECTORY_COLUMN_WIDTH}px);gap:${TRAJECTORY_GAP}px">${cards}</div>
+  </div>
+  <p class="sr-only">${escapeHtml(translate(language, 'goal_trajectory_summary', { count: total }))}</p>`;
+}
+
 export function goalDisplayText(data, language = 'en', summary = goalSummary(data)) {
   const status = data?.goalState?.status;
   if (status === 'pending_confirmation') return translate(language, 'goal_pending_confirmation');
@@ -527,6 +608,14 @@ function renderStaticLabels() {
   if (close) close.setAttribute('aria-label', translate(lang, 'close'));
   const goalSelect = document.getElementById('goal-select');
   if (goalSelect) goalSelect.setAttribute('aria-label', translate(lang, 'goal_switcher_label'));
+  document.getElementById('goal-trajectory-prev')?.setAttribute(
+    'aria-label',
+    translate(lang, 'goal_trajectory_previous'),
+  );
+  document.getElementById('goal-trajectory-next')?.setAttribute(
+    'aria-label',
+    translate(lang, 'goal_trajectory_next'),
+  );
   setConnection(connectionState);
 }
 
@@ -549,7 +638,7 @@ function renderGoalPicker() {
   const picker = document.getElementById('goal-picker');
   const select = document.getElementById('goal-select');
   if (!picker || !select) return;
-  if (isStatic || dashboardGoals.length === 0) {
+  if ((isStatic && demoGoals.length === 0) || dashboardGoals.length === 0) {
     picker.hidden = true;
     select.innerHTML = '';
     return;
@@ -640,8 +729,47 @@ function renderHero(data) {
 function renderGoalSummary(data) {
   const summary = goalSummary(data);
   setText('hero-goal-text', goalDisplayText(data, lang, summary));
-  setText('goal-scope-meta', goalScopeMetaText(summary, lang));
-  setHtml('goal-scope-body', buildGoalScopeMarkup(summary, lang));
+  setText('goal-scope-meta', goalScopeMetaText({ ...summary, trajectory: null }, lang));
+  setText('goal-history-meta', goalTrajectoryMetaText(data, lang));
+  setHtml('goal-scope-grid', buildGoalScopeMarkup(summary, lang));
+  renderGoalTrajectory(data);
+}
+
+function renderGoalTrajectory(data) {
+  const section = document.getElementById('goal-trajectory');
+  const trackContainer = document.getElementById('goal-trajectory-track');
+  const scroller = document.getElementById('goal-trajectory-scroll');
+  const summary = document.getElementById('goal-trajectory-summary');
+  if (!section || !trackContainer || !scroller || !summary) return;
+  const entries = trajectoryEntries(data);
+  if (!entries.length) {
+    section.hidden = true;
+    trackContainer.innerHTML = '';
+    summary.textContent = '';
+    return;
+  }
+  const atEnd = !scroller.dataset.initialized
+    || scroller.scrollWidth - scroller.scrollLeft - scroller.clientWidth < 24;
+  const previousScroll = scroller.scrollLeft;
+  section.hidden = false;
+  summary.textContent = translate(lang, 'goal_trajectory_summary', {
+    count: Number(data?.goalTrajectory?.total) || entries.length,
+  });
+  scroller.setAttribute('aria-label', translate(lang, 'goal_trajectory_aria'));
+  trackContainer.innerHTML = buildGoalTrajectoryMarkup(data, lang);
+  requestAnimationFrame(() => {
+    scroller.dataset.initialized = '1';
+    scroller.scrollLeft = atEnd ? scroller.scrollWidth : previousScroll;
+  });
+}
+
+function scrollGoalTrajectory(direction) {
+  const scroller = document.getElementById('goal-trajectory-scroll');
+  if (!scroller) return;
+  scroller.scrollBy({
+    left: direction * TRAJECTORY_STEP,
+    behavior: 'smooth',
+  });
 }
 
 function renderKpis(data) {
@@ -954,7 +1082,9 @@ function render(data, language = lang) {
     setText('project-name', 'Gantt Dashboard');
     setText('hero-goal-text', translate(lang, 'empty'));
     setText('goal-scope-meta', '');
-    setHtml('goal-scope-body', '');
+    setText('goal-history-meta', '');
+    setHtml('goal-scope-grid', '');
+    setHidden('goal-trajectory', true);
     const workflowDetails = document.getElementById('workflow-summary');
     if (workflowDetails) workflowDetails.hidden = true;
     const quickActions = document.getElementById('quick-actions');
@@ -1083,7 +1213,22 @@ function connectEvents() {
 
 function setGoal(goalId) {
   const normalized = String(goalId ?? '').trim();
-  if (!normalized || normalized === currentGoalId || isStatic) return;
+  if (!normalized || normalized === currentGoalId) return;
+  if (isStatic) {
+    const next = demoGoals.find((goal) => goal.id === normalized);
+    if (!next) return;
+    currentGoalId = normalized;
+    dashboardGoals = demoGoals.map((goal) => ({
+      id: goal.id,
+      name: goal.name,
+      goal: goal.goal,
+      status: goal.status,
+      isDefault: goal.id === normalized,
+    }));
+    renderGoalPicker();
+    applySnapshot(next.snapshot);
+    return;
+  }
   currentGoalId = normalized;
   replaceQueryParam('goal', normalized);
   renderGoalPicker();
@@ -1812,11 +1957,41 @@ function boot() {
   isStatic = Boolean(window.GANTT_SNAPSHOT || window.__GANTT_STATIC__);
   lang = window.__GANTT_LANG__ ?? resolveLanguage(window.location.search, navigator.language);
   receivedAt = Date.now();
+  const demoConfig = isStatic && window.GANTT_DEMO && Array.isArray(window.GANTT_DEMO.goals)
+    ? window.GANTT_DEMO
+    : null;
+  if (demoConfig) {
+    demoGoals = demoConfig.goals
+      .filter((goal) => goal && goal.snapshot)
+      .map((goal, index) => {
+        const id = String(goal.id ?? `goal-${index + 1}`);
+        return {
+          id,
+          name: goal.name ?? goal.snapshot?.project?.name ?? id,
+          goal: goal.goal ?? goal.snapshot?.project?.goal ?? '',
+          status: goal.status ?? 'active',
+          snapshot: goal.snapshot,
+        };
+      });
+    currentGoalId = demoConfig.defaultGoalId
+      && demoGoals.some((goal) => goal.id === demoConfig.defaultGoalId)
+      ? demoConfig.defaultGoalId
+      : (demoGoals[0]?.id ?? null);
+    dashboardGoals = demoGoals.map((goal) => ({
+      id: goal.id,
+      name: goal.name,
+      goal: goal.goal,
+      status: goal.status,
+      isDefault: goal.id === currentGoalId,
+    }));
+  }
   document.getElementById('lang-en')?.addEventListener('click', () => setLanguage('en'));
   document.getElementById('lang-zh')?.addEventListener('click', () => setLanguage('zh'));
   document.getElementById('export-png')?.addEventListener('click', withBusy('export-png', exportPng));
   document.getElementById('export-pdf')?.addEventListener('click', exportPdf);
   document.getElementById('export-pptx')?.addEventListener('click', withBusy('export-pptx', exportPptx));
+  document.getElementById('goal-trajectory-prev')?.addEventListener('click', () => scrollGoalTrajectory(-1));
+  document.getElementById('goal-trajectory-next')?.addEventListener('click', () => scrollGoalTrajectory(1));
   document.getElementById('task-dialog-close')?.addEventListener('click', closeTaskDialog);
   document.getElementById('task-dialog')?.addEventListener('close', () => { openTaskId = null; });
   document.getElementById('goal-select')?.addEventListener('change', (event) => {
@@ -1887,7 +2062,9 @@ function boot() {
 
   if (isStatic) {
     connectionState = 'static';
-    render(window.GANTT_SNAPSHOT, lang);
+    renderGoalPicker();
+    const activeDemo = demoGoals.find((goal) => goal.id === currentGoalId);
+    render(activeDemo?.snapshot ?? window.GANTT_SNAPSHOT, lang);
   } else {
     connectionState = 'reconnecting';
     renderStaticLabels();

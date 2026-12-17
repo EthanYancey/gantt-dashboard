@@ -24,6 +24,7 @@ import {
   readGoalRegistry,
   resolveGoal,
 } from './goal-registry.mjs';
+import { readGoalTrajectory } from './goal-trajectory.mjs';
 import {
   checkServerHealth,
   serverRegistryPath,
@@ -301,6 +302,7 @@ function projectFacts(home, { now }) {
       parseAnyJsonWithoutMutation(suggestionsPath);
     }
     const snapshot = readSnapshot(storageHome, { now });
+    const trajectory = readGoalTrajectory(storageHome, { limit: 1 });
     const missingGoalBoards = (registry?.goals ?? [])
       .filter((goal) => ['active', 'completed'].includes(goal.status))
       .filter((goal) => !fs.existsSync(dashboardPath(goalStorageHome(home, goal), 'project.json')))
@@ -319,6 +321,8 @@ function projectFacts(home, { now }) {
       emptyTasks: snapshot.emptyTasks?.length ?? 0,
       concurrencyOverLimit: Boolean(snapshot.concurrency?.overLimit),
       readyToClose: Boolean(snapshot.goalState?.readyToClose),
+      goalTrajectoryEvents: trajectory.total,
+      goalTrajectoryInvalidLines: trajectory.invalidLines,
     };
   } catch (error) {
     return {

@@ -52,9 +52,27 @@
               <summary>
                 <span class="goal-scope-label" data-i18n="goal_scope_toggle">Confirm scope</span>
                 <span class="goal-scope-meta" id="goal-scope-meta"></span>
+                <span class="goal-history-meta" id="goal-history-meta"></span>
                 <span class="goal-scope-chevron" aria-hidden="true"></span>
               </summary>
-              <div class="goal-scope-body" id="goal-scope-body"></div>
+              <div class="goal-scope-body" id="goal-scope-body">
+                <div id="goal-scope-grid"></div>
+                <section class="goal-trajectory" id="goal-trajectory" hidden>
+                  <div class="goal-trajectory-head">
+                    <div class="goal-trajectory-heading">
+                      <span class="goal-trajectory-kicker" data-i18n="goal_trajectory_title">Goal trajectory</span>
+                      <strong id="goal-trajectory-summary"></strong>
+                    </div>
+                    <div class="goal-trajectory-controls" role="group" aria-label="Goal trajectory">
+                      <button type="button" id="goal-trajectory-prev" aria-label="Earlier changes">‹</button>
+                      <button type="button" id="goal-trajectory-next" aria-label="Later changes">›</button>
+                    </div>
+                  </div>
+                  <div class="goal-trajectory-scroll" id="goal-trajectory-scroll" tabindex="0">
+                    <div id="goal-trajectory-track"></div>
+                  </div>
+                </section>
+              </div>
             </details>
           </div>
           <div class="hero-main">

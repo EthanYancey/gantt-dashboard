@@ -212,12 +212,13 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(license, /Copyright \(c\) 2026 EthanYancey/);
   assert.match(workflow, /node-version: \[20, 22\]/);
   assert.equal(pkg.name, 'gantt-dashboard');
-  assert.equal(pkg.version, '0.11.0');
+  assert.equal(pkg.version, '0.12.0');
   assert.equal(skillVersion, pkg.version);
   assert.equal(pkg.bin['gantt-dashboard'], 'skills/gantt-dashboard/scripts/gantt-dashboard.mjs');
   assert.equal(pkg.repository.url, 'git+https://github.com/EthanYancey/gantt-dashboard.git');
   assert.equal(pkg.scripts.test, 'node --test');
   assert.equal(pkg.scripts['test:browser'], 'playwright test');
+  assert.equal(pkg.scripts['generate:demo'], 'node scripts/generate-demo-site.mjs');
   assert.equal(pkg.scripts['generate:recipes'], 'node scripts/generate-recipe-assets.mjs');
   assert.equal(pkg.devDependencies['@playwright/test'], '1.66.0');
   assert.equal(pkg.dependencies, undefined);
@@ -234,6 +235,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.ok(pkg.files.includes('skills/gantt-dashboard'));
   assert.equal(pkg.files.some((entry) => entry.startsWith('test')), false);
   assert.equal(pkg.files.some((entry) => entry.startsWith('browser-tests')), false);
+  assert.equal(pkg.files.some((entry) => entry.startsWith('demo')), false);
   assert.equal(pkg.files.some((entry) => entry.startsWith('recipes')), false);
   assert.equal(pkg.files.includes('scripts'), false);
   assert.equal(pkg.files.includes('playwright.config.mjs'), false);
@@ -246,6 +248,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(spec, /### 3\.16 Browser regression gate/);
   assert.match(spec, /### 3\.17 Scenario recipes and privacy card/);
   assert.match(spec, /### 3\.18 Opt-in background update preparation/);
+  assert.match(spec, /### 3\.20 AI discovery, support clarity, zero-install demo, and goal trajectory/);
   assert.match(spec, /uninstall --with-adapters/);
   assert.match(spec, /eight evidence areas/);
   assert.match(readme, /--with-adapters/);
@@ -324,8 +327,8 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   }
   assert.match(readme, /### Automated npm releases/);
   assert.match(readme, /No `NPM_TOKEN` or long-lived npm credential is stored in GitHub/);
-  assert.match(readme, /npm test`: 192 tests, 191 passed, 1 guarded local acceptance test skipped/);
-  assert.match(readme, /npm run test:browser`: 4 passed/);
+  assert.match(readme, /npm test`: 199 tests, 198 passed, 1 guarded local acceptance test skipped/);
+  assert.match(readme, /npm run test:browser`: 6 passed/);
   assert.match(readme, /Playwright is a devDependency; it is excluded from the npm tarball/);
   assert.match(readme, /Manual stage open\/closed choices survive live updates/);
   assert.match(readme, /PNG grows beyond 40 tasks/);
@@ -371,6 +374,8 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(readme, /one stage per turn/i);
   assert.match(readme, /plan inspect/);
   assert.match(readme, /为什么现在出现任务树/);
+  assert.match(readme, /### Harness support matrix/);
+  assert.match(readme, /https:\/\/ethanyancey\.github\.io\/gantt-dashboard\/demo\//);
   assert.equal(fs.existsSync(path.join(SKILL_DIR, 'adapters/README.md')), true);
   assert.equal(fs.existsSync(path.join(SKILL_DIR, 'scripts/install-adapters.mjs')), true);
   assert.equal(fs.existsSync(path.join(SKILL_DIR, 'scripts/lib/workflow.mjs')), true);
@@ -384,6 +389,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
     [...REQUIRED_RUNTIME_FILES].sort(),
   );
   assert.equal(fs.existsSync(path.join(ROOT, 'assets/dashboard-preview.png')), true);
+  assert.equal(fs.existsSync(path.join(ROOT, 'demo/index.html')), true);
   assert.ok(fs.statSync(path.join(ROOT, 'assets/dashboard-preview.png')).size > 30_000);
   for (const asset of [
     'assets/logo-light.svg',

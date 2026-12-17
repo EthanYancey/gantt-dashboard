@@ -10,6 +10,7 @@ import { runCli } from '../skills/gantt-dashboard/scripts/lib/cli.mjs';
 import { startServer } from '../skills/gantt-dashboard/scripts/lib/server.mjs';
 import {
   configureWorkspaceWorkflowProfile,
+  confirmWorkspaceGoal,
   initWorkspace,
   mergeWorkspacePlan,
   readSnapshot,
@@ -278,4 +279,67 @@ test('goal selector, quick actions, and obsolete scope work live in one dashboar
   await expect(page.locator('#goal-picker')).toBeHidden();
   await expect(page.locator('#quick-actions')).toBeVisible();
   await expect(page.locator('#obsolete-panel')).toBeVisible();
+});
+
+test('goal trajectory graph lives in goal scope and refreshes through live updates', async ({ dashboard }) => {
+  const { page, root } = dashboard;
+  await page.locator('#goal-scope summary').click();
+  const trajectory = page.locator('#goal-trajectory');
+  await expect(trajectory).toBeVisible();
+  await expect(page.locator('.goal-trajectory-event')).toHaveCount(3);
+  await expect(page.locator('.trajectory-branch-line')).toHaveCount(2);
+  await expect(page.locator('.goal-trajectory-event').last()).toContainText('Synthetic scope trim');
+
+  confirmWorkspaceGoal(root, {
+    goal: 'Verify live dashboard interactions in a real browser',
+    inScope: [
+      'Stage disclosure continuity',
+      'Live task details',
+      'Offline export',
+      'Goal trajectory',
+    ],
+    definitionOfDone: ['Browser regression suite passes', 'Trajectory refreshes live'],
+    confirm: true,
+    now: new Date('2026-12-16T00:05:00.000Z'),
+  });
+  await expect(page.locator('.goal-trajectory-event')).toHaveCount(4);
+  await expect(page.locator('.goal-trajectory-event').last()).toHaveAttribute('data-kind', 'goal_expanded');
+  await expect(page.locator('.goal-trajectory-event').last()).toHaveAttribute('data-lane', 'branch');
+  await expect(page.locator('#goal-history-meta')).toContainText('4 changes');
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const metrics = await page.evaluate(() => ({
+    pageWidth: document.documentElement.scrollWidth,
+    viewport: window.innerWidth,
+    railScrolls: document.querySelector('#goal-trajectory-scroll').scrollWidth
+      > document.querySelector('#goal-trajectory-scroll').clientWidth,
+  }));
+  expect(metrics.pageWidth).toBeLessThanOrEqual(metrics.viewport);
+  expect(metrics.railScrolls).toBe(true);
+});
+
+test('generated public demo is offline and switches between two synthetic goals', async ({ page }) => {
+  const requests = [];
+  page.on('request', (request) => requests.push(request.url()));
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto(pathToFileURL(path.join(process.cwd(), 'demo', 'index.html')).href);
+
+  await expect(page.locator('#connection-pill')).toHaveText('Snapshot');
+  await expect(page.locator('#goal-picker')).toBeVisible();
+  await expect(page.locator('#goal-select option')).toHaveCount(2);
+  await expect(page.locator('#project-name')).toHaveText('Progress Studio');
+  await expect(page.locator('#quick-actions')).toBeVisible();
+
+  await page.locator('#goal-scope summary').click();
+  await expect(page.locator('#goal-trajectory')).toBeVisible();
+  expect(await page.locator('.goal-trajectory-event').count()).toBeGreaterThanOrEqual(4);
+  expect(await page.locator('.trajectory-branch-line').count()).toBeGreaterThanOrEqual(2);
+  await expect(page.locator('.goal-trajectory-reason')).toContainText('Superseded by the automated release checks');
+  await page.locator('#goal-select').selectOption('mobile');
+  await expect(page.locator('#project-name')).toHaveText('Mobile Companion');
+  await expect(page.locator('#goal-select option')).toHaveCount(2);
+
+  expect(requests.filter((url) => /^https?:/i.test(url))).toEqual([]);
+  expect(errors).toEqual([]);
 });

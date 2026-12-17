@@ -39,6 +39,10 @@
 - When the dashboard UI changes, regenerate the six synthetic recipe
   screenshots with `npm run generate:recipes`. Keep `recipes/` and the
   generator out of the npm tarball.
+- When UI, goal trajectory, or public discovery content changes, regenerate
+  the deterministic two-goal `demo/index.html` with `npm run generate:demo`.
+  Keep the demo synthetic; keep `demo/` and its generator out of the npm
+  tarball.
 - `.github/workflows/test.yml` and `.github/workflows/publish.yml` must keep
   the browser regression gate; the npm publish job must depend on it and must
   be the only job with `id-token: write`.

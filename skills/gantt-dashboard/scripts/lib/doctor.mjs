@@ -333,6 +333,18 @@ function projectChecks(facts = {}) {
       ? null
       : 'Run gantt-dashboard goal inspect --json and confirm the goal with the user.',
   }));
+  checks.push(doctorCheck({
+    id: 'project.trajectory',
+    group: 'project',
+    status: project.goalTrajectoryInvalidLines ? 'warn' : 'pass',
+    title: 'Goal trajectory',
+    detail: project.goalTrajectoryInvalidLines
+      ? `${project.goalTrajectoryEvents ?? 0} valid event(s); ${project.goalTrajectoryInvalidLines} corrupt line(s) ignored.`
+      : `${project.goalTrajectoryEvents ?? 0} trajectory event(s) readable.`,
+    next: project.goalTrajectoryInvalidLines
+      ? 'Review goal-history.jsonl and repair or remove corrupt lines; valid history remains usable.'
+      : null,
+  }));
   const workflowStatus = project.workflowStatus ?? 'unconfigured';
   checks.push(doctorCheck({
     id: 'project.workflow',

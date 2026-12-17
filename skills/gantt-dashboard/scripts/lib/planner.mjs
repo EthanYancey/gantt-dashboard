@@ -787,8 +787,10 @@ export function mergePlanIntoState(inputState, inputPlan, {
   state.updatedAt = now;
   const nextState = recalculateState(state);
   assertNoConcurrencyViolation(previousState, nextState);
+  const changes = diffTaskTrees(previousState, nextState);
   return {
     state: nextState,
+    changes,
     summary: {
       addedStages,
       addedTasks,
@@ -1022,7 +1024,7 @@ export function previewPlanMerge(inputState, inputPlan, {
 } = {}) {
   const previousState = recalculateState(inputState);
   const merged = mergePlanIntoState(previousState, inputPlan, { now });
-  const changes = diffTaskTrees(previousState, merged.state);
+  const changes = merged.changes;
   const destinationStages = destinationStageTitles(merged.state, changes);
   return {
     summary: merged.summary,

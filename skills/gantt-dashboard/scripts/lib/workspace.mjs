@@ -45,6 +45,15 @@ import {
   parseGoalMarkdown,
   renderGoalMarkdown,
 } from './goal.mjs';
+import {
+  GOAL_TRAJECTORY_LIMIT,
+  appendGoalTrajectoryEvent,
+  baselineGoalTrajectoryEvent,
+  goalClosedTrajectoryEvent,
+  goalConfirmationTrajectoryEvent,
+  planTrajectoryEvent,
+  readGoalTrajectory,
+} from './goal-trajectory.mjs';
 import { createProjectManifest, sourceDirectories, ValidationError } from './manifest.mjs';
 import {
   addStageToState,
@@ -852,6 +861,14 @@ export function readSnapshot(home, { now = new Date() } = {}) {
     preservedBehavior: project.preservedBehavior,
   };
   const goalState = goalStateForSnapshot(home, manifest, goalFileState, state);
+  const goalTrajectory = readGoalTrajectory(home, {
+    limit: GOAL_TRAJECTORY_LIMIT,
+    baseline: baselineGoalTrajectoryEvent({
+      goalState,
+      project,
+      manifest,
+    }),
+  });
   const workflowFileState = readWorkflowState(home, manifest);
   const workflowState = workflowStateForSnapshot(workflowFileState);
   const workflow = deriveWorkflowView({
@@ -888,6 +905,7 @@ export function readSnapshot(home, { now = new Date() } = {}) {
     recentHistory: history.slice(-200),
     suggestions,
     goalState,
+    goalTrajectory,
     workflowState,
     workflow,
     quickActions: quickActionCatalog(),
@@ -945,6 +963,7 @@ export async function initWorkspace(home, {
     sources,
   });
   const nowValue = nowIso(now);
+  let initialPlanChanges = null;
   const contentSha256 = goalContentHash(confirmedGoal);
   const manifest = {
     ...baseManifest,
@@ -970,6 +989,7 @@ export async function initWorkspace(home, {
     baseState.keyDecisions = manifest.keyDecisions;
     baseState.preservedBehavior = manifest.preservedBehavior;
     const merged = mergePlanIntoState(baseState, plan, { now: nowValue, requireTasks: true });
+    initialPlanChanges = merged.changes;
     const state = recalculateState({
       ...merged.state,
       workflowArtifacts: { specFiles: [], ticketFiles: [], testSuites: 0 },
@@ -1036,6 +1056,26 @@ export async function initWorkspace(home, {
   fs.appendFileSync(dashboardPath(resolvedHome, 'activity.jsonl'), '');
   appendHistory(resolvedHome, [result.historyEntry]);
   saveSuggestions(resolvedHome, result.suggestions);
+  appendGoalTrajectoryEvent(
+    resolvedHome,
+    goalConfirmationTrajectoryEvent({
+      previousDocument: null,
+      nextDocument: confirmedGoal,
+      ts: nowValue,
+      revision: 1,
+    }),
+  );
+  if (result.planSummary?.changed) {
+    appendGoalTrajectoryEvent(
+      resolvedHome,
+      planTrajectoryEvent({
+        changes: initialPlanChanges,
+        summary: result.planSummary,
+        ts: nowValue,
+        revision: 1,
+      }),
+    );
+  }
 
   return {
     ...result,
@@ -1432,6 +1472,18 @@ export function confirmWorkspaceGoal(home, {
   }
   const resolvedHome = path.resolve(home);
   const { manifest, state: existingState } = requireProject(resolvedHome);
+  const previousGoalState = readGoalState(resolvedHome, manifest);
+  const previousProject = projectForGoalState(manifest, previousGoalState);
+  const previousDocument = previousGoalState.status === 'confirmed'
+    ? previousGoalState.document
+    : (manifest.goalConfirmation?.status === 'confirmed'
+      ? projectedGoalDocument(manifest)
+      : null);
+  const trajectoryBaseline = baselineGoalTrajectoryEvent({
+    goalState: previousGoalState,
+    project: previousProject,
+    manifest,
+  });
   let document;
   if (fromFile) {
     const sourcePath = path.resolve(fromFile);
@@ -1501,6 +1553,16 @@ export function confirmWorkspaceGoal(home, {
     source: 'cli',
     summary: `Confirmed project goal (revision ${revision})`,
   }]);
+  appendGoalTrajectoryEvent(
+    resolvedHome,
+    goalConfirmationTrajectoryEvent({
+      previousDocument,
+      nextDocument: document,
+      ts: nowValue,
+      revision,
+    }),
+    { baseline: trajectoryBaseline },
+  );
   return {
     ok: true,
     home: resolvedHome,
@@ -1529,6 +1591,13 @@ export function closeWorkspaceGoal(home, {
   }
   const resolvedHome = path.resolve(home);
   const { manifest, state: rawState } = requireProject(resolvedHome);
+  const previousGoalState = readGoalState(resolvedHome, manifest);
+  const previousProject = projectForGoalState(manifest, previousGoalState);
+  const trajectoryBaseline = baselineGoalTrajectoryEvent({
+    goalState: previousGoalState,
+    project: previousProject,
+    manifest,
+  });
   const state = recalculateState(rawState);
   if (reason === 'completed') {
     const total = state.summary?.totalTasks ?? 0;
@@ -1568,6 +1637,16 @@ export function closeWorkspaceGoal(home, {
       ? `Closed tracked goal (${reason}); removed ${GOAL_FILENAME}`
       : `Closed tracked goal (${reason}); no ${GOAL_FILENAME} to remove`,
   }]);
+  appendGoalTrajectoryEvent(
+    resolvedHome,
+    goalClosedTrajectoryEvent({
+      reason,
+      removed,
+      ts: nowValue,
+      revision: Number(manifest.goalConfirmation?.revision) || Number(previousGoalState.revision) || 1,
+    }),
+    { baseline: trajectoryBaseline },
+  );
   return {
     ok: true,
     home: resolvedHome,
@@ -1637,6 +1716,13 @@ export function addWorkspaceTask(home, input, { stage = null, now = new Date() }
 
 export function mergeWorkspacePlan(home, plan, { now = new Date() } = {}) {
   const { manifest, state: existingState } = requireProject(home);
+  const previousGoalState = readGoalState(home, manifest);
+  const previousProject = projectForGoalState(manifest, previousGoalState);
+  const trajectoryBaseline = baselineGoalTrajectoryEvent({
+    goalState: previousGoalState,
+    project: previousProject,
+    manifest,
+  });
   const ts = nowIso(now);
   const result = mergePlanIntoState(existingState, plan, { now: ts });
   let nextState = result.state;
@@ -1650,6 +1736,16 @@ export function mergeWorkspacePlan(home, plan, { now = new Date() } = {}) {
       summary: `Merged plan (+${result.summary.addedStages} stages, +${result.summary.addedTasks} tasks, ${result.summary.updatedTasks} updated)`,
     };
     nextState = persistTaskState(home, result.state, { ts, event });
+    appendGoalTrajectoryEvent(
+      home,
+      planTrajectoryEvent({
+        changes: result.changes,
+        summary: result.summary,
+        ts,
+        revision: Number(manifest.goalConfirmation?.revision) || Number(previousGoalState.revision) || 1,
+      }),
+      { baseline: trajectoryBaseline },
+    );
   }
   return {
     state: nextState,

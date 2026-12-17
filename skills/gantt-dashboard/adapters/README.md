@@ -33,6 +33,20 @@ and never starts a server.
   Codex/Claude sessions and generic JSONL events feed the same evidence and
   workflow gates; harness identity never creates a separate state model.
 
+## Support levels
+
+| Host | Native Skill discovery | Proactive adapter | Evidence path |
+|---|---|---|---|
+| Codex | Managed `.codex/skills` + `.agents/skills` links | Managed `SessionStart` hook | Codex log discovery or `--log` |
+| Claude Code | Managed `.claude/skills` + `.agents/skills` links | Managed `SessionStart` hook | Claude log discovery or `--log` |
+| `.agents/skills` clients | Yes when the host implements that convention | Generic hook/instruction | CLI + explicit JSONL |
+| DeepSeek harness | Not claimed; load `SKILL.md` or invoke CLI | Generic hook/instruction | Explicit JSONL + CLI |
+| WorkBuddy-style harness | Not claimed; load `SKILL.md` or invoke CLI | Generic hook/instruction | Explicit JSONL + CLI |
+| Other shell agents | Manual `SKILL.md` loading | Optional generic command | `--log` JSONL + CLI |
+
+MCP is not required. Do not describe CLI compatibility as native automatic
+plugin discovery unless that host has its own verified adapter.
+
 For active projects, the emitted instruction also tells the agent to run
 `workflow inspect --json` and confirm `WORKFLOW.md` or hard gates before
 enabling them. Derived five-step status, reviews, test evidence, Retro

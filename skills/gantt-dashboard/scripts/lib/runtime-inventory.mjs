@@ -14,6 +14,8 @@ export const REQUIRED_RUNTIME_FILES = Object.freeze([
   'assets/dashboard/styles.css',
   'assets/dashboard/vendor/pptxgenjs/LICENSE',
   'assets/dashboard/vendor/pptxgenjs/pptxgen.bundle.js',
+  'assets/logo-dark.svg',
+  'assets/logo-light.svg',
   'scripts/gantt-dashboard.mjs',
   'scripts/install-adapters.mjs',
   'scripts/lib/adapter.mjs',

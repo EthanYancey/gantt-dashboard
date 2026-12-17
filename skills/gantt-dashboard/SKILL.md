@@ -194,7 +194,10 @@ npx gantt-dashboard@latest install --project
 The installer stores versions under the platform application-data directory
 (or `<project>/.gantt-dashboard/installer/` for project mode), links all host
 Skill directories to the stable `current` pointer, and records ownership in
-`install.json`. Do not manually overwrite those links.
+`install.json`. The bundled Skill is self-contained: dashboard UI, export
+assets, and host-display icons resolve inside `skills/gantt-dashboard/`.
+README previews stay local WebP files outside runtime. Do not manually
+overwrite managed links.
 
 Upgrade by running `install` from a newer package version. Use
 `install --rollback` to switch to the retained previous version and

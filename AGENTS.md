@@ -43,6 +43,9 @@
   the deterministic two-goal `demo/index.html` with `npm run generate:demo`.
   Keep the demo synthetic; keep `demo/` and its generator out of the npm
   tarball.
+- README dashboard previews stay local WebP assets, total at most 400,000
+  bytes, and never use remote image URLs. Skill icons live once under
+  `skills/gantt-dashboard/assets/`; do not ship duplicate root copies.
 - `.github/workflows/test.yml` and `.github/workflows/publish.yml` must keep
   the browser regression gate; the npm publish job must depend on it and must
   be the only job with `id-token: write`.

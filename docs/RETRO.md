@@ -656,3 +656,33 @@ and PPTX.
 - Guardrails: `test/update-policy.test.mjs`, `test/update-package.test.mjs`,
   `test/update-runtime.test.mjs`, `test/update-server.test.mjs`,
   `test/version-cli.test.mjs`, and packaging/privacy tests.
+
+## 2026-12-17 — T40 Package Slimming and Self-Contained Skill Icons
+
+### Durable lessons
+
+1. **Measure the packed tarball before touching code.** The README PNG
+   screenshots accounted for about 81% of the `0.12.1` package, while every
+   runtime module was referenced. Optimize the measured heavy asset first.
+2. **Keep documentation visuals local and compact.** WebP screenshots preserve
+   the original dimensions and offline README behavior while removing more
+   than a megabyte from the tarball. Add a raw-byte budget test so PNG or
+   full-resolution screenshots cannot silently return.
+3. **Resolve Skill metadata from the installed Skill root.** `openai.yaml`
+   icons must point to files under `skills/gantt-dashboard/assets/`; one
+   canonical logo copy avoids both broken metadata and duplicate package
+   assets.
+4. **Do not minify working runtime code for a small marginal win.** Keep all
+   referenced modules and the pinned PptxGenJS bundle intact unless profiling
+   identifies a real dead path. Size work should preserve maintainability and
+   export behavior.
+5. **Use the explicit release version.** The user requested `1.0.0`; package,
+   Skill, README evidence, tag, Release, Actions, and npm must agree.
+
+### Where lessons live
+
+- Package budget and local WebP rule: `AGENTS.md`, `test/packaging.test.mjs`.
+- Product contract: `SPEC.md` section 3.21 and acceptance criteria 103–105.
+- Release evidence: `README.md` Verified evidence and
+  `docs/tickets/T40-package-slimming.md`.
+- Runtime inventory: `skills/gantt-dashboard/scripts/lib/runtime-inventory.mjs`.

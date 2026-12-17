@@ -208,11 +208,12 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(readme, /init --plan/);
   assert.match(readme, /@gantt-dashboard/);
   assert.doesNotMatch(readme, /<img[^>]+src="https?:/);
+  assert.doesNotMatch(readme, /assets\/[^"')]+\.png/);
   assert.match(license, /^MIT License/);
   assert.match(license, /Copyright \(c\) 2026 EthanYancey/);
   assert.match(workflow, /node-version: \[20, 22\]/);
   assert.equal(pkg.name, 'gantt-dashboard');
-  assert.equal(pkg.version, '0.12.1');
+  assert.equal(pkg.version, '1.0.0');
   assert.equal(skillVersion, pkg.version);
   assert.equal(pkg.bin['gantt-dashboard'], 'skills/gantt-dashboard/scripts/gantt-dashboard.mjs');
   assert.equal(pkg.repository.url, 'git+https://github.com/EthanYancey/gantt-dashboard.git');
@@ -233,6 +234,8 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.equal(pkg.publishConfig.access, 'public');
   assert.equal(pkg.publishConfig.registry, 'https://registry.npmjs.org/');
   assert.ok(pkg.files.includes('skills/gantt-dashboard'));
+  assert.ok(pkg.files.includes('assets/*.webp'));
+  assert.equal(pkg.files.includes('assets'), false);
   assert.equal(pkg.files.some((entry) => entry.startsWith('test')), false);
   assert.equal(pkg.files.some((entry) => entry.startsWith('browser-tests')), false);
   assert.equal(pkg.files.some((entry) => entry.startsWith('demo')), false);
@@ -248,9 +251,10 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(spec, /### 3\.16 Browser regression gate/);
   assert.match(spec, /### 3\.17 Scenario recipes and privacy card/);
   assert.match(spec, /### 3\.18 Opt-in background update preparation/);
+  assert.match(spec, /### 3\.21 Package slimming and self-contained Skill assets/);
   assert.match(spec, /### 3\.20 AI discovery, support clarity, zero-install demo, and goal trajectory/);
   assert.match(spec, /uninstall --with-adapters/);
-  assert.match(spec, /eight evidence areas/);
+  assert.match(spec, /nine evidence areas/);
   assert.match(readme, /--with-adapters/);
   assert.match(readme, /ensure --home/);
   assert.match(readme, /adapter context --fail-open/);
@@ -317,6 +321,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
     'Automated tests',
     'Browser regressions',
     'Performance',
+    'Package size',
     'Responsive layout',
     'Offline exports',
     'Agent harnesses',
@@ -336,6 +341,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(skill, /8,000,000-pixel budget/);
   assert.match(readme, /Idle dashboard server: \*\*\d+\.\d MB RSS\*\*/);
   assert.match(readme, /real-project `workflow inspect`: \*\*\d+\.\d ms\*\*/);
+  assert.match(readme, /\| Package size \| npm tarball: \*\*0\.71 MB\*\*/);
   assert.match(readme, /1440 \/ 1120 \/ 390 px/);
   assert.match(readme, /Codex, Claude Code, DeepSeek harness, WorkBuddy-style harness, and arbitrary JSONL/);
   assert.match(readme, /Private local multi-stage project/);
@@ -388,19 +394,35 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
     listRuntimeFiles(SKILL_DIR),
     [...REQUIRED_RUNTIME_FILES].sort(),
   );
-  assert.equal(fs.existsSync(path.join(ROOT, 'assets/dashboard-preview.png')), true);
+  assert.equal(fs.existsSync(path.join(ROOT, 'assets/dashboard-preview.webp')), true);
   assert.equal(fs.existsSync(path.join(ROOT, 'demo/index.html')), true);
-  assert.ok(fs.statSync(path.join(ROOT, 'assets/dashboard-preview.png')).size > 30_000);
-  for (const asset of [
-    'assets/logo-light.svg',
-    'assets/logo-dark.svg',
-    'assets/dashboard-overview.png',
-    'assets/dashboard-goal-scope.png',
-    'assets/dashboard-progress.png',
-    'assets/dashboard-details.png',
-  ]) {
-    assert.equal(fs.existsSync(path.join(ROOT, asset)), true, asset);
-    assert.ok(fs.statSync(path.join(ROOT, asset)).size > 500, asset);
+  assert.equal(fs.existsSync(path.join(ROOT, 'assets/dashboard-preview.png')), false);
+
+  const readmePreviewAssets = [
+    'assets/dashboard-overview.webp',
+    'assets/dashboard-goal-scope.webp',
+    'assets/dashboard-progress.webp',
+    'assets/dashboard-details.webp',
+    'assets/dashboard-preview.webp',
+  ];
+  let readmePreviewBytes = 0;
+  for (const asset of readmePreviewAssets) {
+    const fullPath = path.join(ROOT, asset);
+    assert.equal(fs.existsSync(fullPath), true, asset);
+    const bytes = fs.readFileSync(fullPath);
+    assert.ok(bytes.length > 500, asset);
+    assert.equal(bytes.subarray(0, 4).toString('ascii'), 'RIFF', asset);
+    assert.equal(bytes.subarray(8, 12).toString('ascii'), 'WEBP', asset);
+    readmePreviewBytes += bytes.length;
+  }
+  assert.ok(
+    readmePreviewBytes <= 400_000,
+    `README preview images must stay within 400000 bytes; got ${readmePreviewBytes}`,
+  );
+
+  for (const logo of ['assets/logo-light.svg', 'assets/logo-dark.svg']) {
+    assert.equal(fs.existsSync(path.join(SKILL_DIR, logo)), true, logo);
+    assert.equal(fs.existsSync(path.join(ROOT, logo)), false, `duplicate root ${logo}`);
   }
   assert.equal(fs.existsSync(path.join(SKILL_DIR, 'assets/dashboard/vendor/pptxgenjs/LICENSE')), true);
 });
@@ -438,8 +460,14 @@ test('branding uses Gantt Dashboard consistently and removes the previous produc
   assert.match(metadata, /default_prompt: "Use \$gantt-dashboard /);
   assert.match(metadata, /icon_small: "\.\/assets\/dashboard\/favicon\.svg"/);
   assert.match(metadata, /icon_large: "\.\/assets\/logo-light\.svg"/);
+  const iconPaths = [...metadata.matchAll(/icon_(?:small|large): "\.\/([^"]+)"/g)]
+    .map((match) => match[1]);
+  assert.deepEqual(iconPaths, ['assets/dashboard/favicon.svg', 'assets/logo-light.svg']);
+  for (const iconPath of iconPaths) {
+    assert.equal(fs.existsSync(path.join(SKILL_DIR, iconPath)), true, iconPath);
+  }
   for (const logo of ['assets/logo-light.svg', 'assets/logo-dark.svg']) {
-    const svg = fs.readFileSync(path.join(ROOT, logo), 'utf8');
+    const svg = fs.readFileSync(path.join(SKILL_DIR, logo), 'utf8');
     assert.match(svg, /aria-label="Gantt Dashboard"/);
   }
   assert.match(

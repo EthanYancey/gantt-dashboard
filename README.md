@@ -1,8 +1,8 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="assets/logo-light.svg">
-    <img src="assets/logo-light.svg" alt="Gantt Dashboard" width="430">
+    <source media="(prefers-color-scheme: dark)" srcset="skills/gantt-dashboard/assets/logo-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="skills/gantt-dashboard/assets/logo-light.svg">
+    <img src="skills/gantt-dashboard/assets/logo-light.svg" alt="Gantt Dashboard" width="430">
   </picture>
 </p>
 
@@ -53,13 +53,13 @@ Your Agent replies in your language. New here? [Install Gantt Dashboard](#instal
 3. After you confirm that plan, it opens the live local dashboard. No tracking files are created and no server starts before confirmation.
 
 <p align="center">
-  <a href="assets/dashboard-overview.png"><img src="assets/dashboard-overview.png" width="260" alt="Unified overview with the project goal, collapsed scope summary, integrated timing, vertical stage progress, KPI band, workflow summary, and Quick actions"></a>
-  <a href="assets/dashboard-goal-scope.png"><img src="assets/dashboard-goal-scope.png" width="260" alt="Expanded confirmed goal scope showing in-scope work, acceptance criteria, out-of-scope boundaries, and tracked sources"></a>
-  <a href="assets/dashboard-progress.png"><img src="assets/dashboard-progress.png" width="260" alt="Progress view with colored task lanes and status filters"></a>
-  <a href="assets/dashboard-details.png"><img src="assets/dashboard-details.png" width="260" alt="Task details with its confirmed worktree, two-axis review, one-way risk approval, waivers, and linked requirements"></a>
+  <a href="assets/dashboard-overview.webp"><img src="assets/dashboard-overview.webp" width="260" alt="Unified overview with the project goal, collapsed scope summary, integrated timing, vertical stage progress, KPI band, workflow summary, and Quick actions"></a>
+  <a href="assets/dashboard-goal-scope.webp"><img src="assets/dashboard-goal-scope.webp" width="260" alt="Expanded confirmed goal scope showing in-scope work, acceptance criteria, out-of-scope boundaries, and tracked sources"></a>
+  <a href="assets/dashboard-progress.webp"><img src="assets/dashboard-progress.webp" width="260" alt="Progress view with colored task lanes and status filters"></a>
+  <a href="assets/dashboard-details.webp"><img src="assets/dashboard-details.webp" width="260" alt="Task details with its confirmed worktree, two-axis review, one-way risk approval, waivers, and linked requirements"></a>
 </p>
 
-<p align="center"><sub>Overview · goal scope · task progress · task workflow details — <a href="assets/dashboard-preview.png">open the full dashboard</a></sub></p>
+<p align="center"><sub>Overview · goal scope · task progress · task workflow details — <a href="assets/dashboard-preview.webp">open the full dashboard</a></sub></p>
 
 ---
 
@@ -165,14 +165,15 @@ published npm package.
 
 ## Verified evidence
 
-Verified in **v0.12.1** on macOS arm64 + Node.js 26, with GitHub Actions on
+Verified in **v1.0.0** on macOS arm64 + Node.js 26, with GitHub Actions on
 Node.js 20 and 22.
 
 | Area | Verified evidence | Scope |
 |---|---|---|
 | Automated tests | `npm test`: 199 tests, 198 passed, 1 guarded local acceptance test skipped; guarded acceptance passes 1/1 when explicitly enabled | Node.js 20/22 CI + local |
 | Browser regressions | `npm run test:browser`: 6 passed; stage state, live dialog, multi-goal selector, Quick actions, obsolete archive, goal trajectory graph, two-goal offline demo, responsive layout, and offline HTML | Playwright Chromium + CI |
-| Performance | Idle dashboard server: **60.0 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **11.7 ms** median | macOS arm64 + Node.js 26, local observation |
+| Performance | Idle dashboard server: **60.3 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **12.0 ms** median | macOS arm64 + Node.js 26, local observation |
+| Package size | npm tarball: **0.71 MB** (under 710 KB), **~1.72 MB** unpacked; **64.7% smaller** than `v0.12.1`; README previews total **337 KB** as local WebP | `npm pack` on macOS arm64 + Node.js 26 |
 | Responsive layout | 1440 / 1120 / 390 px: `scrollWidth == innerWidth`, five workflow steps, six Quick actions, goal trajectory rail, and archived scope fit without page overflow | Playwright Chromium + CI |
 | Offline exports | Interactive HTML, full-task PNG within the 8M-pixel budget with explicit overflow, PDF, and editable PPTX; multi-goal shell, Quick actions, compact trajectory metadata, and workflow/goal/task content stay aligned | Automated + browser tests |
 | Agent harnesses | Codex, Claude Code, DeepSeek harness, WorkBuddy-style harness, and arbitrary JSONL share the same workflow and gate contract; support levels are stated explicitly | Contract tests + support matrix |
@@ -780,6 +781,8 @@ skills/gantt-dashboard/
   scripts/install-adapters.mjs
   scripts/lib/             scanner, planner, evidence, forecast, server, export
   assets/dashboard/        local UI and pinned PptxGenJS bundle
+  assets/logo-*.svg        Skill-local light/dark brand icons
+assets/*.webp              local README dashboard previews
 examples/demo-project/     synthetic demo
 demo/index.html            zero-install two-goal GitHub Pages demo (not packaged)
 recipes/                   six scenario recipes + synthetic screenshots (not packaged)

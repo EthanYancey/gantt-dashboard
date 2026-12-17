@@ -1,4 +1,8 @@
 <p align="center">
+  <strong>English</strong> &nbsp;·&nbsp; <a href="https://github.com/EthanYancey/gantt-dashboard/blob/main/README.zh-CN.md">简体中文</a>
+</p>
+
+<p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="skills/gantt-dashboard/assets/logo-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="skills/gantt-dashboard/assets/logo-light.svg">
@@ -7,8 +11,6 @@
 </p>
 
 <h1 align="center">Keep the goal aligned. See real progress. Know when it will finish.</h1>
-
-<p align="center"><strong>让目标不跑偏，让进展看得懂，让完成日期有依据。</strong></p>
 
 <p align="center">Gantt Dashboard turns AI-assisted projects into clear, evidence-backed progress—so you stay in control from goal confirmation to the finish line.</p>
 
@@ -29,7 +31,7 @@
 | “Several goals must run in one project.” | Isolated boards in one folder, one server, one selector, and up to five active tasks per goal. |
 | “Keep my project data local.” | `127.0.0.1`, zero runtime dependencies, no telemetry, and HTML/PNG/PDF/PPTX export. |
 
-Chinese prompts work too: “项目进展到哪了？” “是不是延期了？” “还有多久完成？” “帮我追踪这个目标。” “目标变了，重整计划。” “一个项目有多个目标。”
+The Skill also supports equivalent Chinese prompts; the [Chinese README](README.zh-CN.md) lists them with full instructions.
 
 **Not a fit:** team permission management, timesheets/billing, capacity planning, or a static Gantt drawing tool. Use Gantt Dashboard when an AI agent must keep an outcome aligned and evidence-backed.
 
@@ -98,7 +100,7 @@ Your Agent replies in your language. New here? [Install Gantt Dashboard](#instal
   gates, and current-work PNG/PDF/PPTX exports.
 - **Quiet, discoverable shortcuts.** A collapsed six-row Quick actions panel
   stays in the dashboard for L0 discovery. The Agent shows the same table only
-  on first use, goal change, a seven-day gap, an explicit “快捷”, or an
+  on first use, goal change, a seven-day gap, an explicit shortcut request, or an
   unfamiliar workflow—never on ordinary progress updates.
 - **Traceable goal evolution.** Goal confirmation, revisions, expansion, plan
   merges/rebases, out-of-scope reasons, and closing are recorded per goal.
@@ -165,15 +167,15 @@ published npm package.
 
 ## Verified evidence
 
-Verified in **v1.0.0** on macOS arm64 + Node.js 26, with GitHub Actions on
+Verified in **v1.0.1** on macOS arm64 + Node.js 26, with GitHub Actions on
 Node.js 20 and 22.
 
 | Area | Verified evidence | Scope |
 |---|---|---|
-| Automated tests | `npm test`: 199 tests, 198 passed, 1 guarded local acceptance test skipped; guarded acceptance passes 1/1 when explicitly enabled | Node.js 20/22 CI + local |
+| Automated tests | `npm test`: 200 tests, 199 passed, 1 guarded local acceptance test skipped; guarded acceptance passes 1/1 when explicitly enabled | Node.js 20/22 CI + local |
 | Browser regressions | `npm run test:browser`: 6 passed; stage state, live dialog, multi-goal selector, Quick actions, obsolete archive, goal trajectory graph, two-goal offline demo, responsive layout, and offline HTML | Playwright Chromium + CI |
-| Performance | Idle dashboard server: **60.3 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **12.0 ms** median | macOS arm64 + Node.js 26, local observation |
-| Package size | npm tarball: **0.71 MB** (under 710 KB), **~1.72 MB** unpacked; **64.7% smaller** than `v0.12.1`; README previews total **337 KB** as local WebP | `npm pack` on macOS arm64 + Node.js 26 |
+| Performance | Idle dashboard server: **60.3 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **11.4 ms** median | macOS arm64 + Node.js 26, local observation |
+| Package size | npm tarball: **0.73 MB**, **~1.76 MB** unpacked; **63.9% smaller** than `v0.12.1`; README previews total **337 KB** as local WebP | `npm pack` on macOS arm64 + Node.js 26 |
 | Responsive layout | 1440 / 1120 / 390 px: `scrollWidth == innerWidth`, five workflow steps, six Quick actions, goal trajectory rail, and archived scope fit without page overflow | Playwright Chromium + CI |
 | Offline exports | Interactive HTML, full-task PNG within the 8M-pixel budget with explicit overflow, PDF, and editable PPTX; multi-goal shell, Quick actions, compact trajectory metadata, and workflow/goal/task content stay aligned | Automated + browser tests |
 | Agent harnesses | Codex, Claude Code, DeepSeek harness, WorkBuddy-style harness, and arbitrary JSONL share the same workflow and gate contract; support levels are stated explicitly | Contract tests + support matrix |
@@ -380,7 +382,7 @@ With an opt-in host adapter active, a multi-step goal triggers one reminder in
 the agent session, for example:
 
 ```text
-要我用 Gantt Dashboard 追踪这个目标吗？最多可并行追踪 5 个任务。
+Want me to track this goal with Gantt Dashboard? You can track up to 5 active tasks in parallel.
 ```
 
 No tracking files or server start before confirmation. If you decline, the
@@ -429,23 +431,27 @@ explains why the change appeared, then what confirmation will merge, and asks
 one explicit question:
 
 ```text
-为什么现在出现任务树
-现有看板只覆盖到 V0.25，但代码和日志显示工作已推进到 V0.30；现有任务树缺少
-新增阶段、任务和进度修正。
+Why this task tree appears
+The current board only covers V0.25, while the code and logs show work has
+progressed to V0.30. The current task tree is missing the new stage, tasks,
+and progress corrections.
 
-确认后会怎样
-确认后，将上述变更并入 V0.30 相关阶段，并从合并后的任务树继续追踪。已有
-状态、进度、证据和时间保留；新增任务默认未开始。
+What confirmation will do
+Confirming merges those changes into the relevant V0.30 stage and continues
+tracking from the merged tree. Existing status, progress, evidence, and
+timestamps stay unchanged; new tasks start as not started.
 
-如果不确认
-不修改 .gantt-dashboard/state.json，当前看板保持不变。
+What happens if you decline
+.gantt-dashboard/state.json is not changed, and the current dashboard stays
+as-is.
 
-请确认：是否将这些变更统一并入 V0.30 阶段，并按该任务树继续追踪？
+Please confirm: should these changes be merged into the V0.30 stage and
+tracked from that task tree?
 ```
 
 The agent then uses `plan merge` (or `add stage/task`) only after confirmation.
-Existing progress is preserved. If you explicitly say “直接合并”, the agent may
-skip the preview.
+Existing progress is preserved. If you explicitly say “merge directly”, the
+agent may skip the preview.
 
 ### Plan format
 
@@ -483,15 +489,15 @@ $GD doctor --home "$PWD" --json
 ```
 
 `doctor` groups checks into Runtime, Install, Adapters, Project, Server, and
-Exports. Every status displays both its English identifier and Chinese meaning:
-`pass (通过)`, `warn (警告)`, `fail (失败)`, and `info (提示)`. An untracked
-project or a stopped optional server is `info`, not a failure.
+Exports. Every status displays its English identifier with a localized Chinese
+label beside it. An untracked project or a stopped optional server is `info`,
+not a failure.
 
 Exit codes are also self-describing:
 
-- `0 (success / 成功)`: no `fail` checks; warnings and info are allowed.
-- `1 (fail / 失败)`: one or more checks failed.
-- `2 (invalid usage / 参数错误)`: invalid CLI arguments.
+- `0 (success)`: no `fail` checks; warnings and info are allowed.
+- `1 (fail)`: one or more checks failed.
+- `2 (invalid usage)`: invalid CLI arguments.
 
 The JSON form contains `summary`, `exitCode`, `exitDisplay`, and one entry per
 check with `status`, `statusDisplay`, `detail`, and optional `next`.

@@ -46,6 +46,10 @@
 - README dashboard previews stay local WebP assets, total at most 400,000
   bytes, and never use remote image URLs. Skill icons live once under
   `skills/gantt-dashboard/assets/`; do not ship duplicate root copies.
+- Keep `README.md` all English except the top `简体中文` language-tab label. Mirror
+  every README content change in the complete Chinese `README.zh-CN.md`; both
+  files start with the two-way English/简体中文 language bar, and both README
+  language variants stay within the npm package-size budget.
 - `.github/workflows/test.yml` and `.github/workflows/publish.yml` must keep
   the browser regression gate; the npm publish job must depend on it and must
   be the only job with `id-token: write`.

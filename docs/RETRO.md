@@ -686,3 +686,32 @@ and PPTX.
 - Release evidence: `README.md` Verified evidence and
   `docs/tickets/T40-package-slimming.md`.
 - Runtime inventory: `skills/gantt-dashboard/scripts/lib/runtime-inventory.mjs`.
+
+## 2026-12-18 — T41 Bilingual README and Language Switcher
+
+### Durable lessons
+
+1. **GitHub README cannot execute JavaScript.** Use two complete files with a
+   centered language bar at the top: bold current language first, linked
+   inactive language second. Default `README.md` is English; `README.zh-CN.md`
+   is the complete Chinese view.
+2. **Keep each language version semantically pure.** The English README may
+   describe bilingual CLI behavior, but it must not contain Chinese sample
+   prose. The only Han label in `README.md` is the `简体中文` switch.
+3. **Mirror structure, not translation strings.** Tests should compare heading
+   levels, fenced blocks, tables, screenshot paths, recipe links, commands, and
+   release evidence across both files, while separately asserting that the
+   English body has no mixed Chinese text.
+4. **Accept npm's README-language convention.** Npm automatically packages
+   README language variants even when they are not in `files`; make the
+   inclusion explicit and budget the small (~16 KB compressed) cost instead of
+   fighting the packlist.
+
+### Where lessons live
+
+- Bilingual documentation contract: `SPEC.md` section 3.22 and acceptance
+  criteria 106–108.
+- Repository guardrail: `AGENTS.md` Tests and documentation.
+- Regression tests: `test/packaging.test.mjs` language-tab test.
+- Release record: `docs/tickets/T41-bilingual-readme.md` and both README
+  Verified evidence tables.

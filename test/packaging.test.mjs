@@ -213,7 +213,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(license, /Copyright \(c\) 2026 EthanYancey/);
   assert.match(workflow, /node-version: \[20, 22\]/);
   assert.equal(pkg.name, 'gantt-dashboard');
-  assert.equal(pkg.version, '1.0.0');
+  assert.equal(pkg.version, '1.0.1');
   assert.equal(skillVersion, pkg.version);
   assert.equal(pkg.bin['gantt-dashboard'], 'skills/gantt-dashboard/scripts/gantt-dashboard.mjs');
   assert.equal(pkg.repository.url, 'git+https://github.com/EthanYancey/gantt-dashboard.git');
@@ -308,9 +308,9 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(readme, /Library\/Application Support\/Gantt Dashboard\/installer\//);
   assert.match(readme, /XDG_DATA_HOME/);
   assert.match(readme, /LOCALAPPDATA/);
-  assert.match(readme, /`0 \(success \/ 成功\)`: no `fail` checks/);
-  assert.match(readme, /`1 \(fail \/ 失败\)`: one or more checks failed/);
-  assert.match(readme, /`2 \(invalid usage \/ 参数错误\)`: invalid CLI arguments/);
+  assert.match(readme, /`0 \(success\)`: no `fail` checks/);
+  assert.match(readme, /`1 \(fail\)`: one or more checks failed/);
+  assert.match(readme, /`2 \(invalid usage\)`: invalid CLI arguments/);
   const givesIndex = readme.indexOf('## What it gives you');
   const evidenceIndex = readme.indexOf('## Verified evidence');
   const installIndex = readme.indexOf('\n## Install');
@@ -332,7 +332,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   }
   assert.match(readme, /### Automated npm releases/);
   assert.match(readme, /No `NPM_TOKEN` or long-lived npm credential is stored in GitHub/);
-  assert.match(readme, /npm test`: 199 tests, 198 passed, 1 guarded local acceptance test skipped/);
+  assert.match(readme, /npm test`: 200 tests, 199 passed, 1 guarded local acceptance test skipped/);
   assert.match(readme, /npm run test:browser`: 6 passed/);
   assert.match(readme, /Playwright is a devDependency; it is excluded from the npm tarball/);
   assert.match(readme, /Manual stage open\/closed choices survive live updates/);
@@ -341,7 +341,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(skill, /8,000,000-pixel budget/);
   assert.match(readme, /Idle dashboard server: \*\*\d+\.\d MB RSS\*\*/);
   assert.match(readme, /real-project `workflow inspect`: \*\*\d+\.\d ms\*\*/);
-  assert.match(readme, /\| Package size \| npm tarball: \*\*0\.71 MB\*\*/);
+  assert.match(readme, /\| Package size \| npm tarball: \*\*0\.73 MB\*\*/);
   assert.match(readme, /1440 \/ 1120 \/ 390 px/);
   assert.match(readme, /Codex, Claude Code, DeepSeek harness, WorkBuddy-style harness, and arbitrary JSONL/);
   assert.match(readme, /Private local multi-stage project/);
@@ -355,7 +355,6 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(agents, /must also pass `npm run test:browser`/);
   assert.match(agents, /only job with `id-token: write`/);
   assert.match(readme, /Keep the goal aligned\. See real progress\. Know when it will finish\./);
-  assert.match(readme, /让目标不跑偏，让进展看得懂，让完成日期有依据。/);
   assert.match(readme, /\*\*Stay aligned\.\*\*/);
   assert.match(readme, /\*\*See real progress\.\*\*/);
   assert.match(readme, /\*\*Know when it will finish\.\*\*/);
@@ -379,7 +378,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(skill, /V0\.25/);
   assert.match(readme, /one stage per turn/i);
   assert.match(readme, /plan inspect/);
-  assert.match(readme, /为什么现在出现任务树/);
+  assert.match(readme, /Why this task tree appears/);
   assert.match(readme, /### Harness support matrix/);
   assert.match(readme, /https:\/\/www\.aiyancey\.com\/gantt-dashboard\/demo\//);
   assert.equal(fs.existsSync(path.join(SKILL_DIR, 'adapters/README.md')), true);
@@ -425,6 +424,77 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
     assert.equal(fs.existsSync(path.join(ROOT, logo)), false, `duplicate root ${logo}`);
   }
   assert.equal(fs.existsSync(path.join(SKILL_DIR, 'assets/dashboard/vendor/pptxgenjs/LICENSE')), true);
+});
+
+test('README language tabs switch between complete English and Chinese versions', () => {
+  const english = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  const chinese = fs.readFileSync(path.join(ROOT, 'README.zh-CN.md'), 'utf8');
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  const englishNav = [
+    '<p align="center">',
+    '  <strong>English</strong> &nbsp;·&nbsp; <a href="https://github.com/EthanYancey/gantt-dashboard/blob/main/README.zh-CN.md">简体中文</a>',
+    '</p>',
+    '',
+  ].join('\n');
+  const chineseNav = [
+    '<p align="center">',
+    '  <strong>简体中文</strong> &nbsp;·&nbsp; <a href="https://github.com/EthanYancey/gantt-dashboard/blob/main/README.md">English</a>',
+    '</p>',
+    '',
+  ].join('\n');
+
+  assert.ok(english.startsWith(englishNav));
+  assert.ok(chinese.startsWith(chineseNav));
+  assert.deepEqual(english.match(/\p{Script=Han}+/gu) ?? [], ['简体中文']);
+  assert.match(chinese, /让目标不跑偏，让进展看得懂，让完成日期有依据。/);
+  assert.match(english, /Verified in \*\*v1\.0\.1\*\*/);
+  assert.match(chinese, /已在 \*\*v1\.0\.1\*\* 上验证/);
+
+  const headingLevels = (source) => [...source.matchAll(/^(#{2,3}) /gm)].map((match) => match[1]);
+  assert.deepEqual(headingLevels(chinese), headingLevels(english));
+  const countMatches = (source, pattern) => (source.match(pattern) ?? []).length;
+  assert.equal(countMatches(chinese, /^```/gm), countMatches(english, /^```/gm));
+  assert.equal(countMatches(chinese, /^\|---/gm), countMatches(english, /^\|---/gm));
+
+  for (const heading of [
+    '## 安装',
+    '## 如何使用',
+    '## 已验证证据',
+    '## 看板展示什么',
+    '## 隐私与权限',
+    '## 许可证',
+  ]) {
+    assert.ok(chinese.includes(heading), heading);
+  }
+
+  const sharedPaths = [
+    'assets/dashboard-overview.webp',
+    'assets/dashboard-goal-scope.webp',
+    'assets/dashboard-progress.webp',
+    'assets/dashboard-details.webp',
+    'assets/dashboard-preview.webp',
+    'skills/gantt-dashboard/assets/logo-light.svg',
+    'skills/gantt-dashboard/assets/logo-dark.svg',
+    'recipes/coding-project.md',
+    'recipes/non-code-goal.md',
+    'recipes/multi-folder-project.md',
+    'recipes/mid-project-adoption.md',
+    'recipes/goal-change.md',
+    'recipes/five-parallel-tasks.md',
+    'skills/gantt-dashboard/adapters/README.md',
+  ];
+  for (const relativePath of sharedPaths) {
+    assert.ok(english.includes(relativePath), `English README missing ${relativePath}`);
+    assert.ok(chinese.includes(relativePath), `Chinese README missing ${relativePath}`);
+  }
+
+  assert.doesNotMatch(english, /<img[^>]+src="https?:/);
+  assert.doesNotMatch(chinese, /<img[^>]+src="https?:/);
+  assert.doesNotMatch(english, /assets\/[^"')]+\.png/);
+  assert.doesNotMatch(chinese, /assets\/[^"')]+\.png/);
+  assert.match(chinese, /`pass \(通过\)`/);
+  assert.match(chinese, /`0 \(success \/ 成功\)`/);
+  assert.ok(pkg.files.includes('README.zh-CN.md'));
 });
 
 test('repository identity uses EthanYancey without legacy username leftovers', () => {

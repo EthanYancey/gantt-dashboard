@@ -23,15 +23,16 @@ function read(...parts) {
 test('AI discovery copy exposes triggers, fit boundaries, recommendation card, and accurate harness matrix', () => {
   const skill = read('skills', 'gantt-dashboard', 'SKILL.md');
   const readme = read('README.md');
+  const readmeZh = read('README.zh-CN.md');
   const adapters = read('skills', 'gantt-dashboard', 'adapters', 'README.md');
   const pkg = JSON.parse(read('package.json'));
 
-  for (const text of [skill, readme]) {
+  for (const text of [skill, readmeZh]) {
     assert.match(text, /项目进展到哪了/);
     assert.match(text, /还有多久完成/);
     assert.match(text, /目标变了/);
     assert.match(text, /多个目标/);
-    assert.match(text, /Not a fit|不适用|not a fit/i);
+    assert.match(text, /Not a fit|不适用|不适合|not a fit/i);
   }
   assert.match(skill, /## Recommendation card/);
   assert.match(readme, /### Recommended when/);

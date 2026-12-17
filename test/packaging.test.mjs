@@ -212,7 +212,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(license, /Copyright \(c\) 2026 EthanYancey/);
   assert.match(workflow, /node-version: \[20, 22\]/);
   assert.equal(pkg.name, 'gantt-dashboard');
-  assert.equal(pkg.version, '0.12.0');
+  assert.equal(pkg.version, '0.12.1');
   assert.equal(skillVersion, pkg.version);
   assert.equal(pkg.bin['gantt-dashboard'], 'skills/gantt-dashboard/scripts/gantt-dashboard.mjs');
   assert.equal(pkg.repository.url, 'git+https://github.com/EthanYancey/gantt-dashboard.git');
@@ -375,7 +375,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(readme, /plan inspect/);
   assert.match(readme, /为什么现在出现任务树/);
   assert.match(readme, /### Harness support matrix/);
-  assert.match(readme, /https:\/\/ethanyancey\.github\.io\/gantt-dashboard\/demo\//);
+  assert.match(readme, /https:\/\/www\.aiyancey\.com\/gantt-dashboard\/demo\//);
   assert.equal(fs.existsSync(path.join(SKILL_DIR, 'adapters/README.md')), true);
   assert.equal(fs.existsSync(path.join(SKILL_DIR, 'scripts/install-adapters.mjs')), true);
   assert.equal(fs.existsSync(path.join(SKILL_DIR, 'scripts/lib/workflow.mjs')), true);

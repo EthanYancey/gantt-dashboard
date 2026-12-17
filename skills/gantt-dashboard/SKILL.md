@@ -61,7 +61,7 @@ capacity planner, or chart-drawing-only utility.
 ## Live demo and harness support
 
 Zero-install synthetic demo (two goals):
-<https://ethanyancey.github.io/gantt-dashboard/demo/>
+<https://www.aiyancey.com/gantt-dashboard/demo/>
 
 - **Codex:** managed `.codex/skills` + `.agents/skills` links; opt-in managed
   `SessionStart` hook.

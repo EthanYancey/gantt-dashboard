@@ -1525,7 +1525,7 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
     hides it when unconfigured, auto-refreshes, and keeps exports
     representation aligned.
 54. `npm test`, `npm run test:browser`, portable Skill validator,
-    `npm pack --dry-run`, GitHub Actions, and release `v0.12.0` pass with
+    `npm pack --dry-run`, GitHub Actions, and release `v0.12.1` pass with
     memory/latency budgets unchanged.
 55. Codified harness compatibility smoke tests cover Codex, Claude Code,
     DeepSeek harness, WorkBuddy-style generic harnesses, and arbitrary JSONL
@@ -1543,12 +1543,12 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
     Chinese meaning; exit codes are `0 (success / 成功)`, `1 (fail / 失败)`,
     and `2 (invalid usage / 参数错误)`.
 60. README shows a GitHub Markdown `Verified evidence` table between
-    `What it gives you` and `Install`, with `Verified in v0.12.0` matching
+    `What it gives you` and `Install`, with `Verified in v0.12.1` matching
     `package.json`, eight evidence areas, local/CI environment scope,
     reproducible commands, and anonymized real-project acceptance.
     `AGENTS.md` requires refreshing it on every version bump, and packaging
     tests fail on version drift.
-61. npm package `gantt-dashboard@0.12.0` is publicly installable and
+61. npm package `gantt-dashboard@0.12.1` is publicly installable and
     `npx gantt-dashboard@latest install --global` links the bundled Skill into
     all three supported host directories without an automatic npm postinstall.
 62. Managed installation uses platform-appropriate roots, versioned copies,
@@ -1565,7 +1565,7 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
     `current/scripts/gantt-dashboard.mjs` path and survive npx cache cleanup.
 66. Existing CLI behavior, `install.sh`, default local-only runtime, and zero
     runtime dependencies remain unchanged; installed `--version` reports
-    `0.12.0`.
+    `0.12.1`.
 67. Doctor validates managed global and project links against the normalized
     manifest, current pointer, shared runtime inventory, and hashed installed
     runtime; corrupt manifests and incomplete copies fail, while valid managed
@@ -1687,7 +1687,7 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 101. Interactive HTML shows the complete trajectory; PNG/PPTX show only compact
      latest trajectory metadata so the existing export hierarchy remains
      readable.
-102. Release `v0.12.0` updates package/Skill versions, README Verified evidence,
+102. Release `v0.12.1` updates package/Skill versions, README Verified evidence,
      synthetic screenshots, public GitHub Pages demo, GitHub Release, Actions,
      and npm `latest` together.
 

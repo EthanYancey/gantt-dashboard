@@ -35,7 +35,7 @@ Chinese prompts work too: “项目进展到哪了？” “是不是延期了�
 
 ### Try it in 60 seconds
 
-**Try without installing:** [Open the live interactive demo](https://ethanyancey.github.io/gantt-dashboard/demo/) — two synthetic goals with goal switching, a Git-style goal trajectory, Quick actions, archived scope, workflow, and ETA.
+**Try without installing:** [Open the live interactive demo](https://www.aiyancey.com/gantt-dashboard/demo/) — two synthetic goals with goal switching, a Git-style goal trajectory, Quick actions, archived scope, workflow, and ETA.
 
 After installing the Skill, paste this to your Agent:
 
@@ -165,7 +165,7 @@ published npm package.
 
 ## Verified evidence
 
-Verified in **v0.12.0** on macOS arm64 + Node.js 26, with GitHub Actions on
+Verified in **v0.12.1** on macOS arm64 + Node.js 26, with GitHub Actions on
 Node.js 20 and 22.
 
 | Area | Verified evidence | Scope |

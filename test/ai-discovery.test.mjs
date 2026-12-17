@@ -39,7 +39,7 @@ test('AI discovery copy exposes triggers, fit boundaries, recommendation card, a
   assert.match(readme, /DeepSeek harness[\s\S]*not claimed as native automatic discovery/i);
   assert.match(adapters, /## Support levels/);
   assert.match(adapters, /MCP is not required/);
-  assert.match(readme, /https:\/\/ethanyancey\.github\.io\/gantt-dashboard\/demo\//);
+  assert.match(readme, /https:\/\/www\.aiyancey\.com\/gantt-dashboard\/demo\//);
   for (const keyword of ['ai-agent', 'agent-skills', 'project-status', 'progress-tracker', 'eta']) {
     assert.ok(pkg.keywords.includes(keyword), keyword);
   }

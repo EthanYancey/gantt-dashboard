@@ -57,6 +57,8 @@ test('owner verifies email, confirms terms, and starts Alipay checkout', async (
     await expect(page.locator('#checkout-title')).toHaveText('支付宝订单已创建');
     await expect(page.locator('#checkout-order')).toContainText('¥128.00');
     await expect(page.locator('#checkout-link')).toHaveAttribute('href', /^https:\/\/pay\.example\.test\/alipay\/ord_/);
+    await page.locator('#logout-button').click();
+    await expect(page.locator('#auth-form-area')).toBeVisible();
   } finally {
     await new Promise((resolve) => relay.server.close(resolve));
     relay.close();

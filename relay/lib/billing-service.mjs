@@ -294,6 +294,11 @@ export function createBillingService({
       SET last_seen_at = ?
       WHERE token_hash = ? AND revoked_at IS NULL
     `),
+    revokeSession: db.prepare(`
+      UPDATE account_sessions
+      SET revoked_at = ?
+      WHERE token_hash = ? AND revoked_at IS NULL
+    `),
     insertOrder: db.prepare(`
       INSERT INTO billing_orders
         (id, account_id, plan, provider, amount_fen, currency, days, credits,
@@ -686,6 +691,16 @@ export function createBillingService({
     getAccountState({ sessionToken } = {}) {
       const account = accountFromSession(sessionToken);
       return accountState(account);
+    },
+
+    revokeSession({ sessionToken } = {}) {
+      const token = String(sessionToken ?? '').trim();
+      if (!token) return false;
+      const result = statements.revokeSession.run(
+        nowIso(now),
+        hashToken(token, codeSecret),
+      );
+      return Number(result.changes) === 1;
     },
 
     createSubscriptionOrder({

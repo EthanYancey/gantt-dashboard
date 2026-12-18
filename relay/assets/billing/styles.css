@@ -172,6 +172,8 @@ input[type="text"]:focus {
 }
 .button.dark { color: #fff; background: var(--primary); }
 .button.dark:hover { background: #000; }
+.button.subtle { min-height: 34px; background: #fff; color: #344054; border: 1px solid #d1d5db; }
+.button.subtle:hover { border-color: #7b8492; }
 .button[disabled] { opacity: .5; cursor: not-allowed; }
 .verified-account {
   display: flex;

@@ -274,6 +274,15 @@ export function createRelayServer({
         sendJson(response, 200, state);
         return;
       }
+      if (request.method === 'POST' && url.pathname === '/api/billing/logout') {
+        billing.revokeSession({ sessionToken: ownerSessionToken(request) });
+        response.writeHead(204, {
+          ...SECURITY_HEADERS,
+          'set-cookie': `${OWNER_SESSION_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict`,
+        });
+        response.end();
+        return;
+      }
       if (request.method === 'GET' && url.pathname === '/api/shares') {
         const account = billing.getAccountState({
           sessionToken: ownerSessionToken(request),

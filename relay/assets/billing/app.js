@@ -225,6 +225,11 @@ async function createCheckout(provider, button) {
 
 byId('pay-alipay').addEventListener('click', (event) => createCheckout('alipay', event.currentTarget));
 byId('pay-wechat').addEventListener('click', (event) => createCheckout('wechat', event.currentTarget));
+byId('logout-button').addEventListener('click', async () => {
+  await api('/api/billing/logout', { method: 'POST' });
+  byId('code-form').hidden = true;
+  clearAccount();
+});
 
 setPaymentEnabled(false);
 loadAccount().catch(() => clearAccount());

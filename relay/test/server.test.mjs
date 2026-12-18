@@ -301,6 +301,34 @@ relayTest('health endpoint returns only minimal service status', async () => {
   }
 });
 
+relayTest('owner logout revokes the server session and clears the cookie', async () => {
+  const fixture = await startRelay(() => {});
+  try {
+    await fetch(`${fixture.baseUrl}/api/billing/email/request`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'owner@example.com' }),
+    });
+    const verify = await fetch(`${fixture.baseUrl}/api/billing/email/verify`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'owner@example.com', code: '123456' }),
+    });
+    const cookie = verify.headers.get('set-cookie').split(';', 1)[0];
+    const logout = await fetch(`${fixture.baseUrl}/api/billing/logout`, {
+      method: 'POST',
+      headers: { cookie },
+    });
+    assert.equal(logout.status, 204);
+    assert.match(logout.headers.get('set-cookie'), /Max-Age=0/);
+    assert.equal((await fetch(`${fixture.baseUrl}/api/billing/account`, {
+      headers: { cookie },
+    })).status, 401);
+  } finally {
+    await fixture.close();
+  }
+});
+
 relayTest('owner self-refunds an unused order after provider success', async () => {
   const refunds = [];
   const fixture = await startRelay(() => {}, {

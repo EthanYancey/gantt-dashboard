@@ -16,7 +16,7 @@ testing still require separate approval before implementation.
   creation quotas, lapsed-credit expiry, seven-day conditional refunds,
   verified email change, and restrictive database permissions.
 - Pending: provider production credentials/configuration,
-  billing-page logout/session management,
+  additional device/session management,
   refund reconciliation worker scheduling, explicit logout/session revoke,
   policy, refund reconciliation, and production deployment. Basic
   verified-email, order, account, visually reviewed hosted billing page, and webhook routes plus

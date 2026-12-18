@@ -70,10 +70,12 @@
   verification are implemented.
   Renewal reminders are scheduled once per term inside the seven-day window,
   claimed idempotently in SQLite, and enqueued through the durable mail queue.
+  Post-expiry notices are similarly queued once for accounts that expired
+  within the last seven days, while entitlement remains inactive.
 - Done: browser E2E covers verified-email login, plan switching, terms gating,
   order creation, and checkout launch with the full existing browser suite.
-- Pending: post-expiry notice scheduling and provider production
-  configuration, and
+- Pending: provider production configuration, payment timeout/reconciliation,
+  and
   production launch configuration.
 
 ## Non-goals

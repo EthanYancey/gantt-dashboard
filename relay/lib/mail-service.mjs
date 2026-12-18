@@ -141,6 +141,29 @@ function renewalReminderTemplate({ activeUntil }) {
   };
 }
 
+function expiryNoticeTemplate({ activeUntil }) {
+  const expiry = new Date(requireString(activeUntil, 'activeUntil'));
+  if (!Number.isFinite(expiry.getTime())) throw new Error('Invalid expiry notice timestamp.');
+  return {
+    subject: 'Gantt Dashboard 订阅已到期',
+    text: [
+      '你的 Gantt Dashboard 订阅已到期。',
+      `原有效期至：${expiry.toISOString()}`,
+      '',
+      '现在无法新建或续期托管链接。已有链接仍可在各自到期日前只读访问。',
+      '如需继续发布或续期，请重新购买订阅。',
+    ].join('\n'),
+    html: [
+      '<div style="font-family:Arial,sans-serif;color:#111827;line-height:1.6">',
+      '<h2 style="font-size:20px">订阅已到期</h2>',
+      `<p>原有效期至：<strong>${escapeHtml(expiry.toISOString())}</strong></p>`,
+      '<p>现在无法新建或续期托管链接，已有链接仍可在各自到期日前只读访问。</p>',
+      '<p style="color:#6b7280">如需继续发布或续期，请重新购买订阅。</p>',
+      '</div>',
+    ].join(''),
+  };
+}
+
 export function createBillingMailer({
   transport,
   fromAddress,
@@ -171,6 +194,8 @@ export function createBillingMailer({
         template = receiptTemplate(message);
       } else if (message.type === 'renewal_reminder') {
         template = renewalReminderTemplate(message);
+      } else if (message.type === 'expiry_notice') {
+        template = expiryNoticeTemplate(message);
       } else {
         throw new Error('Unsupported billing email type.');
       }

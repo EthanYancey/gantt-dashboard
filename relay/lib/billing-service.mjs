@@ -386,6 +386,12 @@ export function createBillingService({
       WHERE active_until > ? AND active_until <= ?
       ORDER BY active_until ASC
     `),
+    listRecentlyExpiredAccounts: db.prepare(`
+      SELECT id, email, active_until
+      FROM accounts
+      WHERE active_until <= ? AND active_until > ?
+      ORDER BY active_until DESC
+    `),
     claimReminder: db.prepare(`
       INSERT OR IGNORE INTO billing_reminder_deliveries
         (account_id, reminder_key, claimed_at)
@@ -990,6 +996,18 @@ export function createBillingService({
         new Date(current).getTime() + Number(withinDays) * DAY_MS,
       ).toISOString();
       return statements.listExpiringAccounts.all(current, threshold).map((row) => ({
+        accountId: row.id,
+        email: row.email,
+        activeUntil: row.active_until,
+      }));
+    },
+
+    listRecentlyExpiredAccounts({ withinDays = 7 } = {}) {
+      const current = nowIso(now);
+      const threshold = new Date(
+        new Date(current).getTime() - Number(withinDays) * DAY_MS,
+      ).toISOString();
+      return statements.listRecentlyExpiredAccounts.all(current, threshold).map((row) => ({
         accountId: row.id,
         email: row.email,
         activeUntil: row.active_until,

@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { createBillingService } from '../lib/billing-service.mjs';
 import { createDurableMailQueue } from '../lib/mail-queue.mjs';
-import { runRenewalReminders } from '../lib/reminder-scheduler.mjs';
+import { runExpiryNotices, runRenewalReminders } from '../lib/reminder-scheduler.mjs';
 
 test('renewal reminder is queued once inside the seven-day window', async () => {
   let now = new Date('2026-12-18T08:05:00.000Z');
@@ -56,6 +56,13 @@ test('renewal reminder is queued once inside the seven-day window', async () => 
     mailer: { async deliverEmail() { return { id: 'mail_reminder' }; } },
   });
   assert.equal(due.sent, 1);
+
+  now = new Date('2027-01-18T08:05:00.000Z');
+  const expiredFirst = await runExpiryNotices({ billing, mailQueue });
+  assert.equal(expiredFirst.queued, 1);
+  const expiredSecond = await runExpiryNotices({ billing, mailQueue });
+  assert.equal(expiredSecond.queued, 0);
+  assert.equal(mailQueue.stats().pending, 1);
   billing.close();
   mailQueue.close();
 });

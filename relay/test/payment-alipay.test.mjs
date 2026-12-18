@@ -127,3 +127,78 @@ test('Alipay notification verifies RSA2 signature and rejects tampered amount', 
     /seller/i,
   );
 });
+
+test('Alipay refund signs the request and verifies the synchronous response node', async () => {
+  let captured;
+  const responseNode = '{"code":"10000","msg":"Success","trade_no":"2026121822001450000000000001","out_trade_no":"ord_abc123","refund_fee":"19.00"}';
+  const responseSigner = crypto.createSign('RSA-SHA256');
+  responseSigner.update(responseNode, 'utf8');
+  responseSigner.end();
+  const responseSignature = responseSigner.sign(alipayPrivateKey, 'base64');
+  const responseBody = `{"alipay_trade_refund_response":${responseNode},"sign":"${responseSignature}"}`;
+  const adapter = createAlipayAdapter({
+    appId: '2026000000000001',
+    sellerId: '2088000000000001',
+    merchantPrivateKey: merchantPrivateKey.export({ type: 'pkcs8', format: 'pem' }),
+    alipayPublicKey: alipayPublicKey.export({ type: 'spki', format: 'pem' }),
+    gateway: 'https://openapi.alipay.com/gateway.do',
+    notifyUrl: 'https://gantt.tryagainplz.com/api/webhooks/alipay',
+    returnUrl: 'https://gantt.tryagainplz.com/billing/return',
+    now: () => new Date('2026-12-18T08:05:00.000Z'),
+    fetchImpl: async (url, init) => {
+      captured = { url, init };
+      return new Response(responseBody, {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    },
+  });
+
+  const result = await adapter.refund({
+    order: { orderId: 'ord_abc123', amountFen: 1900 },
+    amountFen: 1900,
+    currency: 'CNY',
+    refundId: 'refund_ord_abc123',
+  });
+  assert.deepEqual(result, {
+    status: 'succeeded',
+    providerRefundId: 'refund_ord_abc123',
+  });
+  assert.equal(captured.url, 'https://openapi.alipay.com/gateway.do');
+  const params = Object.fromEntries(new URLSearchParams(captured.init.body));
+  assert.equal(params.method, 'alipay.trade.refund');
+  assert.equal(params.app_id, '2026000000000001');
+  const biz = JSON.parse(params.biz_content);
+  assert.deepEqual(biz, {
+    out_trade_no: 'ord_abc123',
+    refund_amount: '19.00',
+    out_request_no: 'refund_ord_abc123',
+  });
+  const verified = crypto.verify(
+    'RSA-SHA256',
+    Buffer.from(canonicalize(params), 'utf8'),
+    merchantPublicKey,
+    Buffer.from(params.sign, 'base64'),
+  );
+  assert.equal(verified, true);
+
+  const tamperedResponse = `{"alipay_trade_refund_response":{"code":"10000","msg":"Success","trade_no":"2026121822001450000000000001","out_trade_no":"ord_abc123","refund_fee":"0.01"},"sign":"${responseSignature}"}`;
+  const tamperedAdapter = createAlipayAdapter({
+    appId: '2026000000000001',
+    sellerId: '2088000000000001',
+    merchantPrivateKey: merchantPrivateKey.export({ type: 'pkcs8', format: 'pem' }),
+    alipayPublicKey: alipayPublicKey.export({ type: 'spki', format: 'pem' }),
+    notifyUrl: 'https://gantt.tryagainplz.com/api/webhooks/alipay',
+    returnUrl: 'https://gantt.tryagainplz.com/billing/return',
+    fetchImpl: async () => new Response(tamperedResponse, { status: 200 }),
+  });
+  await assert.rejects(
+    () => tamperedAdapter.refund({
+      order: { orderId: 'ord_abc123', amountFen: 1900 },
+      amountFen: 1900,
+      currency: 'CNY',
+      refundId: 'refund_ord_abc123',
+    }),
+    /signature/i,
+  );
+});

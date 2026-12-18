@@ -18,7 +18,7 @@ testing still require separate approval before implementation.
 - Pending: provider production credentials/configuration,
   expiry/renewal reminder scheduling, billing-page logout/session management,
   payment-timeout/reconciliation jobs, explicit session-expiry/rate-limit
-  policy, Alipay refund protocol call, and production deployment. Basic
+  policy, refund reconciliation, and production deployment. Basic
   verified-email, order, account, visually reviewed hosted billing page, and webhook routes plus
   Alipay RSA2 and WeChat Pay API v3 checkout/notification adapters are now in
   T43, including Alipay merchant-PID and WeChat platform-key serial/timestamp

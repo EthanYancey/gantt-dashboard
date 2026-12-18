@@ -65,7 +65,9 @@
   provider refund, processing responses remain `refund_pending`, and only a
   verified succeeded result revokes subscription entitlement. WeChat Pay API
   v3 refund signing, signed-response verification, `PROCESSING`, and
-  `SUCCESS` mapping are implemented.
+  `SUCCESS` mapping are implemented. Alipay `alipay.trade.refund` RSA2
+  request signing plus synchronous response-node signature, order, and amount
+  verification are implemented.
 - Done: browser E2E covers verified-email login, plan switching, terms gating,
   order creation, and checkout launch with the full existing browser suite.
 - Pending: expiry/renewal notification scheduling and provider production

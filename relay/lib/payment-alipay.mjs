@@ -39,6 +39,41 @@ function canonicalizeParams(params) {
     .join('&');
 }
 
+function extractRawObject(raw, key) {
+  const marker = JSON.stringify(key);
+  const markerIndex = raw.indexOf(marker);
+  if (markerIndex < 0) throw new Error('Alipay response node is missing.');
+  const colon = raw.indexOf(':', markerIndex + marker.length);
+  let start = colon + 1;
+  while (/\s/u.test(raw[start])) start += 1;
+  if (raw[start] !== '{') throw new Error('Alipay response node is invalid.');
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (let index = start; index < raw.length; index += 1) {
+    const char = raw[index];
+    if (escaped) {
+      escaped = false;
+      continue;
+    }
+    if (char === '\\') {
+      escaped = true;
+      continue;
+    }
+    if (char === '"') {
+      inString = !inString;
+      continue;
+    }
+    if (inString) continue;
+    if (char === '{') depth += 1;
+    if (char === '}') {
+      depth -= 1;
+      if (depth === 0) return raw.slice(start, index + 1);
+    }
+  }
+  throw new Error('Alipay response node is truncated.');
+}
+
 export function createAlipayAdapter({
   appId,
   sellerId,
@@ -48,6 +83,7 @@ export function createAlipayAdapter({
   notifyUrl,
   returnUrl,
   now = () => new Date(),
+  fetchImpl = fetch,
 } = {}) {
   const normalizedAppId = requireString(appId, 'appId');
   const normalizedSellerId = requireString(sellerId, 'sellerId');
@@ -56,6 +92,7 @@ export function createAlipayAdapter({
   const normalizedGateway = requireString(gateway, 'gateway');
   const normalizedNotifyUrl = requireString(notifyUrl, 'notifyUrl');
   const normalizedReturnUrl = requireString(returnUrl, 'returnUrl');
+  if (typeof fetchImpl !== 'function') throw new Error('fetchImpl must be a function.');
 
   return {
     name: 'alipay',
@@ -129,6 +166,68 @@ export function createAlipayAdapter({
         amountFen: fenFromYuan(params.total_amount),
         currency: 'CNY',
         status: success ? 'succeeded' : 'failed',
+      };
+    },
+
+    async refund({ order, amountFen, currency = 'CNY', refundId } = {}) {
+      const orderId = requireString(order?.orderId, 'order.orderId');
+      const refundAmount = Number(amountFen);
+      const orderAmount = Number(order?.amountFen);
+      if (
+        !Number.isInteger(refundAmount) || refundAmount < 0
+        || !Number.isInteger(orderAmount) || refundAmount > orderAmount
+      ) {
+        throw new Error('Invalid Alipay refund amount.');
+      }
+      if (String(currency) !== 'CNY') throw new Error('Alipay refund requires CNY.');
+      const params = {
+        app_id: normalizedAppId,
+        method: 'alipay.trade.refund',
+        format: 'JSON',
+        charset: 'utf-8',
+        sign_type: 'RSA2',
+        timestamp: formatTimestamp(now()),
+        version: '1.0',
+        biz_content: JSON.stringify({
+          out_trade_no: orderId,
+          refund_amount: yuanFromFen(refundAmount),
+          out_request_no: requireString(refundId, 'refundId'),
+        }),
+      };
+      const signer = crypto.createSign('RSA-SHA256');
+      signer.update(canonicalizeParams(params), 'utf8');
+      signer.end();
+      params.sign = signer.sign(privateKey, 'base64');
+      const response = await fetchImpl(normalizedGateway, {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams(params).toString(),
+      });
+      const raw = await response.text();
+      let parsed;
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        throw new Error('Alipay refund response was not JSON.');
+      }
+      const nodeRaw = extractRawObject(raw, 'alipay_trade_refund_response');
+      if (!parsed?.sign) throw new Error('Alipay refund response signature is missing.');
+      const verifier = crypto.createVerify('RSA-SHA256');
+      verifier.update(nodeRaw, 'utf8');
+      verifier.end();
+      if (!verifier.verify(publicKey, Buffer.from(parsed.sign, 'base64'))) {
+        throw new Error('Alipay refund response signature verification failed.');
+      }
+      if (!response.ok) throw new Error('Alipay refund was rejected.');
+      const node = parsed.alipay_trade_refund_response;
+      if (node?.code !== '10000') throw new Error('Alipay refund was rejected.');
+      if (node.out_trade_no !== orderId) throw new Error('Alipay refund order mismatch.');
+      if (fenFromYuan(node.refund_fee) !== refundAmount) {
+        throw new Error('Alipay refund amount mismatch.');
+      }
+      return {
+        status: 'succeeded',
+        providerRefundId: requireString(refundId, 'refundId'),
       };
     },
   };

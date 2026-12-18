@@ -78,6 +78,10 @@
   Deployment skeleton adds a loopback Caddy reverse proxy, hardened non-root
   systemd unit, environment template without embedded secrets, SQLite data
   path, backup/restore/rollback guidance, and a config regression test.
+  `relay/bin/relay.mjs` now loads production environment configuration,
+  reads payment key files, assembles payment adapters, optionally starts the
+  durable mail queue/worker, binds only the configured loopback address, and
+  shuts down services cleanly on SIGINT/SIGTERM.
 - Done: browser E2E covers verified-email login, plan switching, terms gating,
   order creation, and checkout launch with the full existing browser suite.
 - Pending: provider production configuration, active provider order/refund

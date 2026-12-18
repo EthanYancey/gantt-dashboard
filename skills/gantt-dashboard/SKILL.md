@@ -154,6 +154,12 @@ explicitly confirm there. Chat agreement alone is not a consent token.
 $GD share create --home "$PWD" --request sr_... --confirm --json
 ```
 
+The live local dashboard exposes the same flow from **Share**: connect the
+hosted account with a one-time code from `gantt.tryagainplz.com/billing/`,
+select goals and disclosure preset, review the exact preview, then manage the
+resulting cards. Secure links and passcodes are masked by default with Owner
+reveal/copy controls and are never emitted by Agent-facing CLI output.
+
 - A changed goal/selection/snapshot invalidates confirmation. Prepare and
   confirm again instead of reusing the old preview.
 - Run `share sync` only after a new explicit Owner request; local progress is

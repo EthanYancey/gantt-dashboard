@@ -26,16 +26,21 @@ import {
   readShareRequest,
   requireConfirmedShareRequest,
 } from './share-requests.mjs';
-import { createShareRelayClient } from './share-relay-client.mjs';
-import { buildShareSnapshot } from './share-snapshot.mjs';
+import {
+  createShareRelayClient,
+  exchangeLocalConnectCode,
+} from './share-relay-client.mjs';
+import { buildShareSnapshot, listShareableGoals } from './share-snapshot.mjs';
 import {
   getShareRecord,
   normalizeShareRecord,
+  clearShareRelaySession,
   readShareOwnerState,
   readShareRelaySession,
   resolveShareOwnerRoot,
   updateShareOwnerState,
   withShareOperationLock,
+  writeShareRelaySession,
 } from './share-store.mjs';
 
 function validDate(value) {
@@ -433,6 +438,72 @@ export function listLocalShares({
   );
 }
 
+export function listLocalSharesForOwner({
+  root = resolveShareOwnerRoot(),
+  now = new Date(),
+} = {}) {
+  return readShareOwnerState({ root }).shares.map((record) => ({
+    ...currentLocalShareView(record, { now }),
+    link: `${record.relayOrigin}/s/${record.shareId}#k=${record.contentKey}`,
+    passcode: record.passwordProtected ? record.passcode : null,
+    retryRequestId: record.lastSyncedAt ? null : record.requestId,
+  }));
+}
+
+export function shareDashboardOverview({
+  projectHome,
+  root = resolveShareOwnerRoot(),
+  now = new Date(),
+} = {}) {
+  const current = validDate(now);
+  let connected = false;
+  let connectionError = null;
+  try {
+    connected = Boolean(readShareRelaySession({ root }));
+  } catch (error) {
+    connectionError = error?.message ?? 'Relay connection state could not be read.';
+  }
+  return {
+    connected,
+    connectionError,
+    relayOrigin: SHARE_RELAY_ORIGIN,
+    shareableGoals: listShareableGoals(projectHome, { now: current }),
+    shares: listLocalSharesForOwner({ root, now: current }),
+    limits: {
+      maxActiveLinks: 5,
+      presets: ['standard', 'minimal'],
+      expiries: [7, 14, 30],
+      defaultExpiry: 14,
+    },
+  };
+}
+
+export async function connectHostedAccount({
+  code,
+  root = resolveShareOwnerRoot(),
+  now = new Date(),
+  fetchImpl = fetch,
+} = {}) {
+  const current = validDate(now);
+  const exchanged = await exchangeLocalConnectCode({ code, fetchImpl });
+  await writeShareRelaySession(exchanged.sessionToken, {
+    root,
+    now: current,
+  });
+  return {
+    connected: true,
+    connectedAt: current.toISOString(),
+    expiresAt: exchanged.expiresAt,
+  };
+}
+
+export async function disconnectHostedAccount({
+  root = resolveShareOwnerRoot(),
+} = {}) {
+  await clearShareRelaySession({ root });
+  return { connected: false };
+}
+
 export function getLocalShareStatus(shareId, {
   root = resolveShareOwnerRoot(),
   now = new Date(),
@@ -635,7 +706,14 @@ async function revokeHostedShareUnlocked({
   const record = getShareRecord(shareId, { root });
   assertShareActive(record);
   const client = relayClientFor({ root, sessionToken, fetchImpl });
-  await client.revokeShare({ shareId: record.shareId });
+  try {
+    await client.revokeShare({ shareId: record.shareId });
+  } catch (error) {
+    const code = error?.code && error.code !== 'INVALID_INPUT'
+      ? error.code
+      : error?.field;
+    if (code !== 'share_not_found') throw error;
+  }
   await updateShareOwnerState((state) => ({
     ...state,
     shares: state.shares.filter((item) => item.shareId !== record.shareId),

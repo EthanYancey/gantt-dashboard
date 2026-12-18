@@ -21,8 +21,18 @@ import {
 import { prepareBackgroundUpdate } from './update-runtime.mjs';
 import { readSkillVersion } from './version.mjs';
 import {
+  connectHostedAccount,
   confirmLocalShareRequest,
+  createHostedShare,
+  disconnectHostedAccount,
+  prepareLocalShare,
+  prepareLocalShareSync,
   readLocalShareRequest,
+  renewHostedShare,
+  revokeHostedShare,
+  rotateHostedSharePasscode,
+  shareDashboardOverview,
+  syncHostedShare,
 } from './share-service.mjs';
 import { resolveShareOwnerRoot } from './share-store.mjs';
 
@@ -96,6 +106,28 @@ function sendText(response, status, text) {
     'Cache-Control': 'no-store',
   });
   response.end(text);
+}
+
+async function readLocalJsonBody(request, maxBytes = 64 * 1024) {
+  const chunks = [];
+  let total = 0;
+  for await (const chunk of request) {
+    total += chunk.length;
+    if (total > maxBytes) {
+      throw new Error('Request body is too large.');
+    }
+    chunks.push(chunk);
+  }
+  if (!total) return {};
+  const contentType = String(request.headers['content-type'] ?? '').split(';', 1)[0].trim();
+  if (contentType !== 'application/json') {
+    throw new Error('Content-Type must be application/json.');
+  }
+  const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('JSON object required.');
+  }
+  return parsed;
 }
 
 function safeAssetPath(assetsDir, pathname) {
@@ -577,6 +609,7 @@ export async function startServer({
   updateFetchImpl = fetch,
   version = readSkillVersion(SKILL_DIR),
   shareRoot = resolveShareOwnerRoot(),
+  shareFetchImpl = fetch,
 } = {}) {
   const resolvedHome = path.resolve(home);
   let registry = readGoalRegistry(resolvedHome);
@@ -684,9 +717,21 @@ export async function startServer({
     const confirmMatch = /^\/api\/share\/requests\/(sr_[A-Za-z0-9_-]{16,})\/confirm$/.exec(pathname);
     const requestMatch = /^\/api\/share\/requests\/(sr_[A-Za-z0-9_-]{16,})$/.exec(pathname);
     const confirmPageMatch = /^\/share\/confirm\/(sr_[A-Za-z0-9_-]{16,})$/.exec(pathname);
+    const shareActionPaths = new Set([
+      '/api/share/prepare',
+      '/api/share/prepare-sync',
+      '/api/share/create',
+      '/api/share/sync',
+      '/api/share/renew',
+      '/api/share/revoke',
+      '/api/share/passcode',
+      '/api/share/connect',
+      '/api/share/disconnect',
+    ]);
     const isShareMethodAllowed = (
       ['GET', 'HEAD'].includes(request.method)
       || (request.method === 'POST' && confirmMatch)
+      || (request.method === 'POST' && shareActionPaths.has(pathname))
     );
     if (!isShareMethodAllowed) {
       sendText(response, 405, 'Method Not Allowed');
@@ -702,12 +747,127 @@ export async function startServer({
       return trustedHost && trustedOrigin && marker === '1';
     };
 
-    if ((requestMatch || confirmMatch) && !requireLocalOwnerRequest()) {
+    if (pathname.startsWith('/api/share/') && !requireLocalOwnerRequest()) {
       sendJson(response, 403, {
         ok: false,
         code: 'LOCAL_OWNER_REQUIRED',
-        error: 'This share confirmation endpoint accepts same-origin local dashboard requests only.',
+        error: 'Share Owner endpoints accept same-origin local dashboard requests only.',
       });
+      return;
+    }
+    const sendShareError = (error, fallback = 'Share action failed.') => {
+      const code = error?.code && error.code !== 'INVALID_INPUT'
+        ? error.code
+        : (error?.field ?? 'SHARE_ACTION_FAILED');
+      const status = code === 'relaySession' ? 409 : 400;
+      sendJson(response, status, {
+        ok: false,
+        code,
+        error: error?.message ?? fallback,
+      });
+    };
+    if ((request.method === 'GET' || request.method === 'HEAD') && pathname === '/api/share/overview') {
+      try {
+        const result = shareDashboardOverview({
+          projectHome: resolvedHome,
+          root: shareRoot,
+          now: now(),
+        });
+        sendJson(response, 200, { ok: true, ...result });
+      } catch (error) {
+        sendShareError(error, 'Share overview could not be read.');
+      }
+      return;
+    }
+    if (request.method === 'POST' && shareActionPaths.has(pathname)) {
+      try {
+        const body = await readLocalJsonBody(request);
+        let result;
+        if (pathname === '/api/share/prepare') {
+          result = await prepareLocalShare({
+            projectHome: resolvedHome,
+            root: shareRoot,
+            goalIds: body.goalIds,
+            preset: body.preset,
+            expiresDays: body.expiresDays,
+            passwordProtected: Boolean(body.passwordProtected),
+            now: now(),
+            confirmationBaseUrl: `http://${request.headers.host}/`,
+          });
+        } else if (pathname === '/api/share/prepare-sync') {
+          result = await prepareLocalShareSync({
+            shareId: body.shareId,
+            root: shareRoot,
+            now: now(),
+            confirmationBaseUrl: `http://${request.headers.host}/`,
+          });
+        } else if (pathname === '/api/share/create') {
+          result = {
+            share: await createHostedShare({
+              requestId: body.requestId,
+              root: shareRoot,
+              projectHome: resolvedHome,
+              confirm: true,
+              now: now(),
+              fetchImpl: shareFetchImpl,
+            }),
+          };
+        } else if (pathname === '/api/share/sync') {
+          result = {
+            share: await syncHostedShare({
+              shareId: body.shareId,
+              requestId: body.requestId,
+              root: shareRoot,
+              confirm: true,
+              now: now(),
+              fetchImpl: shareFetchImpl,
+            }),
+          };
+        } else if (pathname === '/api/share/renew') {
+          result = {
+            share: await renewHostedShare({
+              shareId: body.shareId,
+              expiresDays: body.expiresDays,
+              root: shareRoot,
+              confirm: true,
+              now: now(),
+              fetchImpl: shareFetchImpl,
+            }),
+          };
+        } else if (pathname === '/api/share/revoke') {
+          result = {
+            share: await revokeHostedShare({
+              shareId: body.shareId,
+              root: shareRoot,
+              confirm: true,
+              now: now(),
+              fetchImpl: shareFetchImpl,
+            }),
+          };
+        } else if (pathname === '/api/share/passcode') {
+          result = {
+            share: await rotateHostedSharePasscode({
+              shareId: body.shareId,
+              root: shareRoot,
+              confirm: true,
+              now: now(),
+              fetchImpl: shareFetchImpl,
+            }),
+          };
+        } else if (pathname === '/api/share/connect') {
+          result = await connectHostedAccount({
+            code: body.code,
+            root: shareRoot,
+            now: now(),
+            fetchImpl: shareFetchImpl,
+          });
+        } else if (pathname === '/api/share/disconnect') {
+          result = await disconnectHostedAccount({ root: shareRoot });
+        }
+        sendJson(response, 200, { ok: true, ...result });
+      } catch (error) {
+        sendShareError(error);
+      }
       return;
     }
     if (request.method === 'POST' && confirmMatch) {

@@ -567,6 +567,16 @@ never contains the passcode, encryption key, management token, or complete
 Third-party viewing is free; creating or renewing a hosted link may require an
 active Owner subscription.
 
+In the live local dashboard, **Share** opens the Owner panel. Connect the
+hosted account with the one-time code from `gantt.tryagainplz.com/billing/`,
+select confirmed or completed goals, choose Standard or Minimal, 7/14/30-day
+expiry, and optional passcode, then approve the exact disclosure preview.
+Owner cards keep the secure link and passcode masked by default with reveal
+and copy controls, show pending-sync state, and support manual sync, renew,
+passcode rotation, and revocation. The viewer has no edit controls, shows
+last-updated and last-refreshed times, supports English and Chinese, and refreshes only
+when the visitor clicks Refresh.
+
 ### Rename, move, and archive scope
 
 `plan inspect` previews and `plan merge` applies a `rebase` object:

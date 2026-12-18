@@ -14,6 +14,8 @@ export const REQUIRED_RUNTIME_FILES = Object.freeze([
   'assets/dashboard/share-confirm.css',
   'assets/dashboard/share-confirm.html',
   'assets/dashboard/share-confirm.js',
+  'assets/dashboard/share-dashboard.html',
+  'assets/dashboard/share-dashboard.js',
   'assets/dashboard/styles.css',
   'assets/dashboard/vendor/pptxgenjs/LICENSE',
   'assets/dashboard/vendor/pptxgenjs/pptxgen.bundle.js',

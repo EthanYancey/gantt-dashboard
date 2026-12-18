@@ -1311,9 +1311,23 @@ Lifecycle, sync, refresh, and UI:
   renew, revoke, rotate-password, and expiry controls. Secrets are stored
   under platform app data with restrictive permissions, not in the project
   directory or repository.
+- The live dashboard exposes this flow through one **Share** dialog. An
+  authenticated Owner at `gantt.tryagainplz.com/billing/` can issue a
+  short-lived, one-time connection code; the local dashboard exchanges it
+  server-side for a 30-day account session stored only in local app data.
+  The long-lived session never enters browser output or Agent/CLI JSON.
+- Owner cards mask the complete viewer link and passcode by default. Reveal
+  and copy are explicit Owner actions; the local card also shows pending-sync
+  status, expiry, sync time, and retry-publish state. Creation and every sync
+  still pass through their local confirmation preview.
 - Viewer requires no installation or account. It is read-only, hides all
   mutation controls, supports switching between selected goals, displays only
   the selected preset, and shows a read-only/shared-scope header.
+- Viewer supports English and Simplified Chinese, shows last-updated and
+  last-refreshed timestamps, and refreshes only when the visitor selects
+  Refresh. Standard exposes goal, scope, out-of-scope, acceptance,
+  stage/group/task progress, dates, ETA, and evidence summary; Minimal omits
+  scope, acceptance, and task rows.
 
 Relay boundary, deployment, and operations:
 

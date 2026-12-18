@@ -42,6 +42,9 @@ test('owner verifies email, confirms terms, and starts Alipay checkout', async (
     await expect(page.locator('#verified-email')).toHaveText('owner@example.com');
     await expect(page.locator('#entitlement-section')).toBeVisible();
     await expect(page.locator('#pay-alipay')).toBeEnabled();
+    await page.locator('#connect-local-button').click();
+    await expect(page.locator('#connect-local-panel')).toBeVisible();
+    await expect(page.locator('#connect-code')).toHaveText(/^[A-Za-z0-9_-]{16}$/);
 
     await page.locator('#plan-annual').click();
     await expect(page.locator('#plan-annual')).toHaveAttribute('aria-checked', 'true');
@@ -181,6 +184,8 @@ test('password-protected viewer rejects a wrong passcode and unlocks with the ri
       eta: { status: 'estimated', expectedDate: '2027-01-15' },
       evidenceSummary: { completedTasks: 1, totalTasks: 2 },
       updatedAt: '2026-12-18T08:00:00.000Z',
+      scope: { inScope: ['CANARY_SCOPE'], acceptanceCriteria: ['CANARY_ACCEPTANCE'] },
+      stages: [{ id: 'hidden', title: 'Hidden', tasks: [{ id: 'T', title: 'CANARY_TASK' }] }],
     }],
   };
   const iv = Buffer.alloc(12, 5);
@@ -219,6 +224,9 @@ test('password-protected viewer rejects a wrong passcode and unlocks with the ri
     await page.locator('#passcode-form button').click();
     await expect(page.locator('#goal-content h1')).toHaveText('Protected live progress');
     await expect(page.locator('#manual-refresh')).toBeVisible();
+    await expect(page.locator('#goal-content')).not.toContainText('CANARY_SCOPE');
+    await expect(page.locator('#goal-content')).not.toContainText('CANARY_ACCEPTANCE');
+    await expect(page.locator('#goal-content')).not.toContainText('CANARY_TASK');
   } finally {
     await new Promise((resolve) => relay.server.close(resolve));
     relay.close();

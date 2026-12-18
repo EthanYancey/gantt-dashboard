@@ -1937,6 +1937,9 @@ function setLanguage(next) {
     }
   }
   render(snapshot, lang);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('gantt:language', { detail: { lang } }));
+  }
 }
 
 function setView(next) {
@@ -2048,6 +2051,7 @@ function boot() {
   window.__ganttDashboard = {
     getSnapshot: () => snapshot,
     getLanguage: () => lang,
+    getCurrentGoalId: () => currentGoalId,
     setLanguage,
     setGoal,
     setView,
@@ -2073,6 +2077,11 @@ function boot() {
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && connectionState !== 'live') fetchState();
     });
+    import('./share-dashboard.js')
+      .then(({ initShareDashboard }) => initShareDashboard())
+      .catch(() => {
+        // Sharing is optional and must never block the core dashboard.
+      });
   }
 }
 

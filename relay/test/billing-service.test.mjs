@@ -563,3 +563,53 @@ relayTest('owner session expires after thirty days', () => {
   );
   billing.close();
 });
+
+relayTest('local connection code exchanges once for a separate thirty-day Owner session', () => {
+  let now = new Date('2026-12-18T08:00:00.000Z');
+  let randomFill = 0;
+  const billing = createBillingService({
+    now: () => now,
+    deliverEmail: () => {},
+    generateCode: () => '123456',
+    randomBytes: (size) => Buffer.alloc(size, ++randomFill),
+  });
+  billing.requestEmailVerification({ email: 'owner@example.com' });
+  const verified = billing.verifyEmailCode({
+    email: 'owner@example.com',
+    code: '123456',
+  });
+  const issued = billing.createLocalConnectCode({
+    sessionToken: verified.sessionToken,
+  });
+  assert.match(issued.code, /^[A-Za-z0-9_-]{16}$/);
+  assert.equal(issued.expiresAt, '2026-12-18T08:10:00.000Z');
+  const replacement = billing.createLocalConnectCode({
+    sessionToken: verified.sessionToken,
+  });
+  assert.throws(
+    () => billing.exchangeLocalConnectCode({ code: issued.code }),
+    /invalid or expired/i,
+  );
+
+  const exchanged = billing.exchangeLocalConnectCode({ code: replacement.code });
+  assert.match(exchanged.sessionToken, /^[A-Za-z0-9_-]{43}$/);
+  assert.notEqual(exchanged.sessionToken, verified.sessionToken);
+  assert.equal(
+    billing.getAccountState({ sessionToken: exchanged.sessionToken }).account.email,
+    'owner@example.com',
+  );
+  assert.throws(
+    () => billing.exchangeLocalConnectCode({ code: replacement.code }),
+    /invalid or expired/i,
+  );
+
+  const expiring = billing.createLocalConnectCode({
+    sessionToken: verified.sessionToken,
+  });
+  now = new Date('2026-12-18T08:11:00.000Z');
+  assert.throws(
+    () => billing.exchangeLocalConnectCode({ code: expiring.code }),
+    /invalid or expired/i,
+  );
+  billing.close();
+});

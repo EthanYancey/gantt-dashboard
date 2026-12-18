@@ -1,0 +1,186 @@
+<dialog class="share-dialog" id="share-dialog" aria-labelledby="share-dialog-title">
+  <div class="share-dialog-inner">
+    <header class="share-dialog-head">
+      <div>
+        <p class="section-kicker" id="share-dialog-kicker">Encrypted external sharing</p>
+        <h2 id="share-dialog-title">Share read-only progress</h2>
+      </div>
+      <button type="button" class="icon-button" id="share-close" aria-label="Close sharing">×</button>
+    </header>
+
+    <p class="share-error" id="share-error" role="alert" hidden></p>
+    <p class="share-notice" id="share-notice" role="status" hidden></p>
+
+    <section class="share-connect-card" id="share-connect-section">
+      <div class="share-section-heading">
+        <div>
+          <p class="share-eyebrow" id="share-connect-kicker">Hosted account</p>
+          <h3 id="share-connect-title">Connect your hosted account</h3>
+        </div>
+        <a class="share-link-button" id="share-portal-link" href="#" target="_blank" rel="noopener noreferrer">Open hosted account</a>
+      </div>
+      <p class="share-help" id="share-connect-help"></p>
+      <form class="share-connect-form" id="share-connect-form">
+        <label for="share-connect-code" id="share-connect-label">One-time connection code</label>
+        <div class="share-inline-form">
+          <input id="share-connect-code" name="share-connect-code" type="text" autocomplete="one-time-code" spellcheck="false" maxlength="64">
+          <button class="share-button primary" id="share-connect-submit" type="submit">Connect</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="share-connected-bar" id="share-connected-section" hidden>
+      <div class="share-connected-main">
+        <span class="share-connected-dot" aria-hidden="true"></span>
+        <div>
+          <strong id="share-connected-title">Hosted account connected</strong>
+          <p id="share-connected-help"></p>
+        </div>
+      </div>
+      <div class="share-connected-actions">
+        <a class="share-link-button" id="share-portal-link-connected" href="#" target="_blank" rel="noopener noreferrer">Open hosted account</a>
+        <button class="share-button subtle" id="share-reconnect" type="button">Reconnect</button>
+        <button class="share-button subtle" id="share-disconnect" type="button">Disconnect</button>
+      </div>
+    </section>
+
+    <section class="share-card" id="share-create-view" hidden>
+      <div class="share-section-heading">
+        <div>
+          <p class="share-eyebrow" id="share-manage-kicker">New hosted link</p>
+          <h3 id="share-manage-title">Create a hosted link</h3>
+          <p class="share-help" id="share-manage-help"></p>
+        </div>
+      </div>
+
+      <fieldset class="share-fieldset">
+        <legend id="share-goals-label">Goals to share</legend>
+        <div class="share-goal-options" id="share-goal-options"></div>
+        <p class="share-empty" id="share-no-goals" hidden></p>
+      </fieldset>
+
+      <div class="share-options-grid">
+        <fieldset class="share-fieldset">
+          <legend id="share-preset-label">Disclosure preset</legend>
+          <div class="share-choice-grid" id="share-preset-options">
+            <button type="button" class="share-choice" data-share-preset="standard" aria-pressed="true">
+              <strong id="share-standard-title">Standard</strong>
+              <small id="share-standard-help"></small>
+            </button>
+            <button type="button" class="share-choice" data-share-preset="minimal" aria-pressed="false">
+              <strong id="share-minimal-title">Minimal</strong>
+              <small id="share-minimal-help"></small>
+            </button>
+          </div>
+        </fieldset>
+
+        <fieldset class="share-fieldset">
+          <legend id="share-expiry-label">Link lifetime</legend>
+          <div class="share-expiry-options" id="share-expiry-options" role="group">
+            <button type="button" class="share-choice compact" data-share-expiry="7" aria-pressed="false">7</button>
+            <button type="button" class="share-choice compact" data-share-expiry="14" aria-pressed="true">14</button>
+            <button type="button" class="share-choice compact" data-share-expiry="30" aria-pressed="false">30</button>
+          </div>
+        </fieldset>
+      </div>
+
+      <label class="share-passcode-option" for="share-password-toggle">
+        <input id="share-password-toggle" type="checkbox">
+        <span>
+          <strong id="share-password-label">Require a 4-character passcode</strong>
+          <small id="share-password-help"></small>
+        </span>
+      </label>
+
+      <div class="share-warning">
+        <strong id="share-data-loss-title">Keep this computer safe</strong>
+        <p id="share-data-loss-body"></p>
+      </div>
+
+      <div class="share-primary-row">
+        <button class="share-button primary" id="share-review-create" type="button">Review disclosure</button>
+      </div>
+    </section>
+
+    <section class="share-card share-confirm-card" id="share-confirm-view" hidden>
+      <div class="share-section-heading">
+        <div>
+          <p class="share-eyebrow" id="share-confirm-kicker">Owner confirmation</p>
+          <h3 id="share-confirm-title">Review and confirm</h3>
+          <p class="share-help" id="share-confirm-lede"></p>
+        </div>
+      </div>
+
+      <div class="share-summary-grid">
+        <article>
+          <span id="share-confirm-destination-label">Destination</span>
+          <strong id="share-confirm-destination">—</strong>
+        </article>
+        <article>
+          <span id="share-confirm-expires-label">Expires</span>
+          <strong id="share-confirm-expires">—</strong>
+        </article>
+        <article>
+          <span id="share-confirm-preset-label">Preset</span>
+          <strong id="share-confirm-preset">—</strong>
+        </article>
+        <article>
+          <span id="share-confirm-password-label">Passcode</span>
+          <strong id="share-confirm-password">—</strong>
+        </article>
+      </div>
+
+      <div class="share-confirm-block">
+        <h4 id="share-confirm-goals-label">Goals included</h4>
+        <div class="share-confirm-goals" id="share-confirm-goals"></div>
+        <p class="share-inline-warning" id="share-confirm-revoke-note" hidden>No shareable goals remain. Confirming will revoke the hosted link immediately.</p>
+      </div>
+
+      <div class="share-disclosure-grid">
+        <section class="share-disclosure-panel included">
+          <h4 id="share-confirm-included-label">Included</h4>
+          <ul id="share-confirm-included"></ul>
+        </section>
+        <section class="share-disclosure-panel excluded">
+          <h4 id="share-confirm-excluded-label">Never uploaded</h4>
+          <ul id="share-confirm-excluded"></ul>
+        </section>
+      </div>
+
+      <div class="share-privacy-note">
+        <strong id="share-confirm-privacy-label">Encrypted before upload</strong>
+        <p id="share-confirm-privacy"></p>
+      </div>
+
+      <div class="share-confirm-actions">
+        <button class="share-button subtle" id="share-confirm-back" type="button">Back</button>
+        <button class="share-button primary" id="share-confirm-action" type="button">Confirm and create</button>
+      </div>
+    </section>
+
+    <section class="share-card" id="share-links-view" hidden>
+      <div class="share-section-heading">
+        <div>
+          <p class="share-eyebrow" id="share-links-kicker">Owner controls</p>
+          <h3 id="share-links-title">Hosted links</h3>
+        </div>
+        <span class="share-links-count" id="share-links-count"></span>
+      </div>
+      <p class="share-empty" id="share-links-empty">No local hosted links yet.</p>
+      <div class="share-links-list" id="share-links-list"></div>
+    </section>
+
+    <p class="share-local-secret-note" id="share-local-secret-note"></p>
+  </div>
+</dialog>
+
+<dialog class="share-action-dialog" id="share-action-dialog" aria-labelledby="share-action-title">
+  <p class="section-kicker" id="share-action-kicker">Owner confirmation</p>
+  <h3 id="share-action-title"></h3>
+  <p id="share-action-body"></p>
+  <p class="share-error" id="share-action-error" role="alert" hidden></p>
+  <div class="share-confirm-actions">
+    <button class="share-button subtle" id="share-action-cancel" type="button">Cancel</button>
+    <button class="share-button danger" id="share-action-confirm" type="button">Confirm</button>
+  </div>
+</dialog>

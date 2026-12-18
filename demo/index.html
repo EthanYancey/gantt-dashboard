@@ -2446,6 +2446,777 @@ h1 {
   }
 }
 
+/* Owner sharing */
+.share-open-button {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid color-mix(in srgb, var(--blue) 32%, var(--border));
+  border-radius: 11px;
+  background: var(--blue-soft);
+  color: var(--blue);
+  font-size: 12px;
+  font-weight: 760;
+  cursor: pointer;
+}
+
+.share-open-button:hover {
+  background: color-mix(in srgb, var(--blue-soft) 74%, var(--surface));
+}
+
+.share-dialog {
+  width: min(980px, calc(100vw - 32px));
+  max-height: min(88vh, 900px);
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 32px 90px rgba(15, 23, 42, 0.28);
+}
+
+.share-dialog::backdrop,
+.share-action-dialog::backdrop {
+  background: rgba(15, 23, 42, 0.42);
+  backdrop-filter: blur(3px);
+}
+
+.share-dialog-inner {
+  display: grid;
+  gap: 18px;
+  padding: 24px;
+}
+
+.share-dialog-head,
+.share-section-heading,
+.share-connected-bar,
+.share-primary-row,
+.share-confirm-actions,
+.share-link-head,
+.share-link-actions,
+.share-secret-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.share-dialog-head {
+  align-items: flex-start;
+}
+
+.share-dialog-head h2 {
+  margin: 0;
+  font-size: 25px;
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+}
+
+.share-eyebrow {
+  margin: 0 0 5px;
+  color: var(--blue);
+  font-size: 10px;
+  font-weight: 780;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.share-card,
+.share-connect-card {
+  display: grid;
+  gap: 18px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface-2);
+}
+
+.share-card h3,
+.share-connect-card h3 {
+  margin: 0;
+  font-size: 18px;
+  letter-spacing: -0.02em;
+}
+
+.share-help,
+.share-local-secret-note,
+.share-connected-bar p,
+.share-warning p,
+.share-privacy-note p,
+.share-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.share-connect-form {
+  display: grid;
+  gap: 8px;
+}
+
+.share-connect-form label,
+.share-fieldset legend {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 740;
+}
+
+.share-inline-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 9px;
+}
+
+.share-inline-form input,
+.share-secret-value {
+  min-width: 0;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.share-inline-form input:focus,
+.share-secret-value:focus {
+  outline: 3px solid color-mix(in srgb, var(--focus) 30%, transparent);
+  outline-offset: 1px;
+  border-color: var(--blue);
+}
+
+.share-link-button {
+  color: var(--blue);
+  font-size: 12px;
+  font-weight: 740;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.share-link-button:hover {
+  text-decoration: underline;
+}
+
+.share-connected-bar {
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--green) 28%, var(--border));
+  border-radius: 14px;
+  background: var(--green-soft);
+}
+
+.share-connected-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.share-connected-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.share-connected-main > div {
+  display: grid;
+  gap: 2px;
+}
+
+.share-connected-dot {
+  flex: 0 0 10px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--green) 16%, transparent);
+}
+
+.share-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 740;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.share-button.primary {
+  border-color: var(--blue);
+  background: var(--blue);
+  color: #fff;
+}
+
+.share-button.subtle {
+  border-color: var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.share-button.danger {
+  border-color: var(--red);
+  background: var(--red);
+  color: #fff;
+}
+
+.share-button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.share-error {
+  margin: 0;
+  padding: 11px 13px;
+  border: 1px solid color-mix(in srgb, var(--red) 30%, var(--border));
+  border-radius: 10px;
+  background: var(--red-soft);
+  color: var(--red);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.share-notice {
+  margin: 0;
+  padding: 11px 13px;
+  border: 1px solid color-mix(in srgb, var(--green) 28%, var(--border));
+  border-radius: 10px;
+  background: var(--green-soft);
+  color: var(--green);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.share-fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.share-fieldset legend {
+  margin-bottom: 9px;
+  padding: 0;
+}
+
+.share-goal-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.share-goal-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px 13px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.share-goal-option:has(input:checked) {
+  border-color: color-mix(in srgb, var(--blue) 52%, var(--border));
+  background: var(--blue-soft);
+}
+
+.share-goal-option input {
+  margin: 2px 0 0;
+  accent-color: var(--blue);
+}
+
+.share-goal-option > span {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.share-goal-option strong {
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+
+.share-goal-option small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.share-options-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(220px, 0.8fr);
+  gap: 16px;
+}
+
+.share-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.share-choice {
+  min-width: 0;
+  min-height: 82px;
+  padding: 12px;
+  text-align: left;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.share-choice[aria-pressed="true"] {
+  border-color: var(--blue);
+  background: var(--blue-soft);
+}
+
+.share-choice strong,
+.share-choice small {
+  display: block;
+}
+
+.share-choice strong {
+  margin-bottom: 4px;
+  font-size: 13px;
+}
+
+.share-choice small {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.42;
+}
+
+.share-choice.compact {
+  min-height: 44px;
+  padding: 0;
+  text-align: center;
+  font-weight: 740;
+}
+
+.share-expiry-options {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.share-passcode-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 13px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.share-passcode-option input {
+  margin: 2px 0 0;
+  accent-color: var(--blue);
+}
+
+.share-passcode-option span {
+  display: grid;
+  gap: 2px;
+}
+
+.share-passcode-option strong {
+  font-size: 13px;
+}
+
+.share-passcode-option small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.share-warning {
+  padding: 14px 15px;
+  border: 1px solid color-mix(in srgb, var(--amber) 28%, var(--border));
+  border-radius: 12px;
+  background: var(--amber-soft);
+}
+
+.share-warning strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 12px;
+}
+
+.share-summary-grid {
+  display: grid;
+  grid-template-columns: 1.5fr repeat(3, 1fr);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.share-summary-grid article {
+  min-width: 0;
+  padding: 13px 14px;
+  border-left: 1px solid var(--border);
+}
+
+.share-summary-grid article:first-child {
+  border-left: 0;
+}
+
+.share-summary-grid span {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 760;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.share-summary-grid strong {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.share-confirm-block h4,
+.share-disclosure-panel h4 {
+  margin: 0 0 9px;
+  font-size: 12px;
+}
+
+.share-confirm-goals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.share-confirm-goal {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: var(--blue-soft);
+  font-size: 12px;
+}
+
+.share-confirm-goal code {
+  color: var(--blue);
+  font-size: 10px;
+  font-weight: 760;
+}
+
+.share-inline-warning {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--red-soft);
+  color: var(--red);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.share-disclosure-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.share-disclosure-panel {
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--blue);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.share-disclosure-panel.excluded {
+  border-top-color: var(--text);
+}
+
+.share-disclosure-panel ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.share-disclosure-panel li {
+  position: relative;
+  padding-left: 17px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.share-disclosure-panel li::before {
+  position: absolute;
+  top: 0.48em;
+  left: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--blue);
+  content: "";
+}
+
+.share-disclosure-panel.excluded li::before {
+  background: var(--neutral);
+}
+
+.share-privacy-note {
+  padding: 13px 14px;
+  border: 1px solid color-mix(in srgb, var(--blue) 22%, var(--border));
+  border-radius: 12px;
+  background: var(--blue-soft);
+}
+
+.share-privacy-note strong {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 12px;
+}
+
+.share-confirm-actions {
+  justify-content: flex-end;
+}
+
+.share-links-count {
+  padding: 5px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.share-links-list {
+  display: grid;
+  gap: 12px;
+}
+
+.share-link-card {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.share-link-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.share-link-title strong {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.share-link-badge {
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: var(--green-soft);
+  color: var(--green);
+  font-size: 10px;
+  font-weight: 760;
+}
+
+.share-link-badge.sync_pending,
+.share-link-badge.pending {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+.share-link-badge.error,
+.share-link-badge.expired {
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+.share-link-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.share-secret-grid {
+  display: grid;
+  gap: 8px;
+}
+
+.share-secret-row {
+  align-items: stretch;
+}
+
+.share-secret-field {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.share-secret-field > span {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.share-secret-value {
+  min-height: 36px;
+  padding: 0 10px;
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-size: 11px;
+  background: var(--surface-2);
+}
+
+.share-link-actions {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+
+.share-link-actions .share-button {
+  min-height: 34px;
+  padding: 0 10px;
+}
+
+.share-renew-select {
+  min-height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+}
+
+.share-action-dialog {
+  width: min(460px, calc(100vw - 32px));
+  padding: 22px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 28px 90px rgba(15, 23, 42, 0.28);
+}
+
+.share-action-dialog h3 {
+  margin: 0 0 8px;
+  font-size: 19px;
+  letter-spacing: -0.02em;
+}
+
+.share-action-dialog > p:not(.section-kicker) {
+  margin: 0 0 18px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.share-local-secret-note {
+  padding: 0 2px;
+  font-size: 11px;
+}
+
+@media (max-width: 760px) {
+  .share-dialog {
+    width: calc(100vw - 16px);
+    max-height: calc(100dvh - 16px);
+    border-radius: 18px;
+  }
+
+  .share-dialog-inner {
+    gap: 14px;
+    padding: 16px;
+  }
+
+  .share-dialog-head h2 {
+    font-size: 22px;
+  }
+
+  .share-card,
+  .share-connect-card {
+    padding: 16px;
+  }
+
+  .share-section-heading,
+  .share-connected-bar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .share-connected-actions {
+    justify-content: flex-start;
+  }
+
+  .share-inline-form,
+  .share-goal-options,
+  .share-options-grid,
+  .share-disclosure-grid,
+  .share-summary-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .share-summary-grid article {
+    border-top: 1px solid var(--border);
+    border-left: 0;
+  }
+
+  .share-summary-grid article:first-child {
+    border-top: 0;
+  }
+
+  .share-secret-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: stretch;
+    flex-direction: initial;
+  }
+
+  .share-secret-field {
+    grid-template-columns: 1fr;
+    grid-column: 1 / -1;
+  }
+
+  .share-confirm-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .share-confirm-actions .share-button {
+    width: 100%;
+  }
+}
+
+@media (max-width: 430px) {
+  .share-choice-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .topbar-actions {
+    gap: 6px;
+  }
+
+  .share-open-button {
+    padding: 0 11px;
+  }
+}
+
 @media print {
   @page {
     size: A4 landscape;
@@ -2533,6 +3304,7 @@ h1 {
           <button type="button" id="lang-en" aria-pressed="false">EN</button>
           <button type="button" id="lang-zh" aria-pressed="false">中文</button>
         </div>
+        <button type="button" class="share-open-button" id="share-open" hidden>Share</button>
         <div class="export-actions" role="group" aria-label="Export">
           <button type="button" id="export-png">PNG</button>
           <button type="button" id="export-pdf">PDF</button>
@@ -3053,6 +3825,117 @@ h1 {
     workflow_next_record_retro: 'Record retrospective',
     workflow_waiver_line: '{scope} — {reason} ({approver})',
     workflow_review_line: '{standards}/{spec} · {risk} · {approval}',
+    share_button: 'Share',
+    share_kicker: 'Encrypted external sharing',
+    share_title: 'Share read-only progress',
+    share_close: 'Close sharing',
+    share_connect_title: 'Connect your hosted account',
+    share_hosted_account_kicker: 'Hosted account',
+    share_connect_help: 'Hosted links are created through gantt.tryagainplz.com. Sign in there, choose Connect local dashboard, then paste the one-time code here.',
+    share_connect_code: 'One-time connection code',
+    share_connect_placeholder: 'Paste the 16-character code',
+    share_connect_action: 'Connect',
+    share_connect_portal: 'Open hosted account',
+    share_connected: 'Hosted account connected',
+    share_connected_help: 'This computer can create and manage hosted links. The long-lived session stays in local app data.',
+    share_disconnect: 'Disconnect',
+    share_reconnect: 'Reconnect',
+    share_manage_title: 'Create a hosted link',
+    share_new_link_kicker: 'New hosted link',
+    share_manage_help: 'Choose only the goals and fields you want to disclose.',
+    share_goals_label: 'Goals to share',
+    share_no_goals: 'No confirmed or completed goals are available in this dashboard.',
+    share_goal_meta: '{progress}% · {status}',
+    share_preset_label: 'Disclosure preset',
+    share_preset_standard: 'Standard',
+    share_preset_standard_help: 'Goal, scope, acceptance, stages, task progress, dates, ETA, and evidence summary.',
+    share_preset_minimal: 'Minimal',
+    share_preset_minimal_help: 'Goal, current stage, overall progress, ETA, and concise evidence summary.',
+    share_expiry_label: 'Link lifetime',
+    share_days: '{days} days',
+    share_password_label: 'Require a 4-character passcode',
+    share_password_help: 'Generated locally. Letters are case-insensitive.',
+    share_preview: 'Review disclosure',
+    share_data_loss_title: 'Keep this computer safe',
+    share_data_loss_body: 'Keys and passcodes exist only in local app data and the viewer link. Losing local data can make an active link unrecoverable; revoke it and create a new one. Links expire after at most 30 days and never auto-sync.',
+    share_links_title: 'Hosted links',
+    share_owner_controls_kicker: 'Owner controls',
+    share_links_count: '{count} / {max} active',
+    share_links_empty: 'No local hosted links yet.',
+    share_status_active: 'Active',
+    share_status_sync_pending: 'Sync pending',
+    share_status_pending: 'Publish pending',
+    share_status_expired: 'Expired',
+    share_status_error: 'Needs attention',
+    share_expires: 'Expires {time}',
+    share_last_sync: 'Synced {time}',
+    share_never: 'Never',
+    share_link_label: 'Secure viewer link',
+    share_passcode_label_short: 'Access passcode',
+    share_reveal: 'Reveal',
+    share_hide: 'Hide',
+    share_copy_link: 'Copy link',
+    share_copy_passcode: 'Copy passcode',
+    share_copied: 'Copied',
+    share_copy_failed: 'Select and copy manually',
+    share_sync: 'Preview sync',
+    share_retry_publish: 'Retry publish',
+    share_renew: 'Renew',
+    share_rotate: 'New passcode',
+    share_revoke: 'Revoke',
+    share_confirm_sync_title: 'Review sync before upload',
+    share_confirm_back: 'Back',
+    share_confirm_create: 'Confirm and create',
+    share_confirm_sync: 'Confirm and sync',
+    share_confirm_revoke: 'Revoke link',
+    share_confirm_destination: 'Destination',
+    share_confirm_expires: 'Expires',
+    share_confirm_preset: 'Preset',
+    share_confirm_password: 'Passcode',
+    share_confirm_goals: 'Goals included',
+    share_confirm_included: 'Included',
+    share_confirm_excluded: 'Never uploaded',
+    share_confirm_not_used: 'Not used',
+    share_confirm_passcode_on: '4-character passcode',
+    share_confirm_revoke_preview: 'No shareable goals remain. Confirming will revoke the hosted link immediately.',
+    share_confirm_privacy: 'Snapshots are encrypted before upload. The Relay stores ciphertext and routing metadata; the key stays local and in the URL fragment.',
+    share_action_renew_title: 'Renew this hosted link?',
+    share_action_renew_body: 'The new expiry will be {days} days from now. Renewal does not consume a new-link credit.',
+    share_action_rotate_title: 'Generate a new passcode?',
+    share_action_rotate_body: 'The old passcode and every unlocked browser session stop working immediately.',
+    share_action_revoke_title: 'Revoke this hosted link?',
+    share_action_revoke_body: 'The viewer link stops working immediately and hosted ciphertext is deleted. Used creation credits are not refunded.',
+    share_action_confirm: 'Confirm',
+    share_action_cancel: 'Cancel',
+    share_local_secret_note: 'Owner-only: this link fragment and passcode are never included in Agent or CLI output.',
+    share_reconnect_required: 'Reconnect the hosted account to manage links.',
+    share_confirm_create_title: 'Review and confirm share',
+    share_confirm_create_lede: 'Nothing is uploaded until you confirm the exact disclosure below.',
+    share_confirm_sync_lede: 'Confirming uploads the current snapshot. It does not renew the link.',
+    share_confirm_owner_kicker: 'Owner confirmation',
+    share_confirm_privacy_title: 'Encrypted before upload',
+    share_notice_connected: 'Hosted account connected on this computer.',
+    share_notice_disconnected: 'Hosted account disconnected from this computer.',
+    share_notice_created: 'Hosted link created. Its secret link and passcode are shown below.',
+    share_notice_synced: 'Hosted snapshot synced.',
+    share_notice_revoked: 'Hosted link revoked and ciphertext removed.',
+    share_notice_renewed: 'Hosted link renewed.',
+    share_notice_rotated: 'Passcode regenerated. Old passcode and unlocked sessions are invalid.',
+    share_working: 'Working…',
+    share_retry_publish_title: 'Retry hosted link publish?',
+    share_retry_publish_body: 'This reuses the same encrypted share and does not consume another new-link credit.',
+    share_error_unavailable: 'Sharing is unavailable right now.',
+    share_error_preview: 'Could not prepare the share preview.',
+    share_error_sync_preview: 'Could not prepare the sync preview.',
+    share_error_confirm: 'Share confirmation failed.',
+    share_error_connect: 'Could not connect the hosted account.',
+    share_error_action: 'The action could not be completed.',
+    share_error_reconnect: 'Hosted account connection expired. Reconnect this computer.',
+    share_error_subscription: 'An active subscription is required to create or renew hosted links.',
+    share_error_active_limit: 'This account already has the maximum of five active hosted links.',
+    share_error_quota: 'No new-link credits remain in the current subscription.',
+    share_error_connect_code: 'The connection code is invalid or expired. Create a new code in the hosted account portal.',
+    share_error_link: 'Hosted link was not found or is no longer available.',
   },
   zh: {
     dashboard: '项目总览',
@@ -3336,6 +4219,117 @@ h1 {
     workflow_next_record_retro: '记录复盘',
     workflow_waiver_line: '{scope} — {reason}（{approver}）',
     workflow_review_line: '{standards}/{spec} · {risk} · {approval}',
+    share_button: '分享',
+    share_kicker: '加密外部分享',
+    share_title: '分享只读进展',
+    share_close: '关闭分享面板',
+    share_connect_title: '连接托管账号',
+    share_hosted_account_kicker: '托管账号',
+    share_connect_help: '托管链接通过 gantt.tryagainplz.com 创建。请先在那里登录，点击“连接本地看板”，再把一次性连接码粘贴到这里。',
+    share_connect_code: '一次性连接码',
+    share_connect_placeholder: '粘贴 16 位连接码',
+    share_connect_action: '连接',
+    share_connect_portal: '打开托管账号',
+    share_connected: '托管账号已连接',
+    share_connected_help: '这台电脑可以创建和管理托管链接。长期会话只保存在本地应用数据中。',
+    share_disconnect: '断开连接',
+    share_reconnect: '重新连接',
+    share_manage_title: '创建托管链接',
+    share_new_link_kicker: '新建托管链接',
+    share_manage_help: '只选择你愿意披露的目标和字段。',
+    share_goals_label: '要分享的目标',
+    share_no_goals: '当前看板没有已确认或已完成的目标可供分享。',
+    share_goal_meta: '{progress}% · {status}',
+    share_preset_label: '披露范围',
+    share_preset_standard: '标准',
+    share_preset_standard_help: '目标、范围、验收条件、阶段、任务进度、日期、预计完成和证据摘要。',
+    share_preset_minimal: '精简',
+    share_preset_minimal_help: '目标、当前阶段、整体进度、预计完成和精简证据摘要。',
+    share_expiry_label: '链接有效期',
+    share_days: '{days} 天',
+    share_password_label: '需要 4 位访问密码',
+    share_password_help: '密码在本地生成，字母不区分大小写。',
+    share_preview: '检查披露内容',
+    share_data_loss_title: '请保管好这台电脑上的数据',
+    share_data_loss_body: '密钥和访问密码只存在于本地应用数据和查看链接中。本地数据丢失后，活跃链接可能无法恢复，只能撤销后重新创建。链接最长 30 天到期，且绝不自动同步。',
+    share_links_title: '托管链接',
+    share_owner_controls_kicker: 'Owner 管理',
+    share_links_count: '{count} / {max} 个活跃链接',
+    share_links_empty: '本地还没有托管链接。',
+    share_status_active: '生效中',
+    share_status_sync_pending: '等待同步',
+    share_status_pending: '等待发布',
+    share_status_expired: '已过期',
+    share_status_error: '需要处理',
+    share_expires: '到期时间 {time}',
+    share_last_sync: '同步于 {time}',
+    share_never: '从未',
+    share_link_label: '安全查看链接',
+    share_passcode_label_short: '访问密码',
+    share_reveal: '显示',
+    share_hide: '隐藏',
+    share_copy_link: '复制链接',
+    share_copy_passcode: '复制密码',
+    share_copied: '已复制',
+    share_copy_failed: '请手动选择复制',
+    share_sync: '检查同步',
+    share_retry_publish: '重试发布',
+    share_renew: '续期',
+    share_rotate: '重新生成密码',
+    share_revoke: '撤销',
+    share_confirm_sync_title: '上传前确认同步',
+    share_confirm_back: '返回',
+    share_confirm_create: '确认并创建',
+    share_confirm_sync: '确认并同步',
+    share_confirm_revoke: '撤销链接',
+    share_confirm_destination: '目标地址',
+    share_confirm_expires: '到期时间',
+    share_confirm_preset: '范围预设',
+    share_confirm_password: '访问密码',
+    share_confirm_goals: '包含的目标',
+    share_confirm_included: '会披露',
+    share_confirm_excluded: '永不上传',
+    share_confirm_not_used: '不使用',
+    share_confirm_passcode_on: '4 位访问密码',
+    share_confirm_revoke_preview: '已没有可分享的目标。确认后会立即撤销托管链接。',
+    share_confirm_privacy: '快照会在上传前加密。Relay 只保存密文和路由元数据；密钥只留在本地和链接片段中。',
+    share_action_renew_title: '确认续期这个托管链接？',
+    share_action_renew_body: '新有效期将从现在起计算 {days} 天。续期不会消耗新建额度。',
+    share_action_rotate_title: '确认重新生成访问密码？',
+    share_action_rotate_body: '旧密码和所有已解锁的浏览器会话会立即失效。',
+    share_action_revoke_title: '确认撤销这个托管链接？',
+    share_action_revoke_body: '查看链接会立即失效，托管密文会被删除。已消耗的新建额度不会退回。',
+    share_action_confirm: '确认',
+    share_action_cancel: '取消',
+    share_local_secret_note: '仅 Owner 可见：完整链接片段和访问密码不会出现在 Agent 或 CLI 输出中。',
+    share_reconnect_required: '请重新连接托管账号后再管理链接。',
+    share_confirm_create_title: '检查并确认分享',
+    share_confirm_create_lede: '在你确认下面的精确披露内容之前，不会上传任何信息。',
+    share_confirm_sync_lede: '确认后会同步当前快照，不会延长链接有效期。',
+    share_confirm_owner_kicker: 'Owner 确认',
+    share_confirm_privacy_title: '上传前加密',
+    share_notice_connected: '这台电脑已连接托管账号。',
+    share_notice_disconnected: '这台电脑已断开托管账号。',
+    share_notice_created: '托管链接已创建。完整链接和访问密码显示在下方卡片中。',
+    share_notice_synced: '托管快照已同步。',
+    share_notice_revoked: '托管链接已撤销，密文已删除。',
+    share_notice_renewed: '托管链接已续期。',
+    share_notice_rotated: '访问密码已重新生成，旧密码和已解锁会话立即失效。',
+    share_working: '处理中…',
+    share_retry_publish_title: '重试发布托管链接？',
+    share_retry_publish_body: '会复用同一份加密分享，不会再次消耗新建额度。',
+    share_error_unavailable: '当前无法使用分享功能。',
+    share_error_preview: '无法生成分享预览。',
+    share_error_sync_preview: '无法生成同步预览。',
+    share_error_confirm: '分享确认失败。',
+    share_error_connect: '无法连接托管账号。',
+    share_error_action: '操作未能完成。',
+    share_error_reconnect: '托管账号连接已失效，请重新连接这台电脑。',
+    share_error_subscription: '创建或续期托管链接需要有效的订阅。',
+    share_error_active_limit: '该账号已有最多 5 个活跃托管链接。',
+    share_error_quota: '当前订阅已没有剩余的新建链接额度。',
+    share_error_connect_code: '连接码无效或已过期，请在托管账号页面重新生成。',
+    share_error_link: '托管链接不存在或已不可用。',
   },
 };
 
@@ -6413,6 +7407,9 @@ function setLanguage(next) {
     }
   }
   render(snapshot, lang);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('gantt:language', { detail: { lang } }));
+  }
 }
 
 function setView(next) {
@@ -6524,6 +7521,7 @@ function boot() {
   window.__ganttDashboard = {
     getSnapshot: () => snapshot,
     getLanguage: () => lang,
+    getCurrentGoalId: () => currentGoalId,
     setLanguage,
     setGoal,
     setView,
@@ -6549,6 +7547,11 @@ function boot() {
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && connectionState !== 'live') fetchState();
     });
+    import('./share-dashboard.js')
+      .then(({ initShareDashboard }) => initShareDashboard())
+      .catch(() => {
+        // Sharing is optional and must never block the core dashboard.
+      });
   }
 }
 

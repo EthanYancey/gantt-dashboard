@@ -4,6 +4,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 const EMAIL_VERIFICATION_TTL_MS = 10 * 60 * 1000;
+const LOCAL_CONNECT_CODE_TTL_MS = 10 * 60 * 1000;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const REFUND_WINDOW_MS = 7 * DAY_MS;
@@ -55,6 +56,14 @@ function requireCode(value) {
   const code = String(value ?? '').trim();
   if (!/^\d{6}$/.test(code)) {
     throw new BillingError('Verification code is invalid or expired.', 'invalid_code', 401);
+  }
+  return code;
+}
+
+function requireLocalConnectCode(value) {
+  const code = String(value ?? '').trim();
+  if (!/^[A-Za-z0-9_-]{16,64}$/.test(code)) {
+    throw new BillingError('Local connection code is invalid or expired.', 'invalid_connect_code', 401);
   }
   return code;
 }
@@ -152,6 +161,17 @@ function initializeSchema(db) {
       expires_at TEXT NOT NULL,
       revoked_at TEXT
     );
+
+    CREATE TABLE IF NOT EXISTS local_connect_codes (
+      code_hash TEXT PRIMARY KEY,
+      account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      expires_at TEXT NOT NULL,
+      consumed_at TEXT,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_local_connect_codes_account
+      ON local_connect_codes(account_id, created_at DESC);
 
     CREATE TABLE IF NOT EXISTS billing_orders (
       id TEXT PRIMARY KEY,
@@ -298,6 +318,30 @@ export function createBillingService({
       UPDATE account_sessions
       SET revoked_at = ?
       WHERE token_hash = ? AND revoked_at IS NULL
+    `),
+    insertConnectCode: db.prepare(`
+      INSERT INTO local_connect_codes
+        (code_hash, account_id, expires_at, created_at)
+      VALUES (?, ?, ?, ?)
+    `),
+    findConnectCode: db.prepare(`
+      SELECT code_hash, account_id, expires_at, consumed_at
+      FROM local_connect_codes
+      WHERE code_hash = ?
+    `),
+    consumeConnectCode: db.prepare(`
+      UPDATE local_connect_codes
+      SET consumed_at = ?
+      WHERE code_hash = ? AND consumed_at IS NULL AND expires_at > ?
+    `),
+    invalidateConnectCodes: db.prepare(`
+      UPDATE local_connect_codes
+      SET consumed_at = ?
+      WHERE account_id = ? AND consumed_at IS NULL
+    `),
+    pruneConnectCodes: db.prepare(`
+      DELETE FROM local_connect_codes
+      WHERE expires_at <= ? OR (consumed_at IS NOT NULL AND consumed_at <= ?)
     `),
     insertOrder: db.prepare(`
       INSERT INTO billing_orders
@@ -701,6 +745,88 @@ export function createBillingService({
         hashToken(token, codeSecret),
       );
       return Number(result.changes) === 1;
+    },
+
+    createLocalConnectCode({ sessionToken } = {}) {
+      const account = accountFromSession(sessionToken);
+      const createdAt = nowIso(now);
+      const expiresAt = new Date(
+        new Date(createdAt).getTime() + LOCAL_CONNECT_CODE_TTL_MS,
+      ).toISOString();
+      const code = randomBase64url(randomBytes, 12);
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        statements.pruneConnectCodes.run(createdAt, createdAt);
+        statements.invalidateConnectCodes.run(createdAt, account.id);
+        statements.insertConnectCode.run(
+          hashToken(code, codeSecret),
+          account.id,
+          expiresAt,
+          createdAt,
+        );
+        db.exec('COMMIT');
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
+      return { code, expiresAt };
+    },
+
+    exchangeLocalConnectCode({ code } = {}) {
+      const normalizedCode = requireLocalConnectCode(code);
+      const current = nowIso(now);
+      const codeHash = hashToken(normalizedCode, codeSecret);
+      const row = statements.findConnectCode.get(codeHash);
+      if (!row || row.consumed_at || row.expires_at <= current) {
+        throw new BillingError(
+          'Local connection code is invalid or expired.',
+          'invalid_connect_code',
+          401,
+        );
+      }
+      const account = accountFromRow(statements.findAccountById.get(row.account_id));
+      if (!account) {
+        throw new BillingError(
+          'Local connection code is invalid or expired.',
+          'invalid_connect_code',
+          401,
+        );
+      }
+      const sessionToken = randomBase64url(randomBytes, 32);
+      const sessionExpiresAt = new Date(
+        new Date(current).getTime() + 30 * DAY_MS,
+      ).toISOString();
+      let consumed = 0;
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        consumed = Number(statements.consumeConnectCode.run(
+          current,
+          codeHash,
+          current,
+        ).changes);
+        if (consumed !== 1) {
+          throw new BillingError(
+            'Local connection code is invalid or expired.',
+            'invalid_connect_code',
+            401,
+          );
+        }
+        statements.insertSession.run(
+          hashToken(sessionToken, codeSecret),
+          account.id,
+          current,
+          current,
+          sessionExpiresAt,
+        );
+        db.exec('COMMIT');
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
+      return {
+        sessionToken,
+        expiresAt: sessionExpiresAt,
+      };
     },
 
     createSubscriptionOrder({

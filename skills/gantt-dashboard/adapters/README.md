@@ -90,7 +90,11 @@ read-only link”, “external view”, and equivalent Chinese phrases such as
   a revocation preview and revokes the hosted link after confirmation.
 - Agent-visible text and JSON must never include the optional passcode,
   256-bit encryption key, management token, or complete `#k=` viewer link.
-  Secrets appear only in the local Owner dashboard.
+  Secrets appear only in the local Owner **Share** panel, where cards mask
+  links and passcodes by default and require an explicit reveal/copy action.
+- The hosted account connection uses a short-lived one-time code generated at
+  `gantt.tryagainplz.com/billing/`; the long-lived session is stored only in
+  local app data and never passes through Agent output.
 - Only confirmed or completed goals are shareable. Unconfirmed, draft,
   archived, deleted, and out-of-dashboard goals are rejected. Hosted Relay
   storage is ciphertext-only; third-party viewing is free, while creating or

@@ -189,3 +189,168 @@ test('a local server cannot confirm another project share request', async () => 
     fs.rmSync(shareRoot, { recursive: true, force: true });
   }
 });
+
+test('Owner dashboard API connects once, creates a share, and exposes secrets only locally', async () => {
+  const root = tempDir('gtd-share-server-owner-');
+  const shareRoot = tempDir('gtd-share-server-owner-data-');
+  const relayCalls = [];
+  const sessionToken = Buffer.alloc(32, 9).toString('base64url');
+  let fixture;
+  try {
+    await initProject(root);
+    const shareFetchImpl = async (url, init = {}) => {
+      const requestUrl = new URL(String(url));
+      const body = init.body ? JSON.parse(init.body) : null;
+      relayCalls.push({
+        method: init.method,
+        path: requestUrl.pathname,
+        body,
+      });
+      if (requestUrl.pathname === '/api/billing/connect-session') {
+        return new Response(JSON.stringify({
+          ok: true,
+          sessionToken,
+          expiresAt: '2027-01-17T00:00:00.000Z',
+        }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (init.method === 'PUT') {
+        return new Response(JSON.stringify({
+          shareId: requestUrl.pathname.split('/').at(-1),
+          created: true,
+          updatedAt: NOW.toISOString(),
+        }), {
+          status: 201,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (init.method === 'POST' && requestUrl.pathname.endsWith('/renew')) {
+        return new Response(JSON.stringify({
+          shareId: requestUrl.pathname.split('/').at(-2),
+          expiresAt: '2027-01-17T00:00:00.000Z',
+        }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (init.method === 'POST' && requestUrl.pathname.endsWith('/passcode')) {
+        return new Response(JSON.stringify({
+          shareId: requestUrl.pathname.split('/').at(-2),
+          updatedAt: NOW.toISOString(),
+        }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (init.method === 'DELETE') return new Response(null, { status: 204 });
+      throw new Error(`Unexpected Relay request: ${init.method} ${requestUrl.pathname}`);
+    };
+    fixture = await startServer({
+      home: root,
+      port: 0,
+      idleMs: 0,
+      backgroundUpdate: false,
+      shareRoot,
+      shareFetchImpl,
+      now: () => NOW,
+    });
+    const origin = new URL(fixture.url).origin;
+    const headers = {
+      origin,
+      'x-gantt-dashboard-share': '1',
+      'content-type': 'application/json',
+    };
+    const api = async (pathname, method = 'POST', body = {}) => {
+      const response = await fetch(new URL(pathname, fixture.url), {
+        method,
+        headers,
+        body: method === 'GET' ? undefined : JSON.stringify(body),
+      });
+      return { response, body: await response.json() };
+    };
+
+    const initial = await api('/api/share/overview', 'GET');
+    assert.equal(initial.response.status, 200);
+    assert.equal(initial.body.connected, false);
+    assert.deepEqual(initial.body.shareableGoals.map((goal) => goal.id), ['main']);
+    assert.equal(initial.body.shares.length, 0);
+
+    const prepared = await api('/api/share/prepare', 'POST', {
+      goalIds: ['main'],
+      preset: 'standard',
+      expiresDays: 14,
+      passwordProtected: true,
+    });
+    assert.equal(prepared.response.status, 200);
+    assert.equal(prepared.body.preview.passwordProtected, true);
+    const confirm = await api(
+      `/api/share/requests/${prepared.body.requestId}/confirm`,
+      'POST',
+      {},
+    );
+    assert.equal(confirm.response.status, 200);
+
+    const disconnectedCreate = await api('/api/share/create', 'POST', {
+      requestId: prepared.body.requestId,
+    });
+    assert.equal(
+      disconnectedCreate.response.status,
+      409,
+      JSON.stringify(disconnectedCreate.body),
+    );
+    assert.match(disconnectedCreate.body.error, /not connected/i);
+    assert.equal(relayCalls.length, 0);
+
+    const connected = await api('/api/share/connect', 'POST', {
+      code: 'ABCDEFGHIJKLMNOP',
+    });
+    assert.equal(connected.response.status, 200);
+    assert.equal(JSON.stringify(connected.body).includes(sessionToken), false);
+    assert.equal(relayCalls[0].path, '/api/billing/connect-session');
+
+    const created = await api('/api/share/create', 'POST', {
+      requestId: prepared.body.requestId,
+    });
+    assert.equal(created.response.status, 200);
+    const createdShare = created.body.share;
+    assert.equal(createdShare.status, 'active');
+    assert.equal(JSON.stringify(created.body).includes('#k='), false);
+    const putCall = relayCalls.find((call) => call.method === 'PUT');
+    assert.equal(JSON.stringify(putCall.body).includes('Confirm exact external disclosure'), false);
+
+    const overview = await api('/api/share/overview', 'GET');
+    assert.equal(overview.body.connected, true);
+    assert.equal(overview.body.shares.length, 1);
+    const ownerShare = overview.body.shares[0];
+    assert.match(ownerShare.link, /^https:\/\/gantt\.tryagainplz\.com\/s\/sh_.*#k=/);
+    assert.match(ownerShare.passcode, /^[A-Z0-9]{4}$/);
+
+    const renewed = await api('/api/share/renew', 'POST', {
+      shareId: createdShare.shareId,
+      expiresDays: 30,
+    });
+    assert.equal(renewed.response.status, 200);
+    assert.equal(renewed.body.share.expiresDays, 30);
+
+    const rotated = await api('/api/share/passcode', 'POST', {
+      shareId: createdShare.shareId,
+    });
+    assert.equal(rotated.response.status, 200);
+    assert.notEqual(
+      (await api('/api/share/overview', 'GET')).body.shares[0].passcode,
+      ownerShare.passcode,
+    );
+
+    const revoked = await api('/api/share/revoke', 'POST', {
+      shareId: createdShare.shareId,
+    });
+    assert.equal(revoked.response.status, 200);
+    assert.equal((await api('/api/share/overview', 'GET')).body.shares.length, 0);
+  } finally {
+    await fixture?.close();
+    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(shareRoot, { recursive: true, force: true });
+  }
+});

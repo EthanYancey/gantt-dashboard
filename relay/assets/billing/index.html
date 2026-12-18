@@ -60,7 +60,23 @@
             <strong id="verified-email"></strong>
           </div>
           <span class="verified-note">可接收电子收据和到期提醒</span>
-          <button id="logout-button" class="button subtle" type="button">退出登录</button>
+          <div class="verified-actions">
+            <button id="connect-local-button" class="button subtle" type="button">连接本地看板</button>
+            <button id="logout-button" class="button subtle" type="button">退出登录</button>
+          </div>
+        </div>
+        <p id="connect-local-error" class="form-error" role="alert" hidden></p>
+        <div id="connect-local-panel" class="connect-local-panel" hidden>
+          <div class="connect-local-copy">
+            <span class="meta-label">一次性连接码</span>
+            <strong>在本机 Gantt Dashboard 的 Share 面板中输入</strong>
+            <p>10 分钟内有效，只能使用一次。连接码不会授予第三方访问权限。</p>
+          </div>
+          <div class="connect-code-row">
+            <code id="connect-code"></code>
+            <button id="copy-connect-code" class="button dark" type="button">复制连接码</button>
+          </div>
+          <p id="connect-local-note" class="field-hint"></p>
         </div>
       </div>
     </section>

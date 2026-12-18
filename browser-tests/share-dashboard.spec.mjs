@@ -1,0 +1,267 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+import { test, expect } from '@playwright/test';
+
+import { startServer } from '../skills/gantt-dashboard/scripts/lib/server.mjs';
+import {
+  addGoalToRegistry,
+  readGoalRegistry,
+  writeGoalRegistry,
+} from '../skills/gantt-dashboard/scripts/lib/goal-registry.mjs';
+import {
+  initWorkspace,
+  updateWorkspace,
+} from '../skills/gantt-dashboard/scripts/lib/workspace.mjs';
+
+const NOW = new Date('2026-12-18T00:00:00.000Z');
+const PLAN = {
+  stages: [{
+    id: 'delivery',
+    title: 'Delivery',
+    tasks: [
+      { id: 'T01', title: 'Build encrypted share', effort: 2 },
+      { id: 'T02', title: 'Verify read-only viewer', effort: 1 },
+    ],
+  }],
+};
+
+test('Owner share panel creates, reveals, syncs, renews, rotates, revokes, and stays responsive', async ({
+  page,
+  context,
+}) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gtd-share-owner-browser-'));
+  const shareRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gtd-share-owner-data-'));
+  const relayCalls = [];
+  const sessionToken = Buffer.alloc(32, 6).toString('base64url');
+  let authExpired = false;
+  const pageErrors = [];
+  const externalRequests = [];
+  let server;
+  try {
+    await initWorkspace(root, {
+      name: 'Synthetic Sharing Dashboard',
+      goal: 'Share a verified progress snapshot without exposing private notes',
+      inScope: ['Encrypted read-only sharing'],
+      outOfScope: ['Private implementation notes'],
+      definitionOfDone: ['Owner confirms the disclosure'],
+      plan: PLAN,
+      collectEvidence: false,
+      now: NOW,
+    });
+    const secondHome = path.join(root, '.gantt-dashboard', 'boards', 'second');
+    await initWorkspace(secondHome, {
+      projectHome: root,
+      name: 'Second deliverable',
+      goal: 'Ship a second confirmed outcome',
+      inScope: ['Second scope'],
+      definitionOfDone: ['Second acceptance'],
+      plan: {
+        stages: [{
+          id: 'ship',
+          title: 'Ship',
+          tasks: [{ id: 'S01', title: 'Second task', effort: 1 }],
+        }],
+      },
+      collectEvidence: false,
+      now: NOW,
+    });
+    writeGoalRegistry(root, addGoalToRegistry(readGoalRegistry(root), {
+      id: 'second',
+      now: NOW,
+    }));
+
+    const shareFetchImpl = async (url, init = {}) => {
+      const requestUrl = new URL(String(url));
+      const body = init.body ? JSON.parse(init.body) : null;
+      relayCalls.push({
+        method: init.method,
+        path: requestUrl.pathname,
+        body,
+      });
+      if (requestUrl.pathname === '/api/billing/connect-session') {
+        authExpired = false;
+        return new Response(JSON.stringify({
+          ok: true,
+          sessionToken,
+          expiresAt: '2027-01-17T00:00:00.000Z',
+        }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (init.method === 'PUT') {
+        return new Response(JSON.stringify({
+          shareId: requestUrl.pathname.split('/').at(-1),
+          created: true,
+          updatedAt: NOW.toISOString(),
+        }), {
+          status: 201,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (init.method === 'POST' && requestUrl.pathname.endsWith('/renew')) {
+        if (authExpired) {
+          return new Response(JSON.stringify({
+            error: 'Owner session expired.',
+            code: 'invalid_session',
+          }), {
+            status: 401,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        const days = Number(body.expiresDays);
+        return new Response(JSON.stringify({
+          shareId: requestUrl.pathname.split('/').at(-2),
+          expiresAt: new Date(NOW.getTime() + days * 86_400_000).toISOString(),
+        }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (init.method === 'POST' && requestUrl.pathname.endsWith('/passcode')) {
+        return new Response(JSON.stringify({
+          shareId: requestUrl.pathname.split('/').at(-2),
+          updatedAt: NOW.toISOString(),
+        }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (init.method === 'DELETE') return new Response(null, { status: 204 });
+      throw new Error(`Unexpected Relay call: ${init.method} ${requestUrl.pathname}`);
+    };
+
+    server = await startServer({
+      home: root,
+      port: 0,
+      idleMs: 0,
+      backgroundUpdate: false,
+      shareRoot,
+      shareFetchImpl,
+      now: () => NOW,
+    });
+    const origin = new URL(server.url).origin;
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+    page.on('request', (request) => {
+      const requestUrl = new URL(request.url());
+      if (requestUrl.origin !== origin && requestUrl.protocol !== 'data:') {
+        externalRequests.push(request.url());
+      }
+    });
+
+    await page.goto(`${server.url}?lang=en`);
+    await expect(page.locator('#share-open')).toBeVisible();
+    expect(await page.locator('body').textContent()).not.toContain('#k=');
+    await page.locator('#share-open').click();
+    await expect(page.locator('#share-dialog')).toBeVisible();
+    await expect(page.locator('#share-connect-section')).toBeVisible();
+    await expect(page.locator('#share-create-view')).toBeHidden();
+
+    await page.locator('#share-connect-code').fill('ABCDEFGHIJKLMNOP');
+    await page.locator('#share-connect-submit').click();
+    await expect(page.locator('#share-connected-section')).toBeVisible();
+    await expect(page.locator('#share-create-view')).toBeVisible();
+    await page.evaluate(() => window.__ganttDashboard.setLanguage('zh'));
+    await expect(page.locator('#share-dialog-title')).toHaveText('分享只读进展');
+    await expect(page.locator('#share-review-create')).toHaveText('检查披露内容');
+    await page.evaluate(() => window.__ganttDashboard.setLanguage('en'));
+    await expect(page.locator('#share-dialog-title')).toHaveText('Share read-only progress');
+
+    await expect(page.locator('#share-goal-options input')).toHaveCount(2);
+    const secondCheckbox = page.locator('#share-goal-options input[value="second"]');
+    await secondCheckbox.check();
+    await expect(page.locator('[data-share-expiry="14"]')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('[data-share-expiry="7"]').click();
+    await page.locator('#share-password-toggle').check();
+    await page.locator('#share-review-create').click();
+
+    await expect(page.locator('#share-confirm-view')).toBeVisible();
+    await expect(page.locator('#share-confirm-destination')).toHaveText('https://gantt.tryagainplz.com');
+    await expect(page.locator('#share-confirm-password')).toHaveText('4-character passcode');
+    await expect(page.locator('#share-confirm-goals .share-confirm-goal')).toHaveCount(2);
+    await expect(page.locator('#share-confirm-included')).toContainText('Confirmed goal statement');
+    await expect(page.locator('#share-confirm-excluded')).toContainText('Raw evidence, source paths, and logs');
+    await page.locator('#share-confirm-action').click();
+
+    await expect(page.locator('#share-notice')).toContainText('Hosted link created');
+    const card = page.locator('.share-link-card').first();
+    await expect(card).toBeVisible();
+    const linkInput = card.locator('input[aria-label="Secure viewer link"]');
+    const passcodeInput = card.locator('input[aria-label="Access passcode"]');
+    await expect(linkInput).toHaveAttribute('type', 'password');
+    await expect(passcodeInput).toHaveAttribute('type', 'password');
+    const firstPasscode = await passcodeInput.inputValue();
+    expect(firstPasscode).toMatch(/^[A-Z0-9]{4}$/);
+
+    await card.getByRole('button', { name: 'Copy link' }).click();
+    const clipboard = await page.evaluate(() => navigator.clipboard.readText());
+    expect(clipboard).toMatch(/^https:\/\/gantt\.tryagainplz\.com\/s\/sh_.*#k=/);
+
+    const passcodeRow = card.locator('.share-secret-row').filter({ hasText: 'Access passcode' });
+    await passcodeRow.getByRole('button', { name: 'Reveal' }).click();
+    await expect(passcodeInput).toHaveAttribute('type', 'text');
+
+    authExpired = true;
+    await page.locator('.share-renew-select').selectOption('30');
+    await page.getByRole('button', { name: 'Renew', exact: true }).click();
+    await page.locator('#share-action-confirm').click();
+    await expect(page.locator('#share-connect-section')).toBeVisible();
+    await expect(page.locator('#share-error')).toContainText('connection expired');
+    await page.locator('#share-connect-code').fill('QRSTUVWXYZ012345');
+    await page.locator('#share-connect-submit').click();
+    await expect(page.locator('#share-connected-section')).toBeVisible();
+
+    for (const width of [1440, 1120, 390]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      const overflow = await page.locator('#share-dialog').evaluate(
+        (dialog) => dialog.scrollWidth - dialog.clientWidth,
+      );
+      expect(overflow, `share dialog overflow at ${width}px`).toBeLessThanOrEqual(1);
+    }
+
+    await page.locator('#share-close').click();
+    updateWorkspace(root, {
+      taskId: 'T01',
+      progress: 65,
+      status: 'in_progress',
+      now: new Date('2026-12-18T00:00:05.000Z'),
+    });
+    await page.locator('#share-open').click();
+    await expect(page.locator('.share-link-badge')).toHaveText('Sync pending');
+    await page.getByRole('button', { name: 'Preview sync' }).click();
+    await expect(page.locator('#share-confirm-title')).toHaveText('Review sync before upload');
+    await page.locator('#share-confirm-action').click();
+    await expect(page.locator('#share-notice')).toContainText('Hosted snapshot synced');
+    await expect(page.locator('.share-link-badge')).toHaveText('Active');
+
+    await page.locator('.share-renew-select').selectOption('30');
+    await page.getByRole('button', { name: 'Renew', exact: true }).click();
+    await page.locator('#share-action-confirm').click();
+    await expect(page.locator('#share-notice')).toContainText('Hosted link renewed');
+    expect(relayCalls.some((call) => (
+      call.path.endsWith('/renew') && call.body?.expiresDays === 30
+    ))).toBe(true);
+
+    await page.getByRole('button', { name: 'New passcode' }).click();
+    await page.locator('#share-action-confirm').click();
+    await expect(page.locator('#share-notice')).toContainText('Passcode regenerated');
+    const rotatedPasscode = await card.locator('input[aria-label="Access passcode"]').inputValue();
+    expect(rotatedPasscode).not.toBe(firstPasscode);
+
+    await page.getByRole('button', { name: 'Revoke', exact: true }).click();
+    await page.locator('#share-action-confirm').click();
+    await expect(page.locator('#share-notice')).toContainText('Hosted link revoked');
+    await expect(page.locator('.share-link-card')).toHaveCount(0);
+    await expect(page.locator('#share-links-empty')).toBeVisible();
+
+    expect(externalRequests).toEqual([]);
+    expect(pageErrors).toEqual([]);
+  } finally {
+    await server?.close();
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+    fs.rmSync(shareRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+  }
+});

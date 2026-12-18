@@ -1,10 +1,11 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow,noarchive">
-  <title>只读项目进展 · Gantt Dashboard</title>
+  <meta name="color-scheme" content="light">
+  <title>Read-only project progress · Gantt Dashboard</title>
   <link rel="stylesheet" href="/viewer/styles.css">
   <script type="module" src="/viewer/app.js"></script>
 </head>
@@ -12,36 +13,71 @@
   <header class="topbar">
     <div class="brand">
       <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
-      <span>Gantt Dashboard</span>
-      <span class="scope">只读分享</span>
+      <span class="brand-name">Gantt Dashboard</span>
+      <span class="scope" id="scope-label">Read-only shared view</span>
     </div>
-    <button id="manual-refresh" class="button" type="button" hidden>刷新进展</button>
+    <div class="topbar-actions">
+      <div class="language-switch" role="group" aria-label="Language">
+        <button id="lang-en" type="button" aria-pressed="true">EN</button>
+        <button id="lang-zh" type="button" aria-pressed="false">中文</button>
+      </div>
+      <button id="manual-refresh" class="button" type="button" hidden>Refresh progress</button>
+    </div>
   </header>
+
   <main id="viewer-app" class="viewer">
-    <section id="viewer-loading" class="state-card">
-      <h1>正在读取加密进展</h1>
-      <p>密文只在本浏览器中解密。</p>
+    <section id="viewer-loading" class="state-card" aria-live="polite">
+      <span class="loading-line" aria-hidden="true"></span>
+      <h1 id="loading-title">Decrypting shared progress</h1>
+      <p id="loading-body">The encrypted snapshot is decrypted only in this browser.</p>
     </section>
+
     <section id="viewer-unavailable" class="state-card" hidden>
-      <h1>链接暂不可用</h1>
-      <p id="unavailable-message">分享可能已过期、撤销，或缺少解密密钥。</p>
+      <span class="state-mark" aria-hidden="true"></span>
+      <h1 id="unavailable-title">Link unavailable</h1>
+      <p id="unavailable-message"></p>
     </section>
+
     <section id="passcode-gate" class="state-card" hidden>
-      <h1>需要访问密码</h1>
-      <p>请输入分享者提供的 4 位数字或字母密码。本会话关闭后需要重新输入。</p>
+      <p class="eyebrow" id="passcode-eyebrow">Protected share</p>
+      <h1 id="passcode-title">Access passcode required</h1>
+      <p id="passcode-body"></p>
       <form id="passcode-form">
-        <label for="passcode">4 位访问密码</label>
+        <label for="passcode" id="passcode-label">4-character passcode</label>
         <div class="passcode-row">
-          <input id="passcode" inputmode="text" maxlength="4" autocomplete="off" required>
-          <button class="button primary" type="submit">解锁</button>
+          <input
+            id="passcode"
+            inputmode="text"
+            maxlength="4"
+            autocomplete="off"
+            spellcheck="false"
+            required
+          >
+          <button class="button primary" id="unlock-button" type="submit">Unlock</button>
         </div>
       </form>
       <p id="passcode-error" class="error" role="alert" hidden></p>
     </section>
+
     <section id="viewer-content" hidden>
+      <div class="viewer-bar">
+        <div class="readonly-label">
+          <span class="readonly-dot" aria-hidden="true"></span>
+          <strong id="readonly-title">Read-only shared view</strong>
+        </div>
+        <div class="viewer-times">
+          <span id="last-updated"></span>
+          <span id="last-refreshed"></span>
+        </div>
+      </div>
       <div id="goal-switcher" class="goal-switcher" role="tablist" hidden></div>
       <div id="goal-content"></div>
     </section>
   </main>
+
+  <footer class="viewer-footer">
+    <span>Gantt Dashboard</span>
+    <span id="footer-note">Encrypted snapshot · Manual refresh only</span>
+  </footer>
 </body>
 </html>

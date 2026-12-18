@@ -81,6 +81,56 @@ relayTest('email verification creates an HttpOnly owner session cookie', async (
   }
 });
 
+relayTest('hosted Owner issues a one-time code that exchanges for a local session', async () => {
+  let randomFill = 0;
+  const fixture = await startRelay(() => {}, {
+    randomBytes: (size) => Buffer.alloc(size, ++randomFill),
+  });
+  try {
+    await fetch(`${fixture.baseUrl}/api/billing/email/request`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'owner@example.com' }),
+    });
+    const verifyResponse = await fetch(`${fixture.baseUrl}/api/billing/email/verify`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'owner@example.com', code: '123456' }),
+    });
+    const cookie = verifyResponse.headers.get('set-cookie').split(';', 1)[0];
+    const codeResponse = await fetch(`${fixture.baseUrl}/api/billing/connect-code`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        cookie,
+      },
+      body: '{}',
+    });
+    assert.equal(codeResponse.status, 201);
+    const issued = await codeResponse.json();
+    assert.match(issued.code, /^[A-Za-z0-9_-]{16}$/);
+    assert.match(issued.expiresAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+
+    const exchangeResponse = await fetch(`${fixture.baseUrl}/api/billing/connect-session`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ code: issued.code }),
+    });
+    assert.equal(exchangeResponse.status, 200);
+    const exchanged = await exchangeResponse.json();
+    assert.equal(exchanged.ok, true);
+    assert.match(exchanged.sessionToken, /^[A-Za-z0-9_-]{43}$/);
+    assert.doesNotMatch(JSON.stringify(issued), new RegExp(exchanged.sessionToken));
+    assert.equal((await fetch(`${fixture.baseUrl}/api/billing/connect-session`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ code: issued.code }),
+    })).status, 401);
+  } finally {
+    await fixture.close();
+  }
+});
+
 relayTest('accepted terms create an order through the selected payment adapter', async () => {
   const fixtures = [];
   const deliveries = [];

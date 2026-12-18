@@ -1,5 +1,22 @@
 # T45 — V2.0.0 Owner Share Dashboard UI and Read-only Viewer Integration
 
+### Implementation progress
+
+- Done: Owner **Share** dialog in the live dashboard; hosted account connection
+  via one-time code from the billing page; confirmed/completed goal
+  multi-select; Standard/Minimal, 7/14/30-day expiry default 14, optional
+  passcode; exact included/excluded confirmation view; local-data-loss and
+  no-auto-sync warnings; masked/reveal link and passcode cards; copy controls;
+  pending-sync indicator; manual sync preview/confirmation; renew; revoke;
+  passcode rotation; retry publish; connection/disconnection; EN/ZH copy.
+  Viewer now has EN/ZH switching, read-only header, last-updated and
+  last-refreshed timestamps, manual-only refresh, goal switcher, Standard
+  scope/out-of-scope/acceptance/stages/groups/tasks, Minimal omission rules,
+  and fail-closed missing-key/wrong-key/tamper/revoked states. Browser tests
+  cover desktop/tablet/mobile overflow, no polling/SSE/WebSocket, copy/reveal,
+  lifecycle actions, private-field canaries, and password/error states.
+- Pending: final V2 documentation/screenshot sweep and release/deploy in T46.
+
 ## Scope
 
 1. Add Owner local Gantt Dashboard share panel:

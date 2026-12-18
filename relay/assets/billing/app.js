@@ -53,6 +53,7 @@ function applyAccount(accountState) {
   byId('verified-account').hidden = false;
   byId('entitlement-section').hidden = false;
   byId('shares-section').hidden = false;
+  setMessage('connect-local-error', '');
   setPaymentEnabled(true);
   renderEntitlement(accountState.entitlement);
   void loadShares();
@@ -63,6 +64,8 @@ function clearAccount() {
   byId('account-pill').hidden = true;
   byId('auth-form-area').hidden = false;
   byId('verified-account').hidden = true;
+  byId('connect-local-panel').hidden = true;
+  setMessage('connect-local-error', '');
   byId('entitlement-section').hidden = true;
   byId('shares-section').hidden = true;
   setPaymentEnabled(false);
@@ -172,6 +175,49 @@ async function loadAccount() {
   if (response.ok) applyAccount(body);
   else clearAccount();
 }
+
+async function copyText(value) {
+  try {
+    await navigator.clipboard.writeText(String(value ?? ''));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+byId('connect-local-button').addEventListener('click', async (event) => {
+  const button = event.currentTarget;
+  setBusy(button, true);
+  setMessage('connect-local-error', '');
+  try {
+    const { response, body } = await api('/api/billing/connect-code', {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+    if (!response.ok) throw new Error('无法生成连接码，请稍后重试。');
+    byId('connect-code').textContent = body.code;
+    byId('connect-local-note').textContent = `有效至 ${new Date(body.expiresAt).toLocaleTimeString('zh-CN', {
+      hour: '2-digit',
+      minute: '2-digit',
+    })}`;
+    byId('connect-local-panel').hidden = false;
+  } catch (error) {
+    setMessage('connect-local-error', error.message);
+  } finally {
+    setBusy(button, false);
+  }
+});
+
+byId('copy-connect-code').addEventListener('click', async (event) => {
+  const button = event.currentTarget;
+  const copied = await copyText(byId('connect-code').textContent);
+  button.textContent = copied ? '已复制' : '请手动复制';
+  setTimeout(() => { button.textContent = '复制连接码'; }, 1600);
+  if (copied) {
+    byId('connect-code').textContent = '';
+    byId('connect-local-panel').hidden = true;
+  }
+});
 
 byId('email-form').addEventListener('submit', async (event) => {
   event.preventDefault();

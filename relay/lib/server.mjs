@@ -283,6 +283,23 @@ export function createRelayServer({
         response.end();
         return;
       }
+      if (request.method === 'POST' && url.pathname === '/api/billing/connect-code') {
+        const result = billing.createLocalConnectCode({
+          sessionToken: ownerSessionToken(request),
+        });
+        sendJson(response, 201, result);
+        return;
+      }
+      if (request.method === 'POST' && url.pathname === '/api/billing/connect-session') {
+        const body = await readJsonBody(request);
+        const result = billing.exchangeLocalConnectCode({ code: body.code });
+        sendJson(response, 200, {
+          ok: true,
+          sessionToken: result.sessionToken,
+          expiresAt: result.expiresAt,
+        });
+        return;
+      }
       if (request.method === 'GET' && url.pathname === '/api/shares') {
         const account = billing.getAccountState({
           sessionToken: ownerSessionToken(request),

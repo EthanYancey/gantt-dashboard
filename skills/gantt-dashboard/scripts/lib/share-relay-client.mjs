@@ -43,6 +43,8 @@ function relayError(status, body, fallback) {
     share_not_found: 'Hosted share was not found or is no longer active.',
     share_unavailable: 'Hosted share is no longer available.',
     invalid_share_envelope: 'Relay rejected the encrypted snapshot format.',
+    invalid_connect_code: 'The local connection code is invalid or expired. Create a new code in the hosted account portal.',
+    invalid_session: 'Hosted account connection expired. Reconnect it in the local Owner dashboard.',
   };
   return new ValidationError(
     safeMessages[code] ?? `Relay request failed (${status}${fallback ? `: ${fallback}` : ''}).`,
@@ -111,4 +113,46 @@ export function createShareRelayClient({
       return request('POST', `/api/shares/${id}/passcode`, { passcodeVerifier });
     },
   };
+}
+
+export async function exchangeLocalConnectCode({
+  code,
+  relayOrigin = SHARE_RELAY_ORIGIN,
+  fetchImpl = fetch,
+} = {}) {
+  const origin = normalizeShareRelayOrigin(relayOrigin);
+  const normalizedCode = String(code ?? '').trim();
+  if (!/^[A-Za-z0-9_-]{16,64}$/.test(normalizedCode)) {
+    throw new ValidationError(
+      'The local connection code is invalid or expired. Create a new code in the hosted account portal.',
+      'invalid_connect_code',
+    );
+  }
+  if (typeof fetchImpl !== 'function') {
+    throw new ValidationError('Relay client requires fetch.', 'fetchImpl');
+  }
+  const response = await fetchImpl(new URL('/api/billing/connect-session', origin), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ code: normalizedCode }),
+    signal: typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+      ? AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+      : undefined,
+  });
+  const parsed = await readResponseBody(response);
+  if (!response.ok) {
+    throw relayError(response.status, parsed, response.statusText);
+  }
+  return {
+    sessionToken: requireSessionToken(parsed?.sessionToken),
+    expiresAt: validExpiresAt(parsed?.expiresAt),
+  };
+}
+
+function validExpiresAt(value) {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) {
+    throw new ValidationError('Relay returned an invalid connection expiry.', 'expiresAt');
+  }
+  return date.toISOString();
 }

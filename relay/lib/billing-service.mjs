@@ -763,6 +763,10 @@ export function createBillingService({
         if (!order || order.account_id !== account.id) {
           throw new BillingError('Subscription order was not found.', 'order_not_found', 404);
         }
+        if (order.status === 'refund_pending') {
+          db.exec('COMMIT');
+          return orderFromRow(order);
+        }
         if (order.status !== 'paid' || !order.paid_at) {
           throw new BillingError('Only a paid order can request a refund.', 'refund_not_available', 409);
         }

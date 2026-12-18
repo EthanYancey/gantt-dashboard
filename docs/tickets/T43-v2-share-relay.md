@@ -60,6 +60,10 @@
   passcode flows. Expired share rows are purged on share access; their stored
   ciphertext and unlock sessions are deleted and their account-global active
   link reservations are released.
+  Owner self-refund orchestration is exposed at
+  `POST /api/billing/orders/:orderId/refund`: eligibility is checked before a
+  provider refund, processing responses remain `refund_pending`, and only a
+  verified succeeded result revokes subscription entitlement.
 - Done: browser E2E covers verified-email login, plan switching, terms gating,
   order creation, and checkout launch with the full existing browser suite.
 - Pending: expiry/renewal notification scheduling and provider production

@@ -222,6 +222,47 @@ export function createRelayServer({
         sendJson(response, 201, { order, checkout });
         return;
       }
+      const refundMatch = /^\/api\/billing\/orders\/(ord_[A-Za-z0-9_-]+)\/refund$/.exec(url.pathname);
+      if (request.method === 'POST' && refundMatch) {
+        const sessionToken = ownerSessionToken(request);
+        const order = billing.requestSelfServiceRefund({
+          sessionToken,
+          orderId: refundMatch[1],
+        });
+        const adapter = paymentProviders[order.provider];
+        if (!adapter || typeof adapter.refund !== 'function') {
+          throw new BillingError('Refund provider is unavailable.', 'provider_unavailable', 503);
+        }
+        const providerResult = await adapter.refund({
+          order,
+          amountFen: order.amountFen,
+          currency: order.currency,
+          refundId: `refund_${order.orderId}`,
+        });
+        if (String(providerResult?.status ?? '').toLowerCase() !== 'succeeded') {
+          sendJson(response, 202, {
+            status: 'refund_pending',
+            orderId: order.orderId,
+            amountFen: order.amountFen,
+          });
+          return;
+        }
+        const completed = billing.recordVerifiedRefund({
+          provider: order.provider,
+          providerEventId: String(providerResult.eventId ?? `self:${order.orderId}`),
+          orderId: order.orderId,
+          providerRefundId: String(providerResult.providerRefundId ?? `refund_${order.orderId}`),
+          amountFen: order.amountFen,
+          currency: order.currency,
+          status: 'succeeded',
+        });
+        sendJson(response, 200, {
+          status: completed.order.status,
+          orderId: order.orderId,
+          amountFen: order.amountFen,
+        });
+        return;
+      }
       if (request.method === 'GET' && url.pathname === '/api/billing/account') {
         const state = billing.getAccountState({
           sessionToken: ownerSessionToken(request),

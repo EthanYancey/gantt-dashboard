@@ -159,6 +159,84 @@ export function createWechatPayAdapter({
       };
     },
 
+    async refund({ order, amountFen, currency = 'CNY', refundId } = {}) {
+      const orderId = requireString(order?.orderId, 'order.orderId');
+      const total = Number(order?.amountFen);
+      const refundAmount = Number(amountFen);
+      if (
+        !Number.isInteger(total) || total < 0
+        || !Number.isInteger(refundAmount) || refundAmount < 0
+        || refundAmount > total
+      ) {
+        throw new Error('Invalid WeChat refund amount.');
+      }
+      const normalizedCurrency = requireString(currency, 'currency');
+      if (normalizedCurrency !== 'CNY') throw new Error('WeChat refund requires CNY.');
+      const pathname = '/v3/refund/domestic/refunds';
+      const body = JSON.stringify({
+        out_trade_no: orderId,
+        out_refund_no: requireString(refundId, 'refundId'),
+        amount: {
+          refund: refundAmount,
+          total,
+          currency: normalizedCurrency,
+        },
+      });
+      const bytes = randomBytes(16);
+      if (!Buffer.isBuffer(bytes) || bytes.length !== 16) {
+        throw new Error('WeChat Pay nonce source must return 16 bytes.');
+      }
+      const nonce = bytes.toString('base64url');
+      const timestamp = String(Math.floor(new Date(now()).getTime() / 1000));
+      const signature = signMerchantRequest({
+        method: 'POST',
+        pathname,
+        timestamp,
+        nonce,
+        body,
+        privateKey,
+      });
+      const response = await fetchImpl(`${normalizedApiBase}${pathname}`, {
+        method: 'POST',
+        headers: {
+          accept: 'application/json',
+          authorization: 'WECHATPAY2-SHA256-RSA2048 '
+            + `mchid="${normalizedMchId}",nonce_str="${nonce}",timestamp="${timestamp}",`
+            + `serial_no="${normalizedSerialNo}",signature="${signature}"`,
+          'content-type': 'application/json',
+        },
+        body,
+      });
+      const responseText = await response.text();
+      const responseSerial = requireString(response.headers.get('wechatpay-serial'), 'wechatpay-serial');
+      if (responseSerial !== normalizedPlatformSerial) {
+        throw new Error('WeChat Pay response public-key serial mismatch.');
+      }
+      if (!verifyWechatSignature({
+        publicKey: platformKey,
+        timestamp: requireString(response.headers.get('wechatpay-timestamp'), 'wechatpay-timestamp'),
+        nonce: requireString(response.headers.get('wechatpay-nonce'), 'wechatpay-nonce'),
+        signature: requireString(response.headers.get('wechatpay-signature'), 'wechatpay-signature'),
+        rawBody: responseText,
+      })) {
+        throw new Error('WeChat Pay response signature verification failed.');
+      }
+      let payload;
+      try {
+        payload = JSON.parse(responseText);
+      } catch {
+        throw new Error('WeChat Pay refund response was not JSON.');
+      }
+      if (!response.ok) throw new Error('WeChat Pay refund was rejected.');
+      const status = payload?.status === 'SUCCESS'
+        ? 'succeeded'
+        : payload?.status === 'PROCESSING' ? 'pending' : 'failed';
+      return {
+        status,
+        providerRefundId: requireString(payload?.refund_id, 'refund_id', 256),
+      };
+    },
+
     verifyNotification({ rawBody, headers } = {}) {
       const timestamp = requireString(headers?.['wechatpay-timestamp'], 'wechatpay-timestamp');
       const nonce = requireString(headers?.['wechatpay-nonce'], 'wechatpay-nonce');

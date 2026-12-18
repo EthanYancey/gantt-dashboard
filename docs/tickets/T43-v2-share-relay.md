@@ -72,10 +72,13 @@
   claimed idempotently in SQLite, and enqueued through the durable mail queue.
   Post-expiry notices are similarly queued once for accounts that expired
   within the last seven days, while entitlement remains inactive.
+  Pending payment orders expire after 30 minutes during order maintenance, but
+  a late provider-verified successful payment can still recover the order and
+  grant the purchased entitlement instead of taking funds without a term.
 - Done: browser E2E covers verified-email login, plan switching, terms gating,
   order creation, and checkout launch with the full existing browser suite.
-- Pending: provider production configuration, payment timeout/reconciliation,
-  and
+- Pending: provider production configuration, active provider order/refund
+  query and reconciliation, and
   production launch configuration.
 
 ## Non-goals

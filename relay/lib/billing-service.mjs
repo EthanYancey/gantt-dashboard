@@ -314,7 +314,12 @@ export function createBillingService({
           provider_transaction_id = ?,
           paid_at = ?,
           updated_at = ?
-      WHERE id = ? AND status = 'pending_payment'
+      WHERE id = ? AND status IN ('pending_payment', 'expired')
+    `),
+    expireOrders: db.prepare(`
+      UPDATE billing_orders
+      SET status = 'expired', updated_at = ?
+      WHERE status = 'pending_payment' AND created_at <= ?
     `),
     updateAccountEntitlement: db.prepare(`
       UPDATE accounts
@@ -679,6 +684,10 @@ export function createBillingService({
       const spec = planSpec(plan);
       const normalizedProvider = paymentProvider(provider);
       const createdAt = nowIso(now);
+      const expiryCutoff = new Date(
+        new Date(createdAt).getTime() - 30 * 60_000,
+      ).toISOString();
+      statements.expireOrders.run(createdAt, expiryCutoff);
       const orderId = `ord_${randomBase64url(randomBytes, 18)}`;
       statements.insertOrder.run(
         orderId,
@@ -734,7 +743,7 @@ export function createBillingService({
         ) {
           throw new BillingError('Payment does not match the subscription order.', 'payment_mismatch');
         }
-        if (orderRow.status !== 'pending_payment') {
+        if (!['pending_payment', 'expired'].includes(orderRow.status)) {
           const result = duplicatePaymentResult(orderRow, {
             provider: normalizedProvider,
             providerEventId: eventId,
@@ -822,6 +831,21 @@ export function createBillingService({
         try { db.exec('ROLLBACK'); } catch { /* transaction already closed */ }
         throw error;
       }
+    },
+
+    expirePendingOrders({ olderThanMinutes = 30 } = {}) {
+      const minutes = Number(olderThanMinutes);
+      if (!Number.isFinite(minutes) || minutes < 1) {
+        throw new BillingError('Order expiry must be at least one minute.', 'invalid_expiry_window');
+      }
+      const current = nowIso(now);
+      const cutoff = new Date(new Date(current).getTime() - minutes * 60_000).toISOString();
+      return { expired: Number(statements.expireOrders.run(current, cutoff).changes) };
+    },
+
+    getOrderStatus(orderId) {
+      const order = statements.findOrder.get(String(orderId ?? ''));
+      return order ? order.status : null;
     },
 
     recordVerifiedRefund({

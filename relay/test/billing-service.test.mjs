@@ -498,3 +498,42 @@ relayTest('persistent billing storage creates restrictive private files', () => 
   }
   fs.rmSync(tempRoot, { recursive: true, force: true });
 });
+
+relayTest('stale pending orders expire but a late verified payment still grants entitlement', () => {
+  let now = new Date('2026-12-18T08:00:00.000Z');
+  const billing = createBillingService({
+    now: () => now,
+    deliverEmail: () => {},
+    generateCode: () => '123456',
+    randomBytes: (size) => Buffer.alloc(size, 7),
+  });
+  billing.requestEmailVerification({ email: 'owner@example.com' });
+  const { sessionToken } = billing.verifyEmailCode({
+    email: 'owner@example.com',
+    code: '123456',
+  });
+  const order = billing.createSubscriptionOrder({
+    sessionToken,
+    plan: 'monthly',
+    provider: 'alipay',
+    termsVersion: 'v1',
+    acceptedTerms: true,
+  });
+  now = new Date('2026-12-18T08:31:00.000Z');
+  assert.deepEqual(billing.expirePendingOrders({ olderThanMinutes: 30 }), { expired: 1 });
+  assert.equal(billing.getOrderStatus(order.orderId), 'expired');
+
+  const paid = billing.recordVerifiedPayment({
+    provider: 'alipay',
+    providerEventId: 'evt_late_paid',
+    orderId: order.orderId,
+    providerTransactionId: 'txn_late_paid',
+    amountFen: 1900,
+    currency: 'CNY',
+    status: 'succeeded',
+  });
+  assert.equal(paid.order.status, 'paid');
+  assert.equal(paid.entitlement.active, true);
+  assert.equal(paid.entitlement.newLinkCredits, 30);
+  billing.close();
+});

@@ -1,0 +1,233 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+let createRelayServer;
+let sqliteAvailable = true;
+try {
+  ({ createRelayServer } = await import('../lib/server.mjs'));
+} catch (error) {
+  if (Number(process.versions.node.split('.')[0]) < 22) {
+    sqliteAvailable = false;
+  } else {
+    throw error;
+  }
+}
+
+const relayTest = (name, fn) => test(name, { skip: !sqliteAvailable }, fn);
+
+async function startRelay(deliverEmail, overrides = {}) {
+  const relay = createRelayServer({
+    databasePath: ':memory:',
+    deliverEmail,
+    generateCode: () => '123456',
+    randomBytes: (size) => Buffer.alloc(size, 5),
+    ...overrides,
+  });
+  await new Promise((resolve) => relay.server.listen(0, '127.0.0.1', resolve));
+  const address = relay.server.address();
+  return {
+    relay,
+    baseUrl: `http://127.0.0.1:${address.port}`,
+    close: async () => {
+      await new Promise((resolve) => relay.server.close(resolve));
+      relay.close();
+    },
+  };
+}
+
+relayTest('email verification creates an HttpOnly owner session cookie', async () => {
+  const deliveries = [];
+  const fixture = await startRelay((message) => deliveries.push(message));
+  try {
+    const requestResponse = await fetch(`${fixture.baseUrl}/api/billing/email/request`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'owner@example.com', purpose: 'checkout' }),
+    });
+    assert.equal(requestResponse.status, 200);
+    assert.equal(requestResponse.headers.get('cache-control'), 'no-store');
+    assert.equal(requestResponse.headers.get('x-content-type-options'), 'nosniff');
+    assert.match(
+      requestResponse.headers.get('content-security-policy') ?? '',
+      /default-src 'none'/,
+    );
+    const requested = await requestResponse.json();
+    assert.equal(requested.accepted, true);
+    assert.equal(deliveries[0].code, '123456');
+
+    const verifyResponse = await fetch(`${fixture.baseUrl}/api/billing/email/verify`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        email: 'owner@example.com',
+        code: '123456',
+        purpose: 'checkout',
+      }),
+    });
+    assert.equal(verifyResponse.status, 200);
+    const cookie = verifyResponse.headers.get('set-cookie');
+    assert.match(
+      cookie,
+      /^gd_owner_session=[A-Za-z0-9_-]{43}; Path=\/; HttpOnly; Secure; SameSite=Strict$/,
+    );
+    const verified = await verifyResponse.json();
+    assert.equal(verified.account.email, 'owner@example.com');
+    assert.equal(verified.entitlement.active, false);
+    assert.equal(JSON.stringify(verified).includes('123456'), false);
+  } finally {
+    await fixture.close();
+  }
+});
+
+relayTest('accepted terms create an order through the selected payment adapter', async () => {
+  const fixtures = [];
+  const deliveries = [];
+  const checkoutCalls = [];
+  const fixture = await startRelay(
+    (message) => deliveries.push(message),
+    {
+      paymentProviders: {
+        alipay: {
+          createCheckout(order) {
+            checkoutCalls.push(order);
+            return {
+              checkoutUrl: `https://pay.example.test/alipay/${order.orderId}`,
+              providerOrderId: `ali_${order.orderId}`,
+            };
+          },
+        },
+        wechat: {
+          createCheckout() {
+            throw new Error('unexpected provider');
+          },
+        },
+      },
+    },
+  );
+  fixtures.push(fixture);
+  try {
+    await fetch(`${fixture.baseUrl}/api/billing/email/request`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'owner@example.com' }),
+    });
+    const verifyResponse = await fetch(`${fixture.baseUrl}/api/billing/email/verify`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'owner@example.com', code: '123456' }),
+    });
+    const cookie = verifyResponse.headers.get('set-cookie').split(';', 1)[0];
+
+    const rejected = await fetch(`${fixture.baseUrl}/api/billing/orders`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        cookie,
+      },
+      body: JSON.stringify({
+        plan: 'monthly',
+        provider: 'alipay',
+        termsVersion: 'v1',
+        acceptedTerms: false,
+      }),
+    });
+    assert.equal(rejected.status, 400);
+
+    const response = await fetch(`${fixture.baseUrl}/api/billing/orders`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        cookie,
+      },
+      body: JSON.stringify({
+        plan: 'monthly',
+        provider: 'alipay',
+        termsVersion: 'v1',
+        acceptedTerms: true,
+      }),
+    });
+    assert.equal(response.status, 201);
+    const created = await response.json();
+    assert.match(created.order.orderId, /^ord_/);
+    assert.equal(created.order.amountFen, 1900);
+    assert.equal(created.checkout.checkoutUrl, `https://pay.example.test/alipay/${created.order.orderId}`);
+    assert.equal(checkoutCalls.length, 1);
+  } finally {
+    for (const item of fixtures) await item.close();
+  }
+});
+
+relayTest('verified provider webhook activates entitlement exposed by the account route', async () => {
+  const deliveries = [];
+  let pendingOrder;
+  const fixtures = [];
+  const fixture = await startRelay(
+    (message) => deliveries.push(message),
+    {
+      paymentProviders: {
+        wechat: {
+          createCheckout(order) {
+            pendingOrder = order;
+            return { qrPayload: `weixin://wxpay/${order.orderId}` };
+          },
+          verifyNotification({ rawBody, headers }) {
+            assert.equal(headers['content-type'], 'application/json');
+            assert.equal(rawBody.toString('utf8'), '{"fixture":"verified"}');
+            return {
+              eventId: 'evt_wechat_1',
+              orderId: pendingOrder.orderId,
+              transactionId: 'txn_wechat_1',
+              amountFen: 12800,
+              currency: 'CNY',
+              status: 'succeeded',
+            };
+          },
+        },
+      },
+    },
+  );
+  fixtures.push(fixture);
+  try {
+    await fetch(`${fixture.baseUrl}/api/billing/email/request`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'owner@example.com' }),
+    });
+    const verifyResponse = await fetch(`${fixture.baseUrl}/api/billing/email/verify`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'owner@example.com', code: '123456' }),
+    });
+    const cookie = verifyResponse.headers.get('set-cookie').split(';', 1)[0];
+
+    const orderResponse = await fetch(`${fixture.baseUrl}/api/billing/orders`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({
+        plan: 'annual',
+        provider: 'wechat',
+        termsVersion: 'v1',
+        acceptedTerms: true,
+      }),
+    });
+    assert.equal(orderResponse.status, 201);
+
+    const webhook = await fetch(`${fixture.baseUrl}/api/webhooks/wechat`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{"fixture":"verified"}',
+    });
+    assert.equal(webhook.status, 200);
+    assert.deepEqual(await webhook.json(), { received: true });
+
+    const stateResponse = await fetch(`${fixture.baseUrl}/api/billing/account`, {
+      headers: { cookie },
+    });
+    assert.equal(stateResponse.status, 200);
+    const state = await stateResponse.json();
+    assert.equal(state.entitlement.active, true);
+    assert.equal(state.entitlement.newLinkCredits, 360);
+  } finally {
+    for (const item of fixtures) await item.close();
+  }
+});

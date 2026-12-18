@@ -14,6 +14,17 @@
    no payload logs, and hostile-input tests.
 7. Add Relay-focused test suite and local server launch instructions.
 
+### Implementation progress
+
+- Done: JSON request limit and security headers, verified-email account and
+  HttpOnly Owner session routes, authenticated order creation through an
+  injected provider adapter, account entitlement route, and provider webhook
+  verification delegated before idempotent payment activation.
+- Pending: concrete Alipay/WeChat adapters, hosted billing UI/static assets,
+  share create/update/renew/revoke/passcode routes, encrypted snapshot GET,
+  unlock sessions and rate limits, viewer decryption UI, expiry purge, and
+  production launch configuration.
+
 ## Non-goals
 
 - No auto polling, SSE, WebSocket, timers, or background refresh.

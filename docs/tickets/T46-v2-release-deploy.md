@@ -18,6 +18,12 @@
 - Pending: Alipay merchant credentials/configuration, GitHub `main`
   push/tag/Release, npm Trusted Publishing verification, and a separately
   approved synthetic production-chain write test with cleanup proof.
+- Completed after the original V2.0.0 release: GitHub `main`, tag `v2.0.0`,
+  GitHub Release, and npm Trusted Publishing passed. The Alipay web app
+  (`2021007136605313`) was created, Computer Website Payment was approved and
+  activated for merchant `2088702331414340`, and the merchant/app key files
+  were deployed to ECS with `0600` permissions. The app was submitted for
+  Alipay review; production-chain write testing remains separately gated.
 
 ## Scope
 

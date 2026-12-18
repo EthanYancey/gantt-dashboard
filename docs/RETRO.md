@@ -744,3 +744,26 @@ and PPTX.
 - Ticket and acceptance: `docs/tickets/T42-v2-share-core.md`.
 - Guardrails: `test/share-core.test.mjs`, `test/share-privacy.test.mjs`,
   `skills/gantt-dashboard/scripts/lib/share-*.mjs`, `AGENTS.md`.
+
+## 2026-12-19 — T50 Node Test Runtime Split
+
+### Durable lessons
+
+1. **Do not let Node's recursive test discovery cross runtime boundaries.**
+   The local Skill supports Node.js 20+, while the Relay requires
+   `node:sqlite` on Node.js 24+. `npm test` must explicitly target `test/`,
+   and Relay tests must run separately through `npm run test:relay`.
+2. **Match the CI matrix to the support contract.** Local tests run on Node.js
+   20/22/24; Relay tests run on Node.js 24; the release workflow runs both
+   suites before npm publish.
+3. **Avoid provider-shaped fixtures in public repositories.** A fake string
+   can still trigger secret scanning. Use clearly synthetic identifiers that
+   do not match provider token formats.
+
+### Where lessons live
+
+- Test runtime split: `package.json`, `.github/workflows/test.yml`,
+  `.github/workflows/publish.yml`, `AGENTS.md`.
+- Contract: `SPEC.md` sections 3.15, 3.16, and acceptance 54/74/77/121.
+- Ticket and release record: `docs/tickets/T50-node-test-runtime-split.md`,
+  `docs/releases/v2.0.1.md`.

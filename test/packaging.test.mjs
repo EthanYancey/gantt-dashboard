@@ -211,13 +211,14 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.doesNotMatch(readme, /assets\/[^"')]+\.png/);
   assert.match(license, /^MIT License/);
   assert.match(license, /Copyright \(c\) 2026 EthanYancey/);
-  assert.match(workflow, /node-version: \[20, 22\]/);
+  assert.match(workflow, /node-version: \[20, 22, 24\]/);
   assert.equal(pkg.name, 'gantt-dashboard');
-  assert.equal(pkg.version, '2.0.0');
+  assert.equal(pkg.version, '2.0.1');
   assert.equal(skillVersion, pkg.version);
   assert.equal(pkg.bin['gantt-dashboard'], 'skills/gantt-dashboard/scripts/gantt-dashboard.mjs');
   assert.equal(pkg.repository.url, 'git+https://github.com/EthanYancey/gantt-dashboard.git');
-  assert.equal(pkg.scripts.test, 'node --test');
+  assert.equal(pkg.scripts.test, 'node --test test');
+  assert.equal(pkg.scripts['test:relay'], 'node --test relay/test');
   assert.equal(pkg.scripts['test:browser'], 'playwright test');
   assert.equal(pkg.scripts['generate:demo'], 'node scripts/generate-demo-site.mjs');
   assert.equal(pkg.scripts['generate:recipes'], 'node scripts/generate-recipe-assets.mjs');
@@ -244,6 +245,9 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.equal(pkg.files.includes('playwright.config.mjs'), false);
   assert.match(workflow, /browser:\s*\n\s*runs-on: ubuntu-latest/);
   assert.match(workflow, /run: npm ci --ignore-scripts/);
+  assert.match(workflow, /run: npm test/);
+  assert.match(workflow, /if: \$\{\{ matrix\.node-version == 24 \}\}/);
+  assert.match(workflow, /run: npm run test:relay/);
   assert.match(workflow, /run: npx playwright install --with-deps chromium/);
   assert.match(workflow, /run: npm run test:browser/);
   assert.match(spec, /### 3\.14 npm distribution and managed Skill installer/);
@@ -333,7 +337,8 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   }
   assert.match(readme, /### Automated npm releases/);
   assert.match(readme, /No `NPM_TOKEN` or long-lived npm credential is stored in GitHub/);
-  assert.match(readme, /npm test`: 278 tests, 277 passed, 1 guarded local acceptance test skipped/);
+  assert.match(readme, /npm test`: 228 local tests, 227 passed, 1 guarded local acceptance test skipped/);
+  assert.match(readme, /npm run test:relay`: 50 passed/);
   assert.match(readme, /npm run test:browser`: 18 passed/);
   assert.match(readme, /Playwright is a devDependency; it is excluded from the npm tarball/);
   assert.match(readme, /Manual stage open\/closed choices survive live updates/);
@@ -448,8 +453,8 @@ test('README language tabs switch between complete English and Chinese versions'
   assert.ok(chinese.startsWith(chineseNav));
   assert.deepEqual(english.match(/\p{Script=Han}+/gu) ?? [], ['简体中文']);
   assert.match(chinese, /让目标不跑偏，让进展看得懂，让完成日期有依据。/);
-  assert.match(english, /Verified in \*\*v2\.0\.0\*\*/);
-  assert.match(chinese, /已在 \*\*v2\.0\.0\*\* 上验证/);
+  assert.match(english, /Verified in \*\*v2\.0\.1\*\*/);
+  assert.match(chinese, /已在 \*\*v2\.0\.1\*\* 上验证/);
 
   const headingLevels = (source) => [...source.matchAll(/^(#{2,3}) /gm)].map((match) => match[1]);
   assert.deepEqual(headingLevels(chinese), headingLevels(english));

@@ -93,7 +93,7 @@ test('version status is local-only, check is explicit, and prompt/decide/install
   });
   const source101 = createRuntimeSkill(path.join(temp, 'source-101'), {
     marker: 'v200',
-    version: '2.0.0',
+    version: '2.0.1',
   });
   try {
     await initProject(project);
@@ -108,8 +108,8 @@ test('version status is local-only, check is explicit, and prompt/decide/install
     });
     const enabled = await run(['version', 'policy', 'enable', '--project', '--json'], project);
     assert.equal(enabled.code, 0, enabled.io.err());
-    const tarball = createPackageTarball(source101, { version: '2.0.0' });
-    const metadata = packageMetadata(tarball, { version: '2.0.0' });
+    const tarball = createPackageTarball(source101, { version: '2.0.1' });
+    const metadata = packageMetadata(tarball, { version: '2.0.1' });
     const staged = await run([
       'version', 'check', '--json',
     ], project, {
@@ -131,7 +131,7 @@ test('version status is local-only, check is explicit, and prompt/decide/install
     assert.equal(status.code, 0, status.io.err());
     const statusPayload = status.json();
     assert.equal(statusPayload.installed.version, '1.9.7');
-    assert.equal(statusPayload.staged.version, '2.0.0');
+    assert.equal(statusPayload.staged.version, '2.0.1');
     assert.equal(statusPayload.latest.status, 'update_available');
 
     const prompt = await run([
@@ -159,7 +159,7 @@ test('version status is local-only, check is explicit, and prompt/decide/install
     ], project, { fetchImpl: failingFetch() });
     assert.equal(applied.code, 0, applied.io.err());
     const appliedPayload = applied.json();
-    assert.equal(appliedPayload.version, '2.0.0');
+    assert.equal(appliedPayload.version, '2.0.1');
     assert.equal(appliedPayload.previousVersion, '1.9.7');
     assert.equal(appliedPayload.sessionRestartRequired, true);
     assert.match(fs.readFileSync(path.join(installed.root, 'current', 'SKILL.md'), 'utf8'), /v200/);
@@ -177,7 +177,7 @@ test('confirmed staged install stops the project dashboard server', async () => 
   fs.mkdirSync(project, { recursive: true });
   fs.mkdirSync(userHome, { recursive: true });
   const source097 = createRuntimeSkill(path.join(temp, 'source-097'), { version: '1.9.7' });
-  const source101 = createRuntimeSkill(path.join(temp, 'source-101'), { version: '2.0.0' });
+  const source101 = createRuntimeSkill(path.join(temp, 'source-101'), { version: '2.0.1' });
   try {
     await initProject(project);
     const installed = await installSkill({
@@ -190,8 +190,8 @@ test('confirmed staged install stops the project dashboard server', async () => 
       now: NOW,
     });
     await run(['version', 'policy', 'enable', '--project', '--json'], project);
-    const tarball = createPackageTarball(source101, { version: '2.0.0' });
-    const metadata = packageMetadata(tarball, { version: '2.0.0' });
+    const tarball = createPackageTarball(source101, { version: '2.0.1' });
+    const metadata = packageMetadata(tarball, { version: '2.0.1' });
     const prepared = await prepareBackgroundUpdate({
       skillDir: installed.skillPath,
       fetchImpl: updateFetch({ metadata, tarball }),

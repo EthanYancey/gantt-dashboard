@@ -79,6 +79,7 @@ test('publish workflow uses release-triggered OIDC publishing with least privile
   assert.match(workflow, /run: npm ci --ignore-scripts/);
   assert.match(workflow, /run: npx playwright install --with-deps chromium/);
   assert.match(workflow, /run: npm test/);
+  assert.match(workflow, /run: npm run test:relay/);
   assert.match(workflow, /run: npm run test:browser/);
   assert.match(workflow, /run: npm pack --dry-run/);
   assert.match(workflow, /run: npm publish --access public --provenance/);
@@ -99,6 +100,7 @@ test('publish workflow uses release-triggered OIDC publishing with least privile
   const installIndex = workflow.indexOf('npm ci --ignore-scripts');
   const browserInstallIndex = workflow.indexOf('npx playwright install --with-deps chromium');
   const testIndex = workflow.indexOf('run: npm test');
+  const relayTestIndex = workflow.indexOf('run: npm run test:relay');
   const browserTestIndex = workflow.indexOf('run: npm run test:browser');
   const packIndex = workflow.indexOf('run: npm pack --dry-run');
   const publishIndex = workflow.indexOf('npm publish --access public --provenance');
@@ -108,7 +110,8 @@ test('publish workflow uses release-triggered OIDC publishing with least privile
     && validateIndex < installIndex
     && installIndex < browserInstallIndex
     && browserInstallIndex < testIndex
-    && testIndex < browserTestIndex
+    && testIndex < relayTestIndex
+    && relayTestIndex < browserTestIndex
     && browserTestIndex < packIndex
     && packIndex < publishIndex,
   );

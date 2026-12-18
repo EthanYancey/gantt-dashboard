@@ -763,8 +763,9 @@ matching npm package through GitHub Actions and npm Trusted Publishing.
     exact equality with `package.json.version` and
     `skills/gantt-dashboard/version.json`.
   - The `browser` job validates version and Skill metadata, installs locked
-    development dependencies, runs `npm test` and `npm run test:browser`, and
-    verifies package contents before the `publish` job can start.
+    development dependencies, runs `npm test`, `npm run test:relay`, and
+    `npm run test:browser`, and verifies package contents before the `publish`
+    job can start.
   - The `publish` job rechecks version, Skill metadata, and package contents,
     then runs `npm publish --access public --provenance`.
 - Failure behavior:
@@ -780,8 +781,10 @@ Dashboard DOM and SSE behavior is protected by a real-browser regression
 suite without changing the runtime product.
 
 - Test layering:
-  - `npm test` runs `node --test` and remains dependency-free and usable on
-    Node.js 20+; browser specs live outside `test/` so default discovery never
+  - `npm test` runs `node --test test` and remains dependency-free and usable
+    on Node.js 20+. Relay tests live under `relay/test/` and use
+    `node:sqlite`, so they run separately with `npm run test:relay` on
+    Node.js 24+. Browser specs live outside `test/` so default discovery never
     loads Playwright tests.
   - `npm run test:browser` runs Playwright against a synthetic local project
     on `127.0.0.1`, with no private project data and no external requests from
@@ -1818,9 +1821,9 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 53. Dashboard shows a collapsed Workflow summary and task detail evidence,
     hides it when unconfigured, auto-refreshes, and keeps exports
     representation aligned.
-54. `npm test`, `npm run test:browser`, portable Skill validator,
-    `npm pack --dry-run`, GitHub Actions, and release `v2.0.0` pass with
-    memory/latency budgets unchanged.
+54. `npm test`, `npm run test:relay`, `npm run test:browser`, portable Skill
+    validator, `npm pack --dry-run`, GitHub Actions, and release `v2.0.1` pass
+    with memory/latency budgets unchanged.
 55. Codified harness compatibility smoke tests cover Codex, Claude Code,
     DeepSeek harness, WorkBuddy-style generic harnesses, and arbitrary JSONL
     event sources through the same CLI/state/workflow contract.
@@ -1837,12 +1840,12 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
     Chinese meaning; exit codes are `0 (success / 成功)`, `1 (fail / 失败)`,
     and `2 (invalid usage / 参数错误)`.
 60. README shows a GitHub Markdown `Verified evidence` table between
-    `What it gives you` and `Install`, with `Verified in v2.0.0` matching
+    `What it gives you` and `Install`, with `Verified in v2.0.1` matching
     `package.json`, ten evidence areas, local/CI environment scope,
     reproducible commands, and anonymized real-project acceptance.
     `AGENTS.md` requires refreshing it on every version bump, and packaging
     tests fail on version drift.
-61. npm package `gantt-dashboard@2.0.0` is publicly installable and
+61. npm package `gantt-dashboard@2.0.1` is publicly installable and
     `npx gantt-dashboard@latest install --global` links the bundled Skill into
     all three supported host directories without an automatic npm postinstall.
 62. Managed installation uses platform-appropriate roots, versioned copies,
@@ -1859,7 +1862,7 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
     `current/scripts/gantt-dashboard.mjs` path and survive npx cache cleanup.
 66. Existing CLI behavior, `install.sh`, default local-only runtime, and zero
     runtime dependencies remain unchanged; installed `--version` reports
-    `2.0.0`.
+    `2.0.1`.
 67. Doctor validates managed global and project links against the normalized
     manifest, current pointer, shared runtime inventory, and hashed installed
     runtime; corrupt manifests and incomplete copies fail, while valid managed
@@ -1883,17 +1886,19 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 73. PNG export includes more than 40 tasks when within the 8,000,000-pixel
     canvas budget. When the budget is exceeded, it shows an explicit localized
     omitted-task count and does not silently truncate the remaining tasks.
-74. `npm test` runs dependency-free default Node discovery over `test/` on
-    Node.js 20+; browser specs live under `browser-tests/`.
+74. `npm test` runs dependency-free Node discovery over `test/` on Node.js
+    20+; `npm run test:relay` runs `relay/test/` on Node.js 24+; browser specs
+    live under `browser-tests/`.
 75. `npm run test:browser` runs pinned Playwright Chromium against a synthetic
     `127.0.0.1` project and covers stage disclosure continuity, filters, live
     task details, removal notice, responsive widths, and offline HTML
     interactions.
 76. Playwright and browser tests stay in development/CI only and are absent
     from the published npm package and installed runtime.
-77. `.github/workflows/test.yml` runs a browser regression job, and
-    `.github/workflows/publish.yml` gates the `publish` job on a read-only
-    browser job with `needs: browser`.
+77. `.github/workflows/test.yml` runs local tests on Node.js 20/22/24, Relay
+    tests on Node.js 24, and a browser regression job. The publish workflow
+    gates the `publish` job on a read-only browser job with `needs: browser`
+    that runs local, Relay, and browser suites.
 78. `recipes/README.md` links six scenario recipes, each containing input,
     copyable prompt, Agent behavior, expected result, screenshot, and
     verification/cleanup guidance.
@@ -2053,6 +2058,10 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
      are manual at CNY 19/128 with stacked days and credits; receipts go by
      verified email; seven-day conditional full refunds and verified email
      changes follow the rules above.
+121. Node.js 20 remains supported by the local Skill and its dependency-free
+     `npm test` suite. Relay tests require `node:sqlite` and run separately via
+     `npm run test:relay` on Node.js 24+; default `npm test` never fails on
+     Node.js 20 because of a Relay-only built-in module.
 
 ## 9. Rollout, Rollback, and Migration
 

@@ -43,6 +43,9 @@ jobs:
       - name: Run tests
         run: npm test
 
+      - name: Run Relay tests
+        run: npm run test:relay
+
       - name: Run browser regression tests
         run: npm run test:browser
 

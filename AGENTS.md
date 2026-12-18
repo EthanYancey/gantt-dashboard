@@ -35,7 +35,10 @@
 
 ## Tests and documentation
 
-- Run `npm test` (Node 20+). Server tests bind ephemeral localhost ports.
+- Run `npm test` (dependency-free local Skill suite on Node.js 20+). Run
+  `npm run test:relay` separately on Node.js 24+ because Relay billing uses
+  `node:sqlite`, which is unavailable on Node.js 20. Server tests bind
+  ephemeral localhost ports.
 - Add behavior tests under `test/` for every domain, CLI, server, or export
   change.
 - DOM, event-listener, SSE, responsive, or offline-HTML interaction changes
@@ -93,7 +96,8 @@ GitHub project, not just the local checkout.
   concise notes describing the change.
 - Publishing a stable GitHub Release tagged `vX.Y.Z` must trigger
   `.github/workflows/publish.yml`, which verifies tag/package/Skill version
-  equality, runs tests, and publishes npm through Trusted Publishing (OIDC).
+  equality, runs `npm test`, `npm run test:relay`, and
+  `npm run test:browser`, and publishes npm through Trusted Publishing (OIDC).
 - Never add `NPM_TOKEN`, `NODE_AUTH_TOKEN`, OTPs, or long-lived npm credentials
   to this repository's publish workflow.
 - Verify GitHub Actions for the final pushed commit and report the result.

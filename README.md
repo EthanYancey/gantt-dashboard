@@ -173,14 +173,14 @@ published npm package.
 
 ## Verified evidence
 
-Verified in **v2.0.0** on macOS arm64 + Node.js 26, with GitHub Actions on
-Node.js 20 and 22.
+Verified in **v2.0.1** on macOS arm64 + Node.js 26, with GitHub Actions on
+Node.js 20, 22, and 24.
 
 | Area | Verified evidence | Scope |
 |---|---|---|
-| Automated tests | `npm test`: 278 tests, 277 passed, 1 guarded local acceptance test skipped; guarded private local acceptance passes 1/1 when explicitly enabled | Node.js 20/22 CI + local |
+| Automated tests | `npm test`: 228 local tests, 227 passed, 1 guarded local acceptance test skipped; `npm run test:relay`: 50 passed; guarded private local acceptance passes 1/1 when explicitly enabled | Node.js 20/22/24 local CI + Node.js 24 Relay CI + local |
 | Browser regressions | `npm run test:browser`: 18 passed; dashboard, public home/pricing pages, Owner Share panel, hosted connect code, encrypted Viewer, ICP filing footer, passcode gate, responsive layouts, exports, and offline demo | Playwright Chromium + CI |
-| Performance | Idle dashboard server: **60.6 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **119.0 ms** median | macOS arm64 + Node.js 26, local observation |
+| Performance | Idle dashboard server: **60.7 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **122.6 ms** median | macOS arm64 + Node.js 26, local observation |
 | Package size | npm tarball: **0.77 MB**, **~1.97 MB** unpacked; **61.7% smaller** than `v0.12.1`; README previews total **337 KB** as local WebP | `npm pack` on macOS arm64 + Node.js 26 |
 | Responsive layout | 1440 / 1120 / 390 px: `scrollWidth == innerWidth`; Owner Share dialog, Viewer goal switcher, workflow, Quick actions, trajectory rail, and archived scope stay overflow-free | Playwright Chromium + CI |
 | Offline exports | Interactive HTML, full-task PNG within the 8M-pixel budget with explicit overflow, PDF, and editable PPTX; multi-goal shell, Quick actions, compact trajectory metadata, and workflow/goal/task content stay aligned | Automated + browser tests |
@@ -194,6 +194,7 @@ universal guarantees. Functional claims are enforced by automated tests and CI.
 
 ```bash
 npm test
+npm run test:relay
 npm run test:browser
 node skills/gantt-dashboard/scripts/gantt-dashboard.mjs doctor --home "$PWD"
 ```
@@ -879,8 +880,10 @@ dashboard, confirmed `GOAL.md` synchronization, detached `ensure`/`stop`, host
 adapters, offline
 HTML/PNG/PDF/PPTX exports, installer, and packaging.
 
-`npm test` is dependency-free and discovers only `test/`. Browser regressions
-are a separate development/CI gate:
+`npm test` is dependency-free and runs the 228 local Skill tests in `test/` on
+Node.js 20+. Relay tests use `node:sqlite`, so they run separately with
+`npm run test:relay` on Node.js 24+. Browser regressions are another
+development/CI gate:
 
 ```bash
 npm ci
@@ -909,8 +912,9 @@ Publishing a stable GitHub Release tagged `vX.Y.Z` triggers
 
 1. A read-only `browser` job checks out the release tag, verifies that the tag,
    `package.json`, and `skills/gantt-dashboard/version.json` match, validates
-   the portable Skill, installs locked dev dependencies, runs `npm test` and
-   `npm run test:browser`, and verifies package contents.
+   the portable Skill, installs locked dev dependencies, runs `npm test`,
+   `npm run test:relay`, and `npm run test:browser`, and verifies package
+   contents.
 2. A `publish` job with `needs: browser` rechecks version, Skill, and package
    contents, then publishes `gantt-dashboard@X.Y.Z` with npm Trusted Publishing
    (OIDC) and provenance. Only this job has `id-token: write`.

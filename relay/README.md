@@ -36,6 +36,12 @@ GANTT_RELAY_PORT=8787 \
 node relay/bin/relay.mjs
 ```
 
+Run Relay tests on Node.js 24+:
+
+```bash
+npm run test:relay
+```
+
 Production configuration is documented in
 [`deploy/README.md`](deploy/README.md). Secrets belong in service-only
 environment variables or `0600` key files outside the repository.

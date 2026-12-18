@@ -105,13 +105,13 @@
 
 ## 已验证证据
 
-已在 **v2.0.0** 上验证（macOS arm64 + Node.js 26），并通过 GitHub Actions 在 Node.js 20 和 22 上验证。
+已在 **v2.0.1** 上验证（macOS arm64 + Node.js 26），并通过 GitHub Actions 在 Node.js 20、22 和 24 上验证。
 
 | 领域 | 已验证证据 | 验证范围 |
 |---|---|---|
-| 自动化测试 | `npm test`：278 项测试，277 项通过，1 项受保护本地验收测试默认跳过；显式启用后私有本地受保护验收 1/1 通过 | Node.js 20/22 CI + 本地 |
+| 自动化测试 | `npm test`：228 项本地测试，227 项通过，1 项受保护本地验收测试默认跳过；`npm run test:relay`：50 项通过；显式启用后私有本地受保护验收 1/1 通过 | Node.js 20/22/24 本地 CI + Node.js 24 Relay CI + 本地 |
 | 浏览器回归 | `npm run test:browser`：18 项通过；覆盖主看板、公开首页/套餐页、Owner 分享面板、托管连接码、加密 Viewer、ICP 备案页脚、访问密码、响应式布局、导出和离线 Demo | Playwright Chromium + CI |
-| 性能 | 空闲看板服务：**60.6 MB RSS**（预算 ≤80 MB）；真实项目 `workflow inspect`：中位数 **119.0 ms** | macOS arm64 + Node.js 26，本地观测 |
+| 性能 | 空闲看板服务：**60.7 MB RSS**（预算 ≤80 MB）；真实项目 `workflow inspect`：中位数 **122.6 ms** | macOS arm64 + Node.js 26，本地观测 |
 | 包体积 | npm 压缩包：**0.77 MB**，解压约 **1.97 MB**；比 `v0.12.1` 小 **61.7%**；README 预览图共 **337 KB**，全部为本地 WebP | macOS arm64 + Node.js 26 上执行 `npm pack` |
 | 响应式布局 | 1440 / 1120 / 390 px：`scrollWidth == innerWidth`；Owner 分享面板、Viewer 目标切换、工作流、快捷操作、目标轨迹和归档范围均无横向溢出 | Playwright Chromium + CI |
 | 离线导出 | 交互式 HTML、在 8,000,000 像素预算内可扩展的完整任务 PNG、PDF 和可编辑 PPTX；多目标外壳、快捷操作、紧凑轨迹元数据以及工作流/目标/任务内容保持一致 | 自动化 + 浏览器测试 |
@@ -124,6 +124,7 @@
 
 ```bash
 npm test
+npm run test:relay
 npm run test:browser
 node skills/gantt-dashboard/scripts/gantt-dashboard.mjs doctor --home "$PWD"
 ```
@@ -659,7 +660,7 @@ npm test
 
 测试覆盖加权进度、计划合并、并发限制、空任务保护、文档/Git/日志扫描、CLI、实时 SSE 服务、双语看板、已确认 `GOAL.md` 同步、脱离终端的 `ensure`/`stop`、宿主适配器、离线 HTML/PNG/PDF/PPTX 导出、安装器和打包。
 
-`npm test` 不依赖额外包，只发现 `test/` 下的测试。浏览器回归是单独的开发/CI 门禁：
+`npm test` 不依赖额外包，在 Node.js 20+ 上运行 `test/` 下的 228 项本地 Skill 测试。Relay 测试使用 `node:sqlite`，因此在 Node.js 24+ 上通过 `npm run test:relay` 单独运行。浏览器回归是另一个开发/CI 门禁：
 
 ```bash
 npm ci
@@ -681,7 +682,7 @@ CLI PNG/PDF 导出需要 Playwright，并可回退到已安装的 Chrome/Edge；
 
 发布以 `vX.Y.Z` 命名的稳定 GitHub Release 会触发 `.github/workflows/publish.yml`。工作流包含两个 job：
 
-1. 只读的 `browser` job 检出 Release 标签，检查 tag、`package.json` 和 `skills/gantt-dashboard/version.json` 一致，校验可移植 Skill，安装锁定开发依赖，运行 `npm test` 和 `npm run test:browser`，并检查包内容。
+1. 只读的 `browser` job 检出 Release 标签，检查 tag、`package.json` 和 `skills/gantt-dashboard/version.json` 一致，校验可移植 Skill，安装锁定开发依赖，运行 `npm test`、`npm run test:relay` 和 `npm run test:browser`，并检查包内容。
 2. 依赖 `browser` 的 `publish` job 再次检查版本、Skill 和包内容，然后通过 npm Trusted Publishing（OIDC）和 provenance 发布 `gantt-dashboard@X.Y.Z`。只有这个 job 拥有 `id-token: write`。
 
 GitHub 中不保存 `NPM_TOKEN` 或长期 npm 凭据。预发布版本会跳过，避免意外改动 `latest` dist-tag。

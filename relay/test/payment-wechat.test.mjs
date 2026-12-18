@@ -24,7 +24,7 @@ function parseAuthorization(value) {
 test('WeChat Native checkout signs the merchant request and returns QR payload', async () => {
   let captured;
   const adapter = createWechatPayAdapter({
-    appId: 'wx1234567890abcdef',
+    appId: 'fixture-wechat-app-id',
     mchId: '1900000109',
     merchantSerialNo: 'MERCHANTSERIAL01',
     merchantPrivateKey: merchantPrivateKey.export({ type: 'pkcs8', format: 'pem' }),
@@ -75,7 +75,7 @@ test('WeChat Native checkout signs the merchant request and returns QR payload',
   assert.equal(captured.init.method, 'POST');
   const body = JSON.parse(captured.init.body);
   assert.deepEqual(body, {
-    appid: 'wx1234567890abcdef',
+    appid: 'fixture-wechat-app-id',
     mchid: '1900000109',
     description: 'Gantt Dashboard monthly subscription',
     out_trade_no: 'ord_abc123',
@@ -103,7 +103,7 @@ test('WeChat Native checkout signs the merchant request and returns QR payload',
 test('WeChat webhook verifies platform signature and decrypts the transaction resource', () => {
   let clock = new Date('2026-12-18T16:05:00.000Z');
   const adapter = createWechatPayAdapter({
-    appId: 'wx1234567890abcdef',
+    appId: 'fixture-wechat-app-id',
     mchId: '1900000109',
     merchantSerialNo: 'MERCHANTSERIAL01',
     merchantPrivateKey: merchantPrivateKey.export({ type: 'pkcs8', format: 'pem' }),
@@ -114,7 +114,7 @@ test('WeChat webhook verifies platform signature and decrypts the transaction re
     now: () => clock,
   });
   const transaction = {
-    appid: 'wx1234567890abcdef',
+    appid: 'fixture-wechat-app-id',
     mchid: '1900000109',
     out_trade_no: 'ord_abc123',
     transaction_id: '4200000000202612180000000001',
@@ -196,7 +196,7 @@ test('WeChat webhook verifies platform signature and decrypts the transaction re
 test('WeChat refund signs the request and verifies the signed response', async () => {
   let captured;
   const adapter = createWechatPayAdapter({
-    appId: 'wx1234567890abcdef',
+    appId: 'fixture-wechat-app-id',
     mchId: '1900000109',
     merchantSerialNo: 'MERCHANTSERIAL01',
     merchantPrivateKey: merchantPrivateKey.export({ type: 'pkcs8', format: 'pem' }),
@@ -266,7 +266,7 @@ test('WeChat refund signs the request and verifies the signed response', async (
 test('WeChat payment query signs GET and maps successful transaction state', async () => {
   let captured;
   const adapter = createWechatPayAdapter({
-    appId: 'wx1234567890abcdef',
+    appId: 'fixture-wechat-app-id',
     mchId: '1900000109',
     merchantSerialNo: 'MERCHANTSERIAL01',
     merchantPrivateKey: merchantPrivateKey.export({ type: 'pkcs8', format: 'pem' }),
@@ -279,7 +279,7 @@ test('WeChat payment query signs GET and maps successful transaction state', asy
     fetchImpl: async (url, init) => {
       captured = { url, init };
       const body = JSON.stringify({
-        appid: 'wx1234567890abcdef',
+        appid: 'fixture-wechat-app-id',
         mchid: '1900000109',
         out_trade_no: 'ord_abc123',
         transaction_id: '4200000000202612180000000001',
@@ -336,7 +336,7 @@ test('WeChat payment query signs GET and maps successful transaction state', asy
 test('WeChat refund query signs GET and maps SUCCESS', async () => {
   let captured;
   const adapter = createWechatPayAdapter({
-    appId: 'wx1234567890abcdef',
+    appId: 'fixture-wechat-app-id',
     mchId: '1900000109',
     merchantSerialNo: 'MERCHANTSERIAL01',
     merchantPrivateKey: merchantPrivateKey.export({ type: 'pkcs8', format: 'pem' }),

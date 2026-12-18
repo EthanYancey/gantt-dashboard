@@ -1,6 +1,6 @@
 {
   "name": "gantt-dashboard",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Gantt Dashboard — local-first project progress, evidence-gated workflow tracking, and explicit encrypted read-only sharing skill for Codex, Claude Code, DeepSeek harness, WorkBuddy-style harnesses, and other shell-capable AI agents.",
   "type": "module",
   "license": "MIT",
@@ -47,7 +47,8 @@
     "registry": "https://registry.npmjs.org/"
   },
   "scripts": {
-    "test": "node --test",
+    "test": "node --test test",
+    "test:relay": "node --test relay/test",
     "test:browser": "playwright test",
     "generate:demo": "node scripts/generate-demo-site.mjs",
     "generate:recipes": "node scripts/generate-recipe-assets.mjs"

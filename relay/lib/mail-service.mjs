@@ -1,0 +1,256 @@
+function requireString(value, field, max = 10000) {
+  const text = String(value ?? '').trim();
+  if (!text) throw new Error(`${field} is required.`);
+  if (text.length > max) throw new Error(`${field} is too long.`);
+  return text;
+}
+
+function requireEmail(value) {
+  const email = String(value ?? '').trim().toLowerCase();
+  if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new Error('A valid recipient email is required.');
+  }
+  return email;
+}
+
+function escapeHtml(value) {
+  return String(value)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+function verificationTemplate({ code, expiresAt }) {
+  const normalizedCode = requireString(code, 'code', 16);
+  if (!/^\d{6}$/.test(normalizedCode)) throw new Error('Verification code must be six digits.');
+  const expires = new Date(requireString(expiresAt, 'expiresAt'));
+  if (!Number.isFinite(expires.getTime())) throw new Error('Invalid verification expiry.');
+  return {
+    subject: 'Gantt Dashboard 邮箱验证码',
+    text: [
+      '你的 Gantt Dashboard 邮箱验证码是：',
+      normalizedCode,
+      '',
+      '验证码 10 分钟内有效，请不要转发给他人。',
+      `过期时间：${expires.toISOString()}`,
+      '',
+      '如果不是你本人操作，请忽略这封邮件。',
+    ].join('\n'),
+    html: [
+      '<div style="font-family:Arial,sans-serif;color:#111827;line-height:1.6">',
+      '<h2 style="font-size:20px">Gantt Dashboard 邮箱验证码</h2>',
+      `<p style="font-size:28px;font-weight:700;letter-spacing:6px">${escapeHtml(normalizedCode)}</p>`,
+      '<p>验证码 10 分钟内有效，请不要转发给他人。</p>',
+      `<p style="color:#6b7280">过期时间：${escapeHtml(expires.toISOString())}</p>`,
+      '<p style="color:#6b7280">如果不是你本人操作，请忽略这封邮件。</p>',
+      '</div>',
+    ].join(''),
+  };
+}
+
+function emailChangedTemplate({ newEmail, changedAt }) {
+  const nextEmail = requireEmail(newEmail);
+  const changed = new Date(requireString(changedAt, 'changedAt'));
+  if (!Number.isFinite(changed.getTime())) throw new Error('Invalid email-change time.');
+  return {
+    subject: 'Gantt Dashboard 订阅邮箱已更换',
+    text: [
+      `你的订阅账号邮箱已更换为：${nextEmail}`,
+      `更换时间：${changed.toISOString()}`,
+      '',
+      '如果这不是你本人操作，请立即联系支持并检查账号安全。',
+    ].join('\n'),
+    html: [
+      '<div style="font-family:Arial,sans-serif;color:#111827;line-height:1.6">',
+      '<h2 style="font-size:20px">订阅邮箱已更换</h2>',
+      `<p>新的订阅邮箱：<strong>${escapeHtml(nextEmail)}</strong></p>`,
+      `<p>更换时间：${escapeHtml(changed.toISOString())}</p>`,
+      '<p style="color:#6b7280">如果这不是你本人操作，请立即联系支持并检查账号安全。</p>',
+      '</div>',
+    ].join(''),
+  };
+}
+
+export function createBillingMailer({
+  transport,
+  fromAddress,
+  fromName = 'Gantt Dashboard',
+} = {}) {
+  if (!transport || typeof transport.send !== 'function') {
+    throw new Error('A mail transport with send() is required.');
+  }
+  const normalizedFromAddress = requireEmail(fromAddress);
+  const normalizedFromName = String(fromName ?? '').trim();
+  const from = normalizedFromName
+    ? `${normalizedFromName} <${normalizedFromAddress}>`
+    : normalizedFromAddress;
+
+  return {
+    async deliverEmail(message = {}) {
+      const to = requireEmail(message.to);
+      let template;
+      if (
+        message.type === 'verification'
+        || message.type === 'email_change_old'
+        || message.type === 'email_change_new'
+      ) {
+        template = verificationTemplate(message);
+      } else if (message.type === 'email_changed') {
+        template = emailChangedTemplate(message);
+      } else {
+        throw new Error('Unsupported billing email type.');
+      }
+      return transport.send({
+        from,
+        to,
+        subject: template.subject,
+        text: template.text,
+        html: template.html,
+      });
+    },
+  };
+}
+
+export function createResendTransport({
+  apiKey,
+  endpoint = 'https://api.resend.com/emails',
+  fetchImpl = fetch,
+} = {}) {
+  const normalizedApiKey = requireString(apiKey, 'apiKey');
+  const normalizedEndpoint = requireString(endpoint, 'endpoint');
+  if (typeof fetchImpl !== 'function') throw new Error('fetchImpl must be a function.');
+
+  return {
+    async send(message = {}) {
+      const payload = {
+        from: requireString(message.from, 'from'),
+        to: [requireEmail(message.to)],
+        subject: requireString(message.subject, 'subject', 998),
+        text: requireString(message.text, 'text', 100_000),
+        html: requireString(message.html, 'html', 200_000),
+      };
+      const response = await fetchImpl(normalizedEndpoint, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${normalizedApiKey}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify(payload),
+      });
+      const text = await response.text();
+      if (!response.ok) {
+        throw new Error('Resend rejected email delivery.');
+      }
+      let body;
+      try {
+        body = JSON.parse(text);
+      } catch {
+        throw new Error('Resend returned an invalid response.');
+      }
+      return {
+        id: requireString(body?.id, 'resend.id', 256),
+      };
+    },
+  };
+}
+import crypto from 'node:crypto';
+
+
+function percentEncode(value) {
+  return encodeURIComponent(String(value))
+    .replace(/[!'()*]/g, (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`)
+    .replace(/%7E/g, '~');
+}
+
+export function signAliyunRpc({ method, params, accessKeySecret } = {}) {
+  const actionMethod = requireString(method, 'method').toUpperCase();
+  const secret = requireString(accessKeySecret, 'accessKeySecret');
+  if (!params || typeof params !== 'object' || Array.isArray(params)) {
+    throw new Error('Aliyun RPC parameters are required.');
+  }
+  const canonicalized = Object.entries(params)
+    .filter(([, value]) => value != null && value !== '')
+    .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+    .map(([key, value]) => `${percentEncode(key)}=${percentEncode(value)}`)
+    .join('&');
+  const stringToSign = `${actionMethod}&${percentEncode('/')}&${percentEncode(canonicalized)}`;
+  return crypto.createHmac('sha1', `${secret}&`).update(stringToSign).digest('base64');
+}
+
+export function createAliyunDirectMailTransport({
+  accessKeyId,
+  accessKeySecret,
+  accountName,
+  fromAlias = '',
+  endpoint = 'https://dm.aliyuncs.com/',
+  now = () => new Date(),
+  randomBytes = crypto.randomBytes,
+  fetchImpl = fetch,
+} = {}) {
+  const normalizedAccessKeyId = requireString(accessKeyId, 'accessKeyId');
+  const normalizedSecret = requireString(accessKeySecret, 'accessKeySecret');
+  const normalizedAccountName = requireEmail(accountName);
+  const normalizedEndpoint = requireString(endpoint, 'endpoint');
+  if (typeof fetchImpl !== 'function') throw new Error('fetchImpl must be a function.');
+
+  return {
+    async send(message = {}) {
+      const to = requireEmail(message.to);
+      const subject = requireString(message.subject, 'subject', 998);
+      const html = requireString(message.html, 'html', 200_000);
+      const text = requireString(message.text, 'text', 100_000);
+      const clockValue = now();
+      const date = clockValue instanceof Date ? clockValue : new Date(clockValue);
+      if (!Number.isFinite(date.getTime())) throw new Error('Invalid DirectMail clock.');
+      const nonceBytes = randomBytes(16);
+      if (!Buffer.isBuffer(nonceBytes) || nonceBytes.length !== 16) {
+        throw new Error('DirectMail nonce source must return 16 bytes.');
+      }
+      const params = {
+        Format: 'JSON',
+        Version: '2015-11-23',
+        AccessKeyId: normalizedAccessKeyId,
+        SignatureMethod: 'HMAC-SHA1',
+        Timestamp: date.toISOString().replace(/\.\d{3}Z$/u, 'Z'),
+        SignatureVersion: '1.0',
+        SignatureNonce: nonceBytes.toString('hex'),
+        Action: 'SingleSendMail',
+        AccountName: normalizedAccountName,
+        ReplyToAddress: 'false',
+        AddressType: '1',
+        ToAddress: to,
+        Subject: subject,
+        HtmlBody: html,
+        TextBody: text,
+      };
+      const alias = String(fromAlias ?? '').trim();
+      if (alias) params.FromAlias = alias;
+      params.Signature = signAliyunRpc({
+        method: 'POST',
+        params,
+        accessKeySecret: normalizedSecret,
+      });
+      const response = await fetchImpl(normalizedEndpoint, {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams(params).toString(),
+      });
+      const responseText = await response.text();
+      if (!response.ok) {
+        throw new Error('Aliyun DirectMail rejected email delivery.');
+      }
+      let body;
+      try {
+        body = JSON.parse(responseText);
+      } catch {
+        throw new Error('Aliyun DirectMail returned an invalid response.');
+      }
+      return {
+        id: requireString(body?.RequestId, 'directmail.RequestId', 256),
+        envId: body?.EnvId == null ? null : String(body.EnvId),
+      };
+    },
+  };
+}

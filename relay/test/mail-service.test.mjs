@@ -1,0 +1,139 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import {
+  createAliyunDirectMailTransport,
+  createBillingMailer,
+  createResendTransport,
+  signAliyunRpc,
+} from '../lib/mail-service.mjs';
+
+test('verification email contains the code and expiry through an injected transport', async () => {
+  const sent = [];
+  const mailer = createBillingMailer({
+    fromAddress: 'no-reply@tryagainplz.com',
+    fromName: 'Gantt Dashboard',
+    transport: {
+      async send(message) {
+        sent.push(message);
+        return { id: 'mail_1' };
+      },
+    },
+  });
+
+  const result = await mailer.deliverEmail({
+    to: 'owner@example.com',
+    type: 'verification',
+    purpose: 'checkout',
+    code: '123456',
+    expiresAt: '2026-12-18T08:10:00.000Z',
+  });
+
+  assert.deepEqual(result, { id: 'mail_1' });
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].from, 'Gantt Dashboard <no-reply@tryagainplz.com>');
+  assert.equal(sent[0].to, 'owner@example.com');
+  assert.match(sent[0].subject, /验证码/);
+  assert.match(sent[0].text, /123456/);
+  assert.match(sent[0].text, /10 分钟/);
+  assert.match(sent[0].html, /123456/);
+  assert.equal(sent[0].html.includes('<script'), false);
+});
+
+test('Resend transport sends only the mail payload with a bearer key', async () => {
+  let captured;
+  const transport = createResendTransport({
+    apiKey: 're_test_key',
+    fetchImpl: async (url, init) => {
+      captured = { url, init };
+      return new Response(JSON.stringify({ id: 'email_123' }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    },
+  });
+
+  const result = await transport.send({
+    from: 'Gantt Dashboard <no-reply@tryagainplz.com>',
+    to: 'owner@example.com',
+    subject: 'Subject',
+    text: 'Plain',
+    html: '<p>Plain</p>',
+  });
+
+  assert.deepEqual(result, { id: 'email_123' });
+  assert.equal(captured.url, 'https://api.resend.com/emails');
+  assert.equal(captured.init.method, 'POST');
+  assert.equal(captured.init.headers.authorization, 'Bearer re_test_key');
+  assert.deepEqual(JSON.parse(captured.init.body), {
+    from: 'Gantt Dashboard <no-reply@tryagainplz.com>',
+    to: ['owner@example.com'],
+    subject: 'Subject',
+    text: 'Plain',
+    html: '<p>Plain</p>',
+  });
+});
+
+test('Aliyun RPC signing matches the official signature example', () => {
+  const signature = signAliyunRpc({
+    method: 'GET',
+    params: {
+      AccessKeyId: 'testid',
+      Action: 'DescribeRegions',
+      Format: 'XML',
+      SignatureMethod: 'HMAC-SHA1',
+      SignatureNonce: '3ee8c1b8-83d3-44af-a94f-4e0ad82fd6cf',
+      SignatureVersion: '1.0',
+      Timestamp: '2016-02-23T12:46:24Z',
+      Version: '2014-05-26',
+    },
+    accessKeySecret: 'testsecret',
+  });
+  assert.equal(signature, 'OLeaidS1JvxuMvnyHOwuJ+uX5qY=');
+});
+
+test('Aliyun DirectMail sends a signed form and returns the provider request id', async () => {
+  let captured;
+  const transport = createAliyunDirectMailTransport({
+    accessKeyId: 'testid',
+    accessKeySecret: 'testsecret',
+    accountName: 'no-reply@tryagainplz.com',
+    fromAlias: 'Gantt Dashboard',
+    now: () => new Date('2026-12-18T08:00:00.000Z'),
+    randomBytes: () => Buffer.from('83d344afa94f4e0a3ee8c1b883d344af', 'hex'),
+    fetchImpl: async (url, init) => {
+      captured = { url, init };
+      return new Response(JSON.stringify({ RequestId: 'req_123', EnvId: 'env_1' }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    },
+  });
+
+  const result = await transport.send({
+    to: 'owner@example.com',
+    subject: '验证码',
+    text: '123456',
+    html: '<p>123456</p>',
+  });
+  assert.deepEqual(result, { id: 'req_123', envId: 'env_1' });
+  assert.equal(captured.url, 'https://dm.aliyuncs.com/');
+  assert.equal(captured.init.method, 'POST');
+  const params = Object.fromEntries(new URLSearchParams(captured.init.body));
+  assert.equal(params.Action, 'SingleSendMail');
+  assert.equal(params.Version, '2015-11-23');
+  assert.equal(params.AccountName, 'no-reply@tryagainplz.com');
+  assert.equal(params.ToAddress, 'owner@example.com');
+  assert.equal(params.FromAlias, 'Gantt Dashboard');
+  assert.equal(params.Subject, '验证码');
+  assert.equal(params.HtmlBody, '<p>123456</p>');
+  const { Signature, ...unsigned } = params;
+  assert.equal(
+    Signature,
+    signAliyunRpc({
+      method: 'POST',
+      params: unsigned,
+      accessKeySecret: 'testsecret',
+    }),
+  );
+});

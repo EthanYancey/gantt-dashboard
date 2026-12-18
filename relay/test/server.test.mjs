@@ -231,3 +231,36 @@ relayTest('verified provider webhook activates entitlement exposed by the accoun
     for (const item of fixtures) await item.close();
   }
 });
+
+relayTest('hosted billing page discloses price, quotas, and refund rules under strict CSP', async () => {
+  const fixture = await startRelay(() => {});
+  try {
+    const response = await fetch(`${fixture.baseUrl}/billing/`);
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('content-type'), /^text\/html/);
+    const csp = response.headers.get('content-security-policy');
+    assert.match(csp, /script-src 'self'/);
+    assert.match(csp, /style-src 'self'/);
+    assert.equal(csp.includes('unsafe-inline'), false);
+    const html = await response.text();
+    assert.match(html, /id="email-form"/);
+    assert.match(html, /id="plan-monthly"/);
+    assert.match(html, /id="plan-annual"/);
+    assert.match(html, /id="terms-accepted"/);
+    assert.match(html, /¥19/);
+    assert.match(html, /¥128/);
+    assert.match(html, /不自动续费/);
+    assert.match(html, /7 天内/);
+    assert.match(html, /未使用任何新建额度/);
+    assert.match(html, /没有活跃托管链接/);
+    assert.match(html, /\/billing\/styles\.css/);
+    assert.match(html, /\/billing\/app\.js/);
+
+    const script = await fetch(`${fixture.baseUrl}/billing/app.js`);
+    assert.equal(script.status, 200);
+    assert.match(script.headers.get('content-type'), /^text\/javascript/);
+    assert.equal((await script.text()).includes('document.cookie'), false);
+  } finally {
+    await fixture.close();
+  }
+});

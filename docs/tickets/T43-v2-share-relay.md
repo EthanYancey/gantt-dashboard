@@ -24,9 +24,11 @@
   platform-signature verification, and resource decryption are implemented.
   Alipay notifications also bind the configured merchant `seller_id`; WeChat
   responses and notifications bind the configured platform-key serial and a
-  five-minute callback timestamp window.
-- Pending: hosted billing UI/static assets, provider production configuration,
-  share create/update/renew/revoke/passcode routes, encrypted snapshot GET,
+  five-minute callback timestamp window. A responsive hosted billing page
+  covers email verification, account entitlement, plan selection, price and
+  refund disclosure, terms confirmation, and provider checkout launch.
+- Pending: browser E2E for the hosted billing page, rendered QR image for WeChat Native checkout, provider production
+  configuration, share create/update/renew/revoke/passcode routes, encrypted snapshot GET,
   unlock sessions and rate limits, viewer decryption UI, expiry purge, and
   production launch configuration.
 

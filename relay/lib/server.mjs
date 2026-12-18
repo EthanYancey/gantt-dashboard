@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import http from 'node:http';
 
 import {
@@ -18,6 +19,29 @@ const SECURITY_HEADERS = Object.freeze({
   'x-frame-options': 'DENY',
   'x-robots-tag': 'noindex, nofollow, noarchive',
 });
+const UI_SECURITY_HEADERS = Object.freeze({
+  ...SECURITY_HEADERS,
+  'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+});
+
+const BILLING_ASSETS = new Map([
+  ['/billing/', {
+    file: new URL('../assets/billing/index.html', import.meta.url),
+    contentType: 'text/html; charset=utf-8',
+  }],
+  ['/billing', {
+    file: new URL('../assets/billing/index.html', import.meta.url),
+    contentType: 'text/html; charset=utf-8',
+  }],
+  ['/billing/styles.css', {
+    file: new URL('../assets/billing/styles.css', import.meta.url),
+    contentType: 'text/css; charset=utf-8',
+  }],
+  ['/billing/app.js', {
+    file: new URL('../assets/billing/app.js', import.meta.url),
+    contentType: 'text/javascript; charset=utf-8',
+  }],
+]);
 
 function sendJson(response, status, body, extraHeaders = {}) {
   const serialized = JSON.stringify(body);
@@ -28,6 +52,15 @@ function sendJson(response, status, body, extraHeaders = {}) {
     ...extraHeaders,
   });
   response.end(serialized);
+}
+
+function sendText(response, status, body, contentType) {
+  response.writeHead(status, {
+    ...UI_SECURITY_HEADERS,
+    'content-type': contentType,
+    'content-length': Buffer.byteLength(body),
+  });
+  response.end(body);
 }
 
 async function readRawBody(request) {
@@ -100,6 +133,11 @@ export function createRelayServer({
   const server = http.createServer(async (request, response) => {
     try {
       const url = new URL(request.url ?? '/', 'http://relay.invalid');
+      if (request.method === 'GET' && BILLING_ASSETS.has(url.pathname)) {
+        const asset = BILLING_ASSETS.get(url.pathname);
+        sendText(response, 200, fs.readFileSync(asset.file, 'utf8'), asset.contentType);
+        return;
+      }
       if (request.method === 'POST' && url.pathname === '/api/billing/email/request') {
         const body = await readJsonBody(request);
         const result = billing.requestEmailVerification({

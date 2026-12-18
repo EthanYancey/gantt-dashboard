@@ -1,0 +1,29 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+
+const root = path.resolve(import.meta.dirname, '..', 'deploy');
+const read = (name) => fs.readFileSync(path.join(root, name), 'utf8');
+
+test('production deploy configs pin the domain, loopback relay, and hardened systemd service', () => {
+  const caddy = read('Caddyfile');
+  assert.match(caddy, /gantt\.tryagainplz\.com/);
+  assert.match(caddy, /reverse_proxy 127\.0\.0\.1:8787/);
+  assert.match(caddy, /Strict-Transport-Security/);
+
+  const service = read('gantt-relay.service');
+  assert.match(service, /User=gantt-relay/);
+  assert.match(service, /EnvironmentFile=\/etc\/gantt-relay\/relay\.env/);
+  assert.match(service, /NoNewPrivileges=true/);
+  assert.match(service, /ProtectSystem=strict/);
+  assert.match(service, /ReadWritePaths=\/var\/lib\/gantt-relay/);
+  assert.match(service, /Restart=on-failure/);
+
+  const env = read('relay.env.example');
+  assert.match(env, /^GANTT_RELAY_HOST=127\.0\.0\.1$/m);
+  assert.match(env, /^GANTT_RELAY_PORT=8787$/m);
+  assert.match(env, /^GANTT_RELAY_DB=\/var\/lib\/gantt-relay\/relay\.sqlite$/m);
+  assert.equal(/NPM_TOKEN|NODE_AUTH_TOKEN/.test(env), false);
+  assert.equal(/BEGIN (RSA |EC )?PRIVATE KEY/.test(env), false);
+});

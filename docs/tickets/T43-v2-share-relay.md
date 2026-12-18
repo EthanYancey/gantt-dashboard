@@ -75,6 +75,9 @@
   Pending payment orders expire after 30 minutes during order maintenance, but
   a late provider-verified successful payment can still recover the order and
   grant the purchased entitlement instead of taking funds without a term.
+  Deployment skeleton adds a loopback Caddy reverse proxy, hardened non-root
+  systemd unit, environment template without embedded secrets, SQLite data
+  path, backup/restore/rollback guidance, and a config regression test.
 - Done: browser E2E covers verified-email login, plan switching, terms gating,
   order creation, and checkout launch with the full existing browser suite.
 - Pending: provider production configuration, active provider order/refund

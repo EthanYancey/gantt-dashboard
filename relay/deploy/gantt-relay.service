@@ -1,0 +1,26 @@
+[Unit]
+Description=Gantt Dashboard Relay
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=gantt-relay
+Group=gantt-relay
+WorkingDirectory=/opt/gantt-dashboard
+EnvironmentFile=/etc/gantt-relay/relay.env
+ExecStart=/usr/bin/node /opt/gantt-dashboard/relay/bin/relay.mjs
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ReadWritePaths=/var/lib/gantt-relay
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

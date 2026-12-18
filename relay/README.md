@@ -1,7 +1,7 @@
 # Gantt Dashboard Relay
 
 The optional hosted Relay serves encrypted read-only progress shares at
-`https://gantt.tryagainplz.com`. Local tracking, exports, and previews do not
+`https://seekskills.online`. Local tracking, exports, and previews do not
 require it.
 
 ## Boundary

@@ -1174,7 +1174,7 @@ Owner subscription and commercial quotas:
 - The subscription purchase surface appears only after the Owner creates a
   local share preview and explicitly chooses to publish a hosted link. The
   Owner completes email verification and payment on
-  `gantt.tryagainplz.com`; codes, payment credentials, and provider responses
+  `seekskills.online`; codes, payment credentials, and provider responses
   never pass through the Agent or CLI.
 - Email must be verified before order creation. Receipts, plan/quota details,
   expiry and renewal reminders, and security notices go to the verified
@@ -1281,7 +1281,7 @@ End-to-end encryption and passcode:
 - Relay does not receive snapshot plaintext in normal operation. It still
   sees metadata: share existence, expiry, password-protection flag, ciphertext
   size, timestamps, and network metadata. Because the viewer page is served
-  by `gantt.tryagainplz.com`, the product must not claim “absolute zero
+  by `seekskills.online`, the product must not claim “absolute zero
   knowledge”; audit and client-integrity hardening remain future work.
 - Optional access password is four characters from `A-Z0-9`, normalized to
   uppercase. It is independent from the encryption key. Local Owner UI shows
@@ -1312,7 +1312,7 @@ Lifecycle, sync, refresh, and UI:
   under platform app data with restrictive permissions, not in the project
   directory or repository.
 - The live dashboard exposes this flow through one **Share** dialog. An
-  authenticated Owner at `gantt.tryagainplz.com/billing/` can issue a
+  authenticated Owner at `seekskills.online/billing/` can issue a
   short-lived, one-time connection code; the local dashboard exchanges it
   server-side for a 30-day account session stored only in local app data.
   The long-lived session never enters browser output or Agent/CLI JSON.
@@ -1333,9 +1333,12 @@ Relay boundary, deployment, and operations:
 
 - Relay is a separate MIT service in the same repository. It uses Node.js
   (Relay-specific runtime) + SQLite + Caddy/systemd on the existing ECS.
-- Canonical endpoint: `https://gantt.tryagainplz.com`. DNS A record points to
+- Canonical endpoint: `https://seekskills.online`. DNS A record points to
   `101.201.208.170`. The service is public only through HTTPS; Node binds
   localhost behind Caddy. Security groups restrict SSH.
+- `GET /` redirects to `/billing/`. Both public Relay pages display the
+  approved ICP filing `皖ICP备2026041999号-1` with a link to
+  `https://beian.miit.gov.cn/`.
 - Relay API stores owner-token hash, passcode verifier/KDF version, ciphertext
   envelope, expiry, revocation state, and timestamps. It never stores keys,
   plaintext snapshots, logs, local paths, or passcodes. Ciphertext is deleted
@@ -2023,7 +2026,7 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 117. Local changes never auto-upload; Owner explicitly syncs. Viewer never
      polls/uses SSE/WebSocket; manual Refresh fetches latest encrypted
      snapshot. Stale timestamps and pending-sync state are visible.
-118. Relay is an MIT service at `https://gantt.tryagainplz.com` with Caddy TLS,
+118. Relay is an MIT service at `https://seekskills.online` with Caddy TLS,
      Node + SQLite, systemd, hostile-input/rate-limit checks, no content logs,
      and ciphertext purge on revoke/expiry. Production deploy requires separate
      explicit approval and rollback/cleanup evidence.

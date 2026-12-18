@@ -157,7 +157,7 @@ $GD share create --home "$PWD" --request sr_... --confirm --json
 ```
 
 The live local dashboard exposes the same flow from **Share**: connect the
-hosted account with a one-time code from `gantt.tryagainplz.com/billing/`,
+hosted account with a one-time code from `seekskills.online/billing/`,
 select goals and disclosure preset, review the exact preview, then manage the
 resulting cards. Secure links and passcodes are masked by default with Owner
 reveal/copy controls and are never emitted by Agent-facing CLI output.

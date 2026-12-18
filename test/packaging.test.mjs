@@ -333,7 +333,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   }
   assert.match(readme, /### Automated npm releases/);
   assert.match(readme, /No `NPM_TOKEN` or long-lived npm credential is stored in GitHub/);
-  assert.match(readme, /npm test`: 276 tests, 275 passed, 1 guarded local acceptance test skipped/);
+  assert.match(readme, /npm test`: 278 tests, 277 passed, 1 guarded local acceptance test skipped/);
   assert.match(readme, /npm run test:browser`: 15 passed/);
   assert.match(readme, /Playwright is a devDependency; it is excluded from the npm tarball/);
   assert.match(readme, /Manual stage open\/closed choices survive live updates/);

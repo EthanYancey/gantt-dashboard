@@ -6,9 +6,11 @@
   Verified evidence refresh; `relay/README.md`; expanded deployment runbook
   for TLS, backups/restore, monitoring, redaction, rollback, and production
   approval gates; local synthetic Relay/Owner/viewer/release tests and
-  packaged Skill validation. Measured on macOS arm64 + Node.js 26:
+  packaged Skill validation; canonical production host switched to the
+  ICP-filed `https://seekskills.online`, with root-to-billing routing and the
+  filing link shown on both public pages. Measured on macOS arm64 + Node.js 26:
   60.6 MB idle server RSS, 119.0 ms median real-project read-only inspection,
-  0.77 MB npm tarball / ~1.97 MB unpacked, 276 Node tests with one guarded
+  0.77 MB npm tarball / ~1.97 MB unpacked, 278 Node tests with one guarded
   private acceptance skipped by default (1/1 when enabled), and 15 browser
   regressions.
 - Pending: explicit user approval for ECS/DNS production deployment, provider
@@ -22,7 +24,7 @@
    Caddy HTTPS, systemd unit, SQLite path, environment template, backup and
    ciphertext purge runbook, health checks, and rollback steps.
 2. Deploy to existing ECS at `101.201.208.170` and configure
-   `gantt.tryagainplz.com` A record, HTTPS, security groups, and Node runtime.
+   `seekskills.online` A record, HTTPS, security groups, and Node runtime.
 3. Update `README.md`, `README.zh-CN.md`, `SKILL.md`, `SPEC.md`, and package/
    Skill versions to `2.0.0`.
 4. Add production-readiness and release tests; run full Node/browser suites,
@@ -59,7 +61,7 @@
   link syncs, renewals, revocations, or passcode rotation.
 - Full `npm test`, `npm run test:browser`, Skill validation, relay tests, and
   hardening tests pass before deploy.
-- DNS resolves `gantt.tryagainplz.com` to ECS; HTTPS valid; security headers,
+- DNS resolves `seekskills.online` to ECS; HTTPS valid; security headers,
   rate limits, expiry/revoke/purge, and no-payload-logging verified.
 - Production test uses synthetic goal/share with unique id, cleanup deletes
   authoritative DB rows, cache/static artifacts, and test share; no residue.

@@ -8,7 +8,7 @@ const read = (name) => fs.readFileSync(path.join(root, name), 'utf8');
 
 test('production deploy configs pin the domain, loopback relay, and hardened systemd service', () => {
   const caddy = read('Caddyfile');
-  assert.match(caddy, /gantt\.tryagainplz\.com/);
+  assert.match(caddy, /^seekskills\.online \{$/m);
   assert.match(caddy, /reverse_proxy 127\.0\.0\.1:8787/);
   assert.match(caddy, /Strict-Transport-Security/);
 
@@ -26,6 +26,19 @@ test('production deploy configs pin the domain, loopback relay, and hardened sys
   assert.match(env, /^GANTT_RELAY_DB=\/var\/lib\/gantt-relay\/relay\.sqlite$/m);
   assert.equal(/NPM_TOKEN|NODE_AUTH_TOKEN/.test(env), false);
   assert.equal(/BEGIN (RSA |EC )?PRIVATE KEY/.test(env), false);
+  assert.match(env, /^GANTT_MAIL_FROM=no-reply@seekskills\.online$/m);
+});
+
+test('public relay pages expose the approved ICP filing link', () => {
+  const assets = path.resolve(import.meta.dirname, '..', 'assets');
+  for (const page of [
+    path.join(assets, 'billing', 'index.html'),
+    path.join(assets, 'viewer', 'index.html'),
+  ]) {
+    const html = fs.readFileSync(page, 'utf8');
+    assert.match(html, /href="https:\/\/beian\.miit\.gov\.cn\/"/);
+    assert.match(html, /皖ICP备2026041999号-1/);
+  }
 });
 
 test('Relay runbook documents backup, monitoring, rollback, redaction, and approval gates', () => {

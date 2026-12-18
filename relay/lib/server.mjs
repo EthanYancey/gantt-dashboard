@@ -172,6 +172,14 @@ export function createRelayServer({
       if (url.pathname.startsWith('/api/shares/') || url.pathname.startsWith('/s/')) {
         purgeExpiredShares();
       }
+      if (request.method === 'GET' && url.pathname === '/') {
+        response.writeHead(302, {
+          ...SECURITY_HEADERS,
+          location: '/billing/',
+        });
+        response.end();
+        return;
+      }
       if (request.method === 'GET' && BILLING_ASSETS.has(url.pathname)) {
         const asset = BILLING_ASSETS.get(url.pathname);
         sendText(response, 200, fs.readFileSync(asset.file, 'utf8'), asset.contentType);

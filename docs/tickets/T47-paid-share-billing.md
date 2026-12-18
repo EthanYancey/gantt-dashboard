@@ -47,7 +47,7 @@ Skill's zero-network, zero-dependency, no-account default.
   It never appears for installation, local viewing, export, existing-link
   sync, renewal, revocation, passcode rotation, or third-party reading.
 - The Owner completes email verification and payment on
-  `gantt.tryagainplz.com`. Email, one-time codes, payment credentials, and
+  `seekskills.online`. Email, one-time codes, payment credentials, and
   provider responses never pass through the Agent conversation or CLI input.
 - Email must be verified before a subscription order can be created. The
   verified email receives receipts, plan/quota details, expiry and renewal

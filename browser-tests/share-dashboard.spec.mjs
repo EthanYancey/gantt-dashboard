@@ -179,7 +179,7 @@ test('Owner share panel creates, reveals, syncs, renews, rotates, revokes, and s
     await page.locator('#share-review-create').click();
 
     await expect(page.locator('#share-confirm-view')).toBeVisible();
-    await expect(page.locator('#share-confirm-destination')).toHaveText('https://gantt.tryagainplz.com');
+    await expect(page.locator('#share-confirm-destination')).toHaveText('https://seekskills.online');
     await expect(page.locator('#share-confirm-password')).toHaveText('4-character passcode');
     await expect(page.locator('#share-confirm-goals .share-confirm-goal')).toHaveCount(2);
     await expect(page.locator('#share-confirm-included')).toContainText('Confirmed goal statement');
@@ -198,7 +198,7 @@ test('Owner share panel creates, reveals, syncs, renews, rotates, revokes, and s
 
     await card.getByRole('button', { name: 'Copy link' }).click();
     const clipboard = await page.evaluate(() => navigator.clipboard.readText());
-    expect(clipboard).toMatch(/^https:\/\/gantt\.tryagainplz\.com\/s\/sh_.*#k=/);
+    expect(clipboard).toMatch(/^https:\/\/seekskills\.online\/s\/sh_.*#k=/);
 
     const passcodeRow = card.locator('.share-secret-row').filter({ hasText: 'Access passcode' });
     await passcodeRow.getByRole('button', { name: 'Reveal' }).click();

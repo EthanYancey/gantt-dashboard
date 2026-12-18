@@ -63,8 +63,8 @@ export function loadRelayRuntimeConfig(env = process.env) {
       merchantPrivateKeyFile: text(env, 'GANTT_ALIPAY_PRIVATE_KEY_FILE'),
       alipayPublicKeyFile: text(env, 'GANTT_ALIPAY_PUBLIC_KEY_FILE'),
       gateway: text(env, 'GANTT_ALIPAY_GATEWAY', 'https://openapi.alipay.com/gateway.do'),
-      notifyUrl: text(env, 'GANTT_ALIPAY_NOTIFY_URL', 'https://gantt.tryagainplz.com/api/webhooks/alipay'),
-      returnUrl: text(env, 'GANTT_ALIPAY_RETURN_URL', 'https://gantt.tryagainplz.com/billing/'),
+      notifyUrl: text(env, 'GANTT_ALIPAY_NOTIFY_URL', 'https://seekskills.online/api/webhooks/alipay'),
+      returnUrl: text(env, 'GANTT_ALIPAY_RETURN_URL', 'https://seekskills.online/billing/'),
     };
   }
   const wechatKeys = [
@@ -85,7 +85,7 @@ export function loadRelayRuntimeConfig(env = process.env) {
       wechatPayPublicKeyFile: text(env, 'GANTT_WECHAT_PLATFORM_PUBLIC_KEY_FILE'),
       wechatPayPublicKeySerial: text(env, 'GANTT_WECHAT_PLATFORM_SERIAL'),
       apiV3Key: text(env, 'GANTT_WECHAT_API_V3_KEY'),
-      notifyUrl: text(env, 'GANTT_WECHAT_NOTIFY_URL', 'https://gantt.tryagainplz.com/api/webhooks/wechat'),
+      notifyUrl: text(env, 'GANTT_WECHAT_NOTIFY_URL', 'https://seekskills.online/api/webhooks/wechat'),
     };
   }
   return { host, port, databasePath, mail, paymentProviders };

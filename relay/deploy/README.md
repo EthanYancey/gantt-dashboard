@@ -1,7 +1,7 @@
 # Gantt Dashboard Relay deployment
 
 This directory contains the server-side deployment shape for
-`https://gantt.tryagainplz.com`. Nothing here deploys automatically.
+`https://seekskills.online`. Nothing here deploys automatically.
 
 1. Install Node.js 24 and Caddy.
 2. Create the `gantt-relay` system user and `/var/lib/gantt-relay` with mode
@@ -14,10 +14,12 @@ This directory contains the server-side deployment shape for
 6. Install `gantt-relay.service` under `/etc/systemd/system/`, then run
    `systemctl daemon-reload && systemctl enable --now gantt-relay`.
 7. Install `Caddyfile` and reload Caddy after DNS points
-   `gantt.tryagainplz.com` to the ECS address.
+   `seekskills.online` to the ECS address.
 8. Verify `GET /api/health` returns `{"ok":true}`, unauthenticated
    `/api/billing/account` returns `401`, and viewer responses include strict
    security headers.
+   `GET /` redirects to `/billing/`; both public pages display the approved
+   ICP filing link for `seekskills.online`.
 9. Do not write production test data yet. A production-chain test requires
    explicit human approval naming the target, exact synthetic payload, and
    cleanup verification.

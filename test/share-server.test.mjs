@@ -324,7 +324,7 @@ test('Owner dashboard API connects once, creates a share, and exposes secrets on
     assert.equal(overview.body.connected, true);
     assert.equal(overview.body.shares.length, 1);
     const ownerShare = overview.body.shares[0];
-    assert.match(ownerShare.link, /^https:\/\/gantt\.tryagainplz\.com\/s\/sh_.*#k=/);
+    assert.match(ownerShare.link, /^https:\/\/seekskills\.online\/s\/sh_.*#k=/);
     assert.match(ownerShare.passcode, /^[A-Z0-9]{4}$/);
 
     const renewed = await api('/api/share/renew', 'POST', {

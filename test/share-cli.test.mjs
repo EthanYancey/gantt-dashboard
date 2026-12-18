@@ -286,7 +286,7 @@ test('create, sync, renew, passcode rotation, and revoke keep secrets local', as
     assert.equal(created.passwordProtected, true);
     assert.equal(relay.requests.length, 1);
     assert.equal(relay.requests[0].method, 'PUT');
-    assert.match(relay.requests[0].url, /^https:\/\/gantt\.tryagainplz\.com\/api\/shares\/sh_/);
+    assert.match(relay.requests[0].url, /^https:\/\/seekskills\.online\/api\/shares\/sh_/);
     assert.equal(relay.requests[0].headers.cookie, `gd_owner_session=${SESSION_TOKEN}`);
     assert.doesNotMatch(createRun.output(), /#k=|contentKey|managementToken|passcode/i);
     assert.doesNotMatch(JSON.stringify(relay.requests[0].body), /Ship private encrypted|Confirmed core scope/);

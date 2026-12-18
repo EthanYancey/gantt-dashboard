@@ -11,7 +11,7 @@ import {
 test('verification email contains the code and expiry through an injected transport', async () => {
   const sent = [];
   const mailer = createBillingMailer({
-    fromAddress: 'no-reply@tryagainplz.com',
+    fromAddress: 'no-reply@seekskills.online',
     fromName: 'Gantt Dashboard',
     transport: {
       async send(message) {
@@ -31,7 +31,7 @@ test('verification email contains the code and expiry through an injected transp
 
   assert.deepEqual(result, { id: 'mail_1' });
   assert.equal(sent.length, 1);
-  assert.equal(sent[0].from, 'Gantt Dashboard <no-reply@tryagainplz.com>');
+  assert.equal(sent[0].from, 'Gantt Dashboard <no-reply@seekskills.online>');
   assert.equal(sent[0].to, 'owner@example.com');
   assert.match(sent[0].subject, /验证码/);
   assert.match(sent[0].text, /123456/);
@@ -54,7 +54,7 @@ test('Resend transport sends only the mail payload with a bearer key', async () 
   });
 
   const result = await transport.send({
-    from: 'Gantt Dashboard <no-reply@tryagainplz.com>',
+    from: 'Gantt Dashboard <no-reply@seekskills.online>',
     to: 'owner@example.com',
     subject: 'Subject',
     text: 'Plain',
@@ -66,7 +66,7 @@ test('Resend transport sends only the mail payload with a bearer key', async () 
   assert.equal(captured.init.method, 'POST');
   assert.equal(captured.init.headers.authorization, 'Bearer re_test_key');
   assert.deepEqual(JSON.parse(captured.init.body), {
-    from: 'Gantt Dashboard <no-reply@tryagainplz.com>',
+    from: 'Gantt Dashboard <no-reply@seekskills.online>',
     to: ['owner@example.com'],
     subject: 'Subject',
     text: 'Plain',
@@ -97,7 +97,7 @@ test('Aliyun DirectMail sends a signed form and returns the provider request id'
   const transport = createAliyunDirectMailTransport({
     accessKeyId: 'testid',
     accessKeySecret: 'testsecret',
-    accountName: 'no-reply@tryagainplz.com',
+    accountName: 'no-reply@seekskills.online',
     fromAlias: 'Gantt Dashboard',
     now: () => new Date('2026-12-18T08:00:00.000Z'),
     randomBytes: () => Buffer.from('83d344afa94f4e0a3ee8c1b883d344af', 'hex'),
@@ -122,7 +122,7 @@ test('Aliyun DirectMail sends a signed form and returns the provider request id'
   const params = Object.fromEntries(new URLSearchParams(captured.init.body));
   assert.equal(params.Action, 'SingleSendMail');
   assert.equal(params.Version, '2015-11-23');
-  assert.equal(params.AccountName, 'no-reply@tryagainplz.com');
+  assert.equal(params.AccountName, 'no-reply@seekskills.online');
   assert.equal(params.ToAddress, 'owner@example.com');
   assert.equal(params.FromAlias, 'Gantt Dashboard');
   assert.equal(params.Subject, '验证码');
@@ -141,7 +141,7 @@ test('Aliyun DirectMail sends a signed form and returns the provider request id'
 test('payment receipt includes order, amount, term, credits, and active-until date', async () => {
   const sent = [];
   const mailer = createBillingMailer({
-    fromAddress: 'no-reply@tryagainplz.com',
+    fromAddress: 'no-reply@seekskills.online',
     transport: {
       async send(message) {
         sent.push(message);

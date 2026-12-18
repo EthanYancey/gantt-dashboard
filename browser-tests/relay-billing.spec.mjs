@@ -28,6 +28,8 @@ test('owner verifies email, confirms terms, and starts Alipay checkout', async (
   try {
     await page.goto(`${baseUrl}/billing/`);
     await expect(page.locator('h1')).toHaveText('订阅与账单');
+    await expect(page.locator('.site-footer')).toContainText('皖ICP备2026041999号-1');
+    await expect(page.locator('.site-footer a')).toHaveAttribute('href', 'https://beian.miit.gov.cn/');
     await expect(page.locator('#entitlement-section')).toBeHidden();
     await expect(page.locator('#pay-alipay')).toBeDisabled();
 
@@ -156,6 +158,8 @@ test('read-only viewer decrypts an encrypted share in the browser', async ({ pag
   try {
     await page.goto(url);
     await expect(page.locator('#goal-content h1')).toHaveText('Ship encrypted sharing');
+    await expect(page.locator('.viewer-footer')).toContainText('皖ICP备2026041999号-1');
+    await expect(page.locator('.viewer-footer a')).toHaveAttribute('href', 'https://beian.miit.gov.cn/');
     await expect(page.locator('#manual-refresh')).toBeVisible();
     await expect(page.locator('#goal-content')).toContainText('62%');
     await expect(page.locator('#goal-content')).toContainText('Encrypted viewer');

@@ -26,8 +26,8 @@ test('Alipay page checkout signs the exact order with RSA2', () => {
     merchantPrivateKey: merchantPrivateKey.export({ type: 'pkcs8', format: 'pem' }),
     alipayPublicKey: alipayPublicKey.export({ type: 'spki', format: 'pem' }),
     gateway: 'https://openapi.alipay.com/gateway.do',
-    notifyUrl: 'https://gantt.tryagainplz.com/api/webhooks/alipay',
-    returnUrl: 'https://gantt.tryagainplz.com/billing/return',
+    notifyUrl: 'https://seekskills.online/api/webhooks/alipay',
+    returnUrl: 'https://seekskills.online/billing/return',
   });
 
   const checkout = adapter.createCheckout({
@@ -44,8 +44,8 @@ test('Alipay page checkout signs the exact order with RSA2', () => {
   assert.equal(params.method, 'alipay.trade.page.pay');
   assert.equal(params.sign_type, 'RSA2');
   assert.equal(params.charset, 'utf-8');
-  assert.equal(params.notify_url, 'https://gantt.tryagainplz.com/api/webhooks/alipay');
-  assert.equal(params.return_url, 'https://gantt.tryagainplz.com/billing/return');
+  assert.equal(params.notify_url, 'https://seekskills.online/api/webhooks/alipay');
+  assert.equal(params.return_url, 'https://seekskills.online/billing/return');
   assert.equal(params.timestamp.length, 19);
   const bizContent = JSON.parse(params.biz_content);
   assert.equal(bizContent.out_trade_no, 'ord_abc123');
@@ -68,8 +68,8 @@ test('Alipay notification verifies RSA2 signature and rejects tampered amount', 
     sellerId: '2088000000000001',
     merchantPrivateKey: merchantPrivateKey.export({ type: 'pkcs8', format: 'pem' }),
     alipayPublicKey: alipayPublicKey.export({ type: 'spki', format: 'pem' }),
-    notifyUrl: 'https://gantt.tryagainplz.com/api/webhooks/alipay',
-    returnUrl: 'https://gantt.tryagainplz.com/billing/return',
+    notifyUrl: 'https://seekskills.online/api/webhooks/alipay',
+    returnUrl: 'https://seekskills.online/billing/return',
   });
   const params = {
     notify_id: 'notify_abc',
@@ -142,8 +142,8 @@ test('Alipay refund signs the request and verifies the synchronous response node
     merchantPrivateKey: merchantPrivateKey.export({ type: 'pkcs8', format: 'pem' }),
     alipayPublicKey: alipayPublicKey.export({ type: 'spki', format: 'pem' }),
     gateway: 'https://openapi.alipay.com/gateway.do',
-    notifyUrl: 'https://gantt.tryagainplz.com/api/webhooks/alipay',
-    returnUrl: 'https://gantt.tryagainplz.com/billing/return',
+    notifyUrl: 'https://seekskills.online/api/webhooks/alipay',
+    returnUrl: 'https://seekskills.online/billing/return',
     now: () => new Date('2026-12-18T08:05:00.000Z'),
     fetchImpl: async (url, init) => {
       captured = { url, init };
@@ -188,8 +188,8 @@ test('Alipay refund signs the request and verifies the synchronous response node
     sellerId: '2088000000000001',
     merchantPrivateKey: merchantPrivateKey.export({ type: 'pkcs8', format: 'pem' }),
     alipayPublicKey: alipayPublicKey.export({ type: 'spki', format: 'pem' }),
-    notifyUrl: 'https://gantt.tryagainplz.com/api/webhooks/alipay',
-    returnUrl: 'https://gantt.tryagainplz.com/billing/return',
+    notifyUrl: 'https://seekskills.online/api/webhooks/alipay',
+    returnUrl: 'https://seekskills.online/billing/return',
     fetchImpl: async () => new Response(tamperedResponse, { status: 200 }),
   });
   await assert.rejects(
@@ -217,8 +217,8 @@ test('Alipay payment query signs the request and maps TRADE_SUCCESS', async () =
     merchantPrivateKey: merchantPrivateKey.export({ type: 'pkcs8', format: 'pem' }),
     alipayPublicKey: alipayPublicKey.export({ type: 'spki', format: 'pem' }),
     gateway: 'https://openapi.alipay.com/gateway.do',
-    notifyUrl: 'https://gantt.tryagainplz.com/api/webhooks/alipay',
-    returnUrl: 'https://gantt.tryagainplz.com/billing/return',
+    notifyUrl: 'https://seekskills.online/api/webhooks/alipay',
+    returnUrl: 'https://seekskills.online/billing/return',
     now: () => new Date('2026-12-18T08:05:00.000Z'),
     fetchImpl: async (url, init) => {
       captured = { url, init };

@@ -31,7 +31,7 @@ test('WeChat Native checkout signs the merchant request and returns QR payload',
     apiV3Key: API_V3_KEY,
     wechatPayPublicKey: platformPublicKey.export({ type: 'spki', format: 'pem' }),
     wechatPayPublicKeySerial: WECHAT_PAY_SERIAL,
-    notifyUrl: 'https://gantt.tryagainplz.com/api/webhooks/wechat',
+    notifyUrl: 'https://seekskills.online/api/webhooks/wechat',
     now: () => new Date('2026-12-18T16:05:00.000Z'),
     randomBytes: () => Buffer.alloc(16, 3),
     fetchImpl: async (url, init) => {
@@ -79,7 +79,7 @@ test('WeChat Native checkout signs the merchant request and returns QR payload',
     mchid: '1900000109',
     description: 'Gantt Dashboard monthly subscription',
     out_trade_no: 'ord_abc123',
-    notify_url: 'https://gantt.tryagainplz.com/api/webhooks/wechat',
+    notify_url: 'https://seekskills.online/api/webhooks/wechat',
     amount: { total: 1900, currency: 'CNY' },
   });
 
@@ -110,7 +110,7 @@ test('WeChat webhook verifies platform signature and decrypts the transaction re
     apiV3Key: API_V3_KEY,
     wechatPayPublicKey: platformPublicKey.export({ type: 'spki', format: 'pem' }),
     wechatPayPublicKeySerial: WECHAT_PAY_SERIAL,
-    notifyUrl: 'https://gantt.tryagainplz.com/api/webhooks/wechat',
+    notifyUrl: 'https://seekskills.online/api/webhooks/wechat',
     now: () => clock,
   });
   const transaction = {
@@ -203,7 +203,7 @@ test('WeChat refund signs the request and verifies the signed response', async (
     apiV3Key: API_V3_KEY,
     wechatPayPublicKey: platformPublicKey.export({ type: 'spki', format: 'pem' }),
     wechatPayPublicKeySerial: WECHAT_PAY_SERIAL,
-    notifyUrl: 'https://gantt.tryagainplz.com/api/webhooks/wechat',
+    notifyUrl: 'https://seekskills.online/api/webhooks/wechat',
     now: () => new Date('2026-12-18T16:05:00.000Z'),
     randomBytes: () => Buffer.alloc(16, 3),
     fetchImpl: async (url, init) => {
@@ -273,7 +273,7 @@ test('WeChat payment query signs GET and maps successful transaction state', asy
     apiV3Key: API_V3_KEY,
     wechatPayPublicKey: platformPublicKey.export({ type: 'spki', format: 'pem' }),
     wechatPayPublicKeySerial: WECHAT_PAY_SERIAL,
-    notifyUrl: 'https://gantt.tryagainplz.com/api/webhooks/wechat',
+    notifyUrl: 'https://seekskills.online/api/webhooks/wechat',
     now: () => new Date('2026-12-18T16:05:00.000Z'),
     randomBytes: () => Buffer.alloc(16, 3),
     fetchImpl: async (url, init) => {
@@ -343,7 +343,7 @@ test('WeChat refund query signs GET and maps SUCCESS', async () => {
     apiV3Key: API_V3_KEY,
     wechatPayPublicKey: platformPublicKey.export({ type: 'spki', format: 'pem' }),
     wechatPayPublicKeySerial: WECHAT_PAY_SERIAL,
-    notifyUrl: 'https://gantt.tryagainplz.com/api/webhooks/wechat',
+    notifyUrl: 'https://seekskills.online/api/webhooks/wechat',
     now: () => new Date('2026-12-18T16:05:00.000Z'),
     randomBytes: () => Buffer.alloc(16, 3),
     fetchImpl: async (url, init) => {

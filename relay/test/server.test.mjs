@@ -37,6 +37,17 @@ async function startRelay(deliverEmail, overrides = {}) {
   };
 }
 
+relayTest('root redirects to the billing console', async () => {
+  const relay = await startRelay(async () => {});
+  try {
+    const response = await fetch(`${relay.baseUrl}/`, { redirect: 'manual' });
+    assert.equal(response.status, 302);
+    assert.equal(response.headers.get('location'), '/billing/');
+  } finally {
+    await relay.close();
+  }
+});
+
 relayTest('email verification creates an HttpOnly owner session cookie', async () => {
   const deliveries = [];
   const fixture = await startRelay((message) => deliveries.push(message));

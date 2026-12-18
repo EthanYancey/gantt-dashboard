@@ -10,7 +10,7 @@ test('runtime config parses loopback bind, database path, email, and payment pro
     GANTT_RELAY_DB: '/var/lib/gantt-relay/relay.sqlite',
     GANTT_MAIL_PROVIDER: 'resend',
     GANTT_RESEND_API_KEY: 're_test',
-    GANTT_MAIL_FROM: 'no-reply@tryagainplz.com',
+    GANTT_MAIL_FROM: 'no-reply@seekskills.online',
     GANTT_ALIPAY_APP_ID: 'app',
     GANTT_ALIPAY_SELLER_ID: 'seller',
     GANTT_ALIPAY_PRIVATE_KEY_FILE: '/keys/alipay-private.pem',

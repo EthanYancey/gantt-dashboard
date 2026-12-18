@@ -183,13 +183,13 @@ test('share policy defaults, expiry, passcodes, presets, and disclosure', () => 
   for (const item of standard.excluded) {
     assert.ok(minimal.excluded.includes(item) || minimal.included.includes(item));
   }
-  assert.equal(SHARE_RELAY_ORIGIN, 'https://gantt.tryagainplz.com');
+  assert.equal(SHARE_RELAY_ORIGIN, 'https://seekskills.online');
   assert.equal(
     normalizeShareRelayOrigin(`${SHARE_RELAY_ORIGIN}/`),
     SHARE_RELAY_ORIGIN,
   );
   for (const origin of [
-    'http://gantt.tryagainplz.com',
+    'http://seekskills.online',
     'https://example.com',
     `${SHARE_RELAY_ORIGIN}/share`,
     `${SHARE_RELAY_ORIGIN}?view=1`,
@@ -475,7 +475,7 @@ test('consent preview and token bind exact scope, preset, expiry, passcode choic
         expiresDays: 14,
         passwordProtected: true,
         now: NOW,
-        relayOrigin: 'http://gantt.tryagainplz.com',
+        relayOrigin: 'http://seekskills.online',
       }),
       /canonical.*relay/i,
     );
@@ -595,7 +595,7 @@ test('owner share state uses platform app-data paths, restrictive permissions, a
     await assert.rejects(
       () => upsertShareRecord({
         ...record,
-        relayOrigin: 'http://gantt.tryagainplz.com',
+        relayOrigin: 'http://seekskills.online',
       }, { root }),
       /canonical.*relay/i,
     );

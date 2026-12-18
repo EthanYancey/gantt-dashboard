@@ -4,7 +4,7 @@ import { GOAL_ID_PATTERN } from './goal-registry.mjs';
 import { ValidationError } from './manifest.mjs';
 
 export const SHARE_SCHEMA_VERSION = 1;
-const SHARE_RELAY_HOSTNAME = 'gantt.tryagainplz.com';
+const SHARE_RELAY_HOSTNAME = 'seekskills.online';
 export const SHARE_RELAY_ORIGIN = `https://${SHARE_RELAY_HOSTNAME}`;
 export const SHARE_PRESETS = Object.freeze(['standard', 'minimal']);
 export const DEFAULT_SHARE_PRESET = 'standard';

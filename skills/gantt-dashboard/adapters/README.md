@@ -74,7 +74,7 @@ read-only link”, “external view”, and equivalent Chinese phrases such as
 “分享进度”, “发给老板/客户”, “创建只读链接”, and “外部查看”.
 
 - Run `share prepare` first. It is local-only and makes zero network requests.
-  Show the Owner the destination `https://gantt.tryagainplz.com`, selected
+  Show the Owner the destination `https://seekskills.online`, selected
   confirmed/completed goals, exact included and excluded fields, preset,
   expiry, password choice, preview hash, and revoke behavior.
 - Open the returned local confirmation page. Only the Owner's explicit action
@@ -93,7 +93,7 @@ read-only link”, “external view”, and equivalent Chinese phrases such as
   Secrets appear only in the local Owner **Share** panel, where cards mask
   links and passcodes by default and require an explicit reveal/copy action.
 - The hosted account connection uses a short-lived one-time code generated at
-  `gantt.tryagainplz.com/billing/`; the long-lived session is stored only in
+  `seekskills.online/billing/`; the long-lived session is stored only in
   local app data and never passes through Agent output.
 - Only confirmed or completed goals are shareable. Unconfirmed, draft,
   archived, deleted, and out-of-dashboard goals are rejected. Hosted Relay

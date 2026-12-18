@@ -25,7 +25,7 @@
    sync pending indicator, manual sync, renew, revoke, rotate passcode, and
    local-data-loss warning.
 2. Add pre-share confirmation view showing exact included/excluded fields and
-   destination `https://gantt.tryagainplz.com`.
+   destination `https://seekskills.online`.
 3. Add read-only viewer UI states: password gate, decrypt error, expired/
    revoked/unavailable, goal switcher, read-only header, last updated/refreshed
    timestamps, and manual Refresh.

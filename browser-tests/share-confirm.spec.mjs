@@ -57,7 +57,7 @@ test('local Owner confirmation page is responsive, accessible, and makes no exte
     await expect(page.getByRole('heading', {
       name: 'Review exactly what leaves this computer',
     })).toBeVisible();
-    await expect(page.locator('#destination')).toHaveText('https://gantt.tryagainplz.com');
+    await expect(page.locator('#destination')).toHaveText('https://seekskills.online');
     await expect(page.locator('#preset')).toHaveText('Standard');
     await expect(page.locator('#password-state')).toHaveText('4-character passcode');
     await expect(page.locator('#included-list li')).not.toHaveCount(0);

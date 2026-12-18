@@ -8,6 +8,18 @@ The subscription boundary is provisionally approved. Provider credentials,
 merchant-account verification, email-delivery infrastructure, and production
 testing still require separate approval before implementation.
 
+### Implementation progress
+
+- Done: SQLite-backed Owner email verification and sessions, account-global
+  entitlement ledger, pending orders, idempotent verified payment/refund
+  ingestion, stacked monthly/annual terms, five-active-link and 30/360
+  creation quotas, lapsed-credit expiry, seven-day conditional refunds,
+  verified email change, and restrictive database permissions.
+- Pending: hosted billing UI and routes, Alipay/WeChat signature and checkout
+  adapters, transactional email provider, payment-timeout/reconciliation
+  jobs, explicit session-expiry/rate-limit policy, provider refund calls, and
+  production configuration.
+
 ## Problem
 
 Gantt Dashboard local tracking and offline exports remain free. In V2.0.0,

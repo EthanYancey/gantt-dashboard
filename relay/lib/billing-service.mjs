@@ -1,0 +1,1045 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+
+const EMAIL_VERIFICATION_TTL_MS = 10 * 60 * 1000;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const REFUND_WINDOW_MS = 7 * DAY_MS;
+
+export const BILLING_PLANS = Object.freeze({
+  monthly: Object.freeze({
+    plan: 'monthly',
+    days: 30,
+    credits: 30,
+    amountFen: 1900,
+    currency: 'CNY',
+  }),
+  annual: Object.freeze({
+    plan: 'annual',
+    days: 365,
+    credits: 360,
+    amountFen: 12800,
+    currency: 'CNY',
+  }),
+});
+export const PAYMENT_PROVIDERS = Object.freeze(['alipay', 'wechat']);
+
+export class BillingError extends Error {
+  constructor(message, code = 'billing_error', status = 400) {
+    super(message);
+    this.name = 'BillingError';
+    this.code = code;
+    this.status = status;
+  }
+}
+
+function requireEmail(value) {
+  const email = String(value ?? '').trim().toLowerCase();
+  if (!email || email.length > 254 || !EMAIL_PATTERN.test(email)) {
+    throw new BillingError('A valid email address is required.', 'invalid_email');
+  }
+  return email;
+}
+
+function requirePurpose(value = 'checkout') {
+  const purpose = String(value ?? '').trim();
+  if (!['checkout', 'email_change_old', 'email_change_new'].includes(purpose)) {
+    throw new BillingError('Unsupported email verification purpose.', 'invalid_purpose');
+  }
+  return purpose;
+}
+
+function requireCode(value) {
+  const code = String(value ?? '').trim();
+  if (!/^\d{6}$/.test(code)) {
+    throw new BillingError('Verification code is invalid or expired.', 'invalid_code', 401);
+  }
+  return code;
+}
+
+function nowIso(now) {
+  const date = now();
+  const value = date instanceof Date ? date : new Date(date);
+  if (!Number.isFinite(value.getTime())) {
+    throw new BillingError('Clock returned an invalid timestamp.', 'invalid_clock', 500);
+  }
+  return value.toISOString();
+}
+
+function base64url(bytes) {
+  return Buffer.from(bytes).toString('base64url');
+}
+
+function hashToken(value, secret) {
+  return crypto.createHmac('sha256', secret).update(String(value)).digest('base64url');
+}
+
+function randomBase64url(randomBytes, size) {
+  const bytes = randomBytes(size);
+  if (!Buffer.isBuffer(bytes) || bytes.length !== size) {
+    throw new BillingError(`Random source must return ${size} bytes.`, 'invalid_random', 500);
+  }
+  return bytes.toString('base64url');
+}
+
+function defaultGenerateCode() {
+  return String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
+}
+
+function planSpec(value) {
+  const plan = String(value ?? '').trim().toLowerCase();
+  if (!Object.hasOwn(BILLING_PLANS, plan)) {
+    throw new BillingError('Subscription plan must be monthly or annual.', 'invalid_plan');
+  }
+  return BILLING_PLANS[plan];
+}
+
+function paymentProvider(value) {
+  const provider = String(value ?? '').trim().toLowerCase();
+  if (!PAYMENT_PROVIDERS.includes(provider)) {
+    throw new BillingError('Unsupported payment provider.', 'invalid_provider');
+  }
+  return provider;
+}
+
+function addDays(timestamp, days) {
+  return new Date(new Date(timestamp).getTime() + days * DAY_MS).toISOString();
+}
+
+function codeHash({ email, purpose, code, secret }) {
+  return hashToken(`${email}\n${purpose}\n${code}`, secret);
+}
+
+function initializeSchema(db) {
+  db.exec(`
+    PRAGMA foreign_keys = ON;
+    PRAGMA journal_mode = WAL;
+
+    CREATE TABLE IF NOT EXISTS accounts (
+      id TEXT PRIMARY KEY,
+      email TEXT NOT NULL UNIQUE,
+      email_verified_at TEXT NOT NULL,
+      active_until TEXT,
+      new_link_credits INTEGER NOT NULL DEFAULT 0,
+      active_links INTEGER NOT NULL DEFAULT 0,
+      credits_used INTEGER NOT NULL DEFAULT 0,
+      credit_epoch_started_at TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS email_verifications (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      email TEXT NOT NULL,
+      purpose TEXT NOT NULL,
+      code_hash TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      consumed_at TEXT,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_email_verifications_lookup
+      ON email_verifications(email, purpose, id DESC);
+
+    CREATE TABLE IF NOT EXISTS account_sessions (
+      token_hash TEXT PRIMARY KEY,
+      account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL,
+      last_seen_at TEXT NOT NULL,
+      revoked_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS billing_orders (
+      id TEXT PRIMARY KEY,
+      account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      plan TEXT NOT NULL,
+      provider TEXT NOT NULL,
+      amount_fen INTEGER NOT NULL,
+      currency TEXT NOT NULL,
+      days INTEGER NOT NULL,
+      credits INTEGER NOT NULL,
+      terms_version TEXT NOT NULL,
+      terms_accepted_at TEXT NOT NULL,
+      status TEXT NOT NULL,
+      provider_event_id TEXT,
+      provider_transaction_id TEXT,
+      provider_refund_event_id TEXT,
+      provider_refund_id TEXT,
+      created_at TEXT NOT NULL,
+      paid_at TEXT,
+      refunded_at TEXT,
+      updated_at TEXT NOT NULL,
+      UNIQUE(provider, provider_event_id),
+      UNIQUE(provider, provider_transaction_id),
+      UNIQUE(provider, provider_refund_event_id),
+      UNIQUE(provider, provider_refund_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS billing_share_reservations (
+      share_id TEXT PRIMARY KEY,
+      account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL,
+      released_at TEXT
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_billing_share_reservations_account
+      ON billing_share_reservations(account_id, released_at, created_at);
+  `);
+}
+
+function prepareDatabasePath(databasePath) {
+  if (databasePath === ':memory:') return databasePath;
+  const resolved = path.resolve(String(databasePath));
+  const directory = path.dirname(resolved);
+  fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
+  if (process.platform !== 'win32') {
+    fs.chmodSync(directory, 0o700);
+  }
+  return resolved;
+}
+
+export function createBillingService({
+  databasePath = ':memory:',
+  now = () => new Date(),
+  deliverEmail = async () => {},
+  generateCode = defaultGenerateCode,
+  randomBytes = crypto.randomBytes,
+  codeSecret = process.env.GANTT_BILLING_CODE_SECRET || base64url(crypto.randomBytes(32)),
+} = {}) {
+  const resolvedDatabasePath = prepareDatabasePath(databasePath);
+  const db = new DatabaseSync(resolvedDatabasePath);
+  if (resolvedDatabasePath !== ':memory:' && process.platform !== 'win32') {
+    fs.chmodSync(resolvedDatabasePath, 0o600);
+  }
+  initializeSchema(db);
+
+  const statements = {
+    invalidateCodes: db.prepare(`
+      UPDATE email_verifications
+      SET consumed_at = ?
+      WHERE email = ? AND purpose = ? AND consumed_at IS NULL
+    `),
+    insertCode: db.prepare(`
+      INSERT INTO email_verifications
+        (email, purpose, code_hash, expires_at, created_at)
+      VALUES (?, ?, ?, ?, ?)
+    `),
+    latestCode: db.prepare(`
+      SELECT id, code_hash, expires_at, attempts
+      FROM email_verifications
+      WHERE email = ? AND purpose = ? AND consumed_at IS NULL
+      ORDER BY id DESC
+      LIMIT 1
+    `),
+    failCode: db.prepare(`
+      UPDATE email_verifications
+      SET attempts = attempts + 1
+      WHERE id = ?
+    `),
+    consumeCode: db.prepare(`
+      UPDATE email_verifications
+      SET consumed_at = ?
+      WHERE id = ?
+    `),
+    findAccountByEmail: db.prepare(`
+      SELECT id, email, email_verified_at, active_until,
+             new_link_credits, active_links, credits_used,
+             credit_epoch_started_at, created_at, updated_at
+      FROM accounts
+      WHERE email = ?
+    `),
+    findAccountById: db.prepare(`
+      SELECT id, email, email_verified_at, active_until,
+             new_link_credits, active_links, credits_used,
+             credit_epoch_started_at, created_at, updated_at
+      FROM accounts
+      WHERE id = ?
+    `),
+    insertAccount: db.prepare(`
+      INSERT INTO accounts
+        (id, email, email_verified_at, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?)
+    `),
+    updateAccountEmail: db.prepare(`
+      UPDATE accounts
+      SET email = ?, updated_at = ?
+      WHERE id = ?
+    `),
+    insertSession: db.prepare(`
+      INSERT INTO account_sessions
+        (token_hash, account_id, created_at, last_seen_at)
+      VALUES (?, ?, ?, ?)
+    `),
+    findSession: db.prepare(`
+      SELECT a.id, a.email, a.email_verified_at, a.active_until,
+             a.new_link_credits, a.active_links, a.credits_used,
+             a.credit_epoch_started_at, a.created_at, a.updated_at
+      FROM account_sessions s
+      JOIN accounts a ON a.id = s.account_id
+      WHERE s.token_hash = ? AND s.revoked_at IS NULL
+    `),
+    touchSession: db.prepare(`
+      UPDATE account_sessions
+      SET last_seen_at = ?
+      WHERE token_hash = ? AND revoked_at IS NULL
+    `),
+    insertOrder: db.prepare(`
+      INSERT INTO billing_orders
+        (id, account_id, plan, provider, amount_fen, currency, days, credits,
+         terms_version, terms_accepted_at, status, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_payment', ?, ?)
+    `),
+    findOrder: db.prepare(`
+      SELECT id, account_id, plan, provider, amount_fen, currency, days, credits,
+             terms_version, terms_accepted_at, status, provider_event_id,
+             provider_transaction_id, provider_refund_event_id,
+             provider_refund_id, created_at, paid_at, refunded_at, updated_at
+      FROM billing_orders
+      WHERE id = ?
+    `),
+    markOrderPaid: db.prepare(`
+      UPDATE billing_orders
+      SET status = 'paid',
+          provider_event_id = ?,
+          provider_transaction_id = ?,
+          paid_at = ?,
+          updated_at = ?
+      WHERE id = ? AND status = 'pending_payment'
+    `),
+    updateAccountEntitlement: db.prepare(`
+      UPDATE accounts
+      SET active_until = ?, new_link_credits = ?, updated_at = ?
+      WHERE id = ?
+    `),
+    listEntitlementOrders: db.prepare(`
+      SELECT id, paid_at, days, credits
+      FROM billing_orders
+      WHERE account_id = ? AND status IN ('paid', 'refund_pending')
+        AND paid_at IS NOT NULL
+        AND (? IS NULL OR paid_at >= ?)
+      ORDER BY paid_at ASC, id ASC
+    `),
+    markRefundPending: db.prepare(`
+      UPDATE billing_orders
+      SET status = 'refund_pending', updated_at = ?
+      WHERE id = ? AND status = 'paid'
+    `),
+    markOrderRefunded: db.prepare(`
+      UPDATE billing_orders
+      SET status = 'refunded',
+          provider_refund_event_id = ?,
+          provider_refund_id = ?,
+          refunded_at = ?,
+          updated_at = ?
+      WHERE id = ? AND status = 'refund_pending'
+    `),
+    insertShareReservation: db.prepare(`
+      INSERT INTO billing_share_reservations
+        (share_id, account_id, created_at)
+      VALUES (?, ?, ?)
+    `),
+    findShareReservation: db.prepare(`
+      SELECT share_id, account_id, created_at, released_at
+      FROM billing_share_reservations
+      WHERE share_id = ?
+    `),
+    countActiveShares: db.prepare(`
+      SELECT COUNT(*) AS count
+      FROM billing_share_reservations
+      WHERE account_id = ? AND released_at IS NULL
+    `),
+    countReservationsSince: db.prepare(`
+      SELECT COUNT(*) AS count
+      FROM billing_share_reservations
+      WHERE account_id = ? AND created_at >= ?
+    `),
+    incrementCreditsUsed: db.prepare(`
+      UPDATE accounts
+      SET credits_used = credits_used + 1, updated_at = ?
+      WHERE id = ?
+    `),
+    resetCreditEpoch: db.prepare(`
+      UPDATE accounts
+      SET credits_used = 0,
+          credit_epoch_started_at = ?,
+          updated_at = ?
+      WHERE id = ?
+    `),
+    releaseShareReservation: db.prepare(`
+      UPDATE billing_share_reservations
+      SET released_at = ?
+      WHERE share_id = ? AND released_at IS NULL
+    `),
+  };
+
+  function accountFromRow(row) {
+    if (!row) return null;
+    return {
+      id: row.id,
+      email: row.email,
+      emailVerifiedAt: row.email_verified_at,
+      activeUntil: row.active_until,
+      newLinkCredits: Number(row.new_link_credits),
+      activeLinks: Number(row.active_links),
+      creditsUsed: Number(row.credits_used),
+      creditEpochStartedAt: row.credit_epoch_started_at,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    };
+  }
+
+  function accountFromSession(sessionToken) {
+    const token = String(sessionToken ?? '').trim();
+    if (!token) {
+      throw new BillingError('A valid Owner session is required.', 'invalid_session', 401);
+    }
+    const tokenHash = hashToken(token, codeSecret);
+    const row = statements.findSession.get(tokenHash);
+    if (!row) {
+      throw new BillingError('A valid Owner session is required.', 'invalid_session', 401);
+    }
+    statements.touchSession.run(nowIso(now), tokenHash);
+    return accountFromRow(row);
+  }
+
+  function entitlementFromAccount(account, current) {
+    const active = Boolean(account.activeUntil && account.activeUntil > current);
+    return {
+      active,
+      activeUntil: active ? account.activeUntil : null,
+      activeLinks: active ? account.activeLinks : 0,
+      newLinkCredits: active ? account.newLinkCredits : 0,
+    };
+  }
+
+  function orderFromRow(row) {
+    if (!row) return null;
+    return {
+      orderId: row.id,
+      accountId: row.account_id,
+      plan: row.plan,
+      provider: row.provider,
+      amountFen: Number(row.amount_fen),
+      currency: row.currency,
+      days: Number(row.days),
+      credits: Number(row.credits),
+      termsVersion: row.terms_version,
+      termsAcceptedAt: row.terms_accepted_at,
+      status: row.status,
+      providerEventId: row.provider_event_id,
+      providerTransactionId: row.provider_transaction_id,
+      providerRefundEventId: row.provider_refund_event_id,
+      providerRefundId: row.provider_refund_id,
+      createdAt: row.created_at,
+      paidAt: row.paid_at,
+      refundedAt: row.refunded_at,
+      updatedAt: row.updated_at,
+    };
+  }
+
+  function accountState(account, current = nowIso(now)) {
+    const activeLinks = Number(
+      statements.countActiveShares.get(account.id).count,
+    );
+    return {
+      account: {
+        id: account.id,
+        email: account.email,
+        emailVerifiedAt: account.emailVerifiedAt,
+      },
+      entitlement: {
+        ...entitlementFromAccount(account, current),
+        activeLinks,
+      },
+    };
+  }
+
+  function recomputeAccountEntitlement(accountId, updatedAt = nowIso(now)) {
+    const account = accountFromRow(statements.findAccountById.get(accountId));
+    const orders = statements.listEntitlementOrders.all(
+      accountId,
+      account.creditEpochStartedAt,
+      account.creditEpochStartedAt,
+    );
+    let activeUntil = null;
+    let purchasedCredits = 0;
+    for (const order of orders) {
+      const paidAt = order.paid_at;
+      const startsAt = activeUntil && activeUntil > paidAt ? activeUntil : paidAt;
+      activeUntil = addDays(startsAt, Number(order.days));
+      purchasedCredits += Number(order.credits);
+    }
+    const newLinkCredits = Math.max(0, purchasedCredits - account.creditsUsed);
+    statements.updateAccountEntitlement.run(
+      activeUntil,
+      newLinkCredits,
+      updatedAt,
+      accountId,
+    );
+    return accountFromRow(statements.findAccountById.get(accountId));
+  }
+
+  function duplicatePaymentResult(orderRow, { provider, providerEventId, providerTransactionId }) {
+    if (
+      orderRow.provider_event_id === providerEventId
+      && orderRow.provider_transaction_id === providerTransactionId
+    ) {
+      const account = accountFromRow(statements.findAccountById.get(orderRow.account_id));
+      return {
+        order: orderFromRow(orderRow),
+        entitlement: entitlementFromAccount(account, nowIso(now)),
+      };
+    }
+    throw new BillingError('Order was already processed by another payment event.', 'order_conflict', 409);
+  }
+
+  function matchingCodeRow({ email, purpose, code, current }) {
+    const row = statements.latestCode.get(email, purpose);
+    if (!row || row.expires_at <= current || Number(row.attempts) >= 5) {
+      throw new BillingError('Verification code is invalid or expired.', 'invalid_code', 401);
+    }
+    const expected = codeHash({ email, purpose, code, secret: codeSecret });
+    const actualBuffer = Buffer.from(row.code_hash);
+    const expectedBuffer = Buffer.from(expected);
+    const matches = actualBuffer.length === expectedBuffer.length
+      && crypto.timingSafeEqual(actualBuffer, expectedBuffer);
+    if (!matches) {
+      statements.failCode.run(row.id);
+      throw new BillingError('Verification code is invalid or expired.', 'invalid_code', 401);
+    }
+    return row;
+  }
+
+  return {
+    requestEmailVerification({ email, purpose = 'checkout' } = {}) {
+      const normalizedEmail = requireEmail(email);
+      const normalizedPurpose = requirePurpose(purpose);
+      const createdAt = nowIso(now);
+      const expiresAt = new Date(
+        new Date(createdAt).getTime() + EMAIL_VERIFICATION_TTL_MS,
+      ).toISOString();
+      const code = String(generateCode());
+      if (!/^\d{6}$/.test(code)) {
+        throw new BillingError('Verification-code generator returned an invalid code.', 'invalid_code_generator', 500);
+      }
+
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        statements.invalidateCodes.run(createdAt, normalizedEmail, normalizedPurpose);
+        statements.insertCode.run(
+          normalizedEmail,
+          normalizedPurpose,
+          codeHash({
+            email: normalizedEmail,
+            purpose: normalizedPurpose,
+            code,
+            secret: codeSecret,
+          }),
+          expiresAt,
+          createdAt,
+        );
+        db.exec('COMMIT');
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
+
+      deliverEmail({
+        to: normalizedEmail,
+        type: 'verification',
+        purpose: normalizedPurpose,
+        code,
+        expiresAt,
+      });
+
+      return {
+        accepted: true,
+        email: normalizedEmail,
+        expiresAt,
+      };
+    },
+
+    verifyEmailCode({ email, code, purpose = 'checkout' } = {}) {
+      const normalizedEmail = requireEmail(email);
+      const normalizedPurpose = requirePurpose(purpose);
+      const normalizedCode = requireCode(code);
+      const row = statements.latestCode.get(normalizedEmail, normalizedPurpose);
+      const current = nowIso(now);
+      if (!row || row.expires_at <= current) {
+        throw new BillingError('Verification code is invalid or expired.', 'invalid_code', 401);
+      }
+      if (Number(row.attempts) >= 5) {
+        throw new BillingError('Verification code is invalid or expired.', 'invalid_code', 401);
+      }
+      const expected = codeHash({
+        email: normalizedEmail,
+        purpose: normalizedPurpose,
+        code: normalizedCode,
+        secret: codeSecret,
+      });
+      const actualBuffer = Buffer.from(row.code_hash);
+      const expectedBuffer = Buffer.from(expected);
+      const matches = actualBuffer.length === expectedBuffer.length
+        && crypto.timingSafeEqual(actualBuffer, expectedBuffer);
+      if (!matches) {
+        statements.failCode.run(row.id);
+        throw new BillingError('Verification code is invalid or expired.', 'invalid_code', 401);
+      }
+
+      let account = accountFromRow(statements.findAccountByEmail.get(normalizedEmail));
+      const verifiedAt = nowIso(now);
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        statements.consumeCode.run(verifiedAt, row.id);
+        if (!account) {
+          const accountId = `acct_${randomBase64url(randomBytes, 18)}`;
+          statements.insertAccount.run(
+            accountId,
+            normalizedEmail,
+            verifiedAt,
+            verifiedAt,
+            verifiedAt,
+          );
+          account = accountFromRow(statements.findAccountById.get(accountId));
+        }
+        const sessionToken = randomBase64url(randomBytes, 32);
+        statements.insertSession.run(
+          hashToken(sessionToken, codeSecret),
+          account.id,
+          verifiedAt,
+          verifiedAt,
+        );
+        db.exec('COMMIT');
+
+        return {
+          accountId: account.id,
+          email: account.email,
+          sessionToken,
+        };
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
+    },
+
+    getAccountState({ sessionToken } = {}) {
+      const account = accountFromSession(sessionToken);
+      return accountState(account);
+    },
+
+    createSubscriptionOrder({
+      sessionToken,
+      plan,
+      provider,
+      termsVersion,
+      acceptedTerms,
+    } = {}) {
+      if (acceptedTerms !== true) {
+        throw new BillingError(
+          'Subscription terms and refund policy must be accepted before payment.',
+          'terms_not_accepted',
+        );
+      }
+      const normalizedTermsVersion = String(termsVersion ?? '').trim();
+      if (!normalizedTermsVersion || normalizedTermsVersion.length > 64) {
+        throw new BillingError('A valid subscription terms version is required.', 'invalid_terms_version');
+      }
+      const account = accountFromSession(sessionToken);
+      const spec = planSpec(plan);
+      const normalizedProvider = paymentProvider(provider);
+      const createdAt = nowIso(now);
+      const orderId = `ord_${randomBase64url(randomBytes, 18)}`;
+      statements.insertOrder.run(
+        orderId,
+        account.id,
+        spec.plan,
+        normalizedProvider,
+        spec.amountFen,
+        spec.currency,
+        spec.days,
+        spec.credits,
+        normalizedTermsVersion,
+        createdAt,
+        createdAt,
+        createdAt,
+      );
+      return orderFromRow(statements.findOrder.get(orderId));
+    },
+
+    recordVerifiedPayment({
+      provider,
+      providerEventId,
+      orderId,
+      providerTransactionId,
+      amountFen,
+      currency,
+      status,
+    } = {}) {
+      const normalizedProvider = paymentProvider(provider);
+      const eventId = String(providerEventId ?? '').trim();
+      const transactionId = String(providerTransactionId ?? '').trim();
+      const normalizedOrderId = String(orderId ?? '').trim();
+      if (!eventId || eventId.length > 256 || !transactionId || transactionId.length > 256) {
+        throw new BillingError('Verified provider identifiers are required.', 'invalid_payment_event');
+      }
+      if (String(status ?? '').toLowerCase() !== 'succeeded') {
+        throw new BillingError('Only successful verified payments can activate a subscription.', 'payment_not_succeeded');
+      }
+      if (!Number.isInteger(amountFen) || amountFen < 0) {
+        throw new BillingError('Payment amount is invalid.', 'invalid_payment_amount');
+      }
+      const normalizedCurrency = String(currency ?? '').trim().toUpperCase();
+
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const orderRow = statements.findOrder.get(normalizedOrderId);
+        if (!orderRow) {
+          throw new BillingError('Subscription order was not found.', 'order_not_found', 404);
+        }
+        if (
+          orderRow.provider !== normalizedProvider
+          || Number(orderRow.amount_fen) !== amountFen
+          || orderRow.currency !== normalizedCurrency
+        ) {
+          throw new BillingError('Payment does not match the subscription order.', 'payment_mismatch');
+        }
+        if (orderRow.status !== 'pending_payment') {
+          const result = duplicatePaymentResult(orderRow, {
+            provider: normalizedProvider,
+            providerEventId: eventId,
+            providerTransactionId: transactionId,
+          });
+          db.exec('COMMIT');
+          return result;
+        }
+        const account = accountFromRow(statements.findAccountById.get(orderRow.account_id));
+        const paidAt = nowIso(now);
+        const existingActive = Boolean(account.activeUntil && account.activeUntil > paidAt);
+        if (!existingActive) {
+          statements.resetCreditEpoch.run(paidAt, paidAt, account.id);
+        }
+        statements.markOrderPaid.run(eventId, transactionId, paidAt, paidAt, normalizedOrderId);
+        const updatedAccount = recomputeAccountEntitlement(account.id, paidAt);
+        const paidOrder = statements.findOrder.get(normalizedOrderId);
+        db.exec('COMMIT');
+        return {
+          order: orderFromRow(paidOrder),
+          entitlement: accountState(updatedAccount, paidAt).entitlement,
+        };
+      } catch (error) {
+        try { db.exec('ROLLBACK'); } catch { /* transaction already closed */ }
+        throw error;
+      }
+    },
+
+    requestSelfServiceRefund({ sessionToken, orderId } = {}) {
+      const account = accountFromSession(sessionToken);
+      const normalizedOrderId = String(orderId ?? '').trim();
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const order = statements.findOrder.get(normalizedOrderId);
+        if (!order || order.account_id !== account.id) {
+          throw new BillingError('Subscription order was not found.', 'order_not_found', 404);
+        }
+        if (order.status !== 'paid' || !order.paid_at) {
+          throw new BillingError('Only a paid order can request a refund.', 'refund_not_available', 409);
+        }
+        const current = nowIso(now);
+        const ageMs = new Date(current).getTime() - new Date(order.paid_at).getTime();
+        if (ageMs < 0 || ageMs > REFUND_WINDOW_MS) {
+          throw new BillingError('The seven-day refund window has ended.', 'refund_window_ended', 409);
+        }
+        const activeLinks = Number(statements.countActiveShares.get(account.id).count);
+        const usedSincePayment = Number(
+          statements.countReservationsSince.get(account.id, order.paid_at).count,
+        );
+        if (activeLinks > 0 || usedSincePayment > 0) {
+          throw new BillingError(
+            'Refund is unavailable after creating a hosted link or consuming paid capability.',
+            'refund_not_available',
+            409,
+          );
+        }
+        statements.markRefundPending.run(current, normalizedOrderId);
+        const pending = statements.findOrder.get(normalizedOrderId);
+        db.exec('COMMIT');
+        return orderFromRow(pending);
+      } catch (error) {
+        try { db.exec('ROLLBACK'); } catch { /* transaction already closed */ }
+        throw error;
+      }
+    },
+
+    recordVerifiedRefund({
+      provider,
+      providerEventId,
+      orderId,
+      providerRefundId,
+      amountFen,
+      currency,
+      status,
+    } = {}) {
+      const normalizedProvider = paymentProvider(provider);
+      const eventId = String(providerEventId ?? '').trim();
+      const refundId = String(providerRefundId ?? '').trim();
+      const normalizedOrderId = String(orderId ?? '').trim();
+      if (!eventId || eventId.length > 256 || !refundId || refundId.length > 256) {
+        throw new BillingError('Verified refund identifiers are required.', 'invalid_refund_event');
+      }
+      if (String(status ?? '').toLowerCase() !== 'succeeded') {
+        throw new BillingError('Only successful verified refunds can revoke entitlement.', 'refund_not_succeeded');
+      }
+      if (!Number.isInteger(amountFen) || amountFen < 0) {
+        throw new BillingError('Refund amount is invalid.', 'invalid_refund_amount');
+      }
+      const normalizedCurrency = String(currency ?? '').trim().toUpperCase();
+
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const order = statements.findOrder.get(normalizedOrderId);
+        if (!order) {
+          throw new BillingError('Subscription order was not found.', 'order_not_found', 404);
+        }
+        if (
+          order.provider !== normalizedProvider
+          || Number(order.amount_fen) !== amountFen
+          || order.currency !== normalizedCurrency
+        ) {
+          throw new BillingError('Refund does not match the subscription order.', 'refund_mismatch');
+        }
+        if (order.status === 'refunded') {
+          if (
+            order.provider_refund_event_id === eventId
+            && order.provider_refund_id === refundId
+          ) {
+            const account = recomputeAccountEntitlement(order.account_id, nowIso(now));
+            db.exec('COMMIT');
+            return {
+              order: orderFromRow(order),
+              entitlement: accountState(account, nowIso(now)).entitlement,
+            };
+          }
+          throw new BillingError('Order was already refunded by another event.', 'refund_conflict', 409);
+        }
+        if (order.status !== 'refund_pending') {
+          throw new BillingError('Refund was not requested for this order.', 'refund_not_pending', 409);
+        }
+        const refundedAt = nowIso(now);
+        statements.markOrderRefunded.run(eventId, refundId, refundedAt, refundedAt, normalizedOrderId);
+        const account = recomputeAccountEntitlement(order.account_id, refundedAt);
+        const refundedOrder = statements.findOrder.get(normalizedOrderId);
+        db.exec('COMMIT');
+        return {
+          order: orderFromRow(refundedOrder),
+          entitlement: accountState(account, refundedAt).entitlement,
+        };
+      } catch (error) {
+        try { db.exec('ROLLBACK'); } catch { /* transaction already closed */ }
+        throw error;
+      }
+    },
+
+    reserveNewShare({ sessionToken, shareId } = {}) {
+      const normalizedShareId = String(shareId ?? '').trim();
+      if (!/^[A-Za-z0-9_-]{8,128}$/.test(normalizedShareId)) {
+        throw new BillingError('A valid share id is required.', 'invalid_share_id');
+      }
+      const account = accountFromSession(sessionToken);
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const existing = statements.findShareReservation.get(normalizedShareId);
+        if (existing) {
+          if (existing.account_id !== account.id) {
+            throw new BillingError('Share id belongs to another account.', 'share_conflict', 409);
+          }
+          if (existing.released_at) {
+            throw new BillingError('Released share ids cannot be reserved again.', 'share_released', 409);
+          }
+          const unchanged = accountFromRow(statements.findAccountById.get(account.id));
+          db.exec('COMMIT');
+          return {
+            shareId: normalizedShareId,
+            entitlement: accountState(unchanged).entitlement,
+          };
+        }
+        const current = nowIso(now);
+        const refreshed = accountFromRow(statements.findAccountById.get(account.id));
+        if (!refreshed.activeUntil || refreshed.activeUntil <= current) {
+          throw new BillingError('An active subscription is required to create a hosted link.', 'subscription_required', 402);
+        }
+        const activeLinks = Number(statements.countActiveShares.get(account.id).count);
+        if (activeLinks >= 5) {
+          throw new BillingError('The account already has five active hosted links.', 'active_link_limit', 409);
+        }
+        if (refreshed.newLinkCredits <= 0) {
+          throw new BillingError('No new-link creation credits remain.', 'creation_quota_exhausted', 409);
+        }
+        statements.insertShareReservation.run(normalizedShareId, account.id, current);
+        statements.incrementCreditsUsed.run(current, account.id);
+        const updated = recomputeAccountEntitlement(account.id, current);
+        db.exec('COMMIT');
+        return {
+          shareId: normalizedShareId,
+          entitlement: accountState(updated, current).entitlement,
+        };
+      } catch (error) {
+        try { db.exec('ROLLBACK'); } catch { /* transaction already closed */ }
+        throw error;
+      }
+    },
+
+    releaseShare({ sessionToken, shareId } = {}) {
+      const normalizedShareId = String(shareId ?? '').trim();
+      if (!/^[A-Za-z0-9_-]{8,128}$/.test(normalizedShareId)) {
+        throw new BillingError('A valid share id is required.', 'invalid_share_id');
+      }
+      const account = accountFromSession(sessionToken);
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const reservation = statements.findShareReservation.get(normalizedShareId);
+        if (!reservation || reservation.account_id !== account.id) {
+          throw new BillingError('Share reservation was not found.', 'share_not_found', 404);
+        }
+        const current = nowIso(now);
+        statements.releaseShareReservation.run(current, normalizedShareId);
+        const refreshed = accountFromRow(statements.findAccountById.get(account.id));
+        db.exec('COMMIT');
+        return {
+          shareId: normalizedShareId,
+          entitlement: accountState(refreshed, current).entitlement,
+        };
+      } catch (error) {
+        try { db.exec('ROLLBACK'); } catch { /* transaction already closed */ }
+        throw error;
+      }
+    },
+
+    requestEmailChange({ sessionToken, newEmail } = {}) {
+      const account = accountFromSession(sessionToken);
+      const normalizedNewEmail = requireEmail(newEmail);
+      if (normalizedNewEmail === account.email) {
+        throw new BillingError('New email must differ from the current email.', 'email_unchanged');
+      }
+      const owner = statements.findAccountByEmail.get(normalizedNewEmail);
+      if (owner && owner.id !== account.id) {
+        throw new BillingError('Email is already bound to another account.', 'email_in_use', 409);
+      }
+      const createdAt = nowIso(now);
+      const expiresAt = new Date(
+        new Date(createdAt).getTime() + EMAIL_VERIFICATION_TTL_MS,
+      ).toISOString();
+      const oldCode = String(generateCode());
+      const newCode = String(generateCode());
+      if (!/^\d{6}$/.test(oldCode) || !/^\d{6}$/.test(newCode)) {
+        throw new BillingError('Verification-code generator returned an invalid code.', 'invalid_code_generator', 500);
+      }
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        statements.invalidateCodes.run(createdAt, account.email, 'email_change_old');
+        statements.invalidateCodes.run(createdAt, normalizedNewEmail, 'email_change_new');
+        statements.insertCode.run(
+          account.email,
+          'email_change_old',
+          codeHash({
+            email: account.email,
+            purpose: 'email_change_old',
+            code: oldCode,
+            secret: codeSecret,
+          }),
+          expiresAt,
+          createdAt,
+        );
+        statements.insertCode.run(
+          normalizedNewEmail,
+          'email_change_new',
+          codeHash({
+            email: normalizedNewEmail,
+            purpose: 'email_change_new',
+            code: newCode,
+            secret: codeSecret,
+          }),
+          expiresAt,
+          createdAt,
+        );
+        db.exec('COMMIT');
+      } catch (error) {
+        try { db.exec('ROLLBACK'); } catch { /* transaction already closed */ }
+        throw error;
+      }
+      deliverEmail({
+        to: account.email,
+        type: 'email_change_old',
+        code: oldCode,
+        expiresAt,
+      });
+      deliverEmail({
+        to: normalizedNewEmail,
+        type: 'email_change_new',
+        code: newCode,
+        expiresAt,
+      });
+      return {
+        oldEmail: account.email,
+        newEmail: normalizedNewEmail,
+        expiresAt,
+      };
+    },
+
+    confirmEmailChange({ sessionToken, newEmail, oldCode, newCode } = {}) {
+      const account = accountFromSession(sessionToken);
+      const normalizedNewEmail = requireEmail(newEmail);
+      const normalizedOldCode = requireCode(oldCode);
+      const normalizedNewCode = requireCode(newCode);
+      const current = nowIso(now);
+      const oldRow = matchingCodeRow({
+        email: account.email,
+        purpose: 'email_change_old',
+        code: normalizedOldCode,
+        current,
+      });
+      const newRow = matchingCodeRow({
+        email: normalizedNewEmail,
+        purpose: 'email_change_new',
+        code: normalizedNewCode,
+        current,
+      });
+      const owner = statements.findAccountByEmail.get(normalizedNewEmail);
+      if (owner && owner.id !== account.id) {
+        throw new BillingError('Email is already bound to another account.', 'email_in_use', 409);
+      }
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        statements.consumeCode.run(current, oldRow.id);
+        statements.consumeCode.run(current, newRow.id);
+        statements.updateAccountEmail.run(normalizedNewEmail, current, account.id);
+        db.exec('COMMIT');
+      } catch (error) {
+        try { db.exec('ROLLBACK'); } catch { /* transaction already closed */ }
+        throw error;
+      }
+      const updated = accountFromRow(statements.findAccountById.get(account.id));
+      deliverEmail({
+        to: account.email,
+        type: 'email_changed',
+        newEmail: normalizedNewEmail,
+        changedAt: current,
+      });
+      return accountState(updated, current);
+    },
+
+    close() {
+      db.close();
+      if (resolvedDatabasePath !== ':memory:' && process.platform !== 'win32') {
+        for (const suffix of ['', '-wal', '-shm']) {
+          const filePath = `${resolvedDatabasePath}${suffix}`;
+          if (fs.existsSync(filePath)) {
+            fs.chmodSync(filePath, 0o600);
+          }
+        }
+      }
+    },
+  };
+}

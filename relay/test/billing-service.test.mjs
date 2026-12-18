@@ -1,0 +1,490 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+
+let createBillingService;
+let sqliteAvailable = true;
+try {
+  ({ createBillingService } = await import('../lib/billing-service.mjs'));
+} catch (error) {
+  if (Number(process.versions.node.split('.')[0]) < 22) {
+    sqliteAvailable = false;
+  } else {
+    throw error;
+  }
+}
+
+const relayTest = (name, fn) => test(name, { skip: !sqliteAvailable }, fn);
+
+relayTest('verified email creates an Owner account without exposing the code', () => {
+  const deliveries = [];
+  let now = new Date('2026-12-18T08:00:00.000Z');
+  const billing = createBillingService({
+    now: () => now,
+    deliverEmail: (message) => deliveries.push(message),
+    generateCode: () => '123456',
+    randomBytes: (size) => Buffer.alloc(size, 7),
+  });
+
+  const requested = billing.requestEmailVerification({
+    email: 'Owner@Example.com',
+    purpose: 'checkout',
+  });
+
+  assert.equal(requested.accepted, true);
+  assert.equal(requested.email, 'owner@example.com');
+  assert.equal(requested.expiresAt, '2026-12-18T08:10:00.000Z');
+  assert.equal(JSON.stringify(requested).includes('123456'), false);
+  assert.equal(deliveries.length, 1);
+  assert.equal(deliveries[0].to, 'owner@example.com');
+  assert.equal(deliveries[0].code, '123456');
+
+  now = new Date('2026-12-18T08:02:00.000Z');
+  const verified = billing.verifyEmailCode({
+    email: 'owner@example.com',
+    code: '123456',
+    purpose: 'checkout',
+  });
+
+  assert.match(verified.accountId, /^acct_[A-Za-z0-9_-]+$/);
+  assert.equal(verified.email, 'owner@example.com');
+  assert.match(verified.sessionToken, /^[A-Za-z0-9_-]{43}$/);
+  assert.equal(JSON.stringify(verified).includes('123456'), false);
+
+  const subscription = billing.getAccountState({
+    sessionToken: verified.sessionToken,
+  });
+  assert.equal(subscription.account.email, 'owner@example.com');
+  assert.equal(subscription.entitlement.active, false);
+  assert.equal(subscription.entitlement.activeLinks, 0);
+  assert.equal(subscription.entitlement.newLinkCredits, 0);
+
+  billing.close();
+});
+
+relayTest('accepted terms create a pending order and verified payment grants term and credits once', () => {
+  const deliveries = [];
+  let now = new Date('2026-12-18T08:00:00.000Z');
+  const billing = createBillingService({
+    now: () => now,
+    deliverEmail: (message) => deliveries.push(message),
+    generateCode: () => '123456',
+    randomBytes: (size) => Buffer.alloc(size, 7),
+  });
+
+  billing.requestEmailVerification({ email: 'owner@example.com' });
+  const { sessionToken } = billing.verifyEmailCode({
+    email: 'owner@example.com',
+    code: '123456',
+  });
+
+  assert.throws(
+    () => billing.createSubscriptionOrder({
+      sessionToken,
+      plan: 'monthly',
+      provider: 'alipay',
+      termsVersion: 'v1',
+      acceptedTerms: false,
+    }),
+    /terms/i,
+  );
+
+  const order = billing.createSubscriptionOrder({
+    sessionToken,
+    plan: 'monthly',
+    provider: 'alipay',
+    termsVersion: 'v1',
+    acceptedTerms: true,
+  });
+  assert.match(order.orderId, /^ord_[A-Za-z0-9_-]+$/);
+  assert.equal(order.status, 'pending_payment');
+  assert.equal(order.amountFen, 1900);
+  assert.equal(order.currency, 'CNY');
+  assert.equal(order.days, 30);
+  assert.equal(order.credits, 30);
+  assert.equal(order.termsVersion, 'v1');
+  assert.equal(billing.getAccountState({ sessionToken }).entitlement.active, false);
+
+  now = new Date('2026-12-18T08:05:00.000Z');
+  const paid = billing.recordVerifiedPayment({
+    provider: 'alipay',
+    providerEventId: 'evt_alipay_1',
+    orderId: order.orderId,
+    providerTransactionId: 'txn_alipay_1',
+    amountFen: 1900,
+    currency: 'CNY',
+    status: 'succeeded',
+  });
+  assert.equal(paid.order.status, 'paid');
+  assert.equal(paid.entitlement.active, true);
+  assert.equal(paid.entitlement.activeUntil, '2027-01-17T08:05:00.000Z');
+  assert.equal(paid.entitlement.newLinkCredits, 30);
+
+  const duplicate = billing.recordVerifiedPayment({
+    provider: 'alipay',
+    providerEventId: 'evt_alipay_1',
+    orderId: order.orderId,
+    providerTransactionId: 'txn_alipay_1',
+    amountFen: 1900,
+    currency: 'CNY',
+    status: 'succeeded',
+  });
+  assert.equal(duplicate.order.status, 'paid');
+  assert.equal(duplicate.entitlement.activeUntil, '2027-01-17T08:05:00.000Z');
+  assert.equal(duplicate.entitlement.newLinkCredits, 30);
+
+  billing.close();
+});
+
+relayTest('early renewal and monthly-to-annual purchase stack days and credits', () => {
+  let sequence = 0;
+  let now = new Date('2026-12-18T08:05:00.000Z');
+  const billing = createBillingService({
+    now: () => now,
+    deliverEmail: () => {},
+    generateCode: () => '123456',
+    randomBytes: (size) => {
+      const bytes = Buffer.alloc(size, 7);
+      bytes[0] = sequence;
+      sequence += 1;
+      return bytes;
+    },
+  });
+
+  billing.requestEmailVerification({ email: 'owner@example.com' });
+  const { sessionToken } = billing.verifyEmailCode({
+    email: 'owner@example.com',
+    code: '123456',
+  });
+  const monthly = billing.createSubscriptionOrder({
+    sessionToken,
+    plan: 'monthly',
+    provider: 'wechat',
+    termsVersion: 'v1',
+    acceptedTerms: true,
+  });
+  billing.recordVerifiedPayment({
+    provider: 'wechat',
+    providerEventId: 'evt_monthly',
+    orderId: monthly.orderId,
+    providerTransactionId: 'txn_monthly',
+    amountFen: 1900,
+    currency: 'CNY',
+    status: 'succeeded',
+  });
+
+  now = new Date('2026-12-28T08:05:00.000Z');
+  const annual = billing.createSubscriptionOrder({
+    sessionToken,
+    plan: 'annual',
+    provider: 'alipay',
+    termsVersion: 'v1',
+    acceptedTerms: true,
+  });
+  assert.equal(annual.amountFen, 12800);
+  assert.equal(annual.days, 365);
+  assert.equal(annual.credits, 360);
+
+  const paid = billing.recordVerifiedPayment({
+    provider: 'alipay',
+    providerEventId: 'evt_annual',
+    orderId: annual.orderId,
+    providerTransactionId: 'txn_annual',
+    amountFen: 12800,
+    currency: 'CNY',
+    status: 'succeeded',
+  });
+  assert.equal(paid.entitlement.activeUntil, '2028-01-17T08:05:00.000Z');
+  assert.equal(paid.entitlement.newLinkCredits, 390);
+
+  billing.close();
+});
+
+relayTest('an unused order can self-refund within seven days after verified provider refund', () => {
+  let sequence = 0;
+  let now = new Date('2026-12-18T08:05:00.000Z');
+  const billing = createBillingService({
+    now: () => now,
+    deliverEmail: () => {},
+    generateCode: () => '123456',
+    randomBytes: (size) => {
+      const bytes = Buffer.alloc(size, 7);
+      bytes[0] = sequence;
+      sequence += 1;
+      return bytes;
+    },
+  });
+
+  billing.requestEmailVerification({ email: 'owner@example.com' });
+  const { sessionToken } = billing.verifyEmailCode({
+    email: 'owner@example.com',
+    code: '123456',
+  });
+  const order = billing.createSubscriptionOrder({
+    sessionToken,
+    plan: 'monthly',
+    provider: 'alipay',
+    termsVersion: 'v1',
+    acceptedTerms: true,
+  });
+  billing.recordVerifiedPayment({
+    provider: 'alipay',
+    providerEventId: 'evt_paid',
+    orderId: order.orderId,
+    providerTransactionId: 'txn_paid',
+    amountFen: 1900,
+    currency: 'CNY',
+    status: 'succeeded',
+  });
+
+  now = new Date('2026-12-24T08:05:00.000Z');
+  const refund = billing.requestSelfServiceRefund({
+    sessionToken,
+    orderId: order.orderId,
+  });
+  assert.equal(refund.status, 'refund_pending');
+  assert.equal(refund.amountFen, 1900);
+
+  const refunded = billing.recordVerifiedRefund({
+    provider: 'alipay',
+    providerEventId: 'evt_refund',
+    orderId: order.orderId,
+    providerRefundId: 'refund_1',
+    amountFen: 1900,
+    currency: 'CNY',
+    status: 'succeeded',
+  });
+  assert.equal(refunded.order.status, 'refunded');
+  assert.equal(refunded.entitlement.active, false);
+  assert.equal(refunded.entitlement.newLinkCredits, 0);
+
+  billing.close();
+});
+
+relayTest('new shares consume credits, cap five active links, and keep orders non-refundable after use', () => {
+  let sequence = 0;
+  let now = new Date('2026-12-18T08:05:00.000Z');
+  const billing = createBillingService({
+    now: () => now,
+    deliverEmail: () => {},
+    generateCode: () => '123456',
+    randomBytes: (size) => {
+      const bytes = Buffer.alloc(size, 7);
+      bytes[0] = sequence;
+      sequence += 1;
+      return bytes;
+    },
+  });
+
+  billing.requestEmailVerification({ email: 'owner@example.com' });
+  const { sessionToken } = billing.verifyEmailCode({
+    email: 'owner@example.com',
+    code: '123456',
+  });
+  const order = billing.createSubscriptionOrder({
+    sessionToken,
+    plan: 'monthly',
+    provider: 'wechat',
+    termsVersion: 'v1',
+    acceptedTerms: true,
+  });
+  billing.recordVerifiedPayment({
+    provider: 'wechat',
+    providerEventId: 'evt_paid',
+    orderId: order.orderId,
+    providerTransactionId: 'txn_paid',
+    amountFen: 1900,
+    currency: 'CNY',
+    status: 'succeeded',
+  });
+
+  const shareIds = [1, 2, 3, 4, 5].map((value) => `sh_active_0000000${value}`);
+  for (const shareId of shareIds) {
+    billing.reserveNewShare({ sessionToken, shareId });
+  }
+  const duplicate = billing.reserveNewShare({
+    sessionToken,
+    shareId: shareIds[0],
+  });
+  assert.equal(duplicate.entitlement.activeLinks, 5);
+  assert.equal(duplicate.entitlement.newLinkCredits, 25);
+  assert.throws(
+    () => billing.reserveNewShare({
+      sessionToken,
+      shareId: 'sh_active_00000006',
+    }),
+    /five active/i,
+  );
+
+  billing.releaseShare({ sessionToken, shareId: shareIds[0] });
+  for (const shareId of shareIds.slice(1)) {
+    billing.releaseShare({ sessionToken, shareId });
+  }
+  const released = billing.getAccountState({ sessionToken });
+  assert.equal(released.entitlement.activeLinks, 0);
+  assert.equal(released.entitlement.newLinkCredits, 25);
+  assert.throws(
+    () => billing.requestSelfServiceRefund({
+      sessionToken,
+      orderId: order.orderId,
+    }),
+    /Refund is unavailable/i,
+  );
+
+  billing.close();
+});
+
+relayTest('unused credits from a lapsed subscription do not carry into a later renewal', () => {
+  let sequence = 0;
+  let now = new Date('2026-12-18T08:05:00.000Z');
+  const billing = createBillingService({
+    now: () => now,
+    deliverEmail: () => {},
+    generateCode: () => '123456',
+    randomBytes: (size) => {
+      const bytes = Buffer.alloc(size, 7);
+      bytes[0] = sequence;
+      sequence += 1;
+      return bytes;
+    },
+  });
+
+  billing.requestEmailVerification({ email: 'owner@example.com' });
+  const { sessionToken } = billing.verifyEmailCode({
+    email: 'owner@example.com',
+    code: '123456',
+  });
+  const first = billing.createSubscriptionOrder({
+    sessionToken,
+    plan: 'monthly',
+    provider: 'alipay',
+    termsVersion: 'v1',
+    acceptedTerms: true,
+  });
+  billing.recordVerifiedPayment({
+    provider: 'alipay',
+    providerEventId: 'evt_first',
+    orderId: first.orderId,
+    providerTransactionId: 'txn_first',
+    amountFen: 1900,
+    currency: 'CNY',
+    status: 'succeeded',
+  });
+  for (let index = 0; index < 10; index += 1) {
+    const shareId = `sh_lapse_000000${String(index).padStart(2, '0')}`;
+    billing.reserveNewShare({ sessionToken, shareId });
+    billing.releaseShare({ sessionToken, shareId });
+  }
+
+  now = new Date('2027-02-01T08:05:00.000Z');
+  const second = billing.createSubscriptionOrder({
+    sessionToken,
+    plan: 'monthly',
+    provider: 'alipay',
+    termsVersion: 'v1',
+    acceptedTerms: true,
+  });
+  const renewed = billing.recordVerifiedPayment({
+    provider: 'alipay',
+    providerEventId: 'evt_second',
+    orderId: second.orderId,
+    providerTransactionId: 'txn_second',
+    amountFen: 1900,
+    currency: 'CNY',
+    status: 'succeeded',
+  });
+  assert.equal(renewed.entitlement.newLinkCredits, 30);
+
+  billing.close();
+});
+
+relayTest('email change verifies old and new addresses and preserves entitlement', () => {
+  let sequence = 0;
+  let codeSequence = 0;
+  const deliveries = [];
+  let now = new Date('2026-12-18T08:05:00.000Z');
+  const billing = createBillingService({
+    now: () => now,
+    deliverEmail: (message) => deliveries.push(message),
+    generateCode: () => {
+      codeSequence += 1;
+      return codeSequence === 1 ? '123456' : codeSequence === 2 ? '654321' : '777777';
+    },
+    randomBytes: (size) => {
+      const bytes = Buffer.alloc(size, 7);
+      bytes[0] = sequence;
+      sequence += 1;
+      return bytes;
+    },
+  });
+
+  billing.requestEmailVerification({ email: 'old@example.com' });
+  const { sessionToken } = billing.verifyEmailCode({
+    email: 'old@example.com',
+    code: '123456',
+  });
+  const order = billing.createSubscriptionOrder({
+    sessionToken,
+    plan: 'monthly',
+    provider: 'alipay',
+    termsVersion: 'v1',
+    acceptedTerms: true,
+  });
+  billing.recordVerifiedPayment({
+    provider: 'alipay',
+    providerEventId: 'evt_paid',
+    orderId: order.orderId,
+    providerTransactionId: 'txn_paid',
+    amountFen: 1900,
+    currency: 'CNY',
+    status: 'succeeded',
+  });
+  const before = billing.getAccountState({ sessionToken }).entitlement;
+
+  deliveries.length = 0;
+  codeSequence = 0;
+  const request = billing.requestEmailChange({
+    sessionToken,
+    newEmail: 'New@Example.com',
+  });
+  assert.equal(request.oldEmail, 'old@example.com');
+  assert.equal(request.newEmail, 'new@example.com');
+  assert.deepEqual(
+    deliveries.map(({ to, type, code }) => ({ to, type, code })),
+    [
+      { to: 'old@example.com', type: 'email_change_old', code: '123456' },
+      { to: 'new@example.com', type: 'email_change_new', code: '654321' },
+    ],
+  );
+
+  const changed = billing.confirmEmailChange({
+    sessionToken,
+    newEmail: 'new@example.com',
+    oldCode: '123456',
+    newCode: '654321',
+  });
+  assert.equal(changed.account.email, 'new@example.com');
+  assert.deepEqual(changed.entitlement, before);
+  assert.equal(deliveries.at(-1).type, 'email_changed');
+  assert.equal(deliveries.at(-1).to, 'old@example.com');
+
+  billing.close();
+});
+
+relayTest('persistent billing storage creates restrictive private files', () => {
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gd-billing-'));
+  const databasePath = path.join(tempRoot, 'private', 'billing.sqlite');
+  const billing = createBillingService({
+    databasePath,
+    codeSecret: Buffer.alloc(32, 9).toString('base64url'),
+  });
+
+  billing.close();
+  if (process.platform !== 'win32') {
+    assert.equal(fs.statSync(path.dirname(databasePath)).mode & 0o777, 0o700);
+    assert.equal(fs.statSync(databasePath).mode & 0o777, 0o600);
+  }
+  fs.rmSync(tempRoot, { recursive: true, force: true });
+});

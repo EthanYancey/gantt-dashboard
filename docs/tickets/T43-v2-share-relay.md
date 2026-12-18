@@ -98,7 +98,9 @@
   path on a timer, skips overlapping batches, unrefs its timer, and is wired
   into production shutdown. Refund reconciliation scans recent
   `refund_pending` orders, queries the provider, and completes entitlement
-  revocation only after confirmed success.
+  revocation only after confirmed success. WeChat Pay API v3 `queryRefund`
+  adds signed GET lookup, signed response/serial verification,
+  refund/order/amount checks, and `SUCCESS`/pending state mapping.
 - Done: browser E2E covers verified-email login, plan switching, terms gating,
   order creation, and checkout launch with the full existing browser suite.
 - Pending: provider production configuration, active provider order/refund

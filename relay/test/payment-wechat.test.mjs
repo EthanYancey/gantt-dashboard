@@ -332,3 +332,73 @@ test('WeChat payment query signs GET and maps successful transaction state', asy
     true,
   );
 });
+
+test('WeChat refund query signs GET and maps SUCCESS', async () => {
+  let captured;
+  const adapter = createWechatPayAdapter({
+    appId: 'wx1234567890abcdef',
+    mchId: '1900000109',
+    merchantSerialNo: 'MERCHANTSERIAL01',
+    merchantPrivateKey: merchantPrivateKey.export({ type: 'pkcs8', format: 'pem' }),
+    apiV3Key: API_V3_KEY,
+    wechatPayPublicKey: platformPublicKey.export({ type: 'spki', format: 'pem' }),
+    wechatPayPublicKeySerial: WECHAT_PAY_SERIAL,
+    notifyUrl: 'https://gantt.tryagainplz.com/api/webhooks/wechat',
+    now: () => new Date('2026-12-18T16:05:00.000Z'),
+    randomBytes: () => Buffer.alloc(16, 3),
+    fetchImpl: async (url, init) => {
+      captured = { url, init };
+      const body = JSON.stringify({
+        refund_id: '5030000000000001',
+        out_refund_no: 'refund_ord_abc123',
+        out_trade_no: 'ord_abc123',
+        status: 'SUCCESS',
+        amount: { refund: 1900, total: 1900, currency: 'CNY' },
+      });
+      const timestamp = String(Math.floor(new Date('2026-12-18T16:05:00.000Z').getTime() / 1000));
+      const nonce = 'refund-query-response';
+      const signature = crypto.sign(
+        'RSA-SHA256',
+        Buffer.from(`${timestamp}\n${nonce}\n${body}\n`, 'utf8'),
+        platformPrivateKey,
+      ).toString('base64');
+      return new Response(body, {
+        status: 200,
+        headers: {
+          'content-type': 'application/json',
+          'wechatpay-timestamp': timestamp,
+          'wechatpay-nonce': nonce,
+          'wechatpay-signature': signature,
+          'wechatpay-serial': WECHAT_PAY_SERIAL,
+        },
+      });
+    },
+  });
+
+  const result = await adapter.queryRefund({
+    order: { orderId: 'ord_abc123', provider: 'wechat' },
+    refundId: 'refund_ord_abc123',
+  });
+  assert.deepEqual(result, {
+    status: 'succeeded',
+    eventId: 'query:5030000000000001',
+    providerRefundId: '5030000000000001',
+    amountFen: 1900,
+    currency: 'CNY',
+  });
+  assert.equal(
+    captured.url,
+    'https://api.mch.weixin.qq.com/v3/refund/domestic/refunds/refund_ord_abc123',
+  );
+  const auth = parseAuthorization(captured.init.headers.authorization);
+  const message = `GET\n/v3/refund/domestic/refunds/refund_ord_abc123\n${auth.timestamp}\n${auth.nonce_str}\n\n`;
+  assert.equal(
+    crypto.verify(
+      'RSA-SHA256',
+      Buffer.from(message, 'utf8'),
+      merchantPublicKey,
+      Buffer.from(auth.signature, 'base64'),
+    ),
+    true,
+  );
+});

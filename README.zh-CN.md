@@ -105,7 +105,7 @@
 
 ## 已验证证据
 
-已在 **v2.0.1** 上验证（macOS arm64 + Node.js 26），并通过 GitHub Actions 在 Node.js 20、22 和 24 上验证。
+已在 **v2.0.2** 上验证（macOS arm64 + Node.js 26），并通过 GitHub Actions 在 Node.js 20、22 和 24 上验证。
 
 | 领域 | 已验证证据 | 验证范围 |
 |---|---|---|

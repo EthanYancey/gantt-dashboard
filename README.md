@@ -173,7 +173,7 @@ published npm package.
 
 ## Verified evidence
 
-Verified in **v2.0.1** on macOS arm64 + Node.js 26, with GitHub Actions on
+Verified in **v2.0.2** on macOS arm64 + Node.js 26, with GitHub Actions on
 Node.js 20, 22, and 24.
 
 | Area | Verified evidence | Scope |

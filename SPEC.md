@@ -781,11 +781,11 @@ Dashboard DOM and SSE behavior is protected by a real-browser regression
 suite without changing the runtime product.
 
 - Test layering:
-  - `npm test` runs `node --test test` and remains dependency-free and usable
-    on Node.js 20+. Relay tests live under `relay/test/` and use
-    `node:sqlite`, so they run separately with `npm run test:relay` on
-    Node.js 24+. Browser specs live outside `test/` so default discovery never
-    loads Playwright tests.
+  - `npm test` runs `node scripts/run-tests.mjs test` and remains
+    dependency-free and usable on Node.js 20+. Relay tests live under
+    `relay/test/` and use `node:sqlite`, so they run separately with
+    `npm run test:relay` on Node.js 24+. Browser specs live outside `test/` so
+    default discovery never loads Playwright tests.
   - `npm run test:browser` runs Playwright against a synthetic local project
     on `127.0.0.1`, with no private project data and no external requests from
     the dashboard.
@@ -1822,7 +1822,7 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
     hides it when unconfigured, auto-refreshes, and keeps exports
     representation aligned.
 54. `npm test`, `npm run test:relay`, `npm run test:browser`, portable Skill
-    validator, `npm pack --dry-run`, GitHub Actions, and release `v2.0.1` pass
+    validator, `npm pack --dry-run`, GitHub Actions, and release `v2.0.2` pass
     with memory/latency budgets unchanged.
 55. Codified harness compatibility smoke tests cover Codex, Claude Code,
     DeepSeek harness, WorkBuddy-style generic harnesses, and arbitrary JSONL
@@ -1840,12 +1840,12 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
     Chinese meaning; exit codes are `0 (success / 成功)`, `1 (fail / 失败)`,
     and `2 (invalid usage / 参数错误)`.
 60. README shows a GitHub Markdown `Verified evidence` table between
-    `What it gives you` and `Install`, with `Verified in v2.0.1` matching
+    `What it gives you` and `Install`, with `Verified in v2.0.2` matching
     `package.json`, ten evidence areas, local/CI environment scope,
     reproducible commands, and anonymized real-project acceptance.
     `AGENTS.md` requires refreshing it on every version bump, and packaging
     tests fail on version drift.
-61. npm package `gantt-dashboard@2.0.1` is publicly installable and
+61. npm package `gantt-dashboard@2.0.2` is publicly installable and
     `npx gantt-dashboard@latest install --global` links the bundled Skill into
     all three supported host directories without an automatic npm postinstall.
 62. Managed installation uses platform-appropriate roots, versioned copies,
@@ -1862,7 +1862,7 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
     `current/scripts/gantt-dashboard.mjs` path and survive npx cache cleanup.
 66. Existing CLI behavior, `install.sh`, default local-only runtime, and zero
     runtime dependencies remain unchanged; installed `--version` reports
-    `2.0.1`.
+    `2.0.2`.
 67. Doctor validates managed global and project links against the normalized
     manifest, current pointer, shared runtime inventory, and hashed installed
     runtime; corrupt manifests and incomplete copies fail, while valid managed

@@ -2,7 +2,7 @@
 
 ## Status
 
-Released in `v2.0.1`.
+Released in `v2.0.2`.
 
 ## Problem
 
@@ -40,7 +40,7 @@ files even though the local Skill suite was healthy.
 ```text
 Door: two-way
 Blast radius: test commands, CI configuration, release verification, and documentation.
-Rollback: revert v2.0.1 commit and restore the previous workflow; runtime behavior is unchanged.
+Rollback: revert v2.0.2 commit and restore the previous workflow; runtime behavior is unchanged.
 Required approver: repository owner.
 Verification evidence: local Skill 228 tests (227 pass, 1 guarded skip),
   Relay 50 tests, browser 18 tests, and GitHub Actions.

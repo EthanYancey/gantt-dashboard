@@ -766,4 +766,4 @@ and PPTX.
   `.github/workflows/publish.yml`, `AGENTS.md`.
 - Contract: `SPEC.md` sections 3.15, 3.16, and acceptance 54/74/77/121.
 - Ticket and release record: `docs/tickets/T50-node-test-runtime-split.md`,
-  `docs/releases/v2.0.1.md`.
+  `docs/releases/v2.0.2.md`.

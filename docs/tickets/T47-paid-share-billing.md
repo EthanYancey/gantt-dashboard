@@ -17,7 +17,7 @@ testing still require separate approval before implementation.
   verified email change, and restrictive database permissions.
 - Pending: provider production credentials/configuration,
   billing-page logout/session management,
-  active provider-query/reconciliation jobs, explicit session-expiry/rate-limit
+  concrete provider query adapters/scheduling, explicit session-expiry/rate-limit
   policy, refund reconciliation, and production deployment. Basic
   verified-email, order, account, visually reviewed hosted billing page, and webhook routes plus
   Alipay RSA2 and WeChat Pay API v3 checkout/notification adapters are now in

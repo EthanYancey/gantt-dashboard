@@ -87,6 +87,9 @@
   Authenticated `GET /api/shares` returns only active share management
   metadata for the current account (preset, expiry, password flag/version,
   timestamps), never ciphertext, content keys, or passcode verifiers.
+  Payment reconciliation scans recent pending/expired orders, queries the
+  order provider, and records only provider-confirmed success through the
+  normal idempotent payment path.
 - Done: browser E2E covers verified-email login, plan switching, terms gating,
   order creation, and checkout launch with the full existing browser suite.
 - Pending: provider production configuration, active provider order/refund

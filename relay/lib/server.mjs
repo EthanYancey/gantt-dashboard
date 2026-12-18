@@ -41,6 +41,10 @@ const BILLING_ASSETS = new Map([
     file: new URL('../assets/billing/app.js', import.meta.url),
     contentType: 'text/javascript; charset=utf-8',
   }],
+  ['/billing/vendor/qrcode-generator/qrcode.mjs', {
+    file: new URL('../assets/billing/vendor/qrcode-generator/qrcode.mjs', import.meta.url),
+    contentType: 'text/javascript; charset=utf-8',
+  }],
 ]);
 
 function sendJson(response, status, body, extraHeaders = {}) {

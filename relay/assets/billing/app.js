@@ -1,3 +1,5 @@
+import qrcode from './vendor/qrcode-generator/qrcode.mjs';
+
 const TERMS_VERSION = 'v1';
 
 const state = {
@@ -76,6 +78,22 @@ function renderEntitlement(entitlement) {
   byId('creation-credits').textContent = String(entitlement.newLinkCredits ?? 0);
   const activeLinks = Math.max(0, Math.min(5, Number(entitlement.activeLinks) || 0));
   byId('active-links-meter').style.width = `${activeLinks / 5 * 100}%`;
+}
+
+function renderQr(container, payload) {
+  const generator = qrcode(0, 'M');
+  generator.addData(payload);
+  generator.make();
+  container.innerHTML = generator.createSvgTag({
+    cellSize: 6,
+    margin: 2,
+    scalable: true,
+    alt: '微信支付二维码',
+    title: '微信支付二维码',
+  });
+  const svg = container.querySelector('svg');
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', '微信支付二维码');
 }
 
 function selectPlan(plan) {
@@ -178,17 +196,22 @@ async function createCheckout(provider, button) {
     byId('checkout-title').textContent = provider === 'alipay' ? '支付宝订单已创建' : '微信支付订单已创建';
     const link = byId('checkout-link');
     const qr = byId('qr-payload');
+    const qrContainer = byId('checkout-qr');
     if (checkout.checkoutUrl) {
       link.href = checkout.checkoutUrl;
       link.textContent = '前往支付宝付款';
       link.hidden = false;
       qr.hidden = true;
+      qrContainer.hidden = true;
+      qrContainer.replaceChildren();
     } else if (checkout.qrPayload) {
       link.href = checkout.qrPayload;
       link.textContent = '在微信中打开';
       link.hidden = false;
-      qr.textContent = checkout.qrPayload;
-      qr.hidden = false;
+      renderQr(qrContainer, checkout.qrPayload);
+      qrContainer.hidden = false;
+      qr.textContent = '';
+      qr.hidden = true;
     } else {
       throw new Error('支付渠道未返回可用的结账信息。');
     }

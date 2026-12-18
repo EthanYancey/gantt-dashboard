@@ -326,6 +326,15 @@ input[type="text"]:focus {
 }
 .checkout-result > div { min-width: 0; }
 .checkout-result p { margin: 3px 0 0; }
+.checkout-qr {
+  width: 176px;
+  min-width: 176px;
+  padding: 10px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.checkout-qr svg { display: block; width: 100%; height: auto; }
 .checkout-result code {
   grid-column: 1 / -1;
   display: block;
@@ -369,4 +378,5 @@ input[type="text"]:focus {
   .provider-grid { grid-template-columns: 1fr; }
   .checkout-result { align-items: stretch; flex-direction: column; }
   .checkout-result .button { width: 100%; }
+  .checkout-qr { align-self: center; }
 }

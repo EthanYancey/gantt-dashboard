@@ -15,7 +15,7 @@ testing still require separate approval before implementation.
   ingestion, stacked monthly/annual terms, five-active-link and 30/360
   creation quotas, lapsed-credit expiry, seven-day conditional refunds,
   verified email change, and restrictive database permissions.
-- Pending: rendered WeChat QR image, provider production credentials/configuration,
+- Pending: provider production credentials/configuration,
   transactional email provider, billing-page logout/session management,
   payment-timeout/reconciliation jobs, explicit session-expiry/rate-limit
   policy, provider refund calls, and production deployment. Basic

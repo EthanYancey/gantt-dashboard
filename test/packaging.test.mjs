@@ -213,7 +213,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(license, /Copyright \(c\) 2026 EthanYancey/);
   assert.match(workflow, /node-version: \[20, 22, 24\]/);
   assert.equal(pkg.name, 'gantt-dashboard');
-  assert.equal(pkg.version, '2.0.3');
+  assert.equal(pkg.version, '2.0.4');
   assert.equal(skillVersion, pkg.version);
   assert.equal(pkg.bin['gantt-dashboard'], 'skills/gantt-dashboard/scripts/gantt-dashboard.mjs');
   assert.equal(pkg.repository.url, 'git+https://github.com/EthanYancey/gantt-dashboard.git');
@@ -347,7 +347,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(skill, /8,000,000-pixel budget/);
   assert.match(readme, /Idle dashboard server: \*\*\d+\.\d MB RSS\*\*/);
   assert.match(readme, /real-project `workflow inspect`: \*\*\d+\.\d ms\*\*/);
-  assert.match(readme, /\| Package size \| npm tarball: \*\*0\.78 MB\*\*/);
+  assert.match(readme, /\| Package size \| npm tarball: \*\*0\.75 MB\*\*/);
   assert.match(readme, /1440 \/ 1120 \/ 390 px/);
   assert.match(readme, /Codex, Claude Code, DeepSeek harness, WorkBuddy-style harness, and arbitrary JSONL/);
   assert.match(readme, /Private local multi-stage project/);
@@ -453,8 +453,8 @@ test('README language tabs switch between complete English and Chinese versions'
   assert.ok(chinese.startsWith(chineseNav));
   assert.deepEqual(english.match(/\p{Script=Han}+/gu) ?? [], ['简体中文']);
   assert.match(chinese, /让目标不跑偏，让进展看得懂，让完成日期有依据。/);
-  assert.match(english, /Verified in \*\*v2\.0\.3\*\*/);
-  assert.match(chinese, /已在 \*\*v2\.0\.3\*\* 上验证/);
+  assert.match(english, /Verified in \*\*v2\.0\.4\*\*/);
+  assert.match(chinese, /已在 \*\*v2\.0\.4\*\* 上验证/);
 
   const headingLevels = (source) => [...source.matchAll(/^(#{2,3}) /gm)].map((match) => match[1]);
   assert.deepEqual(headingLevels(chinese), headingLevels(english));
@@ -474,10 +474,6 @@ test('README language tabs switch between complete English and Chinese versions'
   }
 
   const sharedPaths = [
-    'assets/dashboard-overview.webp',
-    'assets/dashboard-goal-scope.webp',
-    'assets/dashboard-progress.webp',
-    'assets/dashboard-details.webp',
     'assets/dashboard-preview.webp',
     'skills/gantt-dashboard/assets/logo-light.svg',
     'skills/gantt-dashboard/assets/logo-dark.svg',

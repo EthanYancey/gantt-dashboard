@@ -790,3 +790,25 @@ and PPTX.
 - Product presentation: `README.md`, `README.zh-CN.md`.
 - Release record: `docs/releases/v2.0.3.md`.
 - Structural guardrails: `test/packaging.test.mjs` language and packaging tests.
+
+## 2026-12-19 — v2.0.4 Concise README
+
+### Durable lessons
+
+1. **README should sell and orient; `SKILL.md` should specify.** Repeating the
+   full CLI contract in the README increases scroll cost and hides the value
+   proposition.
+2. **Keep one canonical copy of each explanation.** Feature bullets, usage
+   walkthroughs, Agent tables, and dashboard descriptions must not restate the
+   same behavior in multiple sections.
+3. **Preserve the decision surface while cutting detail.** Pain point, visual
+   proof, privacy boundary, install choices, pricing, Agent support, command
+   tabs, and license stay prominent; deep edge cases live one click away.
+4. **Treat concision as a tested packaging property.** Language-tab parity,
+   heading levels, code-fence counts, table counts, and required safety claims
+   remain enforced after cutting copy.
+
+### Where lessons live
+
+- Presentation: `README.md`, `README.zh-CN.md`, and `docs/releases/v2.0.4.md`.
+- Structural guards: `test/packaging.test.mjs`.

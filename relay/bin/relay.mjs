@@ -15,6 +15,7 @@ import {
 } from '../lib/mail-service.mjs';
 import { createAlipayAdapter } from '../lib/payment-alipay.mjs';
 import { createWechatPayAdapter } from '../lib/payment-wechat.mjs';
+import { createPaymentReconciliationWorker } from '../lib/reconciliation-worker.mjs';
 
 function readSecret(path, field) {
   try {
@@ -90,6 +91,15 @@ export async function startRelayFromEnv(env = process.env) {
     mailQueue,
     paymentProviders,
   });
+  const reconciliationWorker = Object.keys(paymentProviders).length
+    ? createPaymentReconciliationWorker({
+      billing: relay.billing,
+      paymentProviders,
+    })
+    : null;
+  if (reconciliationWorker) {
+    reconciliationWorker.start();
+  }
   await new Promise((resolve, reject) => {
     relay.server.once('error', reject);
     relay.server.listen(config.port, config.host, resolve);
@@ -100,8 +110,10 @@ export async function startRelayFromEnv(env = process.env) {
     relay,
     mailQueue,
     mailWorker,
+    reconciliationWorker,
     async close() {
       mailWorker?.stop();
+      reconciliationWorker?.stop();
       await new Promise((resolve) => relay.server.close(resolve));
       relay.close();
       mailQueue?.close();

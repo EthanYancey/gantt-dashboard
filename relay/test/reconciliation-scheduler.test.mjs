@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import { createBillingService } from '../lib/billing-service.mjs';
 import { runPaymentReconciliation } from '../lib/reconciliation-scheduler.mjs';
+import { createPaymentReconciliationWorker } from '../lib/reconciliation-worker.mjs';
 
 test('payment reconciliation activates an order confirmed by the provider query', async () => {
   let now = new Date('2026-12-18T08:00:00.000Z');
@@ -54,4 +55,38 @@ test('payment reconciliation activates an order confirmed by the provider query'
   assert.equal(state.entitlement.active, true);
   assert.equal(state.entitlement.newLinkCredits, 30);
   billing.close();
+});
+
+test('reconciliation worker does not overlap concurrent runs', async () => {
+  let paid = 0;
+  const worker = createPaymentReconciliationWorker({
+    intervalMs: 1000,
+    billing: {
+      listReconcilableOrders: () => [{
+        orderId: 'ord_fixture',
+        provider: 'alipay',
+      }],
+      recordVerifiedPayment: () => { paid += 1; },
+    },
+    paymentProviders: {
+      alipay: {
+        async queryPayment() {
+          await new Promise((resolve) => setTimeout(resolve, 10));
+          return {
+            status: 'succeeded',
+            eventId: 'evt_worker',
+            transactionId: 'txn_worker',
+            amountFen: 1900,
+            currency: 'CNY',
+          };
+        },
+      },
+    },
+  });
+  const first = worker.runOnce();
+  assert.deepEqual(await worker.runOnce(), { skipped: true });
+  assert.deepEqual(await first, { checked: 1, paid: 1, failed: 0 });
+  assert.equal(paid, 1);
+  worker.start();
+  worker.stop();
 });

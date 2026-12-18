@@ -94,7 +94,9 @@
   response/serial verification, merchant/order/amount checks, and transaction
   state mapping. Alipay `queryPayment` implements `alipay.trade.query` RSA2
   request signing, synchronous response-node verification, order/status
-  checks, and amount mapping.
+  checks, and amount mapping. A reconciliation worker runs the provider query
+  path on a timer, skips overlapping batches, unrefs its timer, and is wired
+  into production shutdown.
 - Done: browser E2E covers verified-email login, plan switching, terms gating,
   order creation, and checkout launch with the full existing browser suite.
 - Pending: provider production configuration, active provider order/refund

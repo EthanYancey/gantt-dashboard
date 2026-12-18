@@ -123,12 +123,15 @@ export function createRelayServer({
   generateCode,
   randomBytes,
   codeSecret,
+  mailQueue,
   paymentProviders = {},
 } = {}) {
+  const emailDelivery = deliverEmail
+    ?? (mailQueue ? (message) => mailQueue.enqueue(message) : undefined);
   const billing = createBillingService({
     databasePath,
     now,
-    deliverEmail,
+    deliverEmail: emailDelivery,
     generateCode,
     randomBytes,
     codeSecret,

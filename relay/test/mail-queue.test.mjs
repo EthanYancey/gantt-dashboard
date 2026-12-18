@@ -12,6 +12,7 @@ try {
     throw error;
   }
 }
+import { createMailWorker } from '../lib/mail-worker.mjs';
 
 const queueTest = (name, fn) => test(name, { skip: !sqliteAvailable }, fn);
 
@@ -82,5 +83,35 @@ queueTest('failed delivery backs off and succeeds after the retry window', async
   assert.equal(attempts, 2);
   assert.deepEqual(queue.stats(), { pending: 0, sending: 0, sent: 1, failed: 0 });
 
+  queue.close();
+});
+
+queueTest('worker drains one batch without overlapping runs', async () => {
+  const queue = createDurableMailQueue({
+    databasePath: ':memory:',
+    randomBytes: () => Buffer.from('00112233445566778899aabbccddeeff', 'hex'),
+  });
+  queue.enqueue({
+    to: 'owner@example.com',
+    type: 'verification',
+    code: '123456',
+    expiresAt: '2026-12-18T08:10:00.000Z',
+  });
+  let calls = 0;
+  const worker = createMailWorker({
+    queue,
+    intervalMs: 1000,
+    mailer: {
+      async deliverEmail() {
+        calls += 1;
+        return { id: 'worker_mail' };
+      },
+    },
+  });
+  assert.deepEqual(await worker.runOnce(), { sent: 1, retried: 0, failed: 0 });
+  assert.equal(calls, 1);
+  assert.deepEqual(await worker.runOnce(), { sent: 0, retried: 0, failed: 0 });
+  worker.start();
+  worker.stop();
   queue.close();
 });

@@ -725,6 +725,25 @@ export function createBillingService({
         const updatedAccount = recomputeAccountEntitlement(account.id, paidAt);
         const paidOrder = statements.findOrder.get(normalizedOrderId);
         db.exec('COMMIT');
+        try {
+          const delivery = deliverEmail({
+            to: updatedAccount.email,
+            type: 'receipt',
+            orderId: paidOrder.id,
+            plan: paidOrder.plan,
+            amountFen: Number(paidOrder.amount_fen),
+            currency: paidOrder.currency,
+            days: Number(paidOrder.days),
+            credits: Number(paidOrder.credits),
+            paidAt,
+            activeUntil: updatedAccount.activeUntil,
+          });
+          if (delivery && typeof delivery.catch === 'function') {
+            delivery.catch(() => {});
+          }
+        } catch {
+          // Receipt enqueueing must never roll back a verified payment.
+        }
         return {
           order: orderFromRow(paidOrder),
           entitlement: accountState(updatedAccount, paidAt).entitlement,

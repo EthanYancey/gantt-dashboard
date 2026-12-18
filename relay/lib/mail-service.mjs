@@ -73,6 +73,52 @@ function emailChangedTemplate({ newEmail, changedAt }) {
   };
 }
 
+function receiptTemplate(message) {
+  const orderId = requireString(message.orderId, 'orderId', 128);
+  const plan = requireString(message.plan, 'plan', 32);
+  if (!['monthly', 'annual'].includes(plan)) throw new Error('Invalid receipt plan.');
+  if (!Number.isInteger(message.amountFen) || message.amountFen < 0) {
+    throw new Error('Invalid receipt amount.');
+  }
+  if (String(message.currency ?? '') !== 'CNY') throw new Error('Invalid receipt currency.');
+  if (!Number.isInteger(message.days) || message.days <= 0) throw new Error('Invalid receipt days.');
+  if (!Number.isInteger(message.credits) || message.credits <= 0) throw new Error('Invalid receipt credits.');
+  const paidAt = new Date(requireString(message.paidAt, 'paidAt'));
+  const activeUntil = new Date(requireString(message.activeUntil, 'activeUntil'));
+  if (!Number.isFinite(paidAt.getTime()) || !Number.isFinite(activeUntil.getTime())) {
+    throw new Error('Invalid receipt timestamps.');
+  }
+  const amount = `¥${Math.floor(message.amountFen / 100)}.${String(message.amountFen % 100).padStart(2, '0')}`;
+  const planLabel = plan === 'annual' ? '年付' : '月付';
+  return {
+    subject: 'Gantt Dashboard 付款收据',
+    text: [
+      '感谢订阅 Gantt Dashboard。',
+      '',
+      `订单号：${orderId}`,
+      `套餐：${planLabel}`,
+      `支付金额：${amount}`,
+      `新增权益：${message.days} 天，${message.credits} 次新建额度`,
+      `支付时间：${paidAt.toISOString()}`,
+      `有效期至：${activeUntil.toISOString()}`,
+      '',
+      '本收据仅确认订阅权益。税务发票不在自动邮件内提供。',
+    ].join('\n'),
+    html: [
+      '<div style="font-family:Arial,sans-serif;color:#111827;line-height:1.6">',
+      '<h2 style="font-size:20px">Gantt Dashboard 付款收据</h2>',
+      `<p>订单号：<strong>${escapeHtml(orderId)}</strong></p>`,
+      `<p>套餐：${escapeHtml(planLabel)}</p>`,
+      `<p>支付金额：<strong>${escapeHtml(amount)}</strong></p>`,
+      `<p>新增权益：${message.days} 天，${message.credits} 次新建额度</p>`,
+      `<p>支付时间：${escapeHtml(paidAt.toISOString())}</p>`,
+      `<p>有效期至：<strong>${escapeHtml(activeUntil.toISOString())}</strong></p>`,
+      '<p style="color:#6b7280">本收据仅确认订阅权益。税务发票不在自动邮件内提供。</p>',
+      '</div>',
+    ].join(''),
+  };
+}
+
 export function createBillingMailer({
   transport,
   fromAddress,
@@ -99,6 +145,8 @@ export function createBillingMailer({
         template = verificationTemplate(message);
       } else if (message.type === 'email_changed') {
         template = emailChangedTemplate(message);
+      } else if (message.type === 'receipt') {
+        template = receiptTemplate(message);
       } else {
         throw new Error('Unsupported billing email type.');
       }

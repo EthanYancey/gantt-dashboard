@@ -137,3 +137,38 @@ test('Aliyun DirectMail sends a signed form and returns the provider request id'
     }),
   );
 });
+
+test('payment receipt includes order, amount, term, credits, and active-until date', async () => {
+  const sent = [];
+  const mailer = createBillingMailer({
+    fromAddress: 'no-reply@tryagainplz.com',
+    transport: {
+      async send(message) {
+        sent.push(message);
+        return { id: 'mail_receipt' };
+      },
+    },
+  });
+
+  await mailer.deliverEmail({
+    to: 'owner@example.com',
+    type: 'receipt',
+    orderId: 'ord_abc123',
+    plan: 'annual',
+    amountFen: 12800,
+    currency: 'CNY',
+    days: 365,
+    credits: 360,
+    paidAt: '2026-12-18T08:05:00.000Z',
+    activeUntil: '2027-12-18T08:05:00.000Z',
+  });
+
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].subject, /收据/);
+  assert.match(sent[0].text, /ord_abc123/);
+  assert.match(sent[0].text, /¥128\.00/);
+  assert.match(sent[0].text, /365 天/);
+  assert.match(sent[0].text, /360 次/);
+  assert.match(sent[0].text, /2027-12-18/);
+  assert.match(sent[0].html, /ord_abc123/);
+});

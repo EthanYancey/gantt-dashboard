@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { createDurableMailQueue } from '../lib/mail-queue.mjs';
+
 let createRelayServer;
 let sqliteAvailable = true;
 try {
@@ -262,5 +264,22 @@ relayTest('hosted billing page discloses price, quotas, and refund rules under s
     assert.equal((await script.text()).includes('document.cookie'), false);
   } finally {
     await fixture.close();
+  }
+});
+
+relayTest('Relay persists verification email through the durable queue', async () => {
+  const mailQueue = createDurableMailQueue({ databasePath: ':memory:' });
+  const fixture = await startRelay(undefined, { mailQueue });
+  try {
+    const response = await fetch(`${fixture.baseUrl}/api/billing/email/request`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'owner@example.com' }),
+    });
+    assert.equal(response.status, 200);
+    assert.deepEqual(mailQueue.stats(), { pending: 1, sending: 0, sent: 0, failed: 0 });
+  } finally {
+    await fixture.close();
+    mailQueue.close();
   }
 });

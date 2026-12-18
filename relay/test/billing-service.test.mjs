@@ -121,6 +121,15 @@ relayTest('accepted terms create a pending order and verified payment grants ter
   assert.equal(paid.entitlement.active, true);
   assert.equal(paid.entitlement.activeUntil, '2027-01-17T08:05:00.000Z');
   assert.equal(paid.entitlement.newLinkCredits, 30);
+  const receiptsAfterFirstPayment = deliveries.filter((message) => message.type === 'receipt');
+  assert.equal(receiptsAfterFirstPayment.length, 1);
+  assert.equal(receiptsAfterFirstPayment[0].to, 'owner@example.com');
+  assert.equal(receiptsAfterFirstPayment[0].orderId, order.orderId);
+  assert.equal(receiptsAfterFirstPayment[0].plan, 'monthly');
+  assert.equal(receiptsAfterFirstPayment[0].amountFen, 1900);
+  assert.equal(receiptsAfterFirstPayment[0].days, 30);
+  assert.equal(receiptsAfterFirstPayment[0].credits, 30);
+  assert.equal(receiptsAfterFirstPayment[0].activeUntil, '2027-01-17T08:05:00.000Z');
 
   const duplicate = billing.recordVerifiedPayment({
     provider: 'alipay',
@@ -134,6 +143,7 @@ relayTest('accepted terms create a pending order and verified payment grants ter
   assert.equal(duplicate.order.status, 'paid');
   assert.equal(duplicate.entitlement.activeUntil, '2027-01-17T08:05:00.000Z');
   assert.equal(duplicate.entitlement.newLinkCredits, 30);
+  assert.equal(deliveries.filter((message) => message.type === 'receipt').length, 1);
 
   billing.close();
 });

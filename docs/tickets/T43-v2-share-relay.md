@@ -39,10 +39,13 @@
   SQLite-backed durable queue persists each message before delivery, claims
   due work safely, retries failures with exponential backoff, and records
   provider IDs and terminal counts without storing provider error bodies.
+  Relay can enqueue billing mail through that queue, the billing service emits
+  one receipt per first verified payment, and a non-overlapping worker drains
+  due batches.
 - Done: browser E2E covers verified-email login, plan switching, terms gating,
   order creation, and checkout launch with the full existing browser suite.
-- Pending: receipt/expiry notification templates, queue worker scheduling,
-  and provider production configuration, share
+- Pending: expiry/renewal notification scheduling and provider production
+  configuration, share
   create/update/renew/revoke/passcode routes, encrypted snapshot GET,
   unlock sessions and rate limits, viewer decryption UI, expiry purge, and
   production launch configuration.

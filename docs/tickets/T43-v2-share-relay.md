@@ -102,7 +102,8 @@
   adds signed GET lookup, signed response/serial verification,
   refund/order/amount checks, and `SUCCESS`/pending state mapping. Refund
   reconciliation runs on its own non-overlapping timer worker and is
-  started/stopped by the production entrypoint.
+  started/stopped by the production entrypoint. Owner portal sessions expire
+  after 30 days and expired tokens are rejected.
 - Done: browser E2E covers verified-email login, plan switching, terms gating,
   order creation, and checkout launch with the full existing browser suite.
 - Pending: provider production configuration, active provider order/refund

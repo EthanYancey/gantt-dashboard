@@ -75,7 +75,7 @@ relayTest('accepted terms create a pending order and verified payment grants ter
   });
 
   billing.requestEmailVerification({ email: 'owner@example.com' });
-  const { sessionToken } = billing.verifyEmailCode({
+  let { sessionToken } = billing.verifyEmailCode({
     email: 'owner@example.com',
     code: '123456',
   });
@@ -362,7 +362,7 @@ relayTest('unused credits from a lapsed subscription do not carry into a later r
   });
 
   billing.requestEmailVerification({ email: 'owner@example.com' });
-  const { sessionToken } = billing.verifyEmailCode({
+  let { sessionToken } = billing.verifyEmailCode({
     email: 'owner@example.com',
     code: '123456',
   });
@@ -389,6 +389,11 @@ relayTest('unused credits from a lapsed subscription do not carry into a later r
   }
 
   now = new Date('2027-02-01T08:05:00.000Z');
+  billing.requestEmailVerification({ email: 'owner@example.com' });
+  ({ sessionToken } = billing.verifyEmailCode({
+    email: 'owner@example.com',
+    code: '123456',
+  }));
   const second = billing.createSubscriptionOrder({
     sessionToken,
     plan: 'monthly',
@@ -535,5 +540,26 @@ relayTest('stale pending orders expire but a late verified payment still grants 
   assert.equal(paid.order.status, 'paid');
   assert.equal(paid.entitlement.active, true);
   assert.equal(paid.entitlement.newLinkCredits, 30);
+  billing.close();
+});
+
+relayTest('owner session expires after thirty days', () => {
+  let now = new Date('2026-12-18T08:00:00.000Z');
+  const billing = createBillingService({
+    now: () => now,
+    deliverEmail: () => {},
+    generateCode: () => '123456',
+    randomBytes: (size) => Buffer.alloc(size, 7),
+  });
+  billing.requestEmailVerification({ email: 'owner@example.com' });
+  const { sessionToken } = billing.verifyEmailCode({
+    email: 'owner@example.com',
+    code: '123456',
+  });
+  now = new Date('2027-01-18T08:00:01.000Z');
+  assert.throws(
+    () => billing.getAccountState({ sessionToken }),
+    /session/i,
+  );
   billing.close();
 });

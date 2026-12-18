@@ -149,6 +149,7 @@ function initializeSchema(db) {
       account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
       created_at TEXT NOT NULL,
       last_seen_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
       revoked_at TEXT
     );
 
@@ -277,8 +278,8 @@ export function createBillingService({
     `),
     insertSession: db.prepare(`
       INSERT INTO account_sessions
-        (token_hash, account_id, created_at, last_seen_at)
-      VALUES (?, ?, ?, ?)
+        (token_hash, account_id, created_at, last_seen_at, expires_at)
+      VALUES (?, ?, ?, ?, ?)
     `),
     findSession: db.prepare(`
       SELECT a.id, a.email, a.email_verified_at, a.active_until,
@@ -286,7 +287,7 @@ export function createBillingService({
              a.credit_epoch_started_at, a.created_at, a.updated_at
       FROM account_sessions s
       JOIN accounts a ON a.id = s.account_id
-      WHERE s.token_hash = ? AND s.revoked_at IS NULL
+      WHERE s.token_hash = ? AND s.revoked_at IS NULL AND s.expires_at > ?
     `),
     touchSession: db.prepare(`
       UPDATE account_sessions
@@ -450,7 +451,7 @@ export function createBillingService({
       throw new BillingError('A valid Owner session is required.', 'invalid_session', 401);
     }
     const tokenHash = hashToken(token, codeSecret);
-    const row = statements.findSession.get(tokenHash);
+    const row = statements.findSession.get(tokenHash, nowIso(now));
     if (!row) {
       throw new BillingError('A valid Owner session is required.', 'invalid_session', 401);
     }
@@ -659,11 +660,15 @@ export function createBillingService({
           account = accountFromRow(statements.findAccountById.get(accountId));
         }
         const sessionToken = randomBase64url(randomBytes, 32);
+        const sessionExpiresAt = new Date(
+          new Date(verifiedAt).getTime() + 30 * DAY_MS,
+        ).toISOString();
         statements.insertSession.run(
           hashToken(sessionToken, codeSecret),
           account.id,
           verifiedAt,
           verifiedAt,
+          sessionExpiresAt,
         );
         db.exec('COMMIT');
 

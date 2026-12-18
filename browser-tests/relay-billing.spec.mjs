@@ -29,7 +29,7 @@ test('owner verifies email, confirms terms, and starts Alipay checkout', async (
     await page.goto(`${baseUrl}/billing/`);
     await expect(page.locator('h1')).toHaveText('订阅与账单');
     await expect(page.locator('.site-footer')).toContainText('皖ICP备2026041999号-1');
-    await expect(page.locator('.site-footer a')).toHaveAttribute('href', 'https://beian.miit.gov.cn/');
+    await expect(page.locator('.site-footer a[href="https://beian.miit.gov.cn/"]')).toHaveCount(1);
     await expect(page.locator('#pay-wechat')).toHaveCount(0);
     await expect(page.locator('#entitlement-section')).toBeHidden();
     await expect(page.locator('#pay-alipay')).toBeDisabled();

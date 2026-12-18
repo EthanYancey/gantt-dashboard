@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Gantt Dashboard 订阅方案：月付 {{MONTHLY_PRICE}}、年付 {{ANNUAL_PRICE}}。为托管只读分享付费，本地追踪、离线导出和第三方查看免费。">
+  <title>产品与套餐 · Gantt Dashboard</title>
+  <link rel="stylesheet" href="/site/styles.css">
+  <script type="module" src="/site/site.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+  <header class="site-header">
+    <div class="shell site-header-inner">
+      <a class="brand" href="/" aria-label="Gantt Dashboard 首页">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>Gantt Dashboard</span>
+      </a>
+      <nav class="site-nav" aria-label="主导航">
+        <a href="/pricing/" aria-current="page">产品与套餐</a>
+        <a href="/billing/">订阅与账单</a>
+        <a class="nav-action" href="/billing/">打开账单</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="shell pricing-hero">
+      <div class="pricing-hero-grid">
+        <div data-reveal>
+          <h1 class="pricing-title"><span>只为分享</span><span>付费</span></h1>
+          <p>本地追踪、离线导出和第三方只读查看始终免费。Owner 订阅只用于发布和管理加密托管链接。</p>
+        </div>
+        <div class="ui-panel" data-ui data-reveal>
+          <div class="ui-panel-head">
+            <h2>订阅权益预览</h2>
+            <span class="ui-muted">示例账户</span>
+          </div>
+          <div class="share-grid">
+            <div class="share-control"><span><strong>订阅周期</strong>月付 / 年付</span><span class="ui-muted">手动续费</span></div>
+            <div class="share-control"><span><strong>活跃托管链接</strong>最多 {{ACTIVE_LINK_LIMIT}} 个</span><span class="ui-muted">0 / {{ACTIVE_LINK_LIMIT}}</span></div>
+            <div class="share-control"><span><strong>新建额度</strong>{{MONTHLY_CREDITS}} / {{ANNUAL_CREDITS}} 次</span><span class="ui-muted">随订阅到期</span></div>
+            <div class="share-control"><span><strong>分享保护</strong>端到端加密</span><span class="ui-muted">可选 4 位密码</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section white">
+      <div class="shell">
+        <div class="plan-grid">
+          <article class="plan-block" data-reveal>
+            <div class="price"><strong>{{MONTHLY_PRICE}}</strong><span>月付 / {{MONTHLY_DAYS}} 天</span></div>
+            <p class="plan-lead">适合短期交付、客户验收或持续一个月的协作。</p>
+            <ul>
+              <li>最多 {{ACTIVE_LINK_LIMIT}} 个活跃托管链接</li>
+              <li>{{MONTHLY_CREDITS}} 次新建链接额度</li>
+              <li>同步已有链接不消耗额度</li>
+              <li>电子收据与到期提醒</li>
+            </ul>
+            <a class="button secondary" href="/billing/?plan=monthly">选择月付</a>
+          </article>
+          <article class="plan-block annual" data-reveal>
+            <div class="price"><strong>{{ANNUAL_PRICE}}</strong><span>年付 / {{ANNUAL_DAYS}} 天</span></div>
+            <p class="plan-lead">适合持续向客户、老板或合作方同步阶段进展。</p>
+            <ul>
+              <li>最多 {{ACTIVE_LINK_LIMIT}} 个活跃托管链接</li>
+              <li>{{ANNUAL_CREDITS}} 次新建链接额度</li>
+              <li>同步已有链接不消耗额度</li>
+              <li>电子收据与到期提醒</li>
+            </ul>
+            <a class="button" href="/billing/?plan=annual">选择年付</a>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="shell">
+        <header class="section-head" data-reveal>
+          <h2>套餐内容一眼核对</h2>
+          <p>月付和年付都包含 {{ACTIVE_LINK_LIMIT}} 个活跃链接。提前续费会顺延有效期并累加额度，未使用额度随订阅到期失效。</p>
+        </header>
+        <div class="comparison-wrap" data-reveal>
+          <table class="comparison">
+            <thead>
+              <tr><th scope="col">项目</th><th scope="col">月付</th><th scope="col">年付</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>订阅价格</td><td>{{MONTHLY_PRICE}}</td><td>{{ANNUAL_PRICE}}</td></tr>
+              <tr><td>有效天数</td><td>{{MONTHLY_DAYS}} 天</td><td>{{ANNUAL_DAYS}} 天</td></tr>
+              <tr><td>活跃托管链接</td><td>{{ACTIVE_LINK_LIMIT}} 个</td><td>{{ACTIVE_LINK_LIMIT}} 个</td></tr>
+              <tr><td>新建链接额度</td><td>{{MONTHLY_CREDITS}} 次</td><td>{{ANNUAL_CREDITS}} 次</td></tr>
+              <tr><td>同步已有链接</td><td>不消耗额度</td><td>不消耗额度</td></tr>
+              <tr><td>续期、撤销、修改密码</td><td>不消耗额度</td><td>不消耗额度</td></tr>
+              <tr><td>自动续费、自动扣款</td><td>不支持</td><td>不支持</td></tr>
+              <tr><td>一期支付方式</td><td>支付宝电脑网站支付</td><td>支付宝电脑网站支付</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="section accent-field">
+      <div class="shell security-grid">
+        <div class="security-copy" data-reveal>
+          <h2>只读链接，三层保护</h2>
+          <p>Owner 可以分享单个或多个已确认目标，但只上传允许披露的进度快照。原始日志、完整文档、源代码和本地路径不会进入分享。</p>
+        </div>
+        <div class="security-list" data-reveal>
+          <div class="security-item" data-reveal><strong>端到端加密</strong><p>看板快照在本地用 AES-256-GCM 加密，内容密钥只保存在本机片段链接中。</p></div>
+          <div class="security-item" data-reveal><strong>可选访问密码</strong><p>4 位字母数字密码，字母不区分大小写；修改后旧密码立即失效，Owner 本机可随时轮换。</p></div>
+          <div class="security-item" data-reveal><strong>默认短期有效</strong><p>链接默认 14 天过期，可选 7 / 14 / 30 天；Owner 可续期或立即撤销。</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section white">
+      <div class="shell">
+        <header class="section-head" data-reveal>
+          <h2>发布后，控制权仍在 Owner</h2>
+          <p>分享不会把管理权限交给第三方。链接状态、访问密码、有效期和撤销操作都回到创建链接的本机看板。</p>
+        </header>
+        <div class="fragment-grid">
+          <div class="ui-panel" data-ui data-reveal>
+            <div class="ui-panel-head">
+              <h3>分享链接</h3>
+              <span class="state-pill">已发布</span>
+            </div>
+            <div class="share-grid">
+              <div class="share-control"><span><strong>链接</strong><span class="masked">••••••••</span></span><span class="ui-muted">默认隐藏</span></div>
+              <div class="share-control"><span><strong>当前状态</strong>等待同步</span><span class="ui-muted">手动上传</span></div>
+              <div class="share-control"><span><strong>最近同步</strong>今天 09:42</span><span class="ui-muted">仅密文</span></div>
+            </div>
+          </div>
+          <div class="ui-panel" data-ui data-reveal>
+            <div class="ui-panel-head">
+              <h3>访问保护</h3>
+              <span class="ui-muted">随链接保存</span>
+            </div>
+            <div class="share-grid">
+              <div class="share-control"><span><strong>访问密码</strong><span class="masked">••••</span></span><span class="ui-muted">可轮换</span></div>
+              <div class="share-control"><span><strong>披露范围</strong>标准模式</span><span class="ui-muted">不暴露日志</span></div>
+              <div class="share-control"><span><strong>到期时间</strong>14 天后</span><span class="ui-muted">7 / 14 / 30 天</span></div>
+            </div>
+          </div>
+          <div class="ui-panel" data-ui data-reveal>
+            <div class="ui-panel-head">
+              <h3>后续操作</h3>
+              <span class="ui-muted">不消耗额度</span>
+            </div>
+            <div class="share-grid">
+              <div class="share-control"><span><strong>同步进展</strong>更新已有链接</span><span class="ui-muted">手动确认</span></div>
+              <div class="share-control"><span><strong>续期或撤销</strong>立即执行</span><span class="ui-muted">Owner 操作</span></div>
+              <div class="share-control"><span><strong>轮换密码</strong>旧密码立即失效</span><span class="ui-muted">4 位密码</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section white">
+      <div class="shell faq-grid">
+        <h2>常见问题</h2>
+        <div class="faq-list" data-reveal>
+          <details name="faq">
+            <summary>本地使用需要付费吗？</summary>
+            <p>不需要。本地追踪、实时看板、离线导出和第三方只读查看免费。订阅只覆盖托管分享的发布与管理权益。</p>
+          </details>
+          <details name="faq">
+            <summary>付款后立即获得权益吗？</summary>
+            <p>支付宝通知经服务端验签且订单状态确认成功后，订阅天数与新建额度立即写入当前已验证邮箱账户。</p>
+          </details>
+          <details name="faq">
+            <summary>如何退款？</summary>
+            <p>支付后 7 天内，只有尚未使用任何新建额度且没有活跃托管链接时，才可自助申请全额退款。创建链接或使用付费权益后不再自动退款；重复扣款或异常支付走人工处理。</p>
+          </details>
+          <details name="faq">
+            <summary>链接到期后还能查看吗？</summary>
+            <p>不能。订阅到期后也不能创建或续期链接，已有链接只在各自有效期内继续只读访问。</p>
+          </details>
+          <details name="faq">
+            <summary>可以更换收据邮箱吗？</summary>
+            <p>可以。Owner 必须先验证旧邮箱和新邮箱；订阅期限、剩余额度和订单仍保留在同一账户。</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta-band">
+      <div class="shell cta-grid">
+        <div data-reveal>
+          <h2>先确认方案，再验证邮箱</h2>
+          <p>进入账单页后选择周期、验证收据邮箱、确认退款规则，再跳转支付宝付款。</p>
+        </div>
+        <div class="cta-actions" data-reveal>
+          <a class="button" href="/billing/">打开订阅与账单</a>
+          <a class="button secondary" href="/">返回首页</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell footer-grid">
+      <div>
+        <a class="brand" href="/">
+          <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span>Gantt Dashboard</span>
+        </a>
+        <p class="footer-copy">本地优先的项目进度看板与加密只读分享。一期支持支付宝电脑网站支付。</p>
+      </div>
+      <nav class="footer-links" aria-label="页脚导航">
+        <a href="/">首页</a>
+        <a href="/billing/">订阅与账单</a>
+      </nav>
+      <div class="footer-meta">
+        <span>Gantt Dashboard</span>
+        <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">皖ICP备2026041999号-1</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

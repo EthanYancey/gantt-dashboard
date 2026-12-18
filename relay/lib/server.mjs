@@ -6,6 +6,7 @@ import {
   BillingError,
   createBillingService,
 } from './billing-service.mjs';
+import { ACTIVE_LINK_LIMIT, BILLING_PLANS } from './billing-plans.mjs';
 import { createShareStore } from './share-store.mjs';
 
 const MAX_BODY_BYTES = 64 * 1024;
@@ -25,6 +26,61 @@ const UI_SECURITY_HEADERS = Object.freeze({
   ...SECURITY_HEADERS,
   'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
 });
+const SITE_SECURITY_HEADERS = Object.freeze({
+  ...UI_SECURITY_HEADERS,
+  'cache-control': 'public, max-age=300',
+  'x-robots-tag': 'index, follow',
+});
+
+function priceLabel(amountFen) {
+  const amount = amountFen / 100;
+  return Number.isInteger(amount) ? `¥${amount}` : `¥${amount.toFixed(2)}`;
+}
+
+const PLAN_COPY_TOKENS = Object.freeze({
+  ACTIVE_LINK_LIMIT: String(ACTIVE_LINK_LIMIT),
+  MONTHLY_DAYS: String(BILLING_PLANS.monthly.days),
+  MONTHLY_CREDITS: String(BILLING_PLANS.monthly.credits),
+  MONTHLY_PRICE: priceLabel(BILLING_PLANS.monthly.amountFen),
+  ANNUAL_DAYS: String(BILLING_PLANS.annual.days),
+  ANNUAL_CREDITS: String(BILLING_PLANS.annual.credits),
+  ANNUAL_PRICE: priceLabel(BILLING_PLANS.annual.amountFen),
+  ANNUAL_MONTHLY_PRICE: `¥${(BILLING_PLANS.annual.amountFen / 100 / 12).toFixed(1)}`,
+});
+
+function renderPlanCopy(html) {
+  return html.replace(/\{\{([A-Z0-9_]+)\}\}/g, (token, key) => (
+    Object.hasOwn(PLAN_COPY_TOKENS, key) ? PLAN_COPY_TOKENS[key] : token
+  ));
+}
+
+function readAssetText(asset) {
+  const text = fs.readFileSync(asset.file, 'utf8');
+  return asset.contentType.startsWith('text/html') ? renderPlanCopy(text) : text;
+}
+
+const SITE_ASSETS = new Map([
+  ['/', {
+    file: new URL('../assets/site/index.html', import.meta.url),
+    contentType: 'text/html; charset=utf-8',
+  }],
+  ['/pricing', {
+    file: new URL('../assets/site/pricing.html', import.meta.url),
+    contentType: 'text/html; charset=utf-8',
+  }],
+  ['/pricing/', {
+    file: new URL('../assets/site/pricing.html', import.meta.url),
+    contentType: 'text/html; charset=utf-8',
+  }],
+  ['/site/styles.css', {
+    file: new URL('../assets/site/styles.css', import.meta.url),
+    contentType: 'text/css; charset=utf-8',
+  }],
+  ['/site/site.js', {
+    file: new URL('../assets/site/site.js', import.meta.url),
+    contentType: 'text/javascript; charset=utf-8',
+  }],
+]);
 
 const BILLING_ASSETS = new Map([
   ['/billing/', {
@@ -64,9 +120,15 @@ function sendJson(response, status, body, extraHeaders = {}) {
   response.end(serialized);
 }
 
-function sendText(response, status, body, contentType) {
+function sendText(
+  response,
+  status,
+  body,
+  contentType,
+  securityHeaders = UI_SECURITY_HEADERS,
+) {
   response.writeHead(status, {
-    ...UI_SECURITY_HEADERS,
+    ...securityHeaders,
     'content-type': contentType,
     'content-length': Buffer.byteLength(body),
   });
@@ -176,17 +238,20 @@ export function createRelayServer({
       if (url.pathname.startsWith('/api/shares/') || url.pathname.startsWith('/s/')) {
         purgeExpiredShares();
       }
-      if (request.method === 'GET' && url.pathname === '/') {
-        response.writeHead(302, {
-          ...SECURITY_HEADERS,
-          location: '/billing/',
-        });
-        response.end();
+      if (request.method === 'GET' && SITE_ASSETS.has(url.pathname)) {
+        const asset = SITE_ASSETS.get(url.pathname);
+        sendText(
+          response,
+          200,
+          readAssetText(asset),
+          asset.contentType,
+          SITE_SECURITY_HEADERS,
+        );
         return;
       }
       if (request.method === 'GET' && BILLING_ASSETS.has(url.pathname)) {
         const asset = BILLING_ASSETS.get(url.pathname);
-        sendText(response, 200, fs.readFileSync(asset.file, 'utf8'), asset.contentType);
+        sendText(response, 200, readAssetText(asset), asset.contentType);
         return;
       }
       if (request.method === 'GET' && /^\/s\/sh_[A-Za-z0-9_-]{16,}$/.test(url.pathname)) {

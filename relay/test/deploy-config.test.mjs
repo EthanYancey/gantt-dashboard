@@ -32,6 +32,8 @@ test('production deploy configs pin the domain, loopback relay, and hardened sys
 test('public relay pages expose the approved ICP filing link', () => {
   const assets = path.resolve(import.meta.dirname, '..', 'assets');
   for (const page of [
+    path.join(assets, 'site', 'index.html'),
+    path.join(assets, 'site', 'pricing.html'),
     path.join(assets, 'billing', 'index.html'),
     path.join(assets, 'viewer', 'index.html'),
   ]) {

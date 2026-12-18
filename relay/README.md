@@ -4,6 +4,10 @@ The optional hosted Relay serves encrypted read-only progress shares at
 `https://seekskills.online`. Local tracking, exports, and previews do not
 require it.
 
+The same Relay serves the public product homepage at `/`, the plan and
+refund-policy page at `/pricing/`, and the Owner billing console at
+`/billing/`. These storefront pages are static and make no external request.
+
 ## Boundary
 
 - The local Owner dashboard prepares an allowlisted snapshot, encrypts it with

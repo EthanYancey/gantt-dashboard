@@ -7,16 +7,17 @@
   for TLS, backups/restore, monitoring, redaction, rollback, and production
   approval gates; local synthetic Relay/Owner/viewer/release tests and
   packaged Skill validation; canonical production host switched to the
-  ICP-filed `https://seekskills.online`, with root-to-billing routing and the
-  filing link shown on both public pages. Measured on macOS arm64 + Node.js 26:
+  ICP-filed `https://seekskills.online`, with public home, plan/service, and
+  billing routes plus the filing link on every public page. Measured on macOS
+  arm64 + Node.js 26:
   60.6 MB idle server RSS, 119.0 ms median real-project read-only inspection,
   0.77 MB npm tarball / ~1.97 MB unpacked, 278 Node tests with one guarded
   private acceptance skipped by default (1/1 when enabled), and 15 browser
-  regressions.
-- Pending: explicit user approval for ECS/DNS production deployment, provider
-  credentials/merchant configuration, GitHub `main` push/tag/Release, npm
-  Trusted Publishing verification, and a separately approved synthetic
-  production-chain write test with cleanup proof.
+  regressions before the public storefront was added; the current storefront
+  suite passes 18 browser tests.
+- Pending: Alipay merchant credentials/configuration, GitHub `main`
+  push/tag/Release, npm Trusted Publishing verification, and a separately
+  approved synthetic production-chain write test with cleanup proof.
 
 ## Scope
 

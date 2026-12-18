@@ -1,0 +1,79 @@
+import { test, expect } from '@playwright/test';
+
+import { createRelayServer } from '../relay/lib/server.mjs';
+
+async function withRelay(run) {
+  const relay = createRelayServer({
+    databasePath: ':memory:',
+    deliverEmail: () => {},
+    randomBytes: (size) => Buffer.alloc(size, 7),
+  });
+  await new Promise((resolve) => relay.server.listen(0, '127.0.0.1', resolve));
+  const baseUrl = `http://127.0.0.1:${relay.server.address().port}`;
+  try {
+    await run(baseUrl);
+  } finally {
+    await new Promise((resolve) => relay.server.close(resolve));
+    relay.close();
+  }
+}
+
+test('public home shows a working evidence fragment without external requests', async ({ page }) => {
+  const pageErrors = [];
+  const externalRequests = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  page.on('request', (request) => {
+    if (!request.url().startsWith('http://127.0.0.1:')) externalRequests.push(request.url());
+  });
+
+  await withRelay(async (baseUrl) => {
+    await page.goto(`${baseUrl}/`);
+    await expect(page.locator('h1')).toContainText('把目标进展');
+    await expect(page.locator('.product-shell')).toHaveAttribute('data-ui', '');
+    await expect(page.locator('#evidence-title')).toHaveText('加密分享与权限校验');
+
+    const thirdTask = page.locator('[data-task]').nth(2);
+    await thirdTask.click();
+    await expect(thirdTask).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#evidence-title')).toHaveText('页面与支付审核待补齐');
+    await expect(page.locator('#evidence-detail')).toContainText('支付宝电脑网站支付');
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    const width = await page.evaluate(() => ({
+      body: document.body.scrollWidth,
+      viewport: window.innerWidth,
+    }));
+    expect(width.body).toBeLessThanOrEqual(width.viewport);
+  });
+
+  expect(externalRequests).toEqual([]);
+  expect(pageErrors).toEqual([]);
+});
+
+test('public pricing page explains plans, refund terms, and Alipay-only checkout', async ({ page }) => {
+  await withRelay(async (baseUrl) => {
+    await page.goto(`${baseUrl}/pricing/`);
+    await expect(page.locator('h1')).toHaveText('只为分享付费');
+    await expect(page.locator('.plan-block')).toHaveCount(2);
+    await expect(page.locator('body')).toContainText('¥19');
+    await expect(page.locator('body')).toContainText('¥128');
+    await expect(page.locator('body')).toContainText('7 天内');
+    await expect(page.locator('body')).not.toContainText('微信支付');
+    await expect(page.locator('a[href="/billing/?plan=annual"]')).toBeVisible();
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    const width = await page.evaluate(() => ({
+      body: document.body.scrollWidth,
+      viewport: window.innerWidth,
+    }));
+    expect(width.body).toBeLessThanOrEqual(width.viewport);
+  });
+});
+
+test('annual deep link preselects annual billing', async ({ page }) => {
+  await withRelay(async (baseUrl) => {
+    await page.goto(`${baseUrl}/billing/?plan=annual`);
+    await expect(page.locator('#plan-annual')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('#plan-monthly')).toHaveAttribute('aria-checked', 'false');
+  });
+});

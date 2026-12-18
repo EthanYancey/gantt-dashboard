@@ -325,7 +325,7 @@ relayTest('new shares consume credits, cap five active links, and keep orders no
       sessionToken,
       shareId: 'sh_active_00000006',
     }),
-    /five active/i,
+    /active hosted link limit/i,
   );
 
   billing.releaseShare({ sessionToken, shareId: shareIds[0] });

@@ -311,5 +311,7 @@ byId('logout-button').addEventListener('click', async () => {
   clearAccount();
 });
 
+const requestedPlan = new URLSearchParams(window.location.search).get('plan');
+selectPlan(requestedPlan === 'annual' ? 'annual' : 'monthly');
 setPaymentEnabled(false);
 loadAccount().catch(() => clearAccount());

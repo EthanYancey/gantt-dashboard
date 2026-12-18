@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { createDurableMailQueue } from '../lib/mail-queue.mjs';
+import { BILLING_PLANS } from '../lib/billing-plans.mjs';
 
 let createRelayServer;
 let sqliteAvailable = true;
@@ -37,12 +38,36 @@ async function startRelay(deliverEmail, overrides = {}) {
   };
 }
 
-relayTest('root redirects to the billing console', async () => {
+relayTest('public storefront serves home and pricing pages', async () => {
   const relay = await startRelay(async () => {});
   try {
     const response = await fetch(`${relay.baseUrl}/`, { redirect: 'manual' });
-    assert.equal(response.status, 302);
-    assert.equal(response.headers.get('location'), '/billing/');
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('content-type') ?? '', /^text\/html/);
+    assert.equal(response.headers.get('x-robots-tag'), 'index, follow');
+    const html = await response.text();
+    assert.match(html, /把目标进展/);
+    assert.match(html, /href="\/pricing\/"/);
+    assert.match(html, /href="\/billing\/"/);
+    assert.match(html, /\/site\/site\.js/);
+    assert.doesNotMatch(html, /\{\{[A-Z0-9_]+\}\}/);
+    assert.match(html, new RegExp(`¥${BILLING_PLANS.monthly.amountFen / 100}`));
+    assert.match(html, new RegExp(`¥${BILLING_PLANS.annual.amountFen / 100}`));
+    assert.doesNotMatch(html, /微信支付|pay-wechat/);
+
+    const pricing = await fetch(`${relay.baseUrl}/pricing/`);
+    assert.equal(pricing.status, 200);
+    const pricingHtml = await pricing.text();
+    assert.match(pricingHtml, /¥19/);
+    assert.match(pricingHtml, /¥128/);
+    assert.match(pricingHtml, /支付宝电脑网站支付/);
+    assert.match(pricingHtml, /7 天内/);
+    assert.doesNotMatch(pricingHtml, /\{\{[A-Z0-9_]+\}\}/);
+    assert.doesNotMatch(pricingHtml, /微信支付|pay-wechat/);
+
+    const styles = await fetch(`${relay.baseUrl}/site/styles.css`);
+    assert.equal(styles.status, 200);
+    assert.match(styles.headers.get('content-type') ?? '', /^text\/css/);
   } finally {
     await relay.close();
   }
@@ -321,6 +346,7 @@ relayTest('hosted billing page discloses price, quotas, and refund rules under s
     assert.match(html, /没有活跃托管链接/);
     assert.match(html, /\/billing\/styles\.css/);
     assert.match(html, /\/billing\/app\.js/);
+    assert.doesNotMatch(html, /\{\{[A-Z0-9_]+\}\}/);
     assert.doesNotMatch(html, /pay-wechat|微信支付/);
 
     const script = await fetch(`${fixture.baseUrl}/billing/app.js`);

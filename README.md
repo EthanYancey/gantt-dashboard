@@ -179,14 +179,14 @@ Node.js 20 and 22.
 | Area | Verified evidence | Scope |
 |---|---|---|
 | Automated tests | `npm test`: 278 tests, 277 passed, 1 guarded local acceptance test skipped; guarded private local acceptance passes 1/1 when explicitly enabled | Node.js 20/22 CI + local |
-| Browser regressions | `npm run test:browser`: 15 passed; dashboard, Owner Share panel, hosted connect code, encrypted Viewer, ICP filing footer, passcode gate, responsive layouts, exports, and offline demo | Playwright Chromium + CI |
+| Browser regressions | `npm run test:browser`: 18 passed; dashboard, public home/pricing pages, Owner Share panel, hosted connect code, encrypted Viewer, ICP filing footer, passcode gate, responsive layouts, exports, and offline demo | Playwright Chromium + CI |
 | Performance | Idle dashboard server: **60.6 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **119.0 ms** median | macOS arm64 + Node.js 26, local observation |
 | Package size | npm tarball: **0.77 MB**, **~1.97 MB** unpacked; **61.7% smaller** than `v0.12.1`; README previews total **337 KB** as local WebP | `npm pack` on macOS arm64 + Node.js 26 |
 | Responsive layout | 1440 / 1120 / 390 px: `scrollWidth == innerWidth`; Owner Share dialog, Viewer goal switcher, workflow, Quick actions, trajectory rail, and archived scope stay overflow-free | Playwright Chromium + CI |
 | Offline exports | Interactive HTML, full-task PNG within the 8M-pixel budget with explicit overflow, PDF, and editable PPTX; multi-goal shell, Quick actions, compact trajectory metadata, and workflow/goal/task content stay aligned | Automated + browser tests |
 | Agent harnesses | Codex, Claude Code, DeepSeek harness, WorkBuddy-style harness, and arbitrary JSONL share the same workflow and gate contract; support levels are stated explicitly | Contract tests + support matrix |
 | Managed npm installer | Global/project install, upgrade, rollback, uninstall, lock recovery, ownership checks, update consent/staging, safe extraction, and failure rollback | Automated tests |
-| Encrypted sharing & Relay | Local confirmation, AES-256-GCM snapshots, masked Owner secrets, passcode unlock/rotation, expiry/revoke/purge, Alipay/email/reconciliation, and no-payload application logging; WeChat Pay is deferred to a later version | Automated Relay/browser tests; production deploy and write test remain approval-gated |
+| Encrypted sharing & Relay | Local confirmation, AES-256-GCM snapshots, masked Owner secrets, passcode unlock/rotation, expiry/revoke/purge, Alipay/email/reconciliation, public home/pricing/billing pages, and no-payload application logging; WeChat Pay is deferred to a later version | Automated Relay/browser tests; ECS deployment verified; production write test remains approval-gated |
 | Real-project acceptance | Private local multi-stage project passed read-only inspection plus temporary-copy gates, reviews, Retro, and exports; original tracking hashes stayed unchanged | Local macOS, guarded env test, 1/1 passed |
 
 Performance and responsive numbers are single-machine observations, not
@@ -578,6 +578,9 @@ In the live local dashboard, **Share** opens the Owner panel. Connect the
 hosted account with the one-time code from `seekskills.online/billing/`,
 select confirmed or completed goals, choose Standard or Minimal, 7/14/30-day
 expiry, and optional passcode, then approve the exact disclosure preview.
+The public site at `seekskills.online/` explains the product, and
+`seekskills.online/pricing/` documents plans, quotas, Alipay-only checkout, and
+refund rules before the Owner opens billing.
 Owner cards keep the secure link and passcode masked by default with reveal
 and copy controls, show pending-sync state, and support manual sync, renew,
 passcode rotation, and revocation. The viewer has no edit controls, shows

@@ -1337,9 +1337,16 @@ Relay boundary, deployment, and operations:
 - Canonical endpoint: `https://seekskills.online`. DNS A record points to
   `101.201.208.170`. The service is public only through HTTPS; Node binds
   localhost behind Caddy. Security groups restrict SSH.
-- `GET /` redirects to `/billing/`. Both public Relay pages display the
-  approved ICP filing `皖ICP备2026041999号-1` with a link to
+- `GET /` serves the public product homepage. `GET /pricing/` serves the
+  product/service and plan page. `GET /billing/` remains the Owner checkout
+  and account console. Marketing pages are indexable; billing and viewer pages
+  remain `noindex`. All public Relay pages display the approved ICP filing
+  `皖ICP备2026041999号-1` with a link to
   `https://beian.miit.gov.cn/`.
+- Storefront assets are static files served by the Relay with the same strict
+  CSP. The homepage tasks/evidence interaction is local DOM state; the
+  storefront makes no external request and creates no entitlement or payment
+  state.
 - Relay API stores owner-token hash, passcode verifier/KDF version, ciphertext
   envelope, expiry, revocation state, and timestamps. It never stores keys,
   plaintext snapshots, logs, local paths, or passcodes. Ciphertext is deleted

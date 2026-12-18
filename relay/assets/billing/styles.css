@@ -11,6 +11,7 @@
   --faint: #6b7280;
   --primary: #1d1f20;
   --accent: #3157ff;
+  --accent-soft: #edf2ff;
   --positive: #247b50;
   --negative: #c4242a;
   --font: "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
@@ -31,7 +32,7 @@ button, input { font: inherit; }
 [hidden] { display: none !important; }
 
 .topbar {
-  height: 48px;
+  min-height: 64px;
   border-bottom: 1px solid var(--border);
   background: var(--ground);
 }
@@ -40,10 +41,38 @@ button, input { font: inherit; }
   align-items: center;
 }
 .topbar {
-  width: min(1152px, calc(100% - 32px));
+  width: min(1180px, calc(100% - 48px));
   margin: 0 auto;
-  justify-content: space-between;
-  gap: 20px;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 24px;
+}
+.billing-nav {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+.billing-nav a,
+.inline-link {
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 550;
+}
+.billing-nav a:hover,
+.inline-link:hover {
+  color: var(--text);
+}
+.billing-nav .nav-current {
+  color: var(--text);
+}
+.inline-link {
+  display: inline-block;
+  margin-top: 12px;
+  color: var(--accent);
+}
+.account-pill {
+  justify-self: end;
 }
 .brand {
   gap: 10px;
@@ -77,20 +106,24 @@ button, input { font: inherit; }
 .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--positive); flex: none; }
 
 .canvas {
-  width: min(1152px, calc(100% - 32px));
+  width: min(1180px, calc(100% - 48px));
   margin: 0 auto;
   padding: 36px 0 80px;
 }
 .site-footer {
-  width: min(1152px, calc(100% - 32px));
+  width: min(1180px, calc(100% - 48px));
   margin: 0 auto;
   padding: 18px 0 26px;
   display: flex;
   justify-content: space-between;
   gap: 16px;
   border-top: 1px solid var(--border);
-  color: var(--faint);
-  font-size: 11px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.footer-links {
+  display: flex;
+  gap: 18px;
 }
 .site-footer a {
   color: inherit;
@@ -273,7 +306,7 @@ input[type="text"]:focus {
   appearance: none;
   width: 100%;
   min-height: 84px;
-  padding: 18px 17px 18px 17px;
+  padding: 18px 17px;
   display: grid;
   grid-template-columns: 16px minmax(0, 1fr) auto;
   align-items: center;
@@ -283,12 +316,11 @@ input[type="text"]:focus {
   background: var(--panel);
   border: 0;
   border-bottom: 1px solid var(--border);
-  border-left: 3px solid transparent;
   cursor: pointer;
 }
 .plan-option:last-child { border-bottom: 0; }
 .plan-option:hover { background: #f6f7f9; }
-.plan-option.selected { background: var(--surface); border-left-color: var(--accent); }
+.plan-option.selected { background: var(--accent-soft); }
 .radio-mark, .provider-radio {
   width: 15px;
   height: 15px;
@@ -307,11 +339,11 @@ input[type="text"]:focus {
 }
 .plan-copy { display: grid; gap: 4px; }
 .plan-name { font-size: 15px; font-weight: 600; }
-.plan-name small { margin-left: 6px; color: var(--positive); font-size: 12px; font-weight: 500; }
+.plan-name small { margin-left: 6px; color: var(--accent); font-size: 12px; font-weight: 500; }
 .plan-detail { color: var(--muted); font-size: 12px; }
 .plan-price { text-align: right; font-variant-numeric: tabular-nums; }
 .plan-price b { display: block; font-size: 21px; line-height: 1.1; font-weight: 600; }
-.plan-price small { color: var(--faint); font-size: 11px; }
+.plan-price small { color: var(--muted); font-size: 11px; }
 
 .terms-row {
   display: flex;
@@ -355,7 +387,9 @@ input[type="text"]:focus {
 .provider-option:hover:not([disabled]) { border-color: #7b8492; }
 .provider-option:focus-visible,
 .plan-option:focus-visible,
-.button:focus-visible {
+.button:focus-visible,
+.billing-nav a:focus-visible,
+.inline-link:focus-visible {
   outline: 2px solid #8f9bb0;
   outline-offset: 2px;
 }
@@ -402,7 +436,20 @@ input[type="text"]:focus {
 }
 
 @media (max-width: 620px) {
-  .topbar, .canvas { width: min(100% - 32px, 1152px); }
+  .topbar, .canvas, .site-footer { width: min(100% - 32px, 1180px); }
+  .topbar {
+    grid-template-columns: auto 1fr;
+    gap: 12px;
+  }
+  .billing-nav {
+    justify-self: end;
+    gap: 14px;
+  }
+  .account-pill {
+    grid-column: 1 / -1;
+    justify-self: start;
+    padding-bottom: 10px;
+  }
   .brand-scope { display: none; }
   .page-title { display: block; margin-bottom: 26px; }
   .page-title h1 { font-size: 24px; }
@@ -429,4 +476,5 @@ input[type="text"]:focus {
   .checkout-result .button { width: 100%; }
   .share-row { align-items: stretch; flex-direction: column; }
   .share-actions .button { flex: 1; }
+  .site-footer { align-items: flex-start; flex-wrap: wrap; }
 }

@@ -2,6 +2,9 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { ACTIVE_LINK_LIMIT, BILLING_PLANS } from './billing-plans.mjs';
+
+export { BILLING_PLANS };
 
 const EMAIL_VERIFICATION_TTL_MS = 10 * 60 * 1000;
 const LOCAL_CONNECT_CODE_TTL_MS = 10 * 60 * 1000;
@@ -9,22 +12,6 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const REFUND_WINDOW_MS = 7 * DAY_MS;
 
-export const BILLING_PLANS = Object.freeze({
-  monthly: Object.freeze({
-    plan: 'monthly',
-    days: 30,
-    credits: 30,
-    amountFen: 1900,
-    currency: 'CNY',
-  }),
-  annual: Object.freeze({
-    plan: 'annual',
-    days: 365,
-    credits: 360,
-    amountFen: 12800,
-    currency: 'CNY',
-  }),
-});
 export const PAYMENT_PROVIDERS = Object.freeze(['alipay', 'wechat']);
 
 export class BillingError extends Error {
@@ -1134,8 +1121,8 @@ export function createBillingService({
           throw new BillingError('An active subscription is required to create a hosted link.', 'subscription_required', 402);
         }
         const activeLinks = Number(statements.countActiveShares.get(account.id).count);
-        if (activeLinks >= 5) {
-          throw new BillingError('The account already has five active hosted links.', 'active_link_limit', 409);
+        if (activeLinks >= ACTIVE_LINK_LIMIT) {
+          throw new BillingError('The account has reached its active hosted link limit.', 'active_link_limit', 409);
         }
         if (refreshed.newLinkCredits <= 0) {
           throw new BillingError('No new-link creation credits remain.', 'creation_quota_exhausted', 409);

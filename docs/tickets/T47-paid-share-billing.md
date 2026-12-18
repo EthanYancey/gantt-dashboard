@@ -15,11 +15,12 @@ testing still require separate approval before implementation.
   ingestion, stacked monthly/annual terms, five-active-link and 30/360
   creation quotas, lapsed-credit expiry, seven-day conditional refunds,
   verified email change, and restrictive database permissions.
-- Pending: hosted billing UI, Alipay/WeChat signature and checkout adapters,
+- Pending: hosted billing UI, provider production credentials/configuration,
   transactional email provider, payment-timeout/reconciliation jobs, explicit
   session-expiry/rate-limit policy, provider refund calls, and production
-  configuration. Basic verified-email, order, account, and webhook routes are
-  now in T43.
+  deployment. Basic verified-email, order, account, and webhook routes plus
+  Alipay RSA2 and WeChat Pay API v3 checkout/notification adapters are now in
+  T43.
 
 ## Problem
 

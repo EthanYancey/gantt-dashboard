@@ -19,8 +19,10 @@
 - Done: JSON request limit and security headers, verified-email account and
   HttpOnly Owner session routes, authenticated order creation through an
   injected provider adapter, account entitlement route, and provider webhook
-  verification delegated before idempotent payment activation.
-- Pending: concrete Alipay/WeChat adapters, hosted billing UI/static assets,
+  verification delegated before idempotent payment activation. Alipay RSA2
+  page-checkout/notification adapter and WeChat Pay API v3 Native checkout,
+  platform-signature verification, and resource decryption are implemented.
+- Pending: hosted billing UI/static assets, provider production configuration,
   share create/update/renew/revoke/passcode routes, encrypted snapshot GET,
   unlock sessions and rate limits, viewer decryption UI, expiry purge, and
   production launch configuration.

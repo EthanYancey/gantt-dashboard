@@ -1,0 +1,113 @@
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import test from 'node:test';
+
+import { createAlipayAdapter } from '../lib/payment-alipay.mjs';
+
+const { privateKey: merchantPrivateKey, publicKey: merchantPublicKey } = crypto.generateKeyPairSync('rsa', {
+  modulusLength: 2048,
+});
+const { privateKey: alipayPrivateKey, publicKey: alipayPublicKey } = crypto.generateKeyPairSync('rsa', {
+  modulusLength: 2048,
+});
+
+function canonicalize(params) {
+  return Object.entries(params)
+    .filter(([key, value]) => key !== 'sign' && key !== 'sign_type' && value !== '')
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([key, value]) => `${key}=${value}`)
+    .join('&');
+}
+
+test('Alipay page checkout signs the exact order with RSA2', () => {
+  const adapter = createAlipayAdapter({
+    appId: '2026000000000001',
+    merchantPrivateKey: merchantPrivateKey.export({ type: 'pkcs8', format: 'pem' }),
+    alipayPublicKey: alipayPublicKey.export({ type: 'spki', format: 'pem' }),
+    gateway: 'https://openapi.alipay.com/gateway.do',
+    notifyUrl: 'https://gantt.tryagainplz.com/api/webhooks/alipay',
+    returnUrl: 'https://gantt.tryagainplz.com/billing/return',
+  });
+
+  const checkout = adapter.createCheckout({
+    orderId: 'ord_abc123',
+    plan: 'monthly',
+    amountFen: 1900,
+    currency: 'CNY',
+  });
+  const url = new URL(checkout.checkoutUrl);
+  const params = Object.fromEntries(url.searchParams);
+
+  assert.equal(`${url.origin}${url.pathname}`, 'https://openapi.alipay.com/gateway.do');
+  assert.equal(params.app_id, '2026000000000001');
+  assert.equal(params.method, 'alipay.trade.page.pay');
+  assert.equal(params.sign_type, 'RSA2');
+  assert.equal(params.charset, 'utf-8');
+  assert.equal(params.notify_url, 'https://gantt.tryagainplz.com/api/webhooks/alipay');
+  assert.equal(params.return_url, 'https://gantt.tryagainplz.com/billing/return');
+  assert.equal(params.timestamp.length, 19);
+  const bizContent = JSON.parse(params.biz_content);
+  assert.equal(bizContent.out_trade_no, 'ord_abc123');
+  assert.equal(bizContent.total_amount, '19.00');
+  assert.equal(bizContent.subject, 'Gantt Dashboard monthly subscription');
+  assert.equal(bizContent.product_code, 'FAST_INSTANT_TRADE_PAY');
+
+  const verified = crypto.verify(
+    'RSA-SHA256',
+    Buffer.from(canonicalize(params), 'utf8'),
+    merchantPublicKey,
+    Buffer.from(params.sign, 'base64'),
+  );
+  assert.equal(verified, true);
+});
+
+test('Alipay notification verifies RSA2 signature and rejects tampered amount', () => {
+  const adapter = createAlipayAdapter({
+    appId: '2026000000000001',
+    merchantPrivateKey: merchantPrivateKey.export({ type: 'pkcs8', format: 'pem' }),
+    alipayPublicKey: alipayPublicKey.export({ type: 'spki', format: 'pem' }),
+    notifyUrl: 'https://gantt.tryagainplz.com/api/webhooks/alipay',
+    returnUrl: 'https://gantt.tryagainplz.com/billing/return',
+  });
+  const params = {
+    notify_id: 'notify_abc',
+    notify_type: 'trade_status_sync',
+    notify_time: '2026-12-18 16:05:00',
+    charset: 'utf-8',
+    version: '1.0',
+    sign_type: 'RSA2',
+    app_id: '2026000000000001',
+    trade_no: '2026121822001450000000000001',
+    out_trade_no: 'ord_abc123',
+    trade_status: 'TRADE_SUCCESS',
+    total_amount: '19.00',
+  };
+  const signer = crypto.createSign('RSA-SHA256');
+  signer.update(canonicalize(params), 'utf8');
+  signer.end();
+  params.sign = signer.sign(alipayPrivateKey, 'base64');
+  const rawBody = Buffer.from(new URLSearchParams(params).toString(), 'utf8');
+
+  const verified = adapter.verifyNotification({
+    rawBody,
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+  });
+  assert.deepEqual(verified, {
+    eventId: 'notify_abc',
+    orderId: 'ord_abc123',
+    transactionId: '2026121822001450000000000001',
+    amountFen: 1900,
+    currency: 'CNY',
+    status: 'succeeded',
+  });
+
+  const tampered = new URLSearchParams(params);
+  tampered.set('total_amount', '0.01');
+  assert.throws(
+    () => adapter.verifyNotification({
+      rawBody: Buffer.from(tampered.toString(), 'utf8'),
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    }),
+    /signature/i,
+  );
+});

@@ -148,6 +148,7 @@ export function createRelayServer({
     codeSecret,
   });
   const shareStore = createShareStore({ databasePath, now: clock });
+  const unlockAttempts = new Map();
 
   const server = http.createServer(async (request, response) => {
     try {
@@ -300,9 +301,19 @@ export function createRelayServer({
       const unlockMatch = /^\/api\/shares\/(sh_[A-Za-z0-9_-]{16,})\/unlock$/.exec(url.pathname);
       if (request.method === 'POST' && unlockMatch) {
         const share = shareStore.get(unlockMatch[1]);
-        const current = new Date(clock()).toISOString();
+        const nowMs = new Date(clock()).getTime();
+        const current = new Date(nowMs).toISOString();
         if (!share || share.revokedAt || share.expiresAt <= current || !share.envelope || !share.passwordProtected) {
           throw new BillingError('Share is unavailable.', 'share_unavailable', 404);
+        }
+        const attemptKey = `${share.shareId}|${request.socket.remoteAddress ?? 'unknown'}`;
+        const attempt = unlockAttempts.get(attemptKey);
+        if (attempt?.blockedUntil && attempt.blockedUntil > nowMs) {
+          response.setHeader('retry-after', String(Math.ceil((attempt.blockedUntil - nowMs) / 1000)));
+          throw new BillingError('Too many passcode attempts. Try again later.', 'too_many_attempts', 429);
+        }
+        if (attempt && nowMs - attempt.windowStartedAt >= 10 * 60_000) {
+          unlockAttempts.delete(attemptKey);
         }
         const body = await readJsonBody(request);
         const supplied = Buffer.from(String(body.passcodeVerifier ?? ''));
@@ -312,8 +323,16 @@ export function createRelayServer({
           || supplied.length !== expected.length
           || !crypto.timingSafeEqual(supplied, expected)
         ) {
+          const existing = unlockAttempts.get(attemptKey);
+          const failures = (existing?.failures ?? 0) + 1;
+          unlockAttempts.set(attemptKey, {
+            failures,
+            windowStartedAt: existing?.windowStartedAt ?? nowMs,
+            blockedUntil: failures >= 5 ? nowMs + 15 * 60_000 : null,
+          });
           throw new BillingError('Passcode is invalid.', 'invalid_passcode', 401);
         }
+        unlockAttempts.delete(attemptKey);
         const bytes = typeof randomBytes === 'function' ? randomBytes(32) : crypto.randomBytes(32);
         if (!Buffer.isBuffer(bytes) || bytes.length !== 32) {
           throw new BillingError('Session token generator failed.', 'internal_error', 500);

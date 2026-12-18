@@ -419,6 +419,19 @@ relayTest('owner creates an encrypted share once and updates it without another 
     assert.equal((await fetch(`${fixture.baseUrl}/api/shares/${protectedId}/snapshot`, {
       headers: { cookie: shareCookie },
     })).status, 401);
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      assert.equal((await fetch(`${fixture.baseUrl}/api/shares/${protectedId}/unlock`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ passcodeVerifier: `wrong_${attempt}` }),
+      })).status, 401);
+    }
+    const limited = await fetch(`${fixture.baseUrl}/api/shares/${protectedId}/unlock`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ passcodeVerifier: 'verifier_2' }),
+    });
+    assert.equal(limited.status, 429);
   } finally {
     await fixture.close();
   }

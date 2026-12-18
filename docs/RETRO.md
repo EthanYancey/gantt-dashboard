@@ -715,3 +715,32 @@ and PPTX.
 - Regression tests: `test/packaging.test.mjs` language-tab test.
 - Release record: `docs/tickets/T41-bilingual-readme.md` and both README
   Verified evidence tables.
+
+## 2026-12-18 — T42 V2.0.0 Share Core
+
+### Durable lessons
+
+1. **Separate content encryption from access passcode.** The 4-character
+   passcode is weak by itself; a random 256-bit AES-GCM key in the URL
+   fragment keeps content safe while the passcode remains an independently
+   rate-limited gate.
+2. **Build snapshots from an allowlist, never redact full state later.**
+   Canary tests must place secrets in notes, blockers, owners, dependencies,
+   evidence, commands, and paths, then prove none appear in standard/minimal
+   snapshots or ciphertext.
+3. **Bind consent to exact scope and preview hash.** A local Owner confirmation
+   token must become invalid if goals, preset, expiry, password choice, or
+   snapshot content changes.
+4. **Keep secrets out of Agent output and project state.** Share keys,
+   management tokens, and passcodes live in restrictive app-data files; only
+   non-sensitive share status may cross CLI/Agent boundaries.
+5. **Verify browser compatibility in crypto tests.** Node AES-GCM and PBKDF2
+   outputs must match WebCrypto so the relay viewer can decrypt without a
+   server-side plaintext fallback.
+
+### Where lessons live
+
+- Product/security contract: `SPEC.md` section 3.23 and acceptance 109–119.
+- Ticket and acceptance: `docs/tickets/T42-v2-share-core.md`.
+- Guardrails: `test/share-core.test.mjs`, `test/share-privacy.test.mjs`,
+  `skills/gantt-dashboard/scripts/lib/share-*.mjs`, `AGENTS.md`.

@@ -19,8 +19,13 @@
 
 ## Safety and privacy
 
-- Keep runtime local: bind `127.0.0.1`, make no external requests, and do not
-  add CDN assets or telemetry.
+- Keep runtime local by default: bind `127.0.0.1`, make no external requests,
+  and do not add CDN assets or telemetry. The only allowed outbound path is an
+  explicit Owner-approved encrypted snapshot sync to the configured Relay
+  while sharing is active.
+- Shared snapshots use an allowlist, are E2E encrypted, and keep the key only
+  in the URL fragment and local Owner store. No plaintext fallback. Agent
+  output must never contain the share key, passcode, or complete secret link.
 - Progress mutations are evidence-gated. Ambiguous or unmatched agent items
   belong in `suggestions.json`, never directly in task state.
 - Never commit real project logs, private state, or FluentTalk data. Public

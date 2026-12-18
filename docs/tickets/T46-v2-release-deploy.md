@@ -1,0 +1,60 @@
+# T46 — V2.0.0 Deployment on ECS, Documentation, and Release
+
+## Scope
+
+1. Add production deployment configs under `relay/deploy/`:
+   Caddy HTTPS, systemd unit, SQLite path, environment template, backup and
+   ciphertext purge runbook, health checks, and rollback steps.
+2. Deploy to existing ECS at `101.201.208.170` and configure
+   `gantt.tryagainplz.com` A record, HTTPS, security groups, and Node runtime.
+3. Update `README.md`, `README.zh-CN.md`, `SKILL.md`, `SPEC.md`, and package/
+   Skill versions to `2.0.0`.
+4. Add production-readiness and release tests; run full Node/browser suites,
+   Skill validation, and real Relay integration with synthetic project.
+5. Release GitHub tag/Release `v2.0.0`, npm package, and verify Actions.
+6. Production-chain write test requires separate explicit approval: exact
+   domain, synthetic share payload, cleanup and verification.
+
+## Non-goals
+
+- No cloud account, billing, team roles, or collaboration.
+- No permanent share links or automatic sync/polling.
+- No external managed database required for V2.0.0 MVP.
+
+## Dependencies
+
+- T42, T43, T44, T45.
+- User must confirm ECS/DNS access and approve production write/test payload
+  before any production mutation.
+
+## Affected modules
+
+- New `relay/deploy/*`, `relay/README.md`
+- `README.md`, `README.zh-CN.md`, `SPEC.md`, `SKILL.md`
+- `package.json`, `package-lock.json`, `skills/gantt-dashboard/version.json`
+- `.github/workflows/*` only if Relay tests require a separate job
+
+## Acceptance tests
+
+- Local Relay integration passes on clean Node runtime with synthetic data.
+- Full `npm test`, `npm run test:browser`, Skill validation, relay tests, and
+  hardening tests pass before deploy.
+- DNS resolves `gantt.tryagainplz.com` to ECS; HTTPS valid; security headers,
+  rate limits, expiry/revoke/purge, and no-payload-logging verified.
+- Production test uses synthetic goal/share with unique id, cleanup deletes
+  authoritative DB rows, cache/static artifacts, and test share; no residue.
+- README evidence version and package/Skill versions are `2.0.0`; Actions and
+  npm release succeed or blocker is reported exactly.
+
+## Risk
+
+```text
+Door: one-way
+Blast radius: public ECS deployment, DNS, Relay data store, and npm v2 contract.
+Rollback: stop/disable Relay systemd, remove DNS/service route, clean test rows,
+  revert v2 commits or remain on local-only v1 behavior.
+Required approver: user; separate explicit approval required before production
+  deploy and before production-chain write test.
+Verification evidence: pre-deploy gates, production smoke, cleanup proof,
+  GitHub Actions, and fresh npm install.
+```

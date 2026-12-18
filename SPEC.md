@@ -1128,6 +1128,157 @@ mixing body languages.
   the npm package as a standard README language variant, within the package
   size budget.
 
+### 3.23 V2.0.0 encrypted read-only sharing
+
+Gantt Dashboard V2.0.0 adds opt-in, read-only external sharing for one
+project tracking dashboard. The local CLI and dashboard remain authoritative.
+Sharing introduces an explicit, user-approved network boundary without turning
+the product into a team workspace or Jira/Linear replacement.
+
+Scope and non-goals:
+
+- Share one or multiple selected goals from the same project tracking
+  dashboard. Deleting a goal locally removes it on the next manual sync; when
+  no selected goals remain, the share becomes invalid.
+- Only `confirmed` or `completed` goals may be shared. Unconfirmed, draft,
+  pending-confirmation, deleted, archived, or removed goals are rejected.
+- Default preset is `standard`; users may choose `minimal`.
+  - `minimal`: goal title, current stage, overall progress, ETA/confidence,
+    concise evidence summary, last updated time.
+  - `standard`: adds confirmed scope, out-of-scope summary, acceptance
+    criteria, stage rows, task progress bars with task titles/status/progress
+    and start/due dates, remaining work, project start time, and concise
+    timing information.
+  - Never share task notes, blocker text, owner names, dependencies, raw
+    evidence, test command output, local paths, source code, documents, logs,
+    or unselected goals.
+- No multi-person/multi-agent contribution, comments, accounts, billing, or
+  cross-project portfolio merge in V2.0.0.
+- Owner secrets and share keys stay local. Users may back up local app data;
+  there is no cloud account recovery. Lost local state means active shares
+  cannot be renewed, revoked, synced, or rotated until their maximum 30-day
+  expiry.
+- Sharing is disabled by default. Local mode and all v1 local features remain
+  available without an account, network call, or Relay.
+
+Share snapshots and eligibility:
+
+- `ShareSnapshotV1` contains `schemaVersion`, `generatedAt`, `preset`, and an
+  array of sanitized selected goals. Each goal includes its stable `id`,
+  title, lifecycle state, confirmed goal/scope/acceptance fields, current
+  stage, stage/task progress projection, forecast/ETA, sanitized evidence
+  summary, start time, and `updatedAt`.
+- Snapshot construction is allowlist-based. Raw workspace state, logs,
+  documents, source paths, note text, command output, and internal evidence
+  references are never copied into the share snapshot.
+- Canonical JSON is hashed locally. The hash binds consent, sync state, and
+  encrypted payload integrity.
+- A goal is shareable only when its registry status is `active` or
+  `completed` and its goal confirmation is `confirmed`. Validation happens on
+  prepare and again on manual sync.
+
+Consent and Agent contract:
+
+- Sharing uses a two-step flow. `share prepare` is local-only, creates no
+  Relay request, and returns a human-readable preview plus a `previewHash`.
+  The preview includes Relay destination, selected goals, preset, exact
+  included/excluded data, expiry, password-protection state, and revoke
+  behavior.
+- The Agent must show the user that disclosure and require explicit
+  confirmation in the local Owner confirmation page. The local server issues a
+  short-lived consent token bound to the snapshot hash, selected goals,
+  preset, expiry, and password-protection choice. Changing scope invalidates
+  the token.
+- `share create`/upload is impossible without the local confirmation token.
+  Agent-facing JSON contains no passcode, encryption key, or complete
+  fragment-bearing link. After confirmation, those secrets appear only in the
+  Owner local Gantt Dashboard with copy/reveal controls.
+- `SKILL.md`, `agents/openai.yaml`, and adapter context carry the sharing
+  safety contract and share-intent trigger language. Trigger phrases include
+  share, send to boss/client, create link, external view, and equivalent
+  Chinese phrases.
+- Agent-triggered `share sync` is allowed only after an explicit user request
+  and returns non-sensitive status only. No automatic background publishing.
+
+End-to-end encryption and passcode:
+
+- Every share generates a random 256-bit content key locally. The key exists
+  only in the Owner local store and the viewer URL fragment
+  (`/s/<shareId>#k=<key>`). Fragments are not sent to Relay.
+- Snapshot plaintext is encrypted locally with AES-256-GCM. AAD binds the
+  ciphertext to the share id, schema version, and preset; renewing expiry does
+  not require re-encryption. Relay stores only ciphertext envelope and
+  required routing metadata.
+- Relay does not receive snapshot plaintext in normal operation. It still
+  sees metadata: share existence, expiry, password-protection flag, ciphertext
+  size, timestamps, and network metadata. Because the viewer page is served
+  by `gantt.tryagainplz.com`, the product must not claim “absolute zero
+  knowledge”; audit and client-integrity hardening remain future work.
+- Optional access password is four characters from `A-Z0-9`, normalized to
+  uppercase. It is independent from the encryption key. Local Owner UI shows
+  it masked by default with click-to-reveal.
+- Passcodes are not stored plaintext on Relay. The client derives a verifier
+  from normalized passcode + share id using a versioned KDF; Relay compares
+  constant-time, rate-limits failures, and never returns snapshot content
+  before successful unlock. Regenerating the passcode invalidates the old
+  passcode and all unlocked viewer sessions immediately.
+- Password unlock persists for the current browser session only; manual
+  refresh needs no repeated passcode prompt. Closing the browser session,
+  rotation, revocation, or expiry requires re-entry or invalidates access.
+
+Lifecycle, sync, refresh, and UI:
+
+- Default expiry is 14 days. Owner may choose 7, 14, or 30 days at creation,
+  renew within validity, and revoke immediately. No permanent links.
+- Sharing is fully manual on both sides:
+  - Local state changes are not auto-uploaded. Owner clicks “Sync to share” or
+    runs an explicit sync command; an unsynced indicator shows pending local
+    changes.
+  - Viewer page never polls, opens SSE/WebSocket, or runs timers. It loads the
+    latest Relay snapshot on open and fetches again only when the user clicks
+    Refresh. Last-updated and last-refreshed timestamps are visible.
+- Owner local dashboard contains share selection, preview/confirmation,
+  masked/reveal passcode, copyable secure link, active/pending sync state,
+  renew, revoke, rotate-password, and expiry controls. Secrets are stored
+  under platform app data with restrictive permissions, not in the project
+  directory or repository.
+- Viewer requires no installation or account. It is read-only, hides all
+  mutation controls, supports switching between selected goals, displays only
+  the selected preset, and shows a read-only/shared-scope header.
+
+Relay boundary, deployment, and operations:
+
+- Relay is a separate MIT service in the same repository. It uses Node.js
+  (Relay-specific runtime) + SQLite + Caddy/systemd on the existing ECS.
+- Canonical endpoint: `https://gantt.tryagainplz.com`. DNS A record points to
+  `101.201.208.170`. The service is public only through HTTPS; Node binds
+  localhost behind Caddy. Security groups restrict SSH.
+- Relay API stores owner-token hash, passcode verifier/KDF version, ciphertext
+  envelope, expiry, revocation state, and timestamps. It never stores keys,
+  plaintext snapshots, logs, local paths, or passcodes. Ciphertext is deleted
+  immediately on revoke and purged after expiry.
+- Manual sync/refresh means unavailable local services leave the last
+  encrypted snapshot available until expiry/revocation; stale timestamps are
+  shown. Relay failure leaves local tracking untouched and surfaces a
+  retryable error.
+- Production deployment and production-chain write tests require a separate
+  explicit user approval naming exact domain/ECS state and cleanup plan.
+  Rollback stops Relay/systemd, removes published test shares, and keeps the
+  local v1 path fully usable.
+
+Failure modes:
+
+- Invalid/expired/revoked link: no content response; viewer shows generic
+  unavailable state.
+- Wrong passcode: generic error, no snapshot bytes, rate-limited/backed off.
+- Missing selected goal at sync: removed from encrypted bundle; zero goals
+  causes immediate share invalidation.
+- Key fragment missing/wrong or ciphertext tampered: decryption fails closed
+  with no partial plaintext render.
+- Local share state lost: existing links cannot be managed before expiry;
+  dashboard explains max-30-day automatic expiry.
+- Relay unavailable/network error: no local state mutation; explicit retry.
+
 ## 4. Architecture and Data Flow
 
 ```text
@@ -1748,6 +1899,44 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 108. `README.zh-CN.md` remains at the repository root and is included in the
      npm package as a README language variant; the English README language tab
      links to its GitHub file.
+109. V2.0.0 adds read-only sharing for one project tracking dashboard. Owner
+     can share one or multiple goals from that same dashboard; cross-project
+     dashboard merge is rejected.
+110. Only confirmed or completed goals are shareable. Unconfirmed, draft,
+     pending-confirmation, deleted, archived, or removed goals are rejected;
+     sync removes missing goals and invalidates a share when none remain.
+111. Standard preset is default and exposes goal/scope/acceptance, stage/task
+     progress bars, dates, ETA, evidence summary, and timing summary while
+     excluding notes, blockers, owners, dependencies, raw evidence, command
+     output, paths, sources, logs, and unselected goals. Minimal is selectable.
+112. `share prepare` performs no network request and returns exact included/
+     excluded disclosure, Relay destination, expiry, preset, and preview hash;
+     upload requires a local Owner confirmation token bound to that preview.
+113. `SKILL.md`, `openai.yaml`, and adapter context require the Agent to show
+     the share disclosure before upload. Agent-facing output never contains
+     passcode, encryption key, or fragment-bearing link; secrets appear only
+     in local Owner UI.
+114. Each share has a random 256-bit AES-GCM key stored locally and in URL
+     fragment only; Relay stores ciphertext and required metadata, never
+     plaintext or keys. Viewer decrypts in-browser and fails closed on missing/
+     wrong key or tampered ciphertext.
+115. Optional 4-char A-Z0-9 passcode is case-insensitive, generated locally,
+     masked/revealable locally, rate-limited on Relay, and independent from
+     the encryption key. Rotation invalidates old passcode and viewer sessions.
+116. Link expiry defaults to 14 days; Owner can choose 7/14/30, renew, revoke
+     immediately, and rotate passcode. No permanent links. Unlock persists for
+     the browser session; refresh does not re-prompt; close/rotation/revoke/
+     expiry requires re-entry or denies access.
+117. Local changes never auto-upload; Owner explicitly syncs. Viewer never
+     polls/uses SSE/WebSocket; manual Refresh fetches latest encrypted
+     snapshot. Stale timestamps and pending-sync state are visible.
+118. Relay is an MIT service at `https://gantt.tryagainplz.com` with Caddy TLS,
+     Node + SQLite, systemd, hostile-input/rate-limit checks, no content logs,
+     and ciphertext purge on revoke/expiry. Production deploy requires separate
+     explicit approval and rollback/cleanup evidence.
+119. Local runtime v1 behavior, offline exports, multi-goal state, CLI
+     compatibility, Node 20+ local package, zero Skill runtime dependencies,
+     and zero external calls when sharing is inactive remain intact.
 
 ## 9. Rollout, Rollback, and Migration
 

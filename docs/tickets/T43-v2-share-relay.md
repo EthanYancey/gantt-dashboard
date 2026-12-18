@@ -1,0 +1,58 @@
+# T43 — V2.0.0 MIT Relay Service and Encrypted Viewer
+
+## Scope
+
+1. Add `relay/` MIT service in the same repository.
+2. Implement owner-authenticated create/update/renew/revoke/passcode-rotation
+   endpoints using storage under Relay control (SQLite).
+3. Store only metadata, owner-token hash, passcode verifier, and ciphertext.
+4. Implement manual GET snapshot, password unlock with rate limiting and
+   browser-session cookie, and strict expiry/revocation/purge behavior.
+5. Provide static read-only viewer that reads `#k`, decrypts AES-GCM locally,
+   switches selected goals, and refreshes only on user action.
+6. Add security headers, noindex, CSP, body limits, constant-time token checks,
+   no payload logs, and hostile-input tests.
+7. Add Relay-focused test suite and local server launch instructions.
+
+## Non-goals
+
+- No auto polling, SSE, WebSocket, timers, or background refresh.
+- No provider access to plaintext snapshots.
+- No owner cloud account, billing, team roles, comments, or cross-project
+  portfolio.
+
+## Dependencies
+
+- T42 share protocol/crypto contracts.
+- `SPEC.md` section 3.23.
+
+## Affected modules
+
+- New `relay/` application, server, storage, viewer HTML/CSS/JS, tests.
+- `package.json` scripts for Relay test/start if needed.
+- `test/packaging.test.mjs` exclusion/approval checks.
+
+## Acceptance tests
+
+- Owner auth required for create/update/renew/revoke/rotate; wrong/revoked token
+  denied.
+- Viewer cannot get ciphertext before correct passcode for protected shares.
+- Wrong passcode is generic, does not leak content, and is rate-limited.
+- Correct passcode sets session-only unlock; manual refresh keeps session;
+  rotation/revoke/expiry invalidates.
+- Ciphertext, metadata, expiry, and purge lifecycle verified; no plaintext or
+  secrets in logs/DB.
+- Viewer decrypts with fragment key, switches goals, shows timestamps/manual
+  refresh, has no mutation controls, and fails closed on bad key/tamper.
+- Relay rejects oversized/malformed/traversal inputs and sets CSP/no-store/
+  noindex headers.
+
+## Risk
+
+```text
+Door: one-way
+Blast radius: public Relay API, encryption gateway, and third-party viewer.
+Rollback: stop Relay and revert new relay tree; existing local dashboards unaffected.
+Required approver: user approved MIT React Relay and E2E sharing.
+Verification evidence: Relay security tests, browser E2E, canary privacy tests, and CI.
+```

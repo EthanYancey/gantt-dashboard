@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import crypto from 'node:crypto';
 
 import { createRelayServer } from '../relay/lib/server.mjs';
 
@@ -95,6 +96,64 @@ test('WeChat Native checkout renders a local accessible QR code', async ({ page 
     await expect(page.locator('#checkout-link')).toHaveText('在微信中打开');
     const images = await page.locator('img').count();
     expect(images).toBe(0);
+  } finally {
+    await new Promise((resolve) => relay.server.close(resolve));
+    relay.close();
+  }
+});
+
+test('read-only viewer decrypts an encrypted share in the browser', async ({ page }) => {
+  const relay = createRelayServer({
+    databasePath: ':memory:',
+    randomBytes: (size) => Buffer.alloc(size, 9),
+  });
+  await new Promise((resolve) => relay.server.listen(0, '127.0.0.1', resolve));
+  const shareId = 'sh_cccccccccccccccc';
+  const key = Buffer.alloc(32, 4);
+  const snapshot = {
+    schemaVersion: 1,
+    generatedAt: '2026-12-18T08:00:00.000Z',
+    preset: 'standard',
+    goals: [{
+      id: 'main',
+      title: 'Ship encrypted sharing',
+      goal: 'Deliver read-only sharing',
+      status: 'active',
+      progress: 62,
+      currentStage: { id: 'build', title: 'Build', progress: 62 },
+      eta: { status: 'estimated', expectedDate: '2027-01-10' },
+      evidenceSummary: { completedTasks: 2, totalTasks: 4 },
+      remainingWork: { remainingTasks: 2, totalTasks: 4, completedTasks: 2 },
+      stages: [],
+      scope: { inScope: ['Encrypted viewer'], acceptanceCriteria: ['Browser decrypts'] },
+      updatedAt: '2026-12-18T08:00:00.000Z',
+    }],
+  };
+  const iv = Buffer.alloc(12, 5);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  cipher.setAAD(Buffer.from(`gantt-dashboard:share:v1:${shareId}:standard`));
+  const ciphertext = Buffer.concat([cipher.update(JSON.stringify(snapshot), 'utf8'), cipher.final()]);
+  relay.shareStore.upsert({
+    shareId,
+    accountId: 'acct_fixture',
+    preset: 'standard',
+    expiresDays: 14,
+    passwordProtected: false,
+    envelope: {
+      version: 1,
+      algorithm: 'AES-256-GCM',
+      iv: iv.toString('base64url'),
+      ciphertext: ciphertext.toString('base64url'),
+      tag: cipher.getAuthTag().toString('base64url'),
+    },
+  });
+  const url = `http://127.0.0.1:${relay.server.address().port}/s/${shareId}#k=${key.toString('base64url')}`;
+  try {
+    await page.goto(url);
+    await expect(page.locator('#goal-content h1')).toHaveText('Ship encrypted sharing');
+    await expect(page.locator('#manual-refresh')).toBeVisible();
+    await expect(page.locator('#goal-content')).toContainText('62%');
+    await expect(page.locator('#goal-content')).toContainText('Encrypted viewer');
   } finally {
     await new Promise((resolve) => relay.server.close(resolve));
     relay.close();

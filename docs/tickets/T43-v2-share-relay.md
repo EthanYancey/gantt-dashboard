@@ -52,11 +52,14 @@
   Path-scoped HttpOnly unlock cookies, version-bound server sessions, and
   invalidate those sessions on passcode rotation or revocation. Repeated
   wrong passcode attempts are limited to five per ten-minute window, then
-  blocked for fifteen minutes with HTTP 429 and Retry-After.
+  blocked for fifteen minutes with HTTP 429 and Retry-After. The read-only
+  `/s/:shareId` viewer reads `#k`, decrypts AES-GCM locally with WebCrypto,
+  renders goal progress/ETA/scope/stages/tasks, supports goal switching and
+  manual refresh, and contains no polling or Owner controls.
 - Done: browser E2E covers verified-email login, plan switching, terms gating,
   order creation, and checkout launch with the full existing browser suite.
-- Pending: expiry/renewal notification scheduling and provider production
-  configuration, viewer decryption UI, expiry purge, and
+- Pending: password-gate browser E2E, expiry/renewal notification scheduling
+  and provider production configuration, expiry purge, and
   production launch configuration.
 
 ## Non-goals

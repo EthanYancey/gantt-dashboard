@@ -267,6 +267,28 @@ relayTest('hosted billing page discloses price, quotas, and refund rules under s
   }
 });
 
+relayTest('read-only viewer page uses manual refresh and no owner controls', async () => {
+  const fixture = await startRelay(() => {});
+  try {
+    const response = await fetch(`${fixture.baseUrl}/s/sh_aaaaaaaaaaaaaaaa`);
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('content-type'), /^text\/html/);
+    assert.match(response.headers.get('content-security-policy'), /script-src 'self'/);
+    const html = await response.text();
+    assert.match(html, /id="viewer-app"/);
+    assert.match(html, /id="manual-refresh"/);
+    assert.equal(html.includes('Revoke'), false);
+
+    const script = await fetch(`${fixture.baseUrl}/viewer/app.js`);
+    assert.equal(script.status, 200);
+    const text = await script.text();
+    assert.equal(/setInterval|EventSource|WebSocket/.test(text), false);
+    assert.match(text, /crypto\.subtle|subtle\.decrypt/);
+  } finally {
+    await fixture.close();
+  }
+});
+
 relayTest('Relay persists verification email through the durable queue', async () => {
   const mailQueue = createDurableMailQueue({ databasePath: ':memory:' });
   const fixture = await startRelay(undefined, { mailQueue });

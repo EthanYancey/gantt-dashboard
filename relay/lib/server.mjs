@@ -47,6 +47,14 @@ const BILLING_ASSETS = new Map([
     file: new URL('../assets/billing/vendor/qrcode-generator/qrcode.mjs', import.meta.url),
     contentType: 'text/javascript; charset=utf-8',
   }],
+  ['/viewer/styles.css', {
+    file: new URL('../assets/viewer/styles.css', import.meta.url),
+    contentType: 'text/css; charset=utf-8',
+  }],
+  ['/viewer/app.js', {
+    file: new URL('../assets/viewer/app.js', import.meta.url),
+    contentType: 'text/javascript; charset=utf-8',
+  }],
 ]);
 
 function sendJson(response, status, body, extraHeaders = {}) {
@@ -156,6 +164,11 @@ export function createRelayServer({
       if (request.method === 'GET' && BILLING_ASSETS.has(url.pathname)) {
         const asset = BILLING_ASSETS.get(url.pathname);
         sendText(response, 200, fs.readFileSync(asset.file, 'utf8'), asset.contentType);
+        return;
+      }
+      if (request.method === 'GET' && /^\/s\/sh_[A-Za-z0-9_-]{16,}$/.test(url.pathname)) {
+        const asset = new URL('../assets/viewer/index.html', import.meta.url);
+        sendText(response, 200, fs.readFileSync(asset, 'utf8'), 'text/html; charset=utf-8');
         return;
       }
       if (request.method === 'POST' && url.pathname === '/api/billing/email/request') {

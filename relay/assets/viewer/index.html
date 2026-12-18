@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <title>只读项目进展 · Gantt Dashboard</title>
+  <link rel="stylesheet" href="/viewer/styles.css">
+  <script type="module" src="/viewer/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span>Gantt Dashboard</span>
+      <span class="scope">只读分享</span>
+    </div>
+    <button id="manual-refresh" class="button" type="button" hidden>刷新进展</button>
+  </header>
+  <main id="viewer-app" class="viewer">
+    <section id="viewer-loading" class="state-card">
+      <h1>正在读取加密进展</h1>
+      <p>密文只在本浏览器中解密。</p>
+    </section>
+    <section id="viewer-unavailable" class="state-card" hidden>
+      <h1>链接暂不可用</h1>
+      <p id="unavailable-message">分享可能已过期、撤销，或缺少解密密钥。</p>
+    </section>
+    <section id="passcode-gate" class="state-card" hidden>
+      <h1>需要访问密码</h1>
+      <p>请输入分享者提供的 4 位数字或字母密码。本会话关闭后需要重新输入。</p>
+      <form id="passcode-form">
+        <label for="passcode">4 位访问密码</label>
+        <div class="passcode-row">
+          <input id="passcode" inputmode="text" maxlength="4" autocomplete="off" required>
+          <button class="button primary" type="submit">解锁</button>
+        </div>
+      </form>
+      <p id="passcode-error" class="error" role="alert" hidden></p>
+    </section>
+    <section id="viewer-content" hidden>
+      <div id="goal-switcher" class="goal-switcher" role="tablist" hidden></div>
+      <div id="goal-content"></div>
+    </section>
+  </main>
+</body>
+</html>

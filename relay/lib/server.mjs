@@ -182,6 +182,10 @@ export function createRelayServer({
         sendText(response, 200, fs.readFileSync(asset, 'utf8'), 'text/html; charset=utf-8');
         return;
       }
+      if (request.method === 'GET' && url.pathname === '/api/health') {
+        sendJson(response, 200, { ok: true });
+        return;
+      }
       if (request.method === 'POST' && url.pathname === '/api/billing/email/request') {
         const body = await readJsonBody(request);
         const result = billing.requestEmailVerification({

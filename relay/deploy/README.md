@@ -15,8 +15,9 @@ This directory contains the server-side deployment shape for
    `systemctl daemon-reload && systemctl enable --now gantt-relay`.
 7. Install `Caddyfile` and reload Caddy after DNS points
    `gantt.tryagainplz.com` to the ECS address.
-8. Verify `/api/billing/account` rejects unauthenticated requests, then perform
-   an explicitly approved synthetic production test.
+8. Verify `GET /api/health` returns `{"ok":true}` and
+   `/api/billing/account` rejects unauthenticated requests, then perform an
+   explicitly approved synthetic production test.
 
 Back up `/var/lib/gantt-relay/relay.sqlite` using SQLite online backup or a
 quiesced copy. Test restore before relying on it. Rollback: stop Caddy/service,

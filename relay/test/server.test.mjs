@@ -289,6 +289,18 @@ relayTest('read-only viewer page uses manual refresh and no owner controls', asy
   }
 });
 
+relayTest('health endpoint returns only minimal service status', async () => {
+  const fixture = await startRelay(() => {});
+  try {
+    const response = await fetch(`${fixture.baseUrl}/api/health`);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    assert.deepEqual(await response.json(), { ok: true });
+  } finally {
+    await fixture.close();
+  }
+});
+
 relayTest('owner self-refunds an unused order after provider success', async () => {
   const refunds = [];
   const fixture = await startRelay(() => {}, {

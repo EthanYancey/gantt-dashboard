@@ -82,6 +82,8 @@
   reads payment key files, assembles payment adapters, optionally starts the
   durable mail queue/worker, binds only the configured loopback address, and
   shuts down services cleanly on SIGINT/SIGTERM.
+  The unauthenticated `/api/health` route returns only `{ "ok": true }` with
+  no paths, configuration, or secrets for deployment verification.
 - Done: browser E2E covers verified-email login, plan switching, terms gating,
   order creation, and checkout launch with the full existing browser suite.
 - Pending: provider production configuration, active provider order/refund

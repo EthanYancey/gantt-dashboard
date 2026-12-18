@@ -437,6 +437,16 @@ relayTest('owner creates an encrypted share once and updates it without another 
       updatedAt: createResponse.headers.get('date') ? (await fixture.relay.shareStore.get(shareId)).updatedAt : undefined,
     });
     assert.equal(fixture.relay.billing.getAccountState({ sessionToken }).entitlement.newLinkCredits, 29);
+    const listResponse = await fetch(`${fixture.baseUrl}/api/shares`, {
+      headers: { cookie },
+    });
+    assert.equal(listResponse.status, 200);
+    const listed = await listResponse.json();
+    assert.equal(listed.shares.length, 1);
+    assert.equal(listed.shares[0].shareId, shareId);
+    assert.equal(listed.shares[0].preset, 'standard');
+    assert.equal(JSON.stringify(listed).includes('ciphertext'), false);
+    assert.equal(JSON.stringify(listed).includes('passcodeVerifier'), false);
 
     const updateResponse = await fetch(`${fixture.baseUrl}/api/shares/${shareId}`, {
       method: 'PUT',

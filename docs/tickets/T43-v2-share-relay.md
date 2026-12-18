@@ -84,6 +84,9 @@
   shuts down services cleanly on SIGINT/SIGTERM.
   The unauthenticated `/api/health` route returns only `{ "ok": true }` with
   no paths, configuration, or secrets for deployment verification.
+  Authenticated `GET /api/shares` returns only active share management
+  metadata for the current account (preset, expiry, password flag/version,
+  timestamps), never ciphertext, content keys, or passcode verifiers.
 - Done: browser E2E covers verified-email login, plan switching, terms gating,
   order creation, and checkout launch with the full existing browser suite.
 - Pending: provider production configuration, active provider order/refund

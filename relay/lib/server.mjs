@@ -274,6 +274,15 @@ export function createRelayServer({
         sendJson(response, 200, state);
         return;
       }
+      if (request.method === 'GET' && url.pathname === '/api/shares') {
+        const account = billing.getAccountState({
+          sessionToken: ownerSessionToken(request),
+        }).account;
+        sendJson(response, 200, {
+          shares: shareStore.listByAccount(account.id, new Date(clock()).toISOString()),
+        });
+        return;
+      }
       const shareMatch = /^\/api\/shares\/(sh_[A-Za-z0-9_-]{16,})$/.exec(url.pathname);
       if (request.method === 'PUT' && shareMatch) {
         const shareId = shareMatch[1];

@@ -97,6 +97,13 @@ export function createShareStore({
     SELECT share_id, account_id FROM shares
     WHERE expires_at <= ?
   `);
+  const listByAccount = db.prepare(`
+    SELECT share_id, preset, expires_at, password_protected,
+           passcode_version, created_at, updated_at
+    FROM shares
+    WHERE account_id = ? AND revoked_at IS NULL
+    ORDER BY created_at DESC
+  `);
 
   function rowToShare(row) {
     if (!row) return null;
@@ -197,6 +204,17 @@ export function createShareStore({
     delete(shareId) {
       deleteSessions.run(shareId);
       return Number(deleteShare.run(shareId).changes) === 1;
+    },
+    listByAccount(accountId, current = isoNow(now)) {
+      return listByAccount.all(String(accountId)).filter((row) => row.expires_at > current).map((row) => ({
+        shareId: row.share_id,
+        preset: row.preset,
+        expiresAt: row.expires_at,
+        passwordProtected: Boolean(row.password_protected),
+        passcodeVersion: Number(row.passcode_version),
+        createdAt: row.created_at,
+        updatedAt: row.updated_at,
+      }));
     },
     close() {
       db.close();

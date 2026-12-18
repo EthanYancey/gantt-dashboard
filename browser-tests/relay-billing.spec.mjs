@@ -159,3 +159,66 @@ test('read-only viewer decrypts an encrypted share in the browser', async ({ pag
     relay.close();
   }
 });
+
+test('password-protected viewer rejects a wrong passcode and unlocks with the right one', async ({ page }) => {
+  const relay = createRelayServer({ databasePath: ':memory:', randomBytes: (size) => Buffer.alloc(size, 9) });
+  await new Promise((resolve) => relay.server.listen(0, '127.0.0.1', resolve));
+  const shareId = 'sh_dddddddddddddddd';
+  const key = Buffer.alloc(32, 4);
+  const snapshot = {
+    schemaVersion: 1,
+    generatedAt: '2026-12-18T08:00:00.000Z',
+    preset: 'minimal',
+    goals: [{
+      id: 'main',
+      title: 'Protected live progress',
+      goal: 'Verify passcode gate',
+      status: 'active',
+      progress: 40,
+      currentStage: { id: 'build', title: 'Build', progress: 40 },
+      eta: { status: 'estimated', expectedDate: '2027-01-15' },
+      evidenceSummary: { completedTasks: 1, totalTasks: 2 },
+      updatedAt: '2026-12-18T08:00:00.000Z',
+    }],
+  };
+  const iv = Buffer.alloc(12, 5);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  cipher.setAAD(Buffer.from(`gantt-dashboard:share:v1:${shareId}:minimal`));
+  const ciphertext = Buffer.concat([cipher.update(JSON.stringify(snapshot), 'utf8'), cipher.final()]);
+  const verifier = crypto.pbkdf2Sync(
+    'A1B2',
+    Buffer.from(`gantt-dashboard:passcode:v1:${shareId}`, 'utf8'),
+    120000,
+    32,
+    'sha256',
+  ).toString('base64url');
+  relay.shareStore.upsert({
+    shareId,
+    accountId: 'acct_fixture',
+    preset: 'minimal',
+    expiresDays: 14,
+    passwordProtected: true,
+    passcodeVerifier: verifier,
+    envelope: {
+      version: 1,
+      algorithm: 'AES-256-GCM',
+      iv: iv.toString('base64url'),
+      ciphertext: ciphertext.toString('base64url'),
+      tag: cipher.getAuthTag().toString('base64url'),
+    },
+  });
+  try {
+    await page.goto(`http://127.0.0.1:${relay.server.address().port}/s/${shareId}#k=${key.toString('base64url')}`);
+    await expect(page.locator('#passcode-gate')).toBeVisible();
+    await page.locator('#passcode').fill('0000');
+    await page.locator('#passcode-form button').click();
+    await expect(page.locator('#passcode-error')).toBeVisible();
+    await page.locator('#passcode').fill('a1b2');
+    await page.locator('#passcode-form button').click();
+    await expect(page.locator('#goal-content h1')).toHaveText('Protected live progress');
+    await expect(page.locator('#manual-refresh')).toBeVisible();
+  } finally {
+    await new Promise((resolve) => relay.server.close(resolve));
+    relay.close();
+  }
+});

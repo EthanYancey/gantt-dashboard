@@ -1169,6 +1169,34 @@ Owner subscription and commercial quotas:
 
 - Publishing or renewing a hosted live share requires an active Owner
   subscription. Third-party viewing remains free and requires no account.
+  V2.0.0 has no free real-time-share trial; local tracking, local export, and
+  local share preview remain free.
+- The subscription purchase surface appears only after the Owner creates a
+  local share preview and explicitly chooses to publish a hosted link. The
+  Owner completes email verification and payment on
+  `gantt.tryagainplz.com`; codes, payment credentials, and provider responses
+  never pass through the Agent or CLI.
+- Email must be verified before order creation. Receipts, plan/quota details,
+  expiry and renewal reminders, and security notices go to the verified
+  address. Marketing email is opt-in. Email change requires verifying both old
+  and new addresses and preserving subscription, quota, orders, and refund
+  eligibility.
+- V2.0.0 has no login-device cap. A new device requires email verification.
+  Subscription and quotas are account-global; content keys remain local.
+- V2.0.0 offers manual 30-day monthly and 365-day annual purchases without
+  automatic renewal or automatic debit. Initial configurable prices are CNY
+  19 monthly and CNY 128 annual; existing orders retain purchase-time price.
+- Early renewal adds its purchased days to the later of payment time or
+  current expiry and immediately adds its 30/360 creation credits. Unused
+  credits accumulate until account expiry. Switching monthly to annual keeps
+  remaining days and grants the new credits without proration.
+- A seven-day self-service full refund is available only while no creation
+  credit has been consumed and no active hosted link exists. After any paid
+  use, only duplicate or abnormal charges are reviewed manually. The payment
+  surface must show the rule and obtain explicit confirmation before an order
+  can be created.
+- V2.0.0 sends electronic receipts and entitlement statements. Automated tax
+  invoicing is not included.
 - Monthly and annual subscriptions both allow at most five active hosted share
   links.
 - Monthly allows up to 30 new share-link creations per billing cycle. Annual
@@ -1183,10 +1211,11 @@ Owner subscription and commercial quotas:
 - When a subscription expires, the Owner cannot create or renew hosted links.
   Existing links remain readable only until their own configured expiry.
 - Billing, provider verification, subscription state, and entitlement
-  enforcement live in the hosted Relay or a separate billing service. Alipay
-  and WeChat Pay are provider adapters behind one provider-neutral order and
-  entitlement contract. Provider secrets never enter the local Skill,
-  browser client, project state, or Agent output.
+  enforcement live in the hosted Relay or a separate billing service. The
+  hosted billing page directly supports Alipay and WeChat Pay behind one
+  provider-neutral order and entitlement contract; SkillHub `402` is added
+  only if the marketplace explicitly requires it. Provider secrets never
+  enter the local Skill, browser client, project state, or Agent output.
 - Multi-person collaboration, contributor statistics, and collaborator limits
   are post-V2.0.0 work recorded in T48.
 
@@ -1972,7 +2001,11 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
      Existing-link sync, renewal, revocation, and passcode rotation do not
      consume creation quota. Alipay and WeChat Pay are server-side provider
      adapters behind one entitlement contract; no provider secret enters the
-     local Skill or Agent-facing output.
+     local Skill or Agent-facing output. Email verification precedes order
+     creation; there is no free trial or device cap; monthly/annual purchases
+     are manual at CNY 19/128 with stacked days and credits; receipts go by
+     verified email; seven-day conditional full refunds and verified email
+     changes follow the rules above.
 
 ## 9. Rollout, Rollback, and Migration
 

@@ -4,7 +4,10 @@ import test from 'node:test';
 import { createBillingService } from '../lib/billing-service.mjs';
 import { runPaymentReconciliation } from '../lib/reconciliation-scheduler.mjs';
 import { runRefundReconciliation } from '../lib/reconciliation-scheduler.mjs';
-import { createPaymentReconciliationWorker } from '../lib/reconciliation-worker.mjs';
+import {
+  createPaymentReconciliationWorker,
+  createRefundReconciliationWorker,
+} from '../lib/reconciliation-worker.mjs';
 
 test('payment reconciliation activates an order confirmed by the provider query', async () => {
   let now = new Date('2026-12-18T08:00:00.000Z');
@@ -151,4 +154,38 @@ test('refund reconciliation completes only a provider-confirmed refund', async (
   assert.deepEqual(result, { checked: 1, refunded: 1, failed: 0 });
   assert.equal(billing.getAccountState({ sessionToken }).entitlement.active, false);
   billing.close();
+});
+
+test('refund reconciliation worker prevents overlapping runs', async () => {
+  let completed = 0;
+  const worker = createRefundReconciliationWorker({
+    intervalMs: 1000,
+    billing: {
+      listRefundPendingOrders: () => [{
+        orderId: 'ord_refund_fixture',
+        provider: 'wechat',
+      }],
+      recordVerifiedRefund: () => { completed += 1; },
+    },
+    paymentProviders: {
+      wechat: {
+        async queryRefund() {
+          await new Promise((resolve) => setTimeout(resolve, 10));
+          return {
+            status: 'succeeded',
+            eventId: 'evt_refund_worker',
+            providerRefundId: 'refund_worker_1',
+            amountFen: 1900,
+            currency: 'CNY',
+          };
+        },
+      },
+    },
+  });
+  const first = worker.runOnce();
+  assert.deepEqual(await worker.runOnce(), { skipped: true });
+  assert.deepEqual(await first, { checked: 1, refunded: 1, failed: 0 });
+  assert.equal(completed, 1);
+  worker.start();
+  worker.stop();
 });

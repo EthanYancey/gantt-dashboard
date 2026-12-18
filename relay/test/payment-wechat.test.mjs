@@ -11,6 +11,7 @@ const { privateKey: platformPrivateKey, publicKey: platformPublicKey } = crypto.
   modulusLength: 2048,
 });
 const API_V3_KEY = '0123456789abcdef0123456789abcdef';
+const WECHAT_PAY_SERIAL = 'PUB_KEY_ID_01123456789';
 
 function parseAuthorization(value) {
   const [scheme, rest] = value.split(' ', 2);
@@ -29,6 +30,7 @@ test('WeChat Native checkout signs the merchant request and returns QR payload',
     merchantPrivateKey: merchantPrivateKey.export({ type: 'pkcs8', format: 'pem' }),
     apiV3Key: API_V3_KEY,
     wechatPayPublicKey: platformPublicKey.export({ type: 'spki', format: 'pem' }),
+    wechatPayPublicKeySerial: WECHAT_PAY_SERIAL,
     notifyUrl: 'https://gantt.tryagainplz.com/api/webhooks/wechat',
     now: () => new Date('2026-12-18T16:05:00.000Z'),
     randomBytes: () => Buffer.alloc(16, 3),
@@ -55,6 +57,7 @@ test('WeChat Native checkout signs the merchant request and returns QR payload',
             'wechatpay-timestamp': responseTimestamp,
             'wechatpay-nonce': responseNonce,
             'wechatpay-signature': responseSignature,
+            'wechatpay-serial': WECHAT_PAY_SERIAL,
           },
         },
       );
@@ -98,6 +101,7 @@ test('WeChat Native checkout signs the merchant request and returns QR payload',
 });
 
 test('WeChat webhook verifies platform signature and decrypts the transaction resource', () => {
+  let clock = new Date('2026-12-18T16:05:00.000Z');
   const adapter = createWechatPayAdapter({
     appId: 'wx1234567890abcdef',
     mchId: '1900000109',
@@ -105,7 +109,9 @@ test('WeChat webhook verifies platform signature and decrypts the transaction re
     merchantPrivateKey: merchantPrivateKey.export({ type: 'pkcs8', format: 'pem' }),
     apiV3Key: API_V3_KEY,
     wechatPayPublicKey: platformPublicKey.export({ type: 'spki', format: 'pem' }),
+    wechatPayPublicKeySerial: WECHAT_PAY_SERIAL,
     notifyUrl: 'https://gantt.tryagainplz.com/api/webhooks/wechat',
+    now: () => clock,
   });
   const transaction = {
     appid: 'wx1234567890abcdef',
@@ -138,7 +144,7 @@ test('WeChat webhook verifies platform signature and decrypts the transaction re
       associated_data: associatedData,
     },
   });
-  const timestamp = '1766073900';
+  const timestamp = String(Math.floor(clock.getTime() / 1000));
   const headerNonce = 'wechat-header-nonce';
   const signer = crypto.createSign('RSA-SHA256');
   signer.update(`${timestamp}\n${headerNonce}\n${rawBody}\n`, 'utf8');
@@ -148,6 +154,7 @@ test('WeChat webhook verifies platform signature and decrypts the transaction re
     'wechatpay-timestamp': timestamp,
     'wechatpay-nonce': headerNonce,
     'wechatpay-signature': signature,
+    'wechatpay-serial': WECHAT_PAY_SERIAL,
   };
 
   assert.deepEqual(
@@ -166,5 +173,22 @@ test('WeChat webhook verifies platform signature and decrypts the transaction re
   assert.throws(
     () => adapter.verifyNotification({ rawBody: tampered, headers }),
     /signature/i,
+  );
+
+  assert.throws(
+    () => adapter.verifyNotification({
+      rawBody: Buffer.from(rawBody, 'utf8'),
+      headers: { ...headers, 'wechatpay-serial': 'PUB_KEY_ID_WRONG' },
+    }),
+    /serial/i,
+  );
+
+  clock = new Date(clock.getTime() + 301 * 1000);
+  assert.throws(
+    () => adapter.verifyNotification({
+      rawBody: Buffer.from(rawBody, 'utf8'),
+      headers,
+    }),
+    /timestamp/i,
   );
 });

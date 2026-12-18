@@ -22,6 +22,7 @@ function canonicalize(params) {
 test('Alipay page checkout signs the exact order with RSA2', () => {
   const adapter = createAlipayAdapter({
     appId: '2026000000000001',
+    sellerId: '2088000000000001',
     merchantPrivateKey: merchantPrivateKey.export({ type: 'pkcs8', format: 'pem' }),
     alipayPublicKey: alipayPublicKey.export({ type: 'spki', format: 'pem' }),
     gateway: 'https://openapi.alipay.com/gateway.do',
@@ -64,6 +65,7 @@ test('Alipay page checkout signs the exact order with RSA2', () => {
 test('Alipay notification verifies RSA2 signature and rejects tampered amount', () => {
   const adapter = createAlipayAdapter({
     appId: '2026000000000001',
+    sellerId: '2088000000000001',
     merchantPrivateKey: merchantPrivateKey.export({ type: 'pkcs8', format: 'pem' }),
     alipayPublicKey: alipayPublicKey.export({ type: 'spki', format: 'pem' }),
     notifyUrl: 'https://gantt.tryagainplz.com/api/webhooks/alipay',
@@ -77,6 +79,7 @@ test('Alipay notification verifies RSA2 signature and rejects tampered amount', 
     version: '1.0',
     sign_type: 'RSA2',
     app_id: '2026000000000001',
+    seller_id: '2088000000000001',
     trade_no: '2026121822001450000000000001',
     out_trade_no: 'ord_abc123',
     trade_status: 'TRADE_SUCCESS',
@@ -109,5 +112,18 @@ test('Alipay notification verifies RSA2 signature and rejects tampered amount', 
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
     }),
     /signature/i,
+  );
+
+  const wrongSeller = { ...params, seller_id: '2088000000009999' };
+  const wrongSigner = crypto.createSign('RSA-SHA256');
+  wrongSigner.update(canonicalize(wrongSeller), 'utf8');
+  wrongSigner.end();
+  wrongSeller.sign = wrongSigner.sign(alipayPrivateKey, 'base64');
+  assert.throws(
+    () => adapter.verifyNotification({
+      rawBody: Buffer.from(new URLSearchParams(wrongSeller).toString(), 'utf8'),
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    }),
+    /seller/i,
   );
 });

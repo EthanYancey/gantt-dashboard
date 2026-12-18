@@ -41,6 +41,7 @@ function canonicalizeParams(params) {
 
 export function createAlipayAdapter({
   appId,
+  sellerId,
   merchantPrivateKey,
   alipayPublicKey,
   gateway = 'https://openapi.alipay.com/gateway.do',
@@ -49,6 +50,7 @@ export function createAlipayAdapter({
   now = () => new Date(),
 } = {}) {
   const normalizedAppId = requireString(appId, 'appId');
+  const normalizedSellerId = requireString(sellerId, 'sellerId');
   const privateKey = crypto.createPrivateKey(requireString(merchantPrivateKey, 'merchantPrivateKey'));
   const publicKey = crypto.createPublicKey(requireString(alipayPublicKey, 'alipayPublicKey'));
   const normalizedGateway = requireString(gateway, 'gateway');
@@ -114,6 +116,9 @@ export function createAlipayAdapter({
       }
       if (params.app_id !== normalizedAppId) {
         throw new Error('Alipay notification app id mismatch.');
+      }
+      if (params.seller_id !== normalizedSellerId) {
+        throw new Error('Alipay notification seller id mismatch.');
       }
       const success = params.trade_status === 'TRADE_SUCCESS'
         || params.trade_status === 'TRADE_FINISHED';

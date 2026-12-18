@@ -22,6 +22,9 @@
   verification delegated before idempotent payment activation. Alipay RSA2
   page-checkout/notification adapter and WeChat Pay API v3 Native checkout,
   platform-signature verification, and resource decryption are implemented.
+  Alipay notifications also bind the configured merchant `seller_id`; WeChat
+  responses and notifications bind the configured platform-key serial and a
+  five-minute callback timestamp window.
 - Pending: hosted billing UI/static assets, provider production configuration,
   share create/update/renew/revoke/passcode routes, encrypted snapshot GET,
   unlock sessions and rate limits, viewer decryption UI, expiry purge, and

@@ -20,7 +20,8 @@ testing still require separate approval before implementation.
   session-expiry/rate-limit policy, provider refund calls, and production
   deployment. Basic verified-email, order, account, and webhook routes plus
   Alipay RSA2 and WeChat Pay API v3 checkout/notification adapters are now in
-  T43.
+  T43, including Alipay merchant-PID and WeChat platform-key serial/timestamp
+  checks.
 
 ## Problem
 

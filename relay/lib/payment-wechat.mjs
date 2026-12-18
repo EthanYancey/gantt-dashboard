@@ -41,9 +41,11 @@ export function createWechatPayAdapter({
   merchantPrivateKey,
   apiV3Key,
   wechatPayPublicKey,
+  wechatPayPublicKeySerial,
   notifyUrl,
   apiBase = 'https://api.mch.weixin.qq.com',
   now = () => new Date(),
+  maxNotificationAgeSeconds = 300,
   randomBytes = crypto.randomBytes,
   fetchImpl = fetch,
 } = {}) {
@@ -52,6 +54,10 @@ export function createWechatPayAdapter({
   const normalizedSerialNo = requireString(merchantSerialNo, 'merchantSerialNo');
   const privateKey = crypto.createPrivateKey(requireString(merchantPrivateKey, 'merchantPrivateKey'));
   const platformKey = crypto.createPublicKey(requireString(wechatPayPublicKey, 'wechatPayPublicKey'));
+  const normalizedPlatformSerial = requireString(
+    wechatPayPublicKeySerial,
+    'wechatPayPublicKeySerial',
+  );
   const normalizedNotifyUrl = requireString(notifyUrl, 'notifyUrl');
   const normalizedApiBase = requireString(apiBase, 'apiBase').replace(/\/+$/u, '');
   const normalizedApiV3Key = Buffer.from(requireString(apiV3Key, 'apiV3Key'), 'utf8');
@@ -123,6 +129,13 @@ export function createWechatPayAdapter({
         response.headers.get('wechatpay-signature'),
         'wechatpay-signature',
       );
+      const responseSerial = requireString(
+        response.headers.get('wechatpay-serial'),
+        'wechatpay-serial',
+      );
+      if (responseSerial !== normalizedPlatformSerial) {
+        throw new Error('WeChat Pay response public-key serial mismatch.');
+      }
       if (!verifyWechatSignature({
         publicKey: platformKey,
         timestamp: responseTimestamp,
@@ -150,6 +163,18 @@ export function createWechatPayAdapter({
       const timestamp = requireString(headers?.['wechatpay-timestamp'], 'wechatpay-timestamp');
       const nonce = requireString(headers?.['wechatpay-nonce'], 'wechatpay-nonce');
       const signature = requireString(headers?.['wechatpay-signature'], 'wechatpay-signature');
+      const serial = requireString(headers?.['wechatpay-serial'], 'wechatpay-serial');
+      if (serial !== normalizedPlatformSerial) {
+        throw new Error('WeChat Pay notification public-key serial mismatch.');
+      }
+      const timestampSeconds = Number(timestamp);
+      const nowSeconds = Math.floor(new Date(now()).getTime() / 1000);
+      if (
+        !Number.isFinite(timestampSeconds)
+        || Math.abs(nowSeconds - timestampSeconds) > maxNotificationAgeSeconds
+      ) {
+        throw new Error('WeChat Pay notification timestamp is outside the allowed window.');
+      }
       const raw = Buffer.isBuffer(rawBody) ? rawBody : Buffer.from(String(rawBody ?? ''), 'utf8');
       if (!verifyWechatSignature({
         publicKey: platformKey,

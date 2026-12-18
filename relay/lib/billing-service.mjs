@@ -331,6 +331,16 @@ export function createBillingService({
         AND created_at <= ? AND created_at > ?
       ORDER BY created_at ASC
     `),
+    listRefundPendingOrders: db.prepare(`
+      SELECT id, account_id, plan, provider, amount_fen, currency, days, credits,
+             terms_version, terms_accepted_at, status, provider_event_id,
+             provider_transaction_id, provider_refund_event_id,
+             provider_refund_id, created_at, paid_at, refunded_at, updated_at
+      FROM billing_orders
+      WHERE status = 'refund_pending'
+        AND updated_at <= ? AND updated_at > ?
+      ORDER BY updated_at ASC
+    `),
     updateAccountEntitlement: db.prepare(`
       UPDATE accounts
       SET active_until = ?, new_link_credits = ?, updated_at = ?
@@ -867,6 +877,17 @@ export function createBillingService({
         new Date(current).getTime() - Number(lookbackHours) * 60 * 60_000,
       ).toISOString();
       return statements.listReconcilableOrders.all(olderThan, lookback).map(orderFromRow);
+    },
+
+    listRefundPendingOrders({ olderThanMinutes = 1, lookbackHours = 24 } = {}) {
+      const current = nowIso(now);
+      const cutoff = new Date(
+        new Date(current).getTime() - Number(olderThanMinutes) * 60_000,
+      ).toISOString();
+      const lookback = new Date(
+        new Date(current).getTime() - Number(lookbackHours) * 60 * 60_000,
+      ).toISOString();
+      return statements.listRefundPendingOrders.all(cutoff, lookback).map(orderFromRow);
     },
 
     recordVerifiedRefund({

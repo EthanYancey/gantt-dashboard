@@ -96,7 +96,9 @@
   request signing, synchronous response-node verification, order/status
   checks, and amount mapping. A reconciliation worker runs the provider query
   path on a timer, skips overlapping batches, unrefs its timer, and is wired
-  into production shutdown.
+  into production shutdown. Refund reconciliation scans recent
+  `refund_pending` orders, queries the provider, and completes entitlement
+  revocation only after confirmed success.
 - Done: browser E2E covers verified-email login, plan switching, terms gating,
   order creation, and checkout launch with the full existing browser suite.
 - Pending: provider production configuration, active provider order/refund

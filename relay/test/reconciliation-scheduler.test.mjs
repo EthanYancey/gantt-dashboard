@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import { createBillingService } from '../lib/billing-service.mjs';
 import { runPaymentReconciliation } from '../lib/reconciliation-scheduler.mjs';
+import { runRefundReconciliation } from '../lib/reconciliation-scheduler.mjs';
 import { createPaymentReconciliationWorker } from '../lib/reconciliation-worker.mjs';
 
 test('payment reconciliation activates an order confirmed by the provider query', async () => {
@@ -89,4 +90,65 @@ test('reconciliation worker does not overlap concurrent runs', async () => {
   assert.equal(paid, 1);
   worker.start();
   worker.stop();
+});
+
+test('refund reconciliation completes only a provider-confirmed refund', async () => {
+  let now = new Date('2026-12-18T08:00:00.000Z');
+  let sequence = 0;
+  const billing = createBillingService({
+    databasePath: ':memory:',
+    now: () => now,
+    deliverEmail: () => {},
+    generateCode: () => '123456',
+    randomBytes: (size) => {
+      const bytes = Buffer.alloc(size, 7);
+      bytes[0] = sequence;
+      sequence += 1;
+      return bytes;
+    },
+  });
+  billing.requestEmailVerification({ email: 'owner@example.com' });
+  const { sessionToken } = billing.verifyEmailCode({
+    email: 'owner@example.com',
+    code: '123456',
+  });
+  const order = billing.createSubscriptionOrder({
+    sessionToken,
+    plan: 'monthly',
+    provider: 'wechat',
+    termsVersion: 'v1',
+    acceptedTerms: true,
+  });
+  billing.recordVerifiedPayment({
+    provider: 'wechat',
+    providerEventId: 'evt_paid',
+    orderId: order.orderId,
+    providerTransactionId: 'txn_paid',
+    amountFen: 1900,
+    currency: 'CNY',
+    status: 'succeeded',
+  });
+  billing.requestSelfServiceRefund({ sessionToken, orderId: order.orderId });
+  now = new Date('2026-12-18T08:02:00.000Z');
+  const result = await runRefundReconciliation({
+    billing,
+    paymentProviders: {
+      wechat: {
+        async queryRefund({ order: current, refundId }) {
+          assert.equal(current.orderId, order.orderId);
+          assert.equal(refundId, `refund_${order.orderId}`);
+          return {
+            status: 'succeeded',
+            eventId: 'evt_refund_query',
+            providerRefundId: 'wechat_refund_1',
+            amountFen: 1900,
+            currency: 'CNY',
+          };
+        },
+      },
+    },
+  });
+  assert.deepEqual(result, { checked: 1, refunded: 1, failed: 0 });
+  assert.equal(billing.getAccountState({ sessionToken }).entitlement.active, false);
+  billing.close();
 });

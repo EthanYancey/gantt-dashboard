@@ -105,7 +105,10 @@
   started/stopped by the production entrypoint. Owner portal sessions expire
   after 30 days and expired tokens are rejected. Explicit logout revokes the
   server session, clears the cookie with `Max-Age=0`, and returns the billing
-  page to email verification; browser E2E covers it.
+  page to email verification; browser E2E covers it. The billing page lists
+  active hosted-share metadata for the authenticated Owner and supports
+  30-day renewal and immediate revocation without exposing keys, passcodes,
+  or ciphertext.
 - Done: browser E2E covers verified-email login, plan switching, terms gating,
   order creation, and checkout launch with the full existing browser suite.
 - Pending: provider production configuration, active provider order/refund

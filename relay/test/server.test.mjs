@@ -249,6 +249,8 @@ relayTest('hosted billing page discloses price, quotas, and refund rules under s
     assert.match(html, /id="plan-monthly"/);
     assert.match(html, /id="plan-annual"/);
     assert.match(html, /id="terms-accepted"/);
+    assert.match(html, /id="shares-section"/);
+    assert.match(html, /id="shares-list"/);
     assert.match(html, /¥19/);
     assert.match(html, /¥128/);
     assert.match(html, /不自动续费/);

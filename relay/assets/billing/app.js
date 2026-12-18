@@ -52,8 +52,10 @@ function applyAccount(accountState) {
   byId('auth-form-area').hidden = true;
   byId('verified-account').hidden = false;
   byId('entitlement-section').hidden = false;
+  byId('shares-section').hidden = false;
   setPaymentEnabled(true);
   renderEntitlement(accountState.entitlement);
+  void loadShares();
 }
 
 function clearAccount() {
@@ -62,7 +64,67 @@ function clearAccount() {
   byId('auth-form-area').hidden = false;
   byId('verified-account').hidden = true;
   byId('entitlement-section').hidden = true;
+  byId('shares-section').hidden = true;
   setPaymentEnabled(false);
+}
+
+async function loadShares() {
+  setMessage('shares-message', '');
+  const { response, body } = await api('/api/shares');
+  if (!response.ok) {
+    setMessage('shares-message', '无法读取托管链接。');
+    return;
+  }
+  const list = byId('shares-list');
+  list.replaceChildren();
+  const shares = body.shares ?? [];
+  byId('shares-empty').hidden = shares.length > 0;
+  for (const share of shares) {
+    const row = document.createElement('div');
+    row.className = 'share-row';
+    const copy = document.createElement('div');
+    const id = document.createElement('strong');
+    id.textContent = share.shareId;
+    const detail = document.createElement('small');
+    detail.textContent = `${share.preset === 'minimal' ? '精简' : '标准'} · ${share.passwordProtected ? '密码保护' : '公开链接'} · 到期 ${new Date(share.expiresAt).toLocaleDateString('zh-CN')}`;
+    copy.append(id, detail);
+    const actions = document.createElement('div');
+    actions.className = 'share-actions';
+    const renew = document.createElement('button');
+    renew.type = 'button';
+    renew.className = 'button subtle';
+    renew.textContent = '续期 30 天';
+    renew.addEventListener('click', () => manageShare(share.shareId, 'renew', renew));
+    const revoke = document.createElement('button');
+    revoke.type = 'button';
+    revoke.className = 'button subtle';
+    revoke.textContent = '撤销';
+    revoke.addEventListener('click', () => manageShare(share.shareId, 'revoke', revoke));
+    actions.append(renew, revoke);
+    row.append(copy, actions);
+    list.append(row);
+  }
+}
+
+async function manageShare(shareId, action, button) {
+  setMessage('shares-message', '');
+  button.disabled = true;
+  try {
+    const { response, body } = await api(
+      action === 'renew' ? `/api/shares/${shareId}/renew` : `/api/shares/${shareId}`,
+      action === 'renew'
+        ? { method: 'POST', body: JSON.stringify({ expiresDays: 30 }) }
+        : { method: 'DELETE' },
+    );
+    if (!response.ok) throw new Error(body?.message || '操作失败，请稍后重试。');
+    await loadShares();
+    const state = await api('/api/billing/account');
+    if (state.response.ok) renderEntitlement(state.body.entitlement);
+  } catch (error) {
+    setMessage('shares-message', error.message);
+  } finally {
+    button.disabled = false;
+  }
 }
 
 function renderEntitlement(entitlement) {

@@ -5,6 +5,7 @@ import {
   BillingError,
   createBillingService,
 } from './billing-service.mjs';
+import { createShareStore } from './share-store.mjs';
 
 const MAX_BODY_BYTES = 64 * 1024;
 const OWNER_SESSION_COOKIE = 'gd_owner_session';
@@ -136,6 +137,7 @@ export function createRelayServer({
     randomBytes,
     codeSecret,
   });
+  const shareStore = createShareStore({ databasePath, now });
 
   const server = http.createServer(async (request, response) => {
     try {
@@ -192,6 +194,55 @@ export function createRelayServer({
         sendJson(response, 200, state);
         return;
       }
+      const shareMatch = /^\/api\/shares\/(sh_[A-Za-z0-9_-]{16,})$/.exec(url.pathname);
+      if (request.method === 'PUT' && shareMatch) {
+        const shareId = shareMatch[1];
+        const sessionToken = ownerSessionToken(request);
+        const accountState = billing.getAccountState({ sessionToken });
+        const body = await readJsonBody(request);
+        const preset = String(body.preset ?? '');
+        if (!['standard', 'minimal'].includes(preset)) {
+          throw new BillingError('Share preset must be standard or minimal.', 'invalid_share_preset');
+        }
+        const expiresDays = Number(body.expiresDays);
+        if (![7, 14, 30].includes(expiresDays)) {
+          throw new BillingError('Share expiry must be 7, 14, or 30 days.', 'invalid_share_expiry');
+        }
+        if (typeof body.passwordProtected !== 'boolean') {
+          throw new BillingError('Share password choice is invalid.', 'invalid_share_password');
+        }
+        const envelope = body.envelope;
+        if (
+          !envelope || typeof envelope !== 'object' || Array.isArray(envelope)
+          || envelope.version !== 1 || envelope.algorithm !== 'AES-256-GCM'
+          || typeof envelope.iv !== 'string' || typeof envelope.ciphertext !== 'string'
+          || typeof envelope.tag !== 'string'
+        ) {
+          throw new BillingError('Encrypted share envelope is invalid.', 'invalid_share_envelope');
+        }
+        const existing = shareStore.get(shareId);
+        if (existing?.accountId && existing.accountId !== accountState.account.id) {
+          throw new BillingError('Share belongs to another account.', 'share_forbidden', 403);
+        }
+        if (!existing) {
+          billing.reserveNewShare({ sessionToken, shareId });
+        }
+        const saved = shareStore.upsert({
+          shareId,
+          accountId: accountState.account.id,
+          preset,
+          expiresDays,
+          passwordProtected: body.passwordProtected,
+          passcodeVerifier: body.passwordProtected ? String(body.passcodeVerifier ?? '') : null,
+          envelope,
+        });
+        sendJson(response, existing ? 200 : 201, {
+          shareId,
+          created: !existing,
+          updatedAt: saved.updatedAt,
+        });
+        return;
+      }
       const webhookMatch = /^\/api\/webhooks\/(alipay|wechat)$/.exec(url.pathname);
       if (request.method === 'POST' && webhookMatch) {
         const provider = webhookMatch[1];
@@ -237,8 +288,10 @@ export function createRelayServer({
   return {
     server,
     billing,
+    shareStore,
     close() {
       billing.close();
+      shareStore.close();
     },
   };
 }

@@ -283,3 +283,80 @@ relayTest('Relay persists verification email through the durable queue', async (
     mailQueue.close();
   }
 });
+
+relayTest('owner creates an encrypted share once and updates it without another credit', async () => {
+  const fixture = await startRelay(() => {});
+  try {
+    await fetch(`${fixture.baseUrl}/api/billing/email/request`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'owner@example.com' }),
+    });
+    const verifyResponse = await fetch(`${fixture.baseUrl}/api/billing/email/verify`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'owner@example.com', code: '123456' }),
+    });
+    const setCookie = verifyResponse.headers.get('set-cookie');
+    const cookie = setCookie.split(';', 1)[0];
+    const sessionToken = cookie.slice('gd_owner_session='.length);
+    const order = fixture.relay.billing.createSubscriptionOrder({
+      sessionToken,
+      plan: 'monthly',
+      provider: 'alipay',
+      termsVersion: 'v1',
+      acceptedTerms: true,
+    });
+    fixture.relay.billing.recordVerifiedPayment({
+      provider: 'alipay',
+      providerEventId: 'evt_share_setup',
+      orderId: order.orderId,
+      providerTransactionId: 'txn_share_setup',
+      amountFen: 1900,
+      currency: 'CNY',
+      status: 'succeeded',
+    });
+
+    const shareId = 'sh_aaaaaaaaaaaaaaaa';
+    const envelope = {
+      version: 1,
+      algorithm: 'AES-256-GCM',
+      iv: 'AAAAAAAAAAAAAAAA',
+      ciphertext: 'YWJjZA',
+      tag: 'AAAAAAAAAAAAAAAAAAAAAA',
+    };
+    const createResponse = await fetch(`${fixture.baseUrl}/api/shares/${shareId}`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({
+        preset: 'standard',
+        expiresDays: 14,
+        passwordProtected: false,
+        envelope,
+      }),
+    });
+    assert.equal(createResponse.status, 201);
+    assert.deepEqual(await createResponse.json(), {
+      shareId,
+      created: true,
+      updatedAt: createResponse.headers.get('date') ? (await fixture.relay.shareStore.get(shareId)).updatedAt : undefined,
+    });
+    assert.equal(fixture.relay.billing.getAccountState({ sessionToken }).entitlement.newLinkCredits, 29);
+
+    const updateResponse = await fetch(`${fixture.baseUrl}/api/shares/${shareId}`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({
+        preset: 'minimal',
+        expiresDays: 30,
+        passwordProtected: false,
+        envelope: { ...envelope, ciphertext: 'ZWZnaA' },
+      }),
+    });
+    assert.equal(updateResponse.status, 200);
+    assert.equal(fixture.relay.billing.getAccountState({ sessionToken }).entitlement.newLinkCredits, 29);
+    assert.equal((await fixture.relay.shareStore.get(shareId)).preset, 'minimal');
+  } finally {
+    await fixture.close();
+  }
+});

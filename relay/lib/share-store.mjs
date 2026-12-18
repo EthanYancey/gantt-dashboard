@@ -1,0 +1,131 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function isoNow(now) {
+  const value = now();
+  const date = value instanceof Date ? value : new Date(value);
+  if (!Number.isFinite(date.getTime())) throw new Error('Invalid share-store clock.');
+  return date.toISOString();
+}
+
+function prepareDatabase(databasePath) {
+  if (databasePath === ':memory:') return databasePath;
+  const resolved = path.resolve(databasePath);
+  fs.mkdirSync(path.dirname(resolved), { recursive: true, mode: 0o700 });
+  if (process.platform !== 'win32') fs.chmodSync(path.dirname(resolved), 0o700);
+  return resolved;
+}
+
+export function createShareStore({
+  databasePath = ':memory:',
+  now = () => new Date(),
+} = {}) {
+  const resolvedPath = prepareDatabase(databasePath);
+  const db = new DatabaseSync(resolvedPath);
+  if (resolvedPath !== ':memory:' && process.platform !== 'win32') {
+    fs.chmodSync(resolvedPath, 0o600);
+  }
+  db.exec(`
+    PRAGMA journal_mode = WAL;
+    CREATE TABLE IF NOT EXISTS shares (
+      share_id TEXT PRIMARY KEY,
+      account_id TEXT NOT NULL,
+      preset TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      password_protected INTEGER NOT NULL,
+      passcode_verifier TEXT,
+      passcode_version INTEGER NOT NULL DEFAULT 0,
+      envelope_json TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      revoked_at TEXT
+    );
+  `);
+  const find = db.prepare(`
+    SELECT share_id, account_id, preset, expires_at, password_protected,
+           envelope_json, created_at, updated_at, revoked_at
+    FROM shares WHERE share_id = ?
+  `);
+  const insert = db.prepare(`
+    INSERT INTO shares
+      (share_id, account_id, preset, expires_at, password_protected,
+       passcode_verifier, envelope_json, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  const update = db.prepare(`
+    UPDATE shares
+    SET preset = ?, expires_at = ?, password_protected = ?,
+        passcode_verifier = ?, envelope_json = ?, updated_at = ?
+    WHERE share_id = ? AND account_id = ?
+  `);
+
+  function rowToShare(row) {
+    if (!row) return null;
+    return {
+      shareId: row.share_id,
+      accountId: row.account_id,
+      preset: row.preset,
+      expiresAt: row.expires_at,
+      passwordProtected: Boolean(row.password_protected),
+      envelope: JSON.parse(row.envelope_json),
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+      revokedAt: row.revoked_at,
+    };
+  }
+
+  return {
+    get(shareId) {
+      return rowToShare(find.get(String(shareId)));
+    },
+    upsert({
+      shareId,
+      accountId,
+      preset,
+      expiresDays,
+      passwordProtected,
+      passcodeVerifier = null,
+      envelope,
+    }) {
+      const existing = find.get(shareId);
+      const current = isoNow(now);
+      if (existing) {
+        if (existing.account_id !== accountId) throw new Error('Share owner mismatch.');
+        update.run(
+          preset,
+          new Date(new Date(current).getTime() + expiresDays * DAY_MS).toISOString(),
+          passwordProtected ? 1 : 0,
+          passcodeVerifier,
+          JSON.stringify(envelope),
+          current,
+          shareId,
+          accountId,
+        );
+      } else {
+        insert.run(
+          shareId,
+          accountId,
+          preset,
+          new Date(new Date(current).getTime() + expiresDays * DAY_MS).toISOString(),
+          passwordProtected ? 1 : 0,
+          passcodeVerifier,
+          JSON.stringify(envelope),
+          current,
+          current,
+        );
+      }
+      return rowToShare(find.get(shareId));
+    },
+    close() {
+      db.close();
+      if (resolvedPath !== ':memory:' && process.platform !== 'win32') {
+        for (const suffix of ['', '-wal', '-shm']) {
+          if (fs.existsSync(`${resolvedPath}${suffix}`)) fs.chmodSync(`${resolvedPath}${suffix}`, 0o600);
+        }
+      }
+    },
+  };
+}

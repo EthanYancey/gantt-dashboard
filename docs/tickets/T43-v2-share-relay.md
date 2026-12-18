@@ -35,11 +35,14 @@
   payment URI is sent to a third-party image service.
   Billing mail templates cover verification codes and email-change notices;
   injected Resend and Aliyun DirectMail transports are implemented, with
-  Aliyun RPC signing verified against the official signature vector.
+  Aliyun RPC signing verified against the official signature vector. A
+  SQLite-backed durable queue persists each message before delivery, claims
+  due work safely, retries failures with exponential backoff, and records
+  provider IDs and terminal counts without storing provider error bodies.
 - Done: browser E2E covers verified-email login, plan switching, terms gating,
   order creation, and checkout launch with the full existing browser suite.
-- Pending: mail delivery queue/receipt notifications and provider production
-  configuration, share
+- Pending: receipt/expiry notification templates, queue worker scheduling,
+  and provider production configuration, share
   create/update/renew/revoke/passcode routes, encrypted snapshot GET,
   unlock sessions and rate limits, viewer decryption UI, expiry purge, and
   production launch configuration.

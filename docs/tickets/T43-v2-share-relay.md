@@ -68,9 +68,11 @@
   `SUCCESS` mapping are implemented. Alipay `alipay.trade.refund` RSA2
   request signing plus synchronous response-node signature, order, and amount
   verification are implemented.
+  Renewal reminders are scheduled once per term inside the seven-day window,
+  claimed idempotently in SQLite, and enqueued through the durable mail queue.
 - Done: browser E2E covers verified-email login, plan switching, terms gating,
   order creation, and checkout launch with the full existing browser suite.
-- Pending: expiry/renewal notification scheduling and provider production
+- Pending: post-expiry notice scheduling and provider production
   configuration, and
   production launch configuration.
 

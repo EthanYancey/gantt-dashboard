@@ -187,6 +187,13 @@ function initializeSchema(db) {
 
     CREATE INDEX IF NOT EXISTS idx_billing_share_reservations_account
       ON billing_share_reservations(account_id, released_at, created_at);
+
+    CREATE TABLE IF NOT EXISTS billing_reminder_deliveries (
+      account_id TEXT NOT NULL,
+      reminder_key TEXT NOT NULL,
+      claimed_at TEXT NOT NULL,
+      PRIMARY KEY (account_id, reminder_key)
+    );
   `);
 }
 
@@ -372,6 +379,21 @@ export function createBillingService({
       UPDATE billing_share_reservations
       SET released_at = ?
       WHERE share_id = ? AND released_at IS NULL
+    `),
+    listExpiringAccounts: db.prepare(`
+      SELECT id, email, active_until
+      FROM accounts
+      WHERE active_until > ? AND active_until <= ?
+      ORDER BY active_until ASC
+    `),
+    claimReminder: db.prepare(`
+      INSERT OR IGNORE INTO billing_reminder_deliveries
+        (account_id, reminder_key, claimed_at)
+      VALUES (?, ?, ?)
+    `),
+    releaseReminder: db.prepare(`
+      DELETE FROM billing_reminder_deliveries
+      WHERE account_id = ? AND reminder_key = ?
     `),
   };
 
@@ -960,6 +982,31 @@ export function createBillingService({
         try { db.exec('ROLLBACK'); } catch { /* transaction already closed */ }
         throw error;
       }
+    },
+
+    listExpiringAccounts({ withinDays = 7 } = {}) {
+      const current = nowIso(now);
+      const threshold = new Date(
+        new Date(current).getTime() + Number(withinDays) * DAY_MS,
+      ).toISOString();
+      return statements.listExpiringAccounts.all(current, threshold).map((row) => ({
+        accountId: row.id,
+        email: row.email,
+        activeUntil: row.active_until,
+      }));
+    },
+
+    claimReminder({ accountId, reminderKey } = {}) {
+      const result = statements.claimReminder.run(
+        String(accountId ?? ''),
+        String(reminderKey ?? ''),
+        nowIso(now),
+      );
+      return Number(result.changes) === 1;
+    },
+
+    releaseReminder({ accountId, reminderKey } = {}) {
+      statements.releaseReminder.run(String(accountId ?? ''), String(reminderKey ?? ''));
     },
 
     requestEmailChange({ sessionToken, newEmail } = {}) {

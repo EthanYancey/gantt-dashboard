@@ -230,5 +230,58 @@ export function createAlipayAdapter({
         providerRefundId: requireString(refundId, 'refundId'),
       };
     },
+
+    async queryPayment({ order } = {}) {
+      const orderId = requireString(order?.orderId, 'order.orderId');
+      const params = {
+        app_id: normalizedAppId,
+        method: 'alipay.trade.query',
+        format: 'JSON',
+        charset: 'utf-8',
+        sign_type: 'RSA2',
+        timestamp: formatTimestamp(now()),
+        version: '1.0',
+        biz_content: JSON.stringify({ out_trade_no: orderId }),
+      };
+      const signer = crypto.createSign('RSA-SHA256');
+      signer.update(canonicalizeParams(params), 'utf8');
+      signer.end();
+      params.sign = signer.sign(privateKey, 'base64');
+      const response = await fetchImpl(normalizedGateway, {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams(params).toString(),
+      });
+      const raw = await response.text();
+      let parsed;
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        throw new Error('Alipay query response was not JSON.');
+      }
+      const nodeRaw = extractRawObject(raw, 'alipay_trade_query_response');
+      if (!parsed?.sign) throw new Error('Alipay query response signature is missing.');
+      const verifier = crypto.createVerify('RSA-SHA256');
+      verifier.update(nodeRaw, 'utf8');
+      verifier.end();
+      if (!verifier.verify(publicKey, Buffer.from(parsed.sign, 'base64'))) {
+        throw new Error('Alipay query response signature verification failed.');
+      }
+      if (!response.ok) throw new Error('Alipay query was rejected.');
+      const node = parsed.alipay_trade_query_response;
+      if (node?.code !== '10000') throw new Error('Alipay query was rejected.');
+      if (node.out_trade_no !== orderId) throw new Error('Alipay query order mismatch.');
+      const succeeded = node.trade_status === 'TRADE_SUCCESS'
+        || node.trade_status === 'TRADE_FINISHED';
+      const transactionId = String(node.trade_no ?? '');
+      const amountFen = node.total_amount == null ? 0 : fenFromYuan(node.total_amount);
+      return {
+        status: succeeded ? 'succeeded' : 'pending',
+        eventId: `query:${transactionId || orderId}`,
+        transactionId,
+        amountFen,
+        currency: 'CNY',
+      };
+    },
   };
 }

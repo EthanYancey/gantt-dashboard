@@ -202,3 +202,50 @@ test('Alipay refund signs the request and verifies the synchronous response node
     /signature/i,
   );
 });
+
+test('Alipay payment query signs the request and maps TRADE_SUCCESS', async () => {
+  let captured;
+  const responseNode = '{"code":"10000","msg":"Success","trade_no":"2026121822001450000000000001","out_trade_no":"ord_abc123","trade_status":"TRADE_SUCCESS","total_amount":"19.00"}';
+  const signer = crypto.createSign('RSA-SHA256');
+  signer.update(responseNode, 'utf8');
+  signer.end();
+  const responseSignature = signer.sign(alipayPrivateKey, 'base64');
+  const responseBody = `{"alipay_trade_query_response":${responseNode},"sign":"${responseSignature}"}`;
+  const adapter = createAlipayAdapter({
+    appId: '2026000000000001',
+    sellerId: '2088000000000001',
+    merchantPrivateKey: merchantPrivateKey.export({ type: 'pkcs8', format: 'pem' }),
+    alipayPublicKey: alipayPublicKey.export({ type: 'spki', format: 'pem' }),
+    gateway: 'https://openapi.alipay.com/gateway.do',
+    notifyUrl: 'https://gantt.tryagainplz.com/api/webhooks/alipay',
+    returnUrl: 'https://gantt.tryagainplz.com/billing/return',
+    now: () => new Date('2026-12-18T08:05:00.000Z'),
+    fetchImpl: async (url, init) => {
+      captured = { url, init };
+      return new Response(responseBody, { status: 200, headers: { 'content-type': 'application/json' } });
+    },
+  });
+
+  const result = await adapter.queryPayment({
+    order: { orderId: 'ord_abc123', provider: 'alipay' },
+  });
+  assert.deepEqual(result, {
+    status: 'succeeded',
+    eventId: 'query:2026121822001450000000000001',
+    transactionId: '2026121822001450000000000001',
+    amountFen: 1900,
+    currency: 'CNY',
+  });
+  const params = Object.fromEntries(new URLSearchParams(captured.init.body));
+  assert.equal(params.method, 'alipay.trade.query');
+  assert.deepEqual(JSON.parse(params.biz_content), { out_trade_no: 'ord_abc123' });
+  assert.equal(
+    crypto.verify(
+      'RSA-SHA256',
+      Buffer.from(canonicalize(params), 'utf8'),
+      merchantPublicKey,
+      Buffer.from(params.sign, 'base64'),
+    ),
+    true,
+  );
+});

@@ -1,0 +1,94 @@
+# Gantt Dashboard Relay
+
+The optional hosted Relay serves encrypted read-only progress shares at
+`https://gantt.tryagainplz.com`. Local tracking, exports, and previews do not
+require it.
+
+## Boundary
+
+- The local Owner dashboard prepares an allowlisted snapshot, encrypts it with
+  AES-256-GCM, and keeps the 256-bit content key on the Owner computer and in
+  the viewer URL fragment. The Relay stores ciphertext and routing metadata,
+  never plaintext snapshots, content keys, or passcodes.
+- Creating or renewing a hosted link requires billing entitlement. Viewer
+  access is free and requires no account.
+- The Relay binds `127.0.0.1` behind Caddy HTTPS. It sets `no-store`, strict
+  CSP, `nosniff`, frame denial, and `noindex`; request bodies are size bounded.
+- Password-protected shares use PBKDF2 verifiers, constant-time comparison,
+  path-scoped `HttpOnly; Secure; SameSite=Strict` unlock cookies, and retry
+  limiting.
+- Production writes fail closed. Revocation clears ciphertext and unlock
+  sessions; expiry purges rows and releases active-link capacity.
+
+## Runtime
+
+Requirements: Node.js 24+ and `node:sqlite`, Caddy, systemd, SQLite backup
+tooling, loopback-only bind, and restrictive file permissions.
+
+```bash
+GANTT_RELAY_DB="$PWD/.tmp/relay.sqlite" \
+GANTT_RELAY_HOST=127.0.0.1 \
+GANTT_RELAY_PORT=8787 \
+node relay/bin/relay.mjs
+```
+
+Production configuration is documented in
+[`deploy/README.md`](deploy/README.md). Secrets belong in service-only
+environment variables or `0600` key files outside the repository.
+
+Payment adapters:
+
+- Alipay page checkout, notification, payment query, refund, and refund query
+  use RSA2 signing and verified seller/app/amount bindings.
+- WeChat Pay API v3 Native checkout, notification, payment query, refund, and
+  refund query use signed requests, platform serial/signature verification,
+  timestamp validation, and AES-GCM resource decryption.
+
+Email adapters:
+
+- Resend and Aliyun DirectMail send verification, receipt, renewal, expiry,
+  and security notices through a durable SQLite queue with retry/backoff.
+
+Application logging is intentionally minimal: the production entrypoint writes
+only the loopback listen address or a startup error. Do not enable reverse
+proxy access logs that capture request bodies, cookies, OTPs, payment payloads,
+or share fragment links.
+
+## Operations
+
+Health:
+
+```bash
+curl -fsS http://127.0.0.1:8787/api/health
+# {"ok":true}
+```
+
+Monitor process state, `GET /api/health`, Caddy certificate expiry, disk space,
+and SQLite/WAL growth. Alert on repeated service restarts or failed health
+checks without logging request payloads.
+
+Backup with a consistent SQLite snapshot, for example:
+
+```bash
+sqlite3 /var/lib/gantt-relay/relay.sqlite \
+  ".backup '/var/backups/gantt-relay/relay-$(date +%Y%m%dT%H%M%S).sqlite'"
+```
+
+Keep backups encrypted and access controlled. Test restore into a temporary
+path before relying on a backup. A quiesced copy after stopping the service is
+also acceptable. Never edit the live database manually.
+
+Rollback:
+
+1. Stop `gantt-relay.service` and disable/remove the Caddy route.
+2. Keep the database and encrypted backups for investigation; do not publish
+   replacement data over them.
+3. Revert to the last verified release commit or service configuration.
+4. Verify `/api/health` or confirm the host is offline.
+5. Remove any explicitly approved synthetic test share by authoritative
+   account/share identity and verify both the database and viewer URL show no
+   residue.
+
+Production deployment, publishing, and production-chain write tests require
+separate explicit human approval naming the target, exact synthetic input, and
+cleanup verification.

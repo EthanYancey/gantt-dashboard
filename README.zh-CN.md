@@ -72,6 +72,7 @@
 - **按目标结果确定项目范围。** 一个项目可以跨越多个文件夹、代码仓库、文档、Agent 会话和手工任务。
 - **增量更新范围。** 后续可新增阶段、任务或完整 JSON 计划。展示任务树前，Agent 会解释为什么出现这项变更、确认后会合并哪些内容、后续从哪里继续追踪，并明确询问目标阶段或范围。匹配到的已有任务会保留状态、进度、证据和时间戳。
 - **同一项目支持多目标。** 一个 `.gantt-dashboard/` 目录下可管理多个按结果划分的看板。每个目标有独立任务、目标权威文件、工作流、历史和导出；Agent 在切换目标或修改默认目标前会先确认，单次操作可以用 `--goal-id` 指定目标。
+- **显式加密分享。** 可选连接托管账号，从当前看板选择已确认或已完成目标，确认精确的包含/排除字段后发布只读链接。快照上传前使用 AES-256-GCM 加密；完整链接、访问密码和密钥在本地 Owner 面板中默认隐藏；查看器在浏览器内解密，支持中英文，并且只在访客点击刷新时读取。
 - **重构计划时不丢历史。** 可以重命名阶段或分组、移动任务，并把已废弃的任务或阶段连同原因移出当前范围。移出项仍可在归档中追溯，但不再计入进度、ETA、并发限制、门禁和当前工作导出。
 - **安静且可发现的快捷操作。** 看板中保留一个默认折叠的六行快捷操作面板，方便用户随时发现操作入口。Agent 只在首次使用、目标切换、间隔 7 天、用户明确说“快捷”或遇到不熟悉的工作流时展示同一张表，普通进度更新时不打扰。
 - **可追踪的目标演进。** 目标确认、目标修订、目标扩充、计划合并/重构、移出范围原因和目标关闭都会按目标记录。目标总览中用横向 Git 风格图展示主线和分支；普通进度更新仍留在活动流中。
@@ -104,18 +105,19 @@
 
 ## 已验证证据
 
-已在 **v1.0.1** 上验证（macOS arm64 + Node.js 26），并通过 GitHub Actions 在 Node.js 20 和 22 上验证。
+已在 **v2.0.0** 上验证（macOS arm64 + Node.js 26），并通过 GitHub Actions 在 Node.js 20 和 22 上验证。
 
 | 领域 | 已验证证据 | 验证范围 |
 |---|---|---|
-| 自动化测试 | `npm test`：200 项测试，199 项通过，1 项受保护本地验收测试默认跳过；显式启用后受保护验收 1/1 通过 | Node.js 20/22 CI + 本地 |
-| 浏览器回归 | `npm run test:browser`：6 项通过；覆盖阶段状态、实时对话框、多目标切换、快捷操作、废弃归档、目标轨迹图、双目标离线 Demo、响应式布局和离线 HTML | Playwright Chromium + CI |
-| 性能 | 空闲看板服务：**60.3 MB RSS**（预算 ≤80 MB）；真实项目 `workflow inspect`：中位数 **11.4 ms** | macOS arm64 + Node.js 26，本地观测 |
-| 包体积 | npm 压缩包：**0.73 MB**，解压约 **1.76 MB**；比 `v0.12.1` 小 **63.9%**；README 预览图共 **337 KB**，全部为本地 WebP | macOS arm64 + Node.js 26 上执行 `npm pack` |
-| 响应式布局 | 1440 / 1120 / 390 px：`scrollWidth == innerWidth`，五个工作流步骤、六个快捷操作、目标轨迹横向轨道和归档范围均无页面溢出 | Playwright Chromium + CI |
+| 自动化测试 | `npm test`：276 项测试，275 项通过，1 项受保护本地验收测试默认跳过；显式启用后私有本地受保护验收 1/1 通过 | Node.js 20/22 CI + 本地 |
+| 浏览器回归 | `npm run test:browser`：15 项通过；覆盖主看板、Owner 分享面板、托管连接码、加密 Viewer、访问密码、响应式布局、导出和离线 Demo | Playwright Chromium + CI |
+| 性能 | 空闲看板服务：**60.6 MB RSS**（预算 ≤80 MB）；真实项目 `workflow inspect`：中位数 **119.0 ms** | macOS arm64 + Node.js 26，本地观测 |
+| 包体积 | npm 压缩包：**0.77 MB**，解压约 **1.97 MB**；比 `v0.12.1` 小 **61.7%**；README 预览图共 **337 KB**，全部为本地 WebP | macOS arm64 + Node.js 26 上执行 `npm pack` |
+| 响应式布局 | 1440 / 1120 / 390 px：`scrollWidth == innerWidth`；Owner 分享面板、Viewer 目标切换、工作流、快捷操作、目标轨迹和归档范围均无横向溢出 | Playwright Chromium + CI |
 | 离线导出 | 交互式 HTML、在 8,000,000 像素预算内可扩展的完整任务 PNG、PDF 和可编辑 PPTX；多目标外壳、快捷操作、紧凑轨迹元数据以及工作流/目标/任务内容保持一致 | 自动化 + 浏览器测试 |
 | Agent Harness | Codex、Claude Code、DeepSeek harness、WorkBuddy 风格 harness 和任意 JSONL 共用同一套工作流和门禁契约；支持级别明确说明 | 契约测试 + 支持矩阵 |
 | 受管 npm 安装器 | 全局/项目安装、升级、回滚、卸载、锁恢复、所有权检查、更新同意与暂存、安全解压和失败回滚 | 自动化测试 |
+| 加密分享与 Relay | 本地确认、AES-256-GCM 快照、Owner 秘密隐藏、访问密码解锁/轮换、过期/撤销/清理、支付宝/微信/邮件/对账和启动期无载荷日志 | Relay/浏览器自动化测试；生产部署与写入测试仍需单独审批 |
 | 真实项目验收 | 本地私有多阶段项目通过只读盘点，并在临时副本中完成门禁、审查、复盘和导出；原始追踪哈希保持不变 | macOS 本地受保护环境测试，1/1 通过 |
 
 性能与响应式数据是单机观测结果，不是所有环境的通用保证。功能声明由自动化测试和 CI 强制执行。
@@ -591,7 +593,7 @@ Gantt Dashboard 是一个可移植的 Agent Skill 和本地 CLI，它把目标�
 | WorkBuddy 风格 harness | 安装 Skill；使用共享 `adapter context` 命令或项目指令块；导入通用 JSONL 事件 |
 | 任意本地 shell/Node Agent | 读取 `SKILL.md`；在支持的宿主中添加一行 `adapter context` hook |
 
-`skills/gantt-dashboard/` 是自包含且可移植的。当前版本以本地优先，不使用 MCP 或远程 API；除非用户显式开启后台准备或运行 `version check`，否则不会发出更新网络请求。
+`skills/gantt-dashboard/` 是自包含且可移植的。追踪、预览和导出仍以本地优先，不使用 MCP 或远程 API。唯一的内容上传路径是经过显式确认的加密分享流程；更新检查仍必须由用户主动开启或手动执行。
 所有 harness 共用同一套 CLI、`GOAL.md`、`WORKFLOW.md`、证据门禁、建议、看板 URL 和导出契约；宿主集成只改变短提醒的投递方式。
 
 ## 隐私与权限
@@ -599,13 +601,13 @@ Gantt Dashboard 是一个可移植的 Agent Skill 和本地 CLI，它把目标�
 | 问题 | 行为 |
 |---|---|
 | **读取什么？** | 已配置的来源目录/文件和 Git 历史；README、SPEC/PRD、AGENTS/CLAUDE、ticket、计划、TODO/BACKLOG 等项目文档；`.gantt-dashboard/` 状态；以及显式提供的日志。自动发现会话时，会列出本地 Codex/Claude JSONL 文件，并读取前 30 行用于匹配 cwd；只有 cwd 匹配或显式提供的会话才会完整解析为证据。不会扫描无关目录。 |
-| **写入什么？** | 正常追踪只写入 `<home>/.gantt-dashboard/`。请求导出时只写入指定输出路径。显式 `install` 命令还会写入各平台应用数据版本目录、清单/运行时哈希文件、`current` 指针、受管宿主 Skill 链接和默认关闭的更新策略。可选更新准备可能在那里增加策略/状态元数据、经过验证的暂存压缩包和临时解压文件。`--with-adapters` 是显式选择，只修改带标记的 hook 条目或指令块。源文档和 Git 历史绝不会被覆盖。 |
-| **访问网络吗？** | 默认不访问：服务只绑定 `127.0.0.1`，没有 CDN、遥测、上传、远程 API 或 MCP 服务。只有在用户主动运行 `npx`/npm 安装、GitHub Release 或 npm 发布时才使用网络。用户显式执行 `version policy enable` 后，正在运行且空闲的看板服务最多每 24 小时访问一次 `registry.npmjs.org` 的包元数据并下载经过 SHA-512 校验的压缩包，不发送项目内容。`version check` 是显式手动请求，只检查、不下载。 |
+| **写入什么？** | 正常追踪只写入 `<home>/.gantt-dashboard/`。请求导出时只写入指定输出路径。显式 `install` 命令还会写入各平台应用数据版本目录、清单/运行时哈希文件、`current` 指针、受管宿主 Skill 链接和默认关闭的更新策略。显式分享可能在平台应用数据中保存加密链接元数据、本地加密密钥、隐藏的访问密码、确认请求和本地 Relay 会话，并使用仅 Owner 可读权限。`--with-adapters` 是显式选择，只修改带标记的 hook 条目或指令块。源文档和 Git 历史绝不会被覆盖。 |
+| **访问网络吗？** | 本地追踪、预览和离线导出不发起网络请求；本地服务只绑定 `127.0.0.1`，没有 CDN、遥测或 MCP 服务。只有显式连接托管账号并执行分享操作时，才会把密文上传到 `gantt.tryagainplz.com`；Agent/CLI 输出不包含内容密钥、访问密码或完整片段链接。用户主动运行 `npx`/npm 安装、GitHub Release 或 npm 发布时才会使用相应网络。显式开启更新准备后，最多每 24 小时从 `registry.npmjs.org` 请求一次白名单元数据和经过 SHA-512 校验的压缩包；`version check` 只由用户手动触发且不下载。 |
 | **日志如何处理？** | 完整解析的会话会压缩为摘要、任务标题/状态、测试计数和时间戳；原始对话不会渲染到看板。常见密钥模式和 `KEY=value` 赋值会在规范化工作区事件和测试命令中脱敏，摘要上限为 500 个字符。本地编写或导入的任务标题、备注和 `.gantt-dashboard/` 状态以明文保存，不会完整脱敏——不要把秘密放进去，并保护本地文件访问权限。 |
 | **如何卸载？** | 受管安装：`npx gantt-dashboard@latest uninstall --global` 或 `--project`；checkout 安装：`./install.sh --uninstall`。加 `--with-adapters` 可清理受管 hook/块。卸载只删除自己拥有的链接、版本、更新策略/状态/暂存数据和带标记适配器条目；项目追踪数据会保留，直到你主动删除。 |
 | **失败或回滚时会发生什么？** | 损坏的 JSON 会保留为 `*.corrupt-<timestamp>`，含糊证据留在 `suggestions.json`，缺失或失败日志不会让流程崩溃。更新检查失败会退避，不影响追踪；不安全或损坏的暂存包会在安装前被拒绝。受管升级可使用 `install --rollback`；失败的安装会恢复之前的链接/适配器、更新数据和首次安装根目录。`doctor` 是只读的。 |
 
-浏览器 UI 是只读的；所有修改都通过本地 CLI、Agent 或本地文件发生。公开示例均为合成数据，Gantt Dashboard 不是 SaaS，也不替代 Jira、Linear 或 GitHub Projects。
+进度浏览器 UI 是只读的；修改都通过本地 CLI、Agent 或本地文件发生。Owner Share 面板仅在本机创建和管理链接；第三方查看器没有编辑控件。公开示例均为合成数据，Gantt Dashboard 不替代 Jira、Linear 或 GitHub Projects。
 
 ## 项目文件
 
@@ -623,6 +625,7 @@ assets/*.webp              本地 README 看板预览图
 examples/demo-project/     合成 Demo 项目
 demo/index.html            零安装双目标 GitHub Pages Demo（不进入 npm 包）
 recipes/                   六组场景配方 + 合成截图（不进入 npm 包）
+relay/                     可选的 MIT 托管分享、账单、邮件和 Viewer 服务
 SPEC.md                    产品和工程规格
 docs/tickets/              实现 ticket
 .github/workflows/         测试和由 Release 触发的 npm 发布

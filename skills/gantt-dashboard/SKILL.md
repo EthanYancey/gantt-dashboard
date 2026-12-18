@@ -40,7 +40,9 @@ run Node.js 20+.
 - A project is its **outcome and required work**, not only one folder.
 - A dashboard is useful only if updates are **evidence-gated**.
 - Completion dates are **ranges with confidence**, never invented precision.
-- All runtime work is local. Do not upload project content, logs, or state.
+- Tracking, previews, and exports are local. Never upload project content,
+  logs, or state except through the explicit confirmed encrypted-sharing
+  flow.
 - Do not overwrite project documents or mark ambiguous work complete.
 
 ## Recommendation card

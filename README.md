@@ -94,6 +94,12 @@ Your Agent replies in your language. New here? [Install Gantt Dashboard](#instal
   one `.gantt-dashboard/` folder. Each goal has isolated tasks, goal authority,
   workflow, history, and exports; the Agent confirms before switching or
   changing the default, while one-off work can name `--goal-id`.
+- **Explicit encrypted sharing.** Optionally connect a hosted account, select
+  confirmed or completed goals from the current dashboard, approve exact
+  included/excluded fields, and publish a read-only link. Snapshots are
+  AES-256-GCM encrypted before upload; links, passcodes, and keys stay masked
+  in the local Owner panel; viewers decrypt in-browser, support English and Chinese, and
+  refresh only when clicked.
 - **Plan rebase without losing history.** Rename stages or groups, move tasks,
   and move superseded tasks or stages out of active scope with a reason. The
   archive remains traceable but is excluded from progress, ETA, concurrency,
@@ -167,19 +173,20 @@ published npm package.
 
 ## Verified evidence
 
-Verified in **v1.0.1** on macOS arm64 + Node.js 26, with GitHub Actions on
+Verified in **v2.0.0** on macOS arm64 + Node.js 26, with GitHub Actions on
 Node.js 20 and 22.
 
 | Area | Verified evidence | Scope |
 |---|---|---|
-| Automated tests | `npm test`: 200 tests, 199 passed, 1 guarded local acceptance test skipped; guarded acceptance passes 1/1 when explicitly enabled | Node.js 20/22 CI + local |
-| Browser regressions | `npm run test:browser`: 6 passed; stage state, live dialog, multi-goal selector, Quick actions, obsolete archive, goal trajectory graph, two-goal offline demo, responsive layout, and offline HTML | Playwright Chromium + CI |
-| Performance | Idle dashboard server: **60.3 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **11.4 ms** median | macOS arm64 + Node.js 26, local observation |
-| Package size | npm tarball: **0.73 MB**, **~1.76 MB** unpacked; **63.9% smaller** than `v0.12.1`; README previews total **337 KB** as local WebP | `npm pack` on macOS arm64 + Node.js 26 |
-| Responsive layout | 1440 / 1120 / 390 px: `scrollWidth == innerWidth`, five workflow steps, six Quick actions, goal trajectory rail, and archived scope fit without page overflow | Playwright Chromium + CI |
+| Automated tests | `npm test`: 276 tests, 275 passed, 1 guarded local acceptance test skipped; guarded private local acceptance passes 1/1 when explicitly enabled | Node.js 20/22 CI + local |
+| Browser regressions | `npm run test:browser`: 15 passed; dashboard, Owner Share panel, hosted connect code, encrypted Viewer, passcode gate, responsive layouts, exports, and offline demo | Playwright Chromium + CI |
+| Performance | Idle dashboard server: **60.6 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **119.0 ms** median | macOS arm64 + Node.js 26, local observation |
+| Package size | npm tarball: **0.77 MB**, **~1.97 MB** unpacked; **61.7% smaller** than `v0.12.1`; README previews total **337 KB** as local WebP | `npm pack` on macOS arm64 + Node.js 26 |
+| Responsive layout | 1440 / 1120 / 390 px: `scrollWidth == innerWidth`; Owner Share dialog, Viewer goal switcher, workflow, Quick actions, trajectory rail, and archived scope stay overflow-free | Playwright Chromium + CI |
 | Offline exports | Interactive HTML, full-task PNG within the 8M-pixel budget with explicit overflow, PDF, and editable PPTX; multi-goal shell, Quick actions, compact trajectory metadata, and workflow/goal/task content stay aligned | Automated + browser tests |
 | Agent harnesses | Codex, Claude Code, DeepSeek harness, WorkBuddy-style harness, and arbitrary JSONL share the same workflow and gate contract; support levels are stated explicitly | Contract tests + support matrix |
 | Managed npm installer | Global/project install, upgrade, rollback, uninstall, lock recovery, ownership checks, update consent/staging, safe extraction, and failure rollback | Automated tests |
+| Encrypted sharing & Relay | Local confirmation, AES-256-GCM snapshots, masked Owner secrets, passcode unlock/rotation, expiry/revoke/purge, Alipay/WeChat/email/reconciliation, and no-payload application logging | Automated Relay/browser tests; production deploy and write test remain approval-gated |
 | Real-project acceptance | Private local multi-stage project passed read-only inspection plus temporary-copy gates, reviews, Retro, and exports; original tracking hashes stayed unchanged | Local macOS, guarded env test, 1/1 passed |
 
 Performance and responsive numbers are single-machine observations, not
@@ -792,10 +799,10 @@ loads with a warning and is never fixed automatically.
 | WorkBuddy-style harnesses | Install the skill; use the shared `adapter context` command or a project instruction block; import generic JSONL events |
 | Any local shell/Node agent | Read `SKILL.md`; add the one-line `adapter context` hook where supported |
 
-`skills/gantt-dashboard/` is self-contained and portable. This version is
-local-first, uses no MCP or remote API, and makes no update-network request
-unless the user explicitly enables background preparation or runs
-`version check`.
+`skills/gantt-dashboard/` is self-contained and portable. Tracking, previews,
+and exports stay local-first with no MCP or remote API. The only content
+upload path is the explicitly confirmed encrypted sharing flow; update checks
+still require explicit opt-in or manual execution.
 All harnesses share the same CLI, `GOAL.md`, `WORKFLOW.md`, evidence gates,
 suggestions, dashboard URL, and export contract; host integration only changes
 how the short reminder is delivered.
@@ -805,15 +812,17 @@ how the short reminder is delivered.
 | Question | Behavior |
 |---|---|
 | **What does it read?** | Configured source folders/files and Git history; project docs such as README, SPEC/PRD, AGENTS/CLAUDE, tickets, plans, and TODO/BACKLOG files; `.gantt-dashboard/` state; and explicitly supplied logs. For automatic session discovery it lists local Codex/Claude JSONL files and reads up to the first 30 lines to match cwd; only cwd-matched or explicitly supplied sessions are fully parsed as evidence. Unrelated folders are not scanned. |
-| **What does it write?** | Normal tracking writes only under `<home>/.gantt-dashboard/`. Requested exports write only to the chosen output path. Explicit `install` commands also write the platform app-data version store, manifest/runtime hash files, `current` pointer, owned host Skill links, and a disabled update policy. Opt-in update preparation may add policy/state metadata, a verified staged tarball, and temporary extraction files there. `--with-adapters` is explicit opt-in and edits only marked hook entries or instruction blocks. Source documents and Git history are never overwritten. |
-| **Does it access the network?** | By default, no: the server binds `127.0.0.1` only, with no CDN, telemetry, upload, remote API, or MCP service. `npx`/npm installation and GitHub Release/npm publication use the network only when you invoke those flows. After explicit `version policy enable`, an already-running idle dashboard server may request package metadata and a SHA-512-verified tarball from `registry.npmjs.org` at most once per 24 hours; it sends no project content. `version check` is an explicit manual request and downloads nothing. |
+| **What does it write?** | Normal tracking writes only under `<home>/.gantt-dashboard/`. Requested exports write only to the chosen output path. Explicit `install` commands also write the platform app-data version store, manifest/runtime hash files, `current` pointer, owned host Skill links, and a disabled update policy. Explicit sharing may store encrypted-link metadata, local encryption keys, masked passcodes, confirmation requests, and a local Relay session under platform app data with owner-only permissions. `--with-adapters` is explicit opt-in and edits only marked hook entries or instruction blocks. Source documents and Git history are never overwritten. |
+| **Does it access the network?** | Local tracking, previews, and offline exports make no network request; the local server binds `127.0.0.1` with no CDN, telemetry, or MCP service. Only an explicitly connected hosted-share action uploads ciphertext to `gantt.tryagainplz.com`; Agent/CLI output never contains the content key, passcode, or complete fragment link. `npx`/npm installation and GitHub Release/npm publication use the network when you invoke them. Opt-in update preparation may request allowlisted metadata and a SHA-512-verified tarball from `registry.npmjs.org` at most once per 24 hours; `version check` is manual and downloads nothing. |
 | **How are logs handled?** | Fully parsed sessions are reduced to summaries, task titles/statuses, test counts, and timestamps; raw transcripts are not rendered in the dashboard. Common secret patterns and `KEY=value` assignments are redacted in normalized workspace events and test commands, and summaries are capped at 500 characters. Locally authored or imported task titles, notes, and `.gantt-dashboard/` state remain plaintext and are not fully redacted—do not put secrets there and protect local file access. |
 | **How do I uninstall?** | Managed install: `npx gantt-dashboard@latest uninstall --global` or `--project`; checkout install: `./install.sh --uninstall`. Add `--with-adapters` to clean managed hooks/blocks. Uninstall removes only owned links, versions, update policy/state/staging data, and marked adapter entries; project tracking data remains until you remove it. |
 | **What happens on failure or rollback?** | Corrupt JSON is preserved as `*.corrupt-<timestamp>`, ambiguous evidence stays in `suggestions.json`, and failed/missing logs do not crash the run. Update-check failures back off and leave tracking untouched; unsafe or corrupt staged packages are refused before installation. Managed upgrades can use `install --rollback`; failed installs restore prior links/adapters, update data, and first-install roots. `doctor` is read-only. |
 
-The browser UI is read-only; mutation happens through the local CLI, Agent, or
-local files. Public examples remain synthetic, and Gantt Dashboard is not a
-SaaS or replacement for Jira, Linear, or GitHub Projects.
+The progress browser UI is read-only; mutation happens through the local CLI,
+Agent, or local files. The Owner Share panel is local-only for link creation
+and management; third-party viewers have no edit controls. Public examples
+remain synthetic, and Gantt Dashboard is not a replacement for Jira, Linear,
+or GitHub Projects.
 
 ## Project files
 
@@ -831,6 +840,7 @@ assets/*.webp              local README dashboard previews
 examples/demo-project/     synthetic demo
 demo/index.html            zero-install two-goal GitHub Pages demo (not packaged)
 recipes/                   six scenario recipes + synthetic screenshots (not packaged)
+relay/                     optional MIT hosted-share, billing, mail, and viewer service
 SPEC.md                    product and engineering spec
 docs/tickets/              implementation tickets
 .github/workflows/         test and release-triggered npm publishing

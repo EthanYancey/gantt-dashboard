@@ -1,5 +1,21 @@
 # T46 — V2.0.0 Deployment on ECS, Documentation, and Release
 
+### Implementation progress
+
+- Done: V2 package/Skill version `2.0.0`; bilingual README value/privacy and
+  Verified evidence refresh; `relay/README.md`; expanded deployment runbook
+  for TLS, backups/restore, monitoring, redaction, rollback, and production
+  approval gates; local synthetic Relay/Owner/viewer/release tests and
+  packaged Skill validation. Measured on macOS arm64 + Node.js 26:
+  60.6 MB idle server RSS, 119.0 ms median real-project read-only inspection,
+  0.77 MB npm tarball / ~1.97 MB unpacked, 276 Node tests with one guarded
+  private acceptance skipped by default (1/1 when enabled), and 15 browser
+  regressions.
+- Pending: explicit user approval for ECS/DNS production deployment, provider
+  credentials/merchant configuration, GitHub `main` push/tag/Release, npm
+  Trusted Publishing verification, and a separately approved synthetic
+  production-chain write test with cleanup proof.
+
 ## Scope
 
 1. Add production deployment configs under `relay/deploy/`:

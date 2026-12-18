@@ -213,7 +213,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(license, /Copyright \(c\) 2026 EthanYancey/);
   assert.match(workflow, /node-version: \[20, 22\]/);
   assert.equal(pkg.name, 'gantt-dashboard');
-  assert.equal(pkg.version, '1.0.1');
+  assert.equal(pkg.version, '2.0.0');
   assert.equal(skillVersion, pkg.version);
   assert.equal(pkg.bin['gantt-dashboard'], 'skills/gantt-dashboard/scripts/gantt-dashboard.mjs');
   assert.equal(pkg.repository.url, 'git+https://github.com/EthanYancey/gantt-dashboard.git');
@@ -254,7 +254,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(spec, /### 3\.21 Package slimming and self-contained Skill assets/);
   assert.match(spec, /### 3\.20 AI discovery, support clarity, zero-install demo, and goal trajectory/);
   assert.match(spec, /uninstall --with-adapters/);
-  assert.match(spec, /nine evidence areas/);
+  assert.match(spec, /ten evidence areas/);
   assert.match(readme, /--with-adapters/);
   assert.match(readme, /ensure --home/);
   assert.match(readme, /adapter context --fail-open/);
@@ -326,14 +326,15 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
     'Offline exports',
     'Agent harnesses',
     'Managed npm installer',
+    'Encrypted sharing & Relay',
     'Real-project acceptance',
   ]) {
     assert.match(readme, new RegExp(`\\| ${area} \\|`));
   }
   assert.match(readme, /### Automated npm releases/);
   assert.match(readme, /No `NPM_TOKEN` or long-lived npm credential is stored in GitHub/);
-  assert.match(readme, /npm test`: 200 tests, 199 passed, 1 guarded local acceptance test skipped/);
-  assert.match(readme, /npm run test:browser`: 6 passed/);
+  assert.match(readme, /npm test`: 276 tests, 275 passed, 1 guarded local acceptance test skipped/);
+  assert.match(readme, /npm run test:browser`: 15 passed/);
   assert.match(readme, /Playwright is a devDependency; it is excluded from the npm tarball/);
   assert.match(readme, /Manual stage open\/closed choices survive live updates/);
   assert.match(readme, /PNG grows beyond 40 tasks/);
@@ -341,7 +342,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(skill, /8,000,000-pixel budget/);
   assert.match(readme, /Idle dashboard server: \*\*\d+\.\d MB RSS\*\*/);
   assert.match(readme, /real-project `workflow inspect`: \*\*\d+\.\d ms\*\*/);
-  assert.match(readme, /\| Package size \| npm tarball: \*\*0\.73 MB\*\*/);
+  assert.match(readme, /\| Package size \| npm tarball: \*\*0\.77 MB\*\*/);
   assert.match(readme, /1440 \/ 1120 \/ 390 px/);
   assert.match(readme, /Codex, Claude Code, DeepSeek harness, WorkBuddy-style harness, and arbitrary JSONL/);
   assert.match(readme, /Private local multi-stage project/);
@@ -447,8 +448,8 @@ test('README language tabs switch between complete English and Chinese versions'
   assert.ok(chinese.startsWith(chineseNav));
   assert.deepEqual(english.match(/\p{Script=Han}+/gu) ?? [], ['简体中文']);
   assert.match(chinese, /让目标不跑偏，让进展看得懂，让完成日期有依据。/);
-  assert.match(english, /Verified in \*\*v1\.0\.1\*\*/);
-  assert.match(chinese, /已在 \*\*v1\.0\.1\*\* 上验证/);
+  assert.match(english, /Verified in \*\*v2\.0\.0\*\*/);
+  assert.match(chinese, /已在 \*\*v2\.0\.0\*\* 上验证/);
 
   const headingLevels = (source) => [...source.matchAll(/^(#{2,3}) /gm)].map((match) => match[1]);
   assert.deepEqual(headingLevels(chinese), headingLevels(english));

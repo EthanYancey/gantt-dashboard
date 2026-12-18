@@ -1,7 +1,7 @@
 {
   "name": "gantt-dashboard",
-  "version": "1.0.1",
-  "description": "Gantt Dashboard — local-first project progress and evidence-gated workflow tracking skill for Codex, Claude Code, DeepSeek harness, WorkBuddy-style harnesses, and other shell-capable AI agents.",
+  "version": "2.0.0",
+  "description": "Gantt Dashboard — local-first project progress, evidence-gated workflow tracking, and explicit encrypted read-only sharing skill for Codex, Claude Code, DeepSeek harness, WorkBuddy-style harnesses, and other shell-capable AI agents.",
   "type": "module",
   "license": "MIT",
   "bin": {

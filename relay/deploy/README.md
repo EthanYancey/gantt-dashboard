@@ -15,10 +15,24 @@ This directory contains the server-side deployment shape for
    `systemctl daemon-reload && systemctl enable --now gantt-relay`.
 7. Install `Caddyfile` and reload Caddy after DNS points
    `gantt.tryagainplz.com` to the ECS address.
-8. Verify `GET /api/health` returns `{"ok":true}` and
-   `/api/billing/account` rejects unauthenticated requests, then perform an
-   explicitly approved synthetic production test.
+8. Verify `GET /api/health` returns `{"ok":true}`, unauthenticated
+   `/api/billing/account` returns `401`, and viewer responses include strict
+   security headers.
+9. Do not write production test data yet. A production-chain test requires
+   explicit human approval naming the target, exact synthetic payload, and
+   cleanup verification.
 
 Back up `/var/lib/gantt-relay/relay.sqlite` using SQLite online backup or a
 quiesced copy. Test restore before relying on it. Rollback: stop Caddy/service,
-remove the domain route, and keep local tracking and exports usable on v1.
+remove the domain route, and keep local tracking and exports on the installed
+local release usable.
+
+Operational checks:
+
+- Monitor `/api/health`, systemd restarts, TLS renewal, free disk, and
+  SQLite/WAL growth.
+- Keep reverse-proxy request-body/cookie logging disabled so OTPs, payment
+  payloads, and encrypted share traffic are not copied into logs.
+- After any approved production test, remove the synthetic order/share rows
+  and verify the share URL is unavailable, active-link counters are restored,
+  and no synthetic artifact remains in the authoritative database.

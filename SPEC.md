@@ -1808,7 +1808,7 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
     hides it when unconfigured, auto-refreshes, and keeps exports
     representation aligned.
 54. `npm test`, `npm run test:browser`, portable Skill validator,
-    `npm pack --dry-run`, GitHub Actions, and release `v1.0.1` pass with
+    `npm pack --dry-run`, GitHub Actions, and release `v2.0.0` pass with
     memory/latency budgets unchanged.
 55. Codified harness compatibility smoke tests cover Codex, Claude Code,
     DeepSeek harness, WorkBuddy-style generic harnesses, and arbitrary JSONL
@@ -1826,12 +1826,12 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
     Chinese meaning; exit codes are `0 (success / 成功)`, `1 (fail / 失败)`,
     and `2 (invalid usage / 参数错误)`.
 60. README shows a GitHub Markdown `Verified evidence` table between
-    `What it gives you` and `Install`, with `Verified in v1.0.1` matching
-    `package.json`, nine evidence areas, local/CI environment scope,
+    `What it gives you` and `Install`, with `Verified in v2.0.0` matching
+    `package.json`, ten evidence areas, local/CI environment scope,
     reproducible commands, and anonymized real-project acceptance.
     `AGENTS.md` requires refreshing it on every version bump, and packaging
     tests fail on version drift.
-61. npm package `gantt-dashboard@1.0.1` is publicly installable and
+61. npm package `gantt-dashboard@2.0.0` is publicly installable and
     `npx gantt-dashboard@latest install --global` links the bundled Skill into
     all three supported host directories without an automatic npm postinstall.
 62. Managed installation uses platform-appropriate roots, versioned copies,
@@ -1848,7 +1848,7 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
     `current/scripts/gantt-dashboard.mjs` path and survive npx cache cleanup.
 66. Existing CLI behavior, `install.sh`, default local-only runtime, and zero
     runtime dependencies remain unchanged; installed `--version` reports
-    `1.0.1`.
+    `2.0.0`.
 67. Doctor validates managed global and project links against the normalized
     manifest, current pointer, shared runtime inventory, and hashed installed
     runtime; corrupt manifests and incomplete copies fail, while valid managed
@@ -1970,7 +1970,7 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 101. Interactive HTML shows the complete trajectory; PNG/PPTX show only compact
      latest trajectory metadata so the existing export hierarchy remains
      readable.
-102. Release `v1.0.1` updates package/Skill versions, bilingual README files,
+102. Release `v2.0.0` updates package/Skill versions, bilingual README files,
      top language tabs, README Verified evidence, public GitHub Pages demo,
      GitHub Release, Actions, and npm `latest` together.
 103. The five README dashboard previews are local WebP files at their original
@@ -1979,7 +1979,7 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 104. Light and dark logos live only under Skill assets. `agents/openai.yaml`
      icon paths resolve inside an installed Skill, and no duplicate root logo
      is shipped.
-105. npm `1.0.1` tarball size is at most 1,000,000 bytes and at least 50%
+105. npm `2.0.0` tarball size is at most 1,000,000 bytes and at least 50%
      smaller than the `0.12.1` 2,010,940-byte package, while all runtime code,
      browser behavior, exports, and vendored PptxGenJS remain intact without
      minification.
@@ -1988,7 +1988,7 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
      mixed Chinese body copy.
 107. `README.zh-CN.md` is a complete Chinese mirror with a matching top tab
      bar, the same section structure, local WebP screenshots, recipe links,
-     install/use/privacy/dashboard content, and `v1.0.1` evidence.
+     install/use/privacy/dashboard content, and `v2.0.0` evidence.
 108. `README.zh-CN.md` remains at the repository root and is included in the
      npm package as a README language variant; the English README language tab
      links to its GitHub file.

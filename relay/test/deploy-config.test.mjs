@@ -27,3 +27,26 @@ test('production deploy configs pin the domain, loopback relay, and hardened sys
   assert.equal(/NPM_TOKEN|NODE_AUTH_TOKEN/.test(env), false);
   assert.equal(/BEGIN (RSA |EC )?PRIVATE KEY/.test(env), false);
 });
+
+test('Relay runbook documents backup, monitoring, rollback, redaction, and approval gates', () => {
+  const relayRoot = path.resolve(import.meta.dirname, '..');
+  const readRelay = (name) => fs.readFileSync(path.join(relayRoot, name), 'utf8');
+  const readme = readRelay('README.md');
+  for (const phrase of [
+    'encrypted read-only progress shares',
+    'never plaintext snapshots, content keys, or passcodes',
+    'SQLite snapshot',
+    'Test restore',
+    'Monitor process state',
+    'Rollback:',
+    'separate explicit human approval',
+    'Do not enable reverse',
+  ]) {
+    assert.match(readme, new RegExp(phrase, 'i'));
+  }
+  const entrypoint = readRelay('bin/relay.mjs');
+  assert.match(entrypoint, /Gantt Relay listening on/);
+  assert.doesNotMatch(entrypoint, /console\.(log|error|warn)/);
+  const server = readRelay('lib/server.mjs');
+  assert.doesNotMatch(server, /console\.(log|error|warn)/);
+});

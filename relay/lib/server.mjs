@@ -43,10 +43,6 @@ const BILLING_ASSETS = new Map([
     file: new URL('../assets/billing/app.js', import.meta.url),
     contentType: 'text/javascript; charset=utf-8',
   }],
-  ['/billing/vendor/qrcode-generator/qrcode.mjs', {
-    file: new URL('../assets/billing/vendor/qrcode-generator/qrcode.mjs', import.meta.url),
-    contentType: 'text/javascript; charset=utf-8',
-  }],
   ['/viewer/styles.css', {
     file: new URL('../assets/viewer/styles.css', import.meta.url),
     contentType: 'text/css; charset=utf-8',
@@ -166,6 +162,14 @@ export function createRelayServer({
     }
   }
 
+  function accountPayload(sessionToken) {
+    const state = billing.getAccountState({ sessionToken });
+    const paymentProviderNames = Object.keys(paymentProviders)
+      .filter((provider) => typeof paymentProviders[provider]?.createCheckout === 'function')
+      .sort();
+    return { ...state, paymentProviders: paymentProviderNames };
+  }
+
   const server = http.createServer(async (request, response) => {
     try {
       const url = new URL(request.url ?? '/', 'http://relay.invalid');
@@ -210,7 +214,7 @@ export function createRelayServer({
           code: body.code,
           purpose: body.purpose,
         });
-        const state = billing.getAccountState({ sessionToken: verified.sessionToken });
+        const state = accountPayload(verified.sessionToken);
         sendJson(response, 200, state, {
           'set-cookie': sessionCookie(verified.sessionToken),
         });
@@ -276,9 +280,7 @@ export function createRelayServer({
         return;
       }
       if (request.method === 'GET' && url.pathname === '/api/billing/account') {
-        const state = billing.getAccountState({
-          sessionToken: ownerSessionToken(request),
-        });
+        const state = accountPayload(ownerSessionToken(request));
         sendJson(response, 200, state);
         return;
       }

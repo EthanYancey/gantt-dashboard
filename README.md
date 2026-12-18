@@ -186,7 +186,7 @@ Node.js 20 and 22.
 | Offline exports | Interactive HTML, full-task PNG within the 8M-pixel budget with explicit overflow, PDF, and editable PPTX; multi-goal shell, Quick actions, compact trajectory metadata, and workflow/goal/task content stay aligned | Automated + browser tests |
 | Agent harnesses | Codex, Claude Code, DeepSeek harness, WorkBuddy-style harness, and arbitrary JSONL share the same workflow and gate contract; support levels are stated explicitly | Contract tests + support matrix |
 | Managed npm installer | Global/project install, upgrade, rollback, uninstall, lock recovery, ownership checks, update consent/staging, safe extraction, and failure rollback | Automated tests |
-| Encrypted sharing & Relay | Local confirmation, AES-256-GCM snapshots, masked Owner secrets, passcode unlock/rotation, expiry/revoke/purge, Alipay/WeChat/email/reconciliation, and no-payload application logging | Automated Relay/browser tests; production deploy and write test remain approval-gated |
+| Encrypted sharing & Relay | Local confirmation, AES-256-GCM snapshots, masked Owner secrets, passcode unlock/rotation, expiry/revoke/purge, Alipay/email/reconciliation, and no-payload application logging; WeChat Pay is deferred to a later version | Automated Relay/browser tests; production deploy and write test remain approval-gated |
 | Real-project acceptance | Private local multi-stage project passed read-only inspection plus temporary-copy gates, reviews, Retro, and exports; original tracking hashes stayed unchanged | Local macOS, guarded env test, 1/1 passed |
 
 Performance and responsive numbers are single-machine observations, not

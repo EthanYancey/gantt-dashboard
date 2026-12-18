@@ -21,7 +21,8 @@
   injected provider adapter, account entitlement route, and provider webhook
   verification delegated before idempotent payment activation. Alipay RSA2
   page-checkout/notification adapter and WeChat Pay API v3 Native checkout,
-  platform-signature verification, and resource decryption are implemented.
+  platform-signature verification, and resource decryption remain in the
+  repository as dormant code for a later release.
   Alipay notifications also bind the configured merchant `seller_id`; WeChat
   responses and notifications bind the configured platform-key serial and a
   five-minute callback timestamp window. A responsive hosted billing page
@@ -30,9 +31,9 @@
   billing screen follows the `achromatic-ledger` app direction with a 48px
   top bar, two-column settings layout, flat surfaces, ink primary action, and
   one blue data hue; design-taste lint and browser inspection pass at
-  1440/768/390 with 0 FAIL and 0 WARN. WeChat Native checkout renders a local
-  accessible SVG QR code from vendored MIT `qrcode-generator@2.0.4`; no
-  payment URI is sent to a third-party image service.
+  1440/768/390 with 0 FAIL and 0 WARN. The dormant WeChat Native adapter can
+  still return a QR payload internally, but V2.0.0 removes the public WeChat
+  option, QR renderer, and vendored QR dependency from the Relay UI.
   Billing mail templates cover verification codes and email-change notices;
   injected Resend and Aliyun DirectMail transports are implemented, with
   Aliyun RPC signing verified against the official signature vector. A

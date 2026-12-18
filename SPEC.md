@@ -1212,8 +1212,9 @@ Owner subscription and commercial quotas:
   Existing links remain readable only until their own configured expiry.
 - Billing, provider verification, subscription state, and entitlement
   enforcement live in the hosted Relay or a separate billing service. The
-  hosted billing page directly supports Alipay and WeChat Pay behind one
-  provider-neutral order and entitlement contract; SkillHub `402` is added
+  hosted billing page supports Alipay behind one provider-neutral order and
+  entitlement contract in V2.0.0; WeChat Pay is deferred to a later version.
+  SkillHub `402` is added
   only if the marketplace explicitly requires it. Provider secrets never
   enter the local Skill, browser client, project state, or Agent output.
 - Multi-person collaboration, contributor statistics, and collaborator limits
@@ -2037,8 +2038,9 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
      or annual subscription; third-party reading remains free. Both plans
      allow five active links; monthly/annual creation quotas are 30/360.
      Existing-link sync, renewal, revocation, and passcode rotation do not
-     consume creation quota. Alipay and WeChat Pay are server-side provider
-     adapters behind one entitlement contract; no provider secret enters the
+     consume creation quota. V2.0.0 exposes only the Alipay server-side
+     provider adapter; the provider-neutral contract remains ready for a later
+     WeChat Pay release; no provider secret enters the
      local Skill or Agent-facing output. Email verification precedes order
      creation; there is no free trial or device cap; monthly/annual purchases
      are manual at CNY 19/128 with stacked days and credits; receipts go by

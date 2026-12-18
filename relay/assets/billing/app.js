@@ -1,5 +1,3 @@
-import qrcode from './vendor/qrcode-generator/qrcode.mjs';
-
 const TERMS_VERSION = 'v1';
 
 const state = {
@@ -38,10 +36,15 @@ function setBusy(button, busy) {
 }
 
 function setPaymentEnabled(enabled) {
-  byId('terms-accepted').disabled = !enabled;
-  byId('pay-alipay').disabled = !enabled;
-  byId('pay-wechat').disabled = !enabled;
-  byId('payment-lock').hidden = enabled;
+  const alipayAvailable = Array.isArray(state.account?.paymentProviders)
+    && state.account.paymentProviders.includes('alipay');
+  const ready = enabled && alipayAvailable;
+  byId('terms-accepted').disabled = !ready;
+  byId('pay-alipay').disabled = !ready;
+  byId('payment-lock').textContent = enabled
+    ? '支付宝电脑网站支付正在接入，暂不能创建订单。'
+    : '完成邮箱验证后即可创建支付订单。';
+  byId('payment-lock').hidden = ready;
 }
 
 function applyAccount(accountState) {
@@ -143,22 +146,6 @@ function renderEntitlement(entitlement) {
   byId('creation-credits').textContent = String(entitlement.newLinkCredits ?? 0);
   const activeLinks = Math.max(0, Math.min(5, Number(entitlement.activeLinks) || 0));
   byId('active-links-meter').style.width = `${activeLinks / 5 * 100}%`;
-}
-
-function renderQr(container, payload) {
-  const generator = qrcode(0, 'M');
-  generator.addData(payload);
-  generator.make();
-  container.innerHTML = generator.createSvgTag({
-    cellSize: 6,
-    margin: 2,
-    scalable: true,
-    alt: '微信支付二维码',
-    title: '微信支付二维码',
-  });
-  const svg = container.querySelector('svg');
-  svg.setAttribute('role', 'img');
-  svg.setAttribute('aria-label', '微信支付二维码');
 }
 
 function selectPlan(plan) {
@@ -295,34 +282,20 @@ async function createCheckout(provider, button) {
     });
     if (!response.ok) {
       const message = body?.message === 'Selected payment provider is unavailable.'
-        ? '该支付方式暂不可用，请选择另一种支付方式。'
+        ? '支付宝电脑网站支付暂不可用，请稍后重试。'
         : body?.message || '订单创建失败，请稍后重试。';
       throw new Error(message);
     }
     const checkout = body.checkout ?? {};
     byId('checkout-order').textContent = `订单 ${body.order.orderId} · ¥${(body.order.amountFen / 100).toFixed(2)}`;
-    byId('checkout-title').textContent = provider === 'alipay' ? '支付宝订单已创建' : '微信支付订单已创建';
+    byId('checkout-title').textContent = '支付宝订单已创建';
     const link = byId('checkout-link');
-    const qr = byId('qr-payload');
-    const qrContainer = byId('checkout-qr');
-    if (checkout.checkoutUrl) {
-      link.href = checkout.checkoutUrl;
-      link.textContent = '前往支付宝付款';
-      link.hidden = false;
-      qr.hidden = true;
-      qrContainer.hidden = true;
-      qrContainer.replaceChildren();
-    } else if (checkout.qrPayload) {
-      link.href = checkout.qrPayload;
-      link.textContent = '在微信中打开';
-      link.hidden = false;
-      renderQr(qrContainer, checkout.qrPayload);
-      qrContainer.hidden = false;
-      qr.textContent = '';
-      qr.hidden = true;
-    } else {
+    if (!checkout.checkoutUrl) {
       throw new Error('支付渠道未返回可用的结账信息。');
     }
+    link.href = checkout.checkoutUrl;
+    link.textContent = '前往支付宝付款';
+    link.hidden = false;
     byId('checkout-result').hidden = false;
   } catch (error) {
     setMessage('payment-message', error.message);
@@ -332,7 +305,6 @@ async function createCheckout(provider, button) {
 }
 
 byId('pay-alipay').addEventListener('click', (event) => createCheckout('alipay', event.currentTarget));
-byId('pay-wechat').addEventListener('click', (event) => createCheckout('wechat', event.currentTarget));
 byId('logout-button').addEventListener('click', async () => {
   await api('/api/billing/logout', { method: 'POST' });
   byId('code-form').hidden = true;

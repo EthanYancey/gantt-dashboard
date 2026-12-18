@@ -148,7 +148,7 @@
     <section id="payment-section" class="setting-row">
       <div class="setting-label">
         <h2>确认并支付</h2>
-        <p>支付前请确认权益和退款规则。支付成功后，订阅立即绑定到当前已验证邮箱。</p>
+        <p>当前一期支持支付宝电脑网站支付。支付前请确认权益和退款规则；支付成功后，订阅立即绑定到当前已验证邮箱。</p>
       </div>
       <div class="setting-panel payment-panel">
         <p id="payment-lock" class="quiet-notice">完成邮箱验证后即可创建支付订单。</p>
@@ -164,10 +164,6 @@
             <span class="provider-radio" aria-hidden="true"></span>
             <span><strong>支付宝</strong><small>电脑网站支付</small></span>
           </button>
-          <button id="pay-wechat" class="provider-option" type="button" data-provider="wechat" disabled>
-            <span class="provider-radio" aria-hidden="true"></span>
-            <span><strong>微信支付</strong><small>Native 扫码支付</small></span>
-          </button>
         </div>
         <p id="payment-message" class="form-error" role="alert" hidden></p>
         <div id="checkout-result" class="checkout-result" hidden>
@@ -175,9 +171,7 @@
             <strong id="checkout-title">支付订单已创建</strong>
             <p id="checkout-order" class="field-hint"></p>
           </div>
-          <div id="checkout-qr" class="checkout-qr" aria-label="微信支付二维码" hidden></div>
           <a id="checkout-link" class="button dark" target="_blank" rel="noopener noreferrer">继续支付</a>
-          <code id="qr-payload" hidden></code>
         </div>
       </div>
     </section>

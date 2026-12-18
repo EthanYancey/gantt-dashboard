@@ -8,6 +8,11 @@ The subscription boundary is provisionally approved. Provider credentials,
 merchant-account verification, email-delivery infrastructure, and production
 testing still require separate approval before implementation.
 
+V2.0.0 public payment scope is Alipay only. The WeChat Pay adapter and tests
+remain dormant in the repository for a later release but are not exposed in
+the billing UI, not configured in production, and not part of V2.0.0
+acceptance.
+
 ### Implementation progress
 
 - Done: SQLite-backed Owner email verification and sessions, account-global
@@ -16,16 +21,16 @@ testing still require separate approval before implementation.
   creation quotas, lapsed-credit expiry, seven-day conditional refunds,
   verified email change, and restrictive database permissions.
 - Done after the original slice: explicit logout/session revoke, 30-day portal
-  sessions, renewal/expiry mail scheduling, Alipay/WeChat payment and refund
-  query reconciliation workers, one-time local account connection codes,
-  hosted billing/entitlement/shares UI, and browser-tested Alipay/WeChat
-  checkout plus local WeChat QR generation.
+  sessions, renewal/expiry mail scheduling, Alipay payment and refund query
+  reconciliation workers, one-time local account connection codes, hosted
+  billing/entitlement/shares UI, and browser-tested Alipay checkout. The
+  original WeChat adapter and QR tests remain as dormant future-version code.
 - Pending: provider production credentials/configuration, merchant-account
   and email-domain verification, and production deployment. Basic
-  verified-email, order, account, visually reviewed hosted billing page, and webhook routes plus
-  Alipay RSA2 and WeChat Pay API v3 checkout/notification adapters are now in
-  T43, including Alipay merchant-PID and WeChat platform-key serial/timestamp
-  checks.
+  verified-email, order, account, visually reviewed hosted billing page, and
+  webhook routes are complete. T43 also contains the Alipay RSA2 adapter and
+  dormant WeChat Pay API v3 code; only Alipay is exposed and acceptance-tested
+  for V2.0.0.
 
 ## Problem
 
@@ -116,9 +121,8 @@ interfaces.
 4. Add idempotency keys and durable order persistence for client retries,
    duplicate callbacks, provider retries, and concurrent verification.
 5. Integrate direct Alipay checkout on the hosted billing page.
-6. Integrate direct WeChat Pay checkout through the same provider-neutral
-   order and entitlement contract, including signature verification,
-   callbacks, idempotent fulfillment, reconciliation, and refund handling.
+6. Keep the existing WeChat Pay adapter dormant for a later release; V2.0.0
+   does not expose or configure it.
 7. Add a SkillHub payment adapter only if the marketplace explicitly requires
    it. If required, the adapter must preserve:
    - `402` payment challenge and bill delivery;
@@ -184,8 +188,9 @@ interfaces.
   the user's confirmation of its terms and refund rule.
 - No free-trial entitlement is created. New devices are not device-capped,
   but require email verification and see account-global quotas.
-- Alipay and WeChat adapters verify signatures and reject forged, stale,
-  replayed, wrong-merchant, or wrong-amount notifications.
+- The V2.0.0 Alipay adapter verifies signatures and rejects forged, stale,
+  replayed, wrong-merchant, or wrong-amount notifications. The dormant
+  WeChat adapter keeps its internal tests for the later release.
 - No entitlement is granted from client-reported payment success.
 - Fulfillment confirmation happens only after authoritative provider
   verification and persisted state transition.

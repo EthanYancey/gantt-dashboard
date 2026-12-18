@@ -36,13 +36,13 @@ Production configuration is documented in
 [`deploy/README.md`](deploy/README.md). Secrets belong in service-only
 environment variables or `0600` key files outside the repository.
 
-Payment adapters:
+Payment adapters in V2.0.0:
 
 - Alipay page checkout, notification, payment query, refund, and refund query
   use RSA2 signing and verified seller/app/amount bindings.
-- WeChat Pay API v3 Native checkout, notification, payment query, refund, and
-  refund query use signed requests, platform serial/signature verification,
-  timestamp validation, and AES-GCM resource decryption.
+- WeChat Pay API v3 code remains in the repository for a later release, but
+  it is not exposed in the V2.0.0 billing UI, not configured in production,
+  and not part of V2.0.0 acceptance.
 
 Email adapters:
 

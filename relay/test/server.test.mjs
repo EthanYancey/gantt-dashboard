@@ -86,6 +86,7 @@ relayTest('email verification creates an HttpOnly owner session cookie', async (
     const verified = await verifyResponse.json();
     assert.equal(verified.account.email, 'owner@example.com');
     assert.equal(verified.entitlement.active, false);
+    assert.deepEqual(verified.paymentProviders, []);
     assert.equal(JSON.stringify(verified).includes('123456'), false);
   } finally {
     await fixture.close();
@@ -320,6 +321,7 @@ relayTest('hosted billing page discloses price, quotas, and refund rules under s
     assert.match(html, /没有活跃托管链接/);
     assert.match(html, /\/billing\/styles\.css/);
     assert.match(html, /\/billing\/app\.js/);
+    assert.doesNotMatch(html, /pay-wechat|微信支付/);
 
     const script = await fetch(`${fixture.baseUrl}/billing/app.js`);
     assert.equal(script.status, 200);

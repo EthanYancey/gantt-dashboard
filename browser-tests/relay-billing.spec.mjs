@@ -30,6 +30,7 @@ test('owner verifies email, confirms terms, and starts Alipay checkout', async (
     await expect(page.locator('h1')).toHaveText('订阅与账单');
     await expect(page.locator('.site-footer')).toContainText('皖ICP备2026041999号-1');
     await expect(page.locator('.site-footer a')).toHaveAttribute('href', 'https://beian.miit.gov.cn/');
+    await expect(page.locator('#pay-wechat')).toHaveCount(0);
     await expect(page.locator('#entitlement-section')).toBeHidden();
     await expect(page.locator('#pay-alipay')).toBeDisabled();
 
@@ -71,38 +72,24 @@ test('owner verifies email, confirms terms, and starts Alipay checkout', async (
   expect(pageErrors).toEqual([]);
 });
 
-test('WeChat Native checkout renders a local accessible QR code', async ({ page }) => {
+test('billing page keeps Alipay disabled until a payment provider is configured', async ({ page }) => {
   const relay = createRelayServer({
     databasePath: ':memory:',
     deliverEmail: () => {},
     generateCode: () => '123456',
     randomBytes: (size) => Buffer.alloc(size, 8),
-    paymentProviders: {
-      wechat: {
-        createCheckout() {
-          return { qrPayload: 'weixin://wxpay/bizpayurl?pr=fixture' };
-        },
-      },
-    },
   });
   await new Promise((resolve) => relay.server.listen(0, '127.0.0.1', resolve));
   const baseUrl = `http://127.0.0.1:${relay.server.address().port}`;
   try {
     await page.goto(`${baseUrl}/billing/`);
+    await expect(page.locator('#pay-wechat')).toHaveCount(0);
     await page.locator('#email').fill('owner@example.com');
     await page.locator('#email-form button[type="submit"]').click();
     await page.locator('#code').fill('123456');
     await page.locator('#code-form button[type="submit"]').click();
-    await page.locator('#terms-accepted').check();
-    await page.locator('#pay-wechat').click();
-
-    const qr = page.locator('#checkout-qr');
-    await expect(qr).toBeVisible();
-    await expect(qr.locator('svg')).toHaveAttribute('role', 'img');
-    await expect(qr).toHaveAttribute('aria-label', '微信支付二维码');
-    await expect(page.locator('#checkout-link')).toHaveText('在微信中打开');
-    const images = await page.locator('img').count();
-    expect(images).toBe(0);
+    await expect(page.locator('#pay-alipay')).toBeDisabled();
+    await expect(page.locator('#payment-lock')).toContainText('支付宝电脑网站支付正在接入');
   } finally {
     await new Promise((resolve) => relay.server.close(resolve));
     relay.close();

@@ -357,6 +357,14 @@ relayTest('owner creates an encrypted share once and updates it without another 
     assert.equal(fixture.relay.billing.getAccountState({ sessionToken }).entitlement.newLinkCredits, 29);
     assert.equal((await fixture.relay.shareStore.get(shareId)).preset, 'minimal');
 
+    const snapshotResponse = await fetch(`${fixture.baseUrl}/api/shares/${shareId}/snapshot`);
+    assert.equal(snapshotResponse.status, 200);
+    const snapshot = await snapshotResponse.json();
+    assert.equal(snapshot.shareId, shareId);
+    assert.equal(snapshot.preset, 'minimal');
+    assert.equal(snapshot.envelope.ciphertext, 'ZWZnaA');
+    assert.equal(JSON.stringify(snapshot).includes('owner@example.com'), false);
+
     const renewResponse = await fetch(`${fixture.baseUrl}/api/shares/${shareId}/renew`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', cookie },

@@ -45,12 +45,15 @@
   ciphertext envelope, consumes one creation credit only for a new share, and
   leaves quota unchanged on subsequent sync updates. Renewal extends expiry
   without quota, revocation clears ciphertext and releases the active-link
-  slot, and passcode rotation increments its version.
+  slot, and passcode rotation increments its version. The public snapshot
+  route returns only ciphertext metadata/envelope for an active unprotected
+  share and fails closed for revoked, expired, cleared, or password-protected
+  shares.
 - Done: browser E2E covers verified-email login, plan switching, terms gating,
   order creation, and checkout launch with the full existing browser suite.
 - Pending: expiry/renewal notification scheduling and provider production
-  configuration, encrypted snapshot GET,
-  unlock sessions and rate limits, viewer decryption UI, expiry purge, and
+  configuration, password unlock sessions and rate limits, viewer decryption
+  UI, expiry purge, and
   production launch configuration.
 
 ## Non-goals

@@ -127,17 +127,18 @@ export function createRelayServer({
   mailQueue,
   paymentProviders = {},
 } = {}) {
+  const clock = typeof now === 'function' ? now : () => new Date();
   const emailDelivery = deliverEmail
     ?? (mailQueue ? (message) => mailQueue.enqueue(message) : undefined);
   const billing = createBillingService({
     databasePath,
-    now,
+    now: clock,
     deliverEmail: emailDelivery,
     generateCode,
     randomBytes,
     codeSecret,
   });
-  const shareStore = createShareStore({ databasePath, now });
+  const shareStore = createShareStore({ databasePath, now: clock });
 
   const server = http.createServer(async (request, response) => {
     try {
@@ -258,6 +259,25 @@ export function createRelayServer({
         });
         if (!saved) throw new BillingError('Active share was not found.', 'share_not_found', 404);
         sendJson(response, 200, { shareId: saved.shareId, expiresAt: saved.expiresAt });
+        return;
+      }
+      const snapshotMatch = /^\/api\/shares\/(sh_[A-Za-z0-9_-]{16,})\/snapshot$/.exec(url.pathname);
+      if (request.method === 'GET' && snapshotMatch) {
+        const share = shareStore.get(snapshotMatch[1]);
+        const current = new Date(clock()).toISOString();
+        if (!share || share.revokedAt || share.expiresAt <= current || !share.envelope) {
+          throw new BillingError('Share is unavailable.', 'share_unavailable', 404);
+        }
+        if (share.passwordProtected) {
+          throw new BillingError('Share requires a passcode.', 'passcode_required', 401);
+        }
+        sendJson(response, 200, {
+          shareId: share.shareId,
+          preset: share.preset,
+          expiresAt: share.expiresAt,
+          updatedAt: share.updatedAt,
+          envelope: share.envelope,
+        });
         return;
       }
       const passcodeMatch = /^\/api\/shares\/(sh_[A-Za-z0-9_-]{16,})\/passcode$/.exec(url.pathname);

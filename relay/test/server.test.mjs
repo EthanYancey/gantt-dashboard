@@ -356,6 +356,23 @@ relayTest('owner creates an encrypted share once and updates it without another 
     assert.equal(updateResponse.status, 200);
     assert.equal(fixture.relay.billing.getAccountState({ sessionToken }).entitlement.newLinkCredits, 29);
     assert.equal((await fixture.relay.shareStore.get(shareId)).preset, 'minimal');
+
+    const renewResponse = await fetch(`${fixture.baseUrl}/api/shares/${shareId}/renew`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({ expiresDays: 30 }),
+    });
+    assert.equal(renewResponse.status, 200);
+    assert.equal(fixture.relay.billing.getAccountState({ sessionToken }).entitlement.newLinkCredits, 29);
+
+    const revokeResponse = await fetch(`${fixture.baseUrl}/api/shares/${shareId}`, {
+      method: 'DELETE',
+      headers: { cookie },
+    });
+    assert.equal(revokeResponse.status, 204);
+    assert.equal(fixture.relay.billing.getAccountState({ sessionToken }).entitlement.activeLinks, 0);
+    assert.ok((await fixture.relay.shareStore.get(shareId)).revokedAt);
+    assert.equal((await fixture.relay.shareStore.get(shareId)).envelope, null);
   } finally {
     await fixture.close();
   }

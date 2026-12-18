@@ -43,11 +43,13 @@
   one receipt per first verified payment, and a non-overlapping worker drains
   due batches. Owner-authenticated encrypted share create/update persists the
   ciphertext envelope, consumes one creation credit only for a new share, and
-  leaves quota unchanged on subsequent sync updates.
+  leaves quota unchanged on subsequent sync updates. Renewal extends expiry
+  without quota, revocation clears ciphertext and releases the active-link
+  slot, and passcode rotation increments its version.
 - Done: browser E2E covers verified-email login, plan switching, terms gating,
   order creation, and checkout launch with the full existing browser suite.
 - Pending: expiry/renewal notification scheduling and provider production
-  configuration, share renew/revoke/passcode routes, encrypted snapshot GET,
+  configuration, encrypted snapshot GET,
   unlock sessions and rate limits, viewer decryption UI, expiry purge, and
   production launch configuration.
 

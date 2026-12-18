@@ -243,6 +243,47 @@ export function createRelayServer({
         });
         return;
       }
+      const renewMatch = /^\/api\/shares\/(sh_[A-Za-z0-9_-]{16,})\/renew$/.exec(url.pathname);
+      if (request.method === 'POST' && renewMatch) {
+        const account = billing.getAccountState({ sessionToken: ownerSessionToken(request) }).account;
+        const body = await readJsonBody(request);
+        const expiresDays = Number(body.expiresDays);
+        if (![7, 14, 30].includes(expiresDays)) {
+          throw new BillingError('Share expiry must be 7, 14, or 30 days.', 'invalid_share_expiry');
+        }
+        const saved = shareStore.renew({
+          shareId: renewMatch[1],
+          accountId: account.id,
+          expiresDays,
+        });
+        if (!saved) throw new BillingError('Active share was not found.', 'share_not_found', 404);
+        sendJson(response, 200, { shareId: saved.shareId, expiresAt: saved.expiresAt });
+        return;
+      }
+      const passcodeMatch = /^\/api\/shares\/(sh_[A-Za-z0-9_-]{16,})\/passcode$/.exec(url.pathname);
+      if (request.method === 'POST' && passcodeMatch) {
+        const account = billing.getAccountState({ sessionToken: ownerSessionToken(request) }).account;
+        const body = await readJsonBody(request);
+        const verifier = String(body.passcodeVerifier ?? '');
+        if (!verifier) throw new BillingError('Passcode verifier is required.', 'invalid_passcode_verifier');
+        const saved = shareStore.rotatePasscode({
+          shareId: passcodeMatch[1],
+          accountId: account.id,
+          passcodeVerifier: verifier,
+        });
+        if (!saved) throw new BillingError('Password-protected share was not found.', 'share_not_found', 404);
+        sendJson(response, 200, { shareId: saved.shareId, updatedAt: saved.updatedAt });
+        return;
+      }
+      if (request.method === 'DELETE' && shareMatch) {
+        const account = billing.getAccountState({ sessionToken: ownerSessionToken(request) }).account;
+        const saved = shareStore.revoke({ shareId: shareMatch[1], accountId: account.id });
+        if (!saved) throw new BillingError('Active share was not found.', 'share_not_found', 404);
+        billing.releaseShare({ sessionToken: ownerSessionToken(request), shareId: shareMatch[1] });
+        response.writeHead(204, SECURITY_HEADERS);
+        response.end();
+        return;
+      }
       const webhookMatch = /^\/api\/webhooks\/(alipay|wechat)$/.exec(url.pathname);
       if (request.method === 'POST' && webhookMatch) {
         const provider = webhookMatch[1];

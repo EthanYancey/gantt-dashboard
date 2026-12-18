@@ -61,6 +61,20 @@ export function createShareStore({
         passcode_verifier = ?, envelope_json = ?, updated_at = ?
     WHERE share_id = ? AND account_id = ?
   `);
+  const renewStatement = db.prepare(`
+    UPDATE shares SET expires_at = ?, updated_at = ?
+    WHERE share_id = ? AND account_id = ? AND revoked_at IS NULL
+  `);
+  const revokeStatement = db.prepare(`
+    UPDATE shares SET revoked_at = ?, updated_at = ?, envelope_json = 'null'
+    WHERE share_id = ? AND account_id = ? AND revoked_at IS NULL
+  `);
+  const passcodeStatement = db.prepare(`
+    UPDATE shares
+    SET passcode_verifier = ?, passcode_version = passcode_version + 1, updated_at = ?
+    WHERE share_id = ? AND account_id = ? AND revoked_at IS NULL
+      AND password_protected = 1
+  `);
 
   function rowToShare(row) {
     if (!row) return null;
@@ -117,6 +131,29 @@ export function createShareStore({
           current,
         );
       }
+      return rowToShare(find.get(shareId));
+    },
+    renew({ shareId, accountId, expiresDays }) {
+      const current = isoNow(now);
+      const result = renewStatement.run(
+        new Date(new Date(current).getTime() + expiresDays * DAY_MS).toISOString(),
+        current,
+        shareId,
+        accountId,
+      );
+      if (Number(result.changes) !== 1) return null;
+      return rowToShare(find.get(shareId));
+    },
+    revoke({ shareId, accountId }) {
+      const current = isoNow(now);
+      const result = revokeStatement.run(current, current, shareId, accountId);
+      if (Number(result.changes) !== 1) return null;
+      return rowToShare(find.get(shareId));
+    },
+    rotatePasscode({ shareId, accountId, passcodeVerifier }) {
+      const current = isoNow(now);
+      const result = passcodeStatement.run(passcodeVerifier, current, shareId, accountId);
+      if (Number(result.changes) !== 1) return null;
       return rowToShare(find.get(shareId));
     },
     close() {

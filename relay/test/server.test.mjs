@@ -381,6 +381,44 @@ relayTest('owner creates an encrypted share once and updates it without another 
     assert.equal(fixture.relay.billing.getAccountState({ sessionToken }).entitlement.activeLinks, 0);
     assert.ok((await fixture.relay.shareStore.get(shareId)).revokedAt);
     assert.equal((await fixture.relay.shareStore.get(shareId)).envelope, null);
+
+    const protectedId = 'sh_bbbbbbbbbbbbbbbb';
+    const protectedCreate = await fetch(`${fixture.baseUrl}/api/shares/${protectedId}`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({
+        preset: 'standard',
+        expiresDays: 7,
+        passwordProtected: true,
+        passcodeVerifier: 'verifier_1',
+        envelope,
+      }),
+    });
+    assert.equal(protectedCreate.status, 201);
+    assert.equal((await fetch(`${fixture.baseUrl}/api/shares/${protectedId}/snapshot`)).status, 401);
+    assert.equal((await fetch(`${fixture.baseUrl}/api/shares/${protectedId}/unlock`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ passcodeVerifier: 'wrong' }),
+    })).status, 401);
+    const unlock = await fetch(`${fixture.baseUrl}/api/shares/${protectedId}/unlock`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ passcodeVerifier: 'verifier_1' }),
+    });
+    assert.equal(unlock.status, 200);
+    const shareCookie = unlock.headers.get('set-cookie').split(';', 1)[0];
+    assert.equal((await fetch(`${fixture.baseUrl}/api/shares/${protectedId}/snapshot`, {
+      headers: { cookie: shareCookie },
+    })).status, 200);
+    assert.equal((await fetch(`${fixture.baseUrl}/api/shares/${protectedId}/passcode`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({ passcodeVerifier: 'verifier_2' }),
+    })).status, 200);
+    assert.equal((await fetch(`${fixture.baseUrl}/api/shares/${protectedId}/snapshot`, {
+      headers: { cookie: shareCookie },
+    })).status, 401);
   } finally {
     await fixture.close();
   }

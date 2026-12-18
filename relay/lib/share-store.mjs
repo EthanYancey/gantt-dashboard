@@ -43,10 +43,17 @@ export function createShareStore({
       updated_at TEXT NOT NULL,
       revoked_at TEXT
     );
+    CREATE TABLE IF NOT EXISTS share_unlock_sessions (
+      token_hash TEXT PRIMARY KEY,
+      share_id TEXT NOT NULL,
+      passcode_version INTEGER NOT NULL,
+      created_at TEXT NOT NULL
+    );
   `);
   const find = db.prepare(`
     SELECT share_id, account_id, preset, expires_at, password_protected,
-           envelope_json, created_at, updated_at, revoked_at
+           envelope_json, passcode_verifier, passcode_version,
+           created_at, updated_at, revoked_at
     FROM shares WHERE share_id = ?
   `);
   const insert = db.prepare(`
@@ -75,6 +82,16 @@ export function createShareStore({
     WHERE share_id = ? AND account_id = ? AND revoked_at IS NULL
       AND password_protected = 1
   `);
+  const insertSession = db.prepare(`
+    INSERT INTO share_unlock_sessions
+      (token_hash, share_id, passcode_version, created_at)
+    VALUES (?, ?, ?, ?)
+  `);
+  const findSession = db.prepare(`
+    SELECT share_id FROM share_unlock_sessions
+    WHERE token_hash = ? AND share_id = ? AND passcode_version = ?
+  `);
+  const deleteSessions = db.prepare(`DELETE FROM share_unlock_sessions WHERE share_id = ?`);
 
   function rowToShare(row) {
     if (!row) return null;
@@ -84,6 +101,8 @@ export function createShareStore({
       preset: row.preset,
       expiresAt: row.expires_at,
       passwordProtected: Boolean(row.password_protected),
+      passcodeVerifier: row.passcode_verifier,
+      passcodeVersion: Number(row.passcode_version),
       envelope: JSON.parse(row.envelope_json),
       createdAt: row.created_at,
       updatedAt: row.updated_at,
@@ -148,13 +167,21 @@ export function createShareStore({
       const current = isoNow(now);
       const result = revokeStatement.run(current, current, shareId, accountId);
       if (Number(result.changes) !== 1) return null;
+      deleteSessions.run(shareId);
       return rowToShare(find.get(shareId));
     },
     rotatePasscode({ shareId, accountId, passcodeVerifier }) {
       const current = isoNow(now);
       const result = passcodeStatement.run(passcodeVerifier, current, shareId, accountId);
       if (Number(result.changes) !== 1) return null;
+      deleteSessions.run(shareId);
       return rowToShare(find.get(shareId));
+    },
+    createUnlockSession({ shareId, tokenHash, passcodeVersion }) {
+      insertSession.run(tokenHash, shareId, passcodeVersion, isoNow(now));
+    },
+    hasUnlockSession({ shareId, tokenHash, passcodeVersion }) {
+      return Boolean(findSession.get(tokenHash, shareId, passcodeVersion));
     },
     close() {
       db.close();

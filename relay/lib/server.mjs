@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import http from 'node:http';
 
 import {
@@ -100,17 +101,25 @@ async function readJsonBody(request) {
   }
 }
 
-function ownerSessionToken(request) {
+function cookieValue(request, wantedName) {
   const header = String(request.headers.cookie ?? '');
   for (const part of header.split(';')) {
     const separator = part.indexOf('=');
     if (separator < 1) continue;
     const name = part.slice(0, separator).trim();
-    if (name === OWNER_SESSION_COOKIE) {
+    if (name === wantedName) {
       return part.slice(separator + 1).trim();
     }
   }
   return '';
+}
+
+function ownerSessionToken(request) {
+  return cookieValue(request, OWNER_SESSION_COOKIE);
+}
+
+function shareCookieName(shareId) {
+  return `gd_share_${crypto.createHash('sha256').update(shareId).digest('hex').slice(0, 12)}`;
 }
 
 function sessionCookie(sessionToken) {
@@ -269,7 +278,15 @@ export function createRelayServer({
           throw new BillingError('Share is unavailable.', 'share_unavailable', 404);
         }
         if (share.passwordProtected) {
-          throw new BillingError('Share requires a passcode.', 'passcode_required', 401);
+          const token = cookieValue(request, shareCookieName(share.shareId));
+          const tokenHash = crypto.createHash('sha256').update(token).digest('base64url');
+          if (!token || !shareStore.hasUnlockSession({
+            shareId: share.shareId,
+            tokenHash,
+            passcodeVersion: share.passcodeVersion,
+          })) {
+            throw new BillingError('Share requires a passcode.', 'passcode_required', 401);
+          }
         }
         sendJson(response, 200, {
           shareId: share.shareId,
@@ -277,6 +294,39 @@ export function createRelayServer({
           expiresAt: share.expiresAt,
           updatedAt: share.updatedAt,
           envelope: share.envelope,
+        });
+        return;
+      }
+      const unlockMatch = /^\/api\/shares\/(sh_[A-Za-z0-9_-]{16,})\/unlock$/.exec(url.pathname);
+      if (request.method === 'POST' && unlockMatch) {
+        const share = shareStore.get(unlockMatch[1]);
+        const current = new Date(clock()).toISOString();
+        if (!share || share.revokedAt || share.expiresAt <= current || !share.envelope || !share.passwordProtected) {
+          throw new BillingError('Share is unavailable.', 'share_unavailable', 404);
+        }
+        const body = await readJsonBody(request);
+        const supplied = Buffer.from(String(body.passcodeVerifier ?? ''));
+        const expected = Buffer.from(String(share.passcodeVerifier ?? ''));
+        if (
+          supplied.length === 0
+          || supplied.length !== expected.length
+          || !crypto.timingSafeEqual(supplied, expected)
+        ) {
+          throw new BillingError('Passcode is invalid.', 'invalid_passcode', 401);
+        }
+        const bytes = typeof randomBytes === 'function' ? randomBytes(32) : crypto.randomBytes(32);
+        if (!Buffer.isBuffer(bytes) || bytes.length !== 32) {
+          throw new BillingError('Session token generator failed.', 'internal_error', 500);
+        }
+        const token = bytes.toString('base64url');
+        const tokenHash = crypto.createHash('sha256').update(token).digest('base64url');
+        shareStore.createUnlockSession({
+          shareId: share.shareId,
+          tokenHash,
+          passcodeVersion: share.passcodeVersion,
+        });
+        sendJson(response, 200, { unlocked: true }, {
+          'set-cookie': `${shareCookieName(share.shareId)}=${token}; Path=/api/shares/${share.shareId}; HttpOnly; Secure; SameSite=Strict`,
         });
         return;
       }

@@ -461,6 +461,7 @@ relayTest('owner creates an encrypted share once and updates it without another 
       }),
     });
     assert.equal(createResponse.status, 201);
+    const originalExpiry = (await fixture.relay.shareStore.get(shareId)).expiresAt;
     assert.deepEqual(await createResponse.json(), {
       shareId,
       created: true,
@@ -491,6 +492,7 @@ relayTest('owner creates an encrypted share once and updates it without another 
     assert.equal(updateResponse.status, 200);
     assert.equal(fixture.relay.billing.getAccountState({ sessionToken }).entitlement.newLinkCredits, 29);
     assert.equal((await fixture.relay.shareStore.get(shareId)).preset, 'minimal');
+    assert.equal((await fixture.relay.shareStore.get(shareId)).expiresAt, originalExpiry);
 
     const snapshotResponse = await fetch(`${fixture.baseUrl}/api/shares/${shareId}/snapshot`);
     assert.equal(snapshotResponse.status, 200);

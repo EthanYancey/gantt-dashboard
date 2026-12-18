@@ -538,6 +538,35 @@ projects continue as the implicit `main` goal without migration. One local
 server serves every board; the dashboard's goal selector changes `?goal=<id>`
 without opening another port.
 
+### Share a read-only progress link (V2.0.0)
+
+V2.0.0 adds explicit, encrypted, read-only sharing for confirmed or completed
+goals in the current dashboard. Preparation and Owner confirmation stay local:
+
+```bash
+$GD share prepare --home "$PWD" --goals main,website \
+  --preset standard --expires-days 14 [--password] --json
+# Open the returned local confirmation page and approve the exact disclosure.
+$GD share create --home "$PWD" --request sr_... --confirm --json
+$GD share prepare --home "$PWD" --share-id sh_... --json
+# Approve the refreshed sync preview locally, then use its new request id.
+$GD share sync --home "$PWD" --share-id sh_... --request sr_... --confirm --json
+$GD share renew --home "$PWD" --share-id sh_... --expires-days 30 --confirm --json
+$GD share password regenerate --home "$PWD" --share-id sh_... --confirm --json
+$GD share revoke --home "$PWD" --share-id sh_... --confirm --json
+```
+
+`share prepare` makes no network request. It shows the exact included and
+excluded fields, destination, expiry, passcode choice, preview hash, and
+revocation behavior. Upload requires the short-lived consent created by the
+Owner clicking confirm on the local page. Local progress never auto-uploads;
+each `sync` is manual and requires a fresh local confirmation bound to the
+current snapshot. Sync removes goals that are no longer shareable. Agent output
+never contains the passcode, encryption key, management token, or complete
+`#k=` viewer link. Those secrets remain only in the local Owner dashboard.
+Third-party viewing is free; creating or renewing a hosted link may require an
+active Owner subscription.
+
 ### Rename, move, and archive scope
 
 `plan inspect` previews and `plan merge` applies a `rebase` object:

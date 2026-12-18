@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { ValidationError } from './manifest.mjs';
 import {
   canonicalJson,
+  normalizeShareId,
   normalizeBase64Url,
   sha256Base64Url,
   shareSnapshotContentHash,
@@ -13,6 +14,7 @@ import {
   normalizeShareExpiryDays,
   normalizeSharePreset,
   normalizeShareRelayOrigin,
+  SHARE_REVOCATION_POLICY,
   shareFieldDisclosure,
   SHARE_RELAY_ORIGIN,
   SHARE_SCHEMA_VERSION,
@@ -34,19 +36,39 @@ function requireSecret(secret) {
   return normalizeBase64Url(secret, 'secret', 32);
 }
 
+function normalizeShareOperation(value = 'create') {
+  const operation = String(value ?? 'create').trim().toLowerCase();
+  if (!['create', 'sync'].includes(operation)) {
+    throw new ValidationError('Share operation must be create or sync.', 'operation');
+  }
+  return operation;
+}
+
 function previewBinding(preview) {
   if (!preview || typeof preview !== 'object' || Array.isArray(preview)) {
     throw new ValidationError('Share preview must be an object.', 'preview');
   }
-  return {
+  const operation = normalizeShareOperation(preview.operation);
+  const goalIds = operation === 'sync' && Array.isArray(preview.goalIds) && preview.goalIds.length === 0
+    ? []
+    : validateShareGoalIds(preview.goalIds);
+  const binding = {
     relayOrigin: normalizeShareRelayOrigin(preview.relayOrigin),
-    goalIds: validateShareGoalIds(preview.goalIds),
+    goalIds,
     preset: normalizeSharePreset(preview.preset),
     expiresDays: normalizeShareExpiryDays(preview.expiresDays),
     expiresAt: requireDate(preview.expiresAt, 'preview.expiresAt').toISOString(),
     passwordProtected: requirePasswordProtected(preview.passwordProtected),
     snapshotHash: normalizeBase64Url(preview.snapshotHash, 'snapshotHash', 32),
   };
+  if (operation === 'sync') {
+    return {
+      ...binding,
+      operation,
+      shareId: normalizeShareId(preview.shareId),
+    };
+  }
+  return binding;
 }
 
 function requirePasswordProtected(value) {
@@ -73,14 +95,51 @@ function validatePreview(preview) {
   return { binding, previewHash: expectedHash };
 }
 
-function validSnapshot(snapshot) {
+function normalizeGoalTitles(values, goalIds) {
+  if (!Array.isArray(values) || values.length !== goalIds.length) {
+    throw new ValidationError('Share preview goal titles do not match selected goals.', 'preview.goalTitles');
+  }
+  return values.map((item, index) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      throw new ValidationError('Share preview goal title is invalid.', `preview.goalTitles.${index}`);
+    }
+    if (item.id !== goalIds[index]) {
+      throw new ValidationError('Share preview goal titles do not match selected goals.', 'preview.goalTitles');
+    }
+    return {
+      id: item.id,
+      title: String(item.title ?? '').trim().slice(0, 200),
+    };
+  });
+}
+
+export function normalizeSharePreview(preview) {
+  const { binding, previewHash } = validatePreview(preview);
+  const disclosure = shareFieldDisclosure(binding.preset);
+  const operation = normalizeShareOperation(preview.operation);
+  return {
+    schemaVersion: SHARE_SCHEMA_VERSION,
+    ...binding,
+    operation,
+    shareId: operation === 'sync' ? binding.shareId : null,
+    goalTitles: normalizeGoalTitles(preview.goalTitles, binding.goalIds),
+    result: binding.goalIds.length ? 'update' : 'revoke',
+    previewHash,
+    includedFields: disclosure.included,
+    excludedFields: disclosure.excluded,
+    revocation: { ...SHARE_REVOCATION_POLICY },
+    requiresConfirmation: true,
+  };
+}
+
+function validSnapshot(snapshot, { allowEmpty = false } = {}) {
   if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) {
     throw new ValidationError('Share snapshot must be an object.', 'snapshot');
   }
   if (Number(snapshot.schemaVersion) !== SHARE_SCHEMA_VERSION) {
     throw new ValidationError('Unsupported share snapshot schema version.', 'snapshot');
   }
-  if (!Array.isArray(snapshot.goals) || snapshot.goals.length === 0) {
+  if (!Array.isArray(snapshot.goals) || (!allowEmpty && snapshot.goals.length === 0)) {
     throw new ValidationError('Share snapshot must contain at least one goal.', 'snapshot');
   }
   return snapshot;
@@ -92,15 +151,23 @@ export function createSharePreview({
   passwordProtected = false,
   now = new Date(),
   relayOrigin = SHARE_RELAY_ORIGIN,
+  operation = 'create',
+  shareId = null,
+  expiresAt = null,
 } = {}) {
-  const source = validSnapshot(snapshot);
+  const normalizedOperation = normalizeShareOperation(operation);
+  const source = validSnapshot(snapshot, { allowEmpty: normalizedOperation === 'sync' });
   const preset = normalizeSharePreset(source.preset);
   const days = normalizeShareExpiryDays(expiresDays);
   const generatedAt = requireDate(now);
-  const expiresAt = computeShareExpiresAt(generatedAt, days);
+  const normalizedExpiresAt = expiresAt == null
+    ? computeShareExpiresAt(generatedAt, days)
+    : requireDate(expiresAt, 'preview.expiresAt').toISOString();
   const normalizedRelayOrigin = normalizeShareRelayOrigin(relayOrigin);
   const protectedChoice = requirePasswordProtected(passwordProtected);
-  const goalIds = validateShareGoalIds(source.goals.map((goal) => goal.id));
+  const goalIds = normalizedOperation === 'sync' && source.goals.length === 0
+    ? []
+    : validateShareGoalIds(source.goals.map((goal) => goal.id));
   const goalTitles = source.goals.map((goal) => ({
     id: goal.id,
     title: goal.title,
@@ -111,10 +178,14 @@ export function createSharePreview({
     goalIds,
     preset,
     expiresDays: days,
-    expiresAt,
+    expiresAt: normalizedExpiresAt,
     passwordProtected: protectedChoice,
     snapshotHash,
   };
+  if (normalizedOperation === 'sync') {
+    binding.operation = normalizedOperation;
+    binding.shareId = normalizeShareId(shareId);
+  }
   const previewHash = derivePreviewHash(binding);
   const disclosure = shareFieldDisclosure(preset);
   return {
@@ -124,12 +195,16 @@ export function createSharePreview({
     goalTitles,
     preset,
     expiresDays: days,
-    expiresAt,
+    expiresAt: normalizedExpiresAt,
     passwordProtected: protectedChoice,
+    operation: normalizedOperation,
+    shareId: normalizedOperation === 'sync' ? binding.shareId : null,
+    result: goalIds.length ? 'update' : 'revoke',
     snapshotHash,
     previewHash,
     includedFields: disclosure.included,
     excludedFields: disclosure.excluded,
+    revocation: { ...SHARE_REVOCATION_POLICY },
     requiresConfirmation: true,
   };
 }

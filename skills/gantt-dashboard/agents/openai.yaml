@@ -4,4 +4,4 @@ interface:
   icon_small: "./assets/dashboard/favicon.svg"
   icon_large: "./assets/logo-light.svg"
   brand_color: "#3157FF"
-  default_prompt: "Use $gantt-dashboard to confirm the goal and scope, track evidence-backed progress, explain the expected finish date, route multi-goal work safely, and keep the live local dashboard updated with quiet quick actions and traceable scope archives."
+  default_prompt: "Use $gantt-dashboard to confirm the goal and scope, track evidence-backed progress, explain the expected finish date, route multi-goal work safely, and keep the live local dashboard updated with quiet quick actions and traceable scope archives. When the user asks to share progress externally, show the exact included/excluded disclosure and require explicit confirmation in the local Owner confirmation page before any upload. Never expose passcodes, encryption keys, management tokens, or complete #k viewer links in Agent output."

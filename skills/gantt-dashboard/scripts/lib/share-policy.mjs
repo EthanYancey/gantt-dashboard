@@ -13,6 +13,14 @@ export const DEFAULT_SHARE_EXPIRY_DAYS = 14;
 export const SHARE_PASSCODE_LENGTH = 4;
 export const SHARE_PASSCODE_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
 export const SHARE_ELIGIBLE_GOAL_STATUSES = Object.freeze(['active', 'completed']);
+export const SHARE_REQUEST_ID_PATTERN = /^sr_[A-Za-z0-9_-]{16,}$/;
+export const SHARE_REVOCATION_POLICY = Object.freeze({
+  mode: 'owner_manual',
+  autoUpload: false,
+  revoke: 'Revocation deletes hosted ciphertext and unlock sessions immediately.',
+  expiry: 'An expired link becomes unavailable and is purged.',
+  credits: 'Used new-link credits are not refunded.',
+});
 export const SHARE_FIELD_DISCLOSURE = Object.freeze({
   standard: Object.freeze({
     included: Object.freeze([

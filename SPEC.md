@@ -1247,7 +1247,18 @@ Consent and Agent contract:
   short-lived consent token bound to the snapshot hash, selected goals,
   preset, expiry, and password-protection choice. Changing scope invalidates
   the token.
+- The local confirmation page is `/share/confirm/<requestId>`. Its GET/POST
+  JSON endpoints require the same-origin local dashboard marker
+  `x-gantt-dashboard-share: 1`; cross-origin requests receive `403`. Responses
+  expose the preview and confirmation result, never the consent token.
+- Pending confirmations live in platform app data with restrictive
+  permissions. Owner share-state and confirmation writes share one
+  short-lived lock so concurrent CLI/server actions cannot overwrite each
+  other.
 - `share create`/upload is impossible without the local confirmation token.
+  Every later `share sync` also requires a fresh `share prepare --share-id`
+  preview and local confirmation bound to the current snapshot, selected
+  goals, preset, expiry, and password-protection choice.
   Agent-facing JSON contains no passcode, encryption key, or complete
   fragment-bearing link. After confirmation, those secrets appear only in the
   Owner local Gantt Dashboard with copy/reveal controls.
@@ -1517,6 +1528,16 @@ gantt-dashboard version prompt [--home DIR] [--claim] [--json]
 gantt-dashboard version decide later|skip [--home DIR] [--json]
 gantt-dashboard version install [--home DIR] --confirm [--json]
 gantt-dashboard adapter context [--home DIR] [--json]
+gantt-dashboard share prepare --home DIR --goals ID,ID [--preset standard|minimal]
+                               [--expires-days 7|14|30] [--password] [--json]
+gantt-dashboard share prepare --home DIR --share-id ID [--json]
+gantt-dashboard share list [--home DIR] [--json]
+gantt-dashboard share status --home DIR --share-id ID [--json]
+gantt-dashboard share create --home DIR --request ID --confirm [--json]
+gantt-dashboard share sync --home DIR --share-id ID --request ID --confirm [--json]
+gantt-dashboard share renew --home DIR --share-id ID --expires-days 7|14|30 --confirm [--json]
+gantt-dashboard share revoke --home DIR --share-id ID --confirm [--json]
+gantt-dashboard share password regenerate --home DIR --share-id ID --confirm [--json]
 gantt-dashboard export html --out PATH
 gantt-dashboard export png  --out PATH
 gantt-dashboard export pdf  --out PATH

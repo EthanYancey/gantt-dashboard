@@ -20,6 +20,11 @@ import {
 } from './update-store.mjs';
 import { prepareBackgroundUpdate } from './update-runtime.mjs';
 import { readSkillVersion } from './version.mjs';
+import {
+  confirmLocalShareRequest,
+  readLocalShareRequest,
+} from './share-service.mjs';
+import { resolveShareOwnerRoot } from './share-store.mjs';
 
 const LIB_DIR = path.dirname(fileURLToPath(import.meta.url));
 const CLI_ENTRY = path.resolve(LIB_DIR, '..', 'gantt-dashboard.mjs');
@@ -571,6 +576,7 @@ export async function startServer({
   backgroundUpdateInstall = managedInstallForSkillDir(SKILL_DIR),
   updateFetchImpl = fetch,
   version = readSkillVersion(SKILL_DIR),
+  shareRoot = resolveShareOwnerRoot(),
 } = {}) {
   const resolvedHome = path.resolve(home);
   let registry = readGoalRegistry(resolvedHome);
@@ -667,10 +673,6 @@ export async function startServer({
   };
 
   const handleRequest = async (request, response) => {
-    if (!['GET', 'HEAD'].includes(request.method)) {
-      sendText(response, 405, 'Method Not Allowed');
-      return;
-    }
     let parsed;
     try {
       parsed = new URL(request.url, `http://${host}`);
@@ -679,6 +681,91 @@ export async function startServer({
       return;
     }
     const pathname = parsed.pathname;
+    const confirmMatch = /^\/api\/share\/requests\/(sr_[A-Za-z0-9_-]{16,})\/confirm$/.exec(pathname);
+    const requestMatch = /^\/api\/share\/requests\/(sr_[A-Za-z0-9_-]{16,})$/.exec(pathname);
+    const confirmPageMatch = /^\/share\/confirm\/(sr_[A-Za-z0-9_-]{16,})$/.exec(pathname);
+    const isShareMethodAllowed = (
+      ['GET', 'HEAD'].includes(request.method)
+      || (request.method === 'POST' && confirmMatch)
+    );
+    if (!isShareMethodAllowed) {
+      sendText(response, 405, 'Method Not Allowed');
+      return;
+    }
+
+    const requireLocalOwnerRequest = () => {
+      const hostHeader = String(request.headers.host ?? '').toLowerCase();
+      const trustedHost = /^(127\.0\.0\.1|localhost)(:\d+)?$/.test(hostHeader);
+      const origin = String(request.headers.origin ?? '').toLowerCase();
+      const trustedOrigin = !origin || origin === `http://${hostHeader}`;
+      const marker = String(request.headers['x-gantt-dashboard-share'] ?? '');
+      return trustedHost && trustedOrigin && marker === '1';
+    };
+
+    if ((requestMatch || confirmMatch) && !requireLocalOwnerRequest()) {
+      sendJson(response, 403, {
+        ok: false,
+        code: 'LOCAL_OWNER_REQUIRED',
+        error: 'This share confirmation endpoint accepts same-origin local dashboard requests only.',
+      });
+      return;
+    }
+    if (request.method === 'POST' && confirmMatch) {
+      request.resume();
+      try {
+        const result = await confirmLocalShareRequest(confirmMatch[1], {
+          root: shareRoot,
+          projectHome: resolvedHome,
+          now: now(),
+        });
+        sendJson(response, 200, { ok: true, ...result });
+      } catch (error) {
+        sendJson(response, 404, {
+          ok: false,
+          code: error?.code ?? 'SHARE_REQUEST_UNAVAILABLE',
+          error: error?.message ?? 'Share request is unavailable.',
+        });
+      }
+      return;
+    }
+    if ((request.method === 'GET' || request.method === 'HEAD') && requestMatch) {
+      try {
+        const result = readLocalShareRequest(requestMatch[1], {
+          root: shareRoot,
+          projectHome: resolvedHome,
+          now: now(),
+        });
+        sendJson(response, 200, { ok: true, ...result });
+      } catch (error) {
+        sendJson(response, 404, {
+          ok: false,
+          code: error?.code ?? 'SHARE_REQUEST_UNAVAILABLE',
+          error: error?.message ?? 'Share request is unavailable.',
+        });
+      }
+      return;
+    }
+    if (
+      (request.method === 'GET' || request.method === 'HEAD')
+      && confirmPageMatch
+    ) {
+      const pagePath = path.join(assetsDir, 'share-confirm.html');
+      if (!fs.existsSync(pagePath)) {
+        sendText(response, 404, 'Not Found');
+        return;
+      }
+      const body = fs.readFileSync(pagePath);
+      response.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Content-Length': body.length,
+        'Cache-Control': 'no-store',
+        'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
+        'Referrer-Policy': 'no-referrer',
+        'X-Content-Type-Options': 'nosniff',
+      });
+      response.end(request.method === 'HEAD' ? undefined : body);
+      return;
+    }
 
     if (pathname === '/api/health') {
       sendJson(response, 200, {

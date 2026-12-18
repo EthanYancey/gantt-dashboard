@@ -405,6 +405,25 @@ $GD goal use website --home "$PWD"     # 只有显式执行才切换默认目标
 
 `.gantt-dashboard/goals.json` 只保存索引。其他看板位于 `.gantt-dashboard/boards/<goal-id>/`。已有单目标项目无需迁移，继续作为隐式 `main` 目标运行。一个本地服务即可服务所有看板；看板里的目标切换器只改变 `?goal=<id>`，不会打开新端口。
 
+### 分享只读进度链接（V2.0.0）
+
+V2.0.0 增加面向当前看板中已确认或已完成目标的显式、加密、只读分享。预览和 Owner 确认都留在本地：
+
+```bash
+$GD share prepare --home "$PWD" --goals main,website \
+  --preset standard --expires-days 14 [--password] --json
+# 打开返回的本地确认页，确认精确披露内容。
+$GD share create --home "$PWD" --request sr_... --confirm --json
+$GD share prepare --home "$PWD" --share-id sh_... --json
+# 在本地确认最新的同步预览，并使用新的 request id。
+$GD share sync --home "$PWD" --share-id sh_... --request sr_... --confirm --json
+$GD share renew --home "$PWD" --share-id sh_... --expires-days 30 --confirm --json
+$GD share password regenerate --home "$PWD" --share-id sh_... --confirm --json
+$GD share revoke --home "$PWD" --share-id sh_... --confirm --json
+```
+
+`share prepare` 不会发起网络请求。它会展示精确的包含字段、排除字段、目标地址、过期时间、密码选择、预览哈希和撤销行为。上传必须依赖 Owner 在本地确认页点击确认后生成的短期 consent。本地进展不会自动上传；每次 `sync` 都必须手动执行，并需要绑定当前快照的新本地确认。同步会移除已不可分享的目标。Agent 输出绝不包含访问密码、加密密钥、管理 token 或完整的 `#k=` 查看链接；这些秘密只保留在本地 Owner 看板。第三方查看免费；创建或续期托管链接可能需要有效的 Owner 订阅。
+
 ### 重命名、移动与归档范围
 
 `plan inspect` 预览变更，`plan merge` 应用 `rebase` 对象：

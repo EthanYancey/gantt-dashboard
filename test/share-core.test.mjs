@@ -552,7 +552,7 @@ test('consent preview and token bind exact scope, preset, expiry, passcode choic
   }
 });
 
-test('owner share state uses platform app-data paths, restrictive permissions, and atomic records', () => {
+test('owner share state uses platform app-data paths, restrictive permissions, and atomic records', async () => {
   assert.equal(
     resolveShareOwnerRoot({ userHome: '/Users/alice', platform: 'darwin', env: {} }),
     '/Users/alice/Library/Application Support/Gantt Dashboard/share',
@@ -592,28 +592,28 @@ test('owner share state uses platform app-data paths, restrictive permissions, a
       updatedAt: NOW.toISOString(),
       revokedAt: null,
     };
-    assert.throws(
+    await assert.rejects(
       () => upsertShareRecord({
         ...record,
         relayOrigin: 'http://gantt.tryagainplz.com',
       }, { root }),
       /canonical.*relay/i,
     );
-    assert.throws(
+    await assert.rejects(
       () => upsertShareRecord({
         ...record,
         contentKey: `${'A'.repeat(42)}B`,
       }, { root }),
       /non-canonical/i,
     );
-    assert.throws(
+    await assert.rejects(
       () => upsertShareRecord({
         ...record,
         managementToken: 'short',
       }, { root }),
       /base64url|byte length/i,
     );
-    assert.deepEqual(upsertShareRecord(record, { root }).goalIds, ['main']);
+    assert.deepEqual((await upsertShareRecord(record, { root })).goalIds, ['main']);
     assert.equal(getShareRecord(shareId, { root }).passcode, 'A1B2');
     const state = readShareOwnerState({ root });
     assert.equal(state.shares.length, 1);
@@ -623,13 +623,13 @@ test('owner share state uses platform app-data paths, restrictive permissions, a
       assert.equal(fs.statSync(stateFile).mode & 0o777, 0o600);
       assert.equal(fs.statSync(root).mode & 0o777, 0o700);
     }
-    assert.equal(removeShareRecord(shareId, { root }), true);
+    assert.equal(await removeShareRecord(shareId, { root }), true);
     assert.equal(getShareRecord(shareId, { root }), null);
-    assert.equal(removeShareRecord(shareId, { root }), false);
+    assert.equal(await removeShareRecord(shareId, { root }), false);
 
     fs.writeFileSync(stateFile, '{broken', 'utf8');
     assert.throws(() => readShareOwnerState({ root }), /cannot be read safely/i);
-    assert.throws(() => upsertShareRecord(record, { root }), /cannot be read safely/i);
+    await assert.rejects(() => upsertShareRecord(record, { root }), /cannot be read safely/i);
     assert.equal(fs.readFileSync(stateFile, 'utf8'), '{broken');
   } finally {
     if (fs.existsSync(root)) fs.rmSync(root, { recursive: true, force: true });

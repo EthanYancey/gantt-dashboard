@@ -45,6 +45,19 @@ import {
 } from './update-runtime.mjs';
 import { resolveManagedInstall } from './update-store.mjs';
 import { SKILL_DIR, packageVersion } from './version.mjs';
+import { normalizeShareExpiryDays } from './share-policy.mjs';
+import {
+  createHostedShare,
+  getLocalShareStatus,
+  listLocalShares,
+  prepareLocalShare,
+  prepareLocalShareSync,
+  renewHostedShare,
+  revokeHostedShare,
+  rotateHostedSharePasscode,
+  syncHostedShare,
+} from './share-service.mjs';
+import { resolveShareOwnerRoot } from './share-store.mjs';
 import { withWorkspaceLock } from './workspace-lock.mjs';
 import {
   addWorkspaceWorkflowRetro,
@@ -91,6 +104,7 @@ const BOOLEAN_FLAGS = new Set([
   'rollback',
   'claim',
   'all',
+  'password',
 ]);
 const REPEATABLE_FLAGS = new Set([
   'source',
@@ -133,6 +147,16 @@ Usage:
   gantt-dashboard goal close --reason completed|deleted|archived
                             --confirm [--home DIR] [--json]
   gantt-dashboard status [--home DIR] [--json]
+  gantt-dashboard share prepare --home DIR --goals ID,ID [--preset standard|minimal]
+                               [--expires-days 7|14|30] [--password] [--json]
+  gantt-dashboard share prepare --home DIR --share-id ID [--json]
+  gantt-dashboard share list [--home DIR] [--json]
+  gantt-dashboard share status --home DIR --share-id ID [--json]
+  gantt-dashboard share create --home DIR --request ID --confirm [--json]
+  gantt-dashboard share sync --home DIR --share-id ID --request ID --confirm [--json]
+  gantt-dashboard share renew --home DIR --share-id ID --expires-days 7|14|30 --confirm [--json]
+  gantt-dashboard share revoke --home DIR --share-id ID --confirm [--json]
+  gantt-dashboard share password regenerate --home DIR --share-id ID --confirm [--json]
   gantt-dashboard update --task ID --status STATUS [--progress N]
                          [--effort N] [--note TEXT] [--home DIR] [--json]
   gantt-dashboard add stage --title TEXT [--id ID] [--home DIR] [--json]
@@ -1810,6 +1834,7 @@ export async function runCli(argv, {
   stdin = process.stdin,
   now = () => new Date(),
   fetchImpl = fetch,
+  shareRoot = resolveShareOwnerRoot(),
 } = {}) {
   const io = { stdout, stderr };
   let flags = {};
@@ -1872,6 +1897,17 @@ export async function runCli(argv, {
       if (positional.length !== 1 || positional[0] !== 'context') {
         throw new ValidationError('Usage: gantt-dashboard adapter context [--home DIR] [--json]', 'kind');
       }
+    } else if (command === 'share') {
+      const valid = (
+        (positional.length === 1 && ['prepare', 'list', 'status', 'create', 'sync', 'renew', 'revoke'].includes(positional[0]))
+        || (positional.length === 2 && positional[0] === 'password' && positional[1] === 'regenerate')
+      );
+      if (!valid) {
+        throw new ValidationError(
+          'Usage: gantt-dashboard share prepare|list|status|create|sync|renew|revoke|password regenerate ...',
+          'kind',
+        );
+      }
     } else if (command === 'help') {
       if (positional.length !== 1 || positional[0] !== 'prompt') {
         throw new ValidationError('Usage: gantt-dashboard help prompt [--home DIR] [--json]', 'kind');
@@ -1914,6 +1950,10 @@ export async function runCli(argv, {
       else if (command === 'goal') await runGoal(flags, positional, cwd, io, now);
       else if (command === 'workflow') runWorkflow(flags, positional, cwd, io, now);
       else if (command === 'adapter') runAdapter(flags, positional, cwd, io);
+      else if (command === 'share') await runShare(flags, positional, cwd, io, now, {
+        fetchImpl,
+        shareRoot,
+      });
       else if (command === 'help') runHelpPrompt(flags, cwd, io, now);
       else if (command === 'export') await runExport(flags, positional, cwd, io, now);
       else if (command === 'add') runAdd(flags, positional, cwd, io, now);
@@ -1969,4 +2009,238 @@ export async function runCli(argv, {
     stderr.write(`Error: ${error?.message ?? String(error)}\n`);
     return 1;
   }
+}
+
+function shareConfirmationBaseUrl(home) {
+  const registry = readServerRegistry(home);
+  if (
+    !registry
+    || typeof registry.url !== 'string'
+    || path.resolve(String(registry.home ?? '')) !== path.resolve(home)
+  ) {
+    return null;
+  }
+  try {
+    const url = new URL(registry.url);
+    if (url.hostname !== '127.0.0.1' && url.hostname !== 'localhost') return null;
+    return `${url.origin}/`;
+  } catch {
+    return null;
+  }
+}
+
+function formatPublicShare(share) {
+  const lines = [
+    `Share: ${share.shareId}`,
+    `Status: ${share.status}`,
+    `Goals: ${share.goalIds.join(', ')}`,
+    `Preset: ${share.preset}`,
+    `Expires: ${share.expiresAt}`,
+    `Password protected: ${share.passwordProtected ? 'yes' : 'no'}`,
+    `Last synced: ${share.lastSyncedAt ?? 'not yet'}`,
+  ];
+  if (share.pendingSync) {
+    lines.push('Pending local changes: run share sync when ready.');
+  }
+  if (share.removedGoalIds?.length) {
+    lines.push(`Removed goals: ${share.removedGoalIds.join(', ')}`);
+  }
+  if (share.revoked) {
+    lines.push(`Revocation reason: ${share.reason ?? 'Owner requested'}`);
+  }
+  lines.push('Secrets and the complete viewer link stay in the local Owner dashboard.');
+  return `${lines.join('\n')}\n`;
+}
+
+function requireShareId(flags) {
+  const shareId = String(flags['share-id'] ?? '').trim();
+  if (!shareId) {
+    throw new ValidationError('This share command requires --share-id ID.', 'share-id');
+  }
+  return shareId;
+}
+
+function requireOwnerConfirmation(flags, action) {
+  if (!flags.confirm) {
+    throw new ValidationError(
+      `${action} requires explicit user confirmation (--confirm).`,
+      'confirm',
+    );
+  }
+}
+
+function shareOutput(io, flags, payload, humanText) {
+  if (flags.json) {
+    writeLine(io.stdout, JSON.stringify({ ok: true, ...payload }, null, 2));
+  } else {
+    io.stdout.write(humanText);
+  }
+}
+
+async function runShare(flags, positional, cwd, io, now, {
+  fetchImpl,
+  shareRoot,
+}) {
+  const home = path.resolve(flags.home ?? cwd);
+  const subcommand = positional[0];
+  if (subcommand === 'prepare') {
+    const shareId = String(flags['share-id'] ?? '').trim();
+    const hasCreateOptions = flags.goals || flags.preset || flags['expires-days'] || flags.password;
+    let result;
+    if (shareId) {
+      if (hasCreateOptions) {
+        throw new ValidationError(
+          'share prepare --share-id reuses the existing share settings. Do not pass create-only options.',
+          'share-id',
+        );
+      }
+      result = await prepareLocalShareSync({
+        shareId,
+        root: shareRoot,
+        now: now(),
+        confirmationBaseUrl: shareConfirmationBaseUrl(home),
+      });
+    } else {
+      const goalIds = String(flags.goals ?? '')
+        .split(',')
+        .map((item) => item.trim())
+        .filter(Boolean);
+      if (!goalIds.length) {
+        throw new ValidationError('share prepare requires --goals ID,ID or --share-id ID.', 'goals');
+      }
+      result = await prepareLocalShare({
+        projectHome: home,
+        root: shareRoot,
+        goalIds,
+        preset: flags.preset ?? 'standard',
+        expiresDays: flags['expires-days'] ?? 14,
+        passwordProtected: Boolean(flags.password),
+        now: now(),
+        confirmationBaseUrl: shareConfirmationBaseUrl(home),
+      });
+    }
+    const previewHeading = result.preview.result === 'revoke'
+      ? 'Hosted share revocation preview ready'
+      : `Share preview ready: ${result.preview.goalTitles.map((goal) => goal.title).join(', ')}`;
+    const text = [
+      previewHeading,
+      `Request: ${result.requestId}`,
+      `Operation: ${result.preview.operation}`,
+      `Destination: ${result.preview.relayOrigin}`,
+      `Preset: ${result.preview.preset}`,
+      `Expires: ${result.preview.expiresAt}`,
+      `Password protected: ${result.preview.passwordProtected ? 'yes' : 'no'}`,
+      ...(result.preview.result === 'revoke'
+        ? ['Result: No shareable goals remain; confirming will revoke the hosted link.']
+        : []),
+      `Revocation: ${result.preview.revocation.revoke}`,
+      `Expiry: ${result.preview.revocation.expiry}`,
+      `Credits: ${result.preview.revocation.credits}`,
+      'Included:',
+      ...result.preview.includedFields.map((field) => `- ${field}`),
+      'Excluded:',
+      ...result.preview.excludedFields.map((field) => `- ${field}`),
+      `Preview hash: ${result.previewHash}`,
+      `Local confirmation: ${result.confirmationUrl ?? result.confirmationPath}`,
+      result.confirmationUrl
+        ? 'Open the local confirmation page and explicitly approve before creating the hosted link.'
+        : 'Run "gantt-dashboard serve" for this project, then open the confirmation path in the local dashboard.',
+      'No network request was made.',
+      '',
+    ].join('\n');
+    shareOutput(io, flags, result, text);
+    return;
+  }
+  if (subcommand === 'list') {
+    const shares = listLocalShares({ root: shareRoot, now: now() });
+    const text = shares.length
+      ? `${shares.map(formatPublicShare).join('\n')}\n`
+      : 'No hosted shares are stored on this device.\n';
+    shareOutput(io, flags, { shares }, text);
+    return;
+  }
+  if (subcommand === 'status') {
+    const share = getLocalShareStatus(requireShareId(flags), {
+      root: shareRoot,
+      now: now(),
+    });
+    shareOutput(io, flags, { share }, formatPublicShare(share));
+    return;
+  }
+  if (subcommand === 'create') {
+    requireOwnerConfirmation(flags, 'Creating a hosted share');
+    const requestId = String(flags.request ?? '').trim();
+    if (!requestId) {
+      throw new ValidationError('share create requires --request ID from share prepare.', 'request');
+    }
+    const share = await createHostedShare({
+      requestId,
+      root: shareRoot,
+      projectHome: home,
+      confirm: true,
+      now: now(),
+      fetchImpl,
+    });
+    shareOutput(io, flags, { share }, formatPublicShare(share));
+    return;
+  }
+  if (subcommand === 'sync') {
+    requireOwnerConfirmation(flags, 'Syncing a hosted share');
+    const requestId = String(flags.request ?? '').trim();
+    if (!requestId) {
+      throw new ValidationError(
+        'share sync requires --request ID from share prepare --share-id.',
+        'request',
+      );
+    }
+    const share = await syncHostedShare({
+      shareId: requireShareId(flags),
+      requestId,
+      root: shareRoot,
+      confirm: true,
+      now: now(),
+      fetchImpl,
+    });
+    shareOutput(io, flags, { share }, formatPublicShare(share));
+    return;
+  }
+  if (subcommand === 'renew') {
+    requireOwnerConfirmation(flags, 'Renewing a hosted share');
+    const expiresDays = normalizeShareExpiryDays(flags['expires-days'] ?? 14);
+    const share = await renewHostedShare({
+      shareId: requireShareId(flags),
+      expiresDays,
+      root: shareRoot,
+      confirm: true,
+      now: now(),
+      fetchImpl,
+    });
+    shareOutput(io, flags, { share }, formatPublicShare(share));
+    return;
+  }
+  if (subcommand === 'revoke') {
+    requireOwnerConfirmation(flags, 'Revoking a hosted share');
+    const share = await revokeHostedShare({
+      shareId: requireShareId(flags),
+      root: shareRoot,
+      confirm: true,
+      now: now(),
+      fetchImpl,
+    });
+    shareOutput(io, flags, { share }, formatPublicShare(share));
+    return;
+  }
+  if (subcommand === 'password' && positional[1] === 'regenerate') {
+    requireOwnerConfirmation(flags, 'Regenerating a share passcode');
+    const share = await rotateHostedSharePasscode({
+      shareId: requireShareId(flags),
+      root: shareRoot,
+      confirm: true,
+      now: now(),
+      fetchImpl,
+    });
+    shareOutput(io, flags, { share }, formatPublicShare(share));
+    return;
+  }
+  throw new ValidationError('Unsupported share command.', 'kind');
 }

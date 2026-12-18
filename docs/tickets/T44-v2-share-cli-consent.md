@@ -1,5 +1,20 @@
 # T44 — V2.0.0 Owner CLI, Local Consent Flow, and Agent Share Contract
 
+### Implementation progress
+
+- Done: `share prepare|list|status|create|sync|renew|revoke|password regenerate`;
+  local-only create and sync previews; short-lived signed consent bound to the
+  exact snapshot, goals, preset, expiry, password choice, and operation;
+  same-origin local confirmation page/API; strict Owner-marker protection;
+  secret-free Agent JSON/human output; create upload and every sync require
+  local confirmation; missing goals are removed by sync and a zero-goal sync
+  produces a revocation preview; Owner state/request writes use an atomic
+  short-lived lock and per-share network lifecycle operations serialize so
+  sync/passcode rotation cannot restore an old verifier; EN/ZH trigger and
+  safety contracts updated; CLI/server/browser/contract/canary tests added.
+- Pending: hosted-account connection UX and Owner share panel presentation
+  (T45/T47), production Relay deployment and final V2 release (T46).
+
 ## Scope
 
 1. Add `gantt-dashboard share` CLI commands for prepare, list/status, explicit

@@ -10,13 +10,16 @@ import {
   normalizeSharePasscode,
   normalizeSharePreset,
   normalizeShareRelayOrigin,
+  SHARE_REQUEST_ID_PATTERN,
   SHARE_RELAY_ORIGIN,
   validateShareGoalIds,
 } from './share-policy.mjs';
+import { withFileLock } from './workspace-lock.mjs';
 
 export const SHARE_OWNER_SCHEMA_VERSION = 1;
 export const SHARE_OWNER_DIRNAME = 'share';
 export const SHARE_OWNER_FILENAME = 'shares.json';
+export const SHARE_RELAY_SESSION_FILENAME = 'relay-session.json';
 export const SHARE_OWNER_DIR_MODE = 0o700;
 export const SHARE_OWNER_FILE_MODE = 0o600;
 
@@ -50,6 +53,18 @@ export function resolveShareOwnerRoot({
 
 export function shareOwnerStatePath(root = resolveShareOwnerRoot()) {
   return path.join(path.resolve(root), SHARE_OWNER_FILENAME);
+}
+
+export function shareOwnerLockPath(root = resolveShareOwnerRoot()) {
+  return path.join(path.resolve(root), 'locks', 'share-owner.lock');
+}
+
+export function shareOperationLockPath(shareId, root = resolveShareOwnerRoot()) {
+  return path.join(path.resolve(root), 'locks', `${normalizeShareId(shareId)}.lock`);
+}
+
+export function shareRelaySessionPath(root = resolveShareOwnerRoot()) {
+  return path.join(path.resolve(root), SHARE_RELAY_SESSION_FILENAME);
 }
 
 function isoDate(value, field) {
@@ -92,8 +107,15 @@ export function normalizeShareRecord(input, index = 0) {
   const updatedAt = input.updatedAt == null
     ? createdAt
     : isoDate(input.updatedAt, 'updatedAt');
+  const requestId = input.requestId == null || input.requestId === ''
+    ? null
+    : requireText(input.requestId, 'requestId', 200);
+  if (requestId && !SHARE_REQUEST_ID_PATTERN.test(requestId)) {
+    throw new ValidationError('Invalid share request id.', 'requestId');
+  }
   return {
     schemaVersion: 1,
+    requestId,
     shareId,
     relayOrigin: normalizeShareRelayOrigin(input.relayOrigin ?? SHARE_RELAY_ORIGIN),
     projectHome: path.resolve(requireText(input.projectHome, 'projectHome')),
@@ -183,7 +205,7 @@ function ensureShareOwnerRoot(root) {
   return resolved;
 }
 
-export function writeShareOwnerState(state, {
+function writeShareOwnerState(state, {
   root = resolveShareOwnerRoot(),
 } = {}) {
   const normalized = normalizeShareOwnerState(state);
@@ -221,6 +243,30 @@ export function writeShareOwnerState(state, {
   return normalized;
 }
 
+export async function withShareOwnerLock(root, fn, options = {}) {
+  return withFileLock(shareOwnerLockPath(root), 'share-owner', fn, options);
+}
+
+export async function withShareOperationLock(shareId, root, fn, options = {}) {
+  return withFileLock(
+    shareOperationLockPath(shareId, root),
+    `share-${shareId}`,
+    fn,
+    options,
+  );
+}
+
+export async function updateShareOwnerState(mutator, {
+  root = resolveShareOwnerRoot(),
+  ...lockOptions
+} = {}) {
+  return withShareOwnerLock(root, async () => {
+    const current = readShareOwnerState({ root });
+    const next = await mutator(current);
+    return writeShareOwnerState(next, { root });
+  }, lockOptions);
+}
+
 export function listShareRecords(options = {}) {
   return readShareOwnerState(options).shares;
 }
@@ -230,20 +276,112 @@ export function getShareRecord(shareId, options = {}) {
   return listShareRecords(options).find((record) => record.shareId === normalizedId) ?? null;
 }
 
-export function upsertShareRecord(record, options = {}) {
+export async function upsertShareRecord(record, options = {}) {
   const normalizedRecord = normalizeShareRecord(record);
-  const state = readShareOwnerState(options);
-  const shares = state.shares.filter((item) => item.shareId !== normalizedRecord.shareId);
-  shares.push(normalizedRecord);
-  writeShareOwnerState({ ...state, shares }, options);
+  await updateShareOwnerState((state) => ({
+    ...state,
+    shares: [
+      ...state.shares.filter((item) => item.shareId !== normalizedRecord.shareId),
+      normalizedRecord,
+    ],
+  }), options);
   return normalizedRecord;
 }
 
-export function removeShareRecord(shareId, options = {}) {
+export async function removeShareRecord(shareId, options = {}) {
   const normalizedId = normalizeShareId(shareId);
-  const state = readShareOwnerState(options);
-  const shares = state.shares.filter((item) => item.shareId !== normalizedId);
-  if (shares.length === state.shares.length) return false;
-  writeShareOwnerState({ ...state, shares }, options);
-  return true;
+  let removed = false;
+  await updateShareOwnerState((state) => {
+    const shares = state.shares.filter((item) => item.shareId !== normalizedId);
+    removed = shares.length !== state.shares.length;
+    return { ...state, shares };
+  }, options);
+  return removed;
+}
+
+export function writePrivateJsonAtomic(filePath, value) {
+  const directory = path.dirname(filePath);
+  fs.mkdirSync(directory, { recursive: true, mode: SHARE_OWNER_DIR_MODE });
+  if (process.platform !== 'win32') {
+    try { fs.chmodSync(directory, SHARE_OWNER_DIR_MODE); } catch { /* best effort */ }
+  }
+  const temporaryPath = path.join(
+    directory,
+    `.${path.basename(filePath)}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`,
+  );
+  let handle;
+  try {
+    handle = fs.openSync(temporaryPath, 'wx', SHARE_OWNER_FILE_MODE);
+    fs.writeFileSync(handle, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
+    fs.closeSync(handle);
+    handle = null;
+    if (process.platform !== 'win32') fs.chmodSync(temporaryPath, SHARE_OWNER_FILE_MODE);
+    fs.renameSync(temporaryPath, filePath);
+  } catch (error) {
+    if (handle != null) {
+      try { fs.closeSync(handle); } catch { /* ignore cleanup failure */ }
+    }
+    try { fs.rmSync(temporaryPath, { force: true }); } catch { /* ignore cleanup failure */ }
+    throw error;
+  }
+}
+
+export function readShareRelaySession({
+  root = resolveShareOwnerRoot(),
+} = {}) {
+  const filePath = shareRelaySessionPath(root);
+  if (!fs.existsSync(filePath)) return null;
+  let parsed;
+  try {
+    parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  } catch (error) {
+    throw new ValidationError(
+      `Relay connection cannot be read safely: ${error?.message ?? String(error)}`,
+      'relaySession',
+    );
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new ValidationError('Relay connection must be an object.', 'relaySession');
+  }
+  if (Number(parsed.schemaVersion) !== 1) {
+    throw new ValidationError('Unsupported Relay connection schema version.', 'relaySession');
+  }
+  const sessionToken = normalizeBase64Url(
+    requireText(parsed.sessionToken, 'relaySession.sessionToken', 500),
+    'relaySession.sessionToken',
+    32,
+  );
+  return {
+    schemaVersion: 1,
+    sessionToken,
+    connectedAt: isoDate(parsed.connectedAt, 'relaySession.connectedAt'),
+  };
+}
+
+export async function writeShareRelaySession(sessionToken, {
+  root = resolveShareOwnerRoot(),
+  now = new Date(),
+} = {}) {
+  const normalizedToken = normalizeBase64Url(
+    requireText(sessionToken, 'relaySession.sessionToken', 500),
+    'relaySession.sessionToken',
+    32,
+  );
+  const connectedAt = isoDate(now, 'relaySession.connectedAt');
+  await withShareOwnerLock(root, async () => {
+    writePrivateJsonAtomic(shareRelaySessionPath(root), {
+      schemaVersion: 1,
+      sessionToken: normalizedToken,
+      connectedAt,
+    });
+  });
+  return { schemaVersion: 1, sessionToken: normalizedToken, connectedAt };
+}
+
+export async function clearShareRelaySession({
+  root = resolveShareOwnerRoot(),
+} = {}) {
+  await withShareOwnerLock(root, async () => {
+    fs.rmSync(shareRelaySessionPath(root), { force: true });
+  });
 }

@@ -77,7 +77,16 @@ export async function withWorkspaceLock(projectHome, scope, fn, {
   timeoutMs = DEFAULT_TIMEOUT_MS,
   staleMs = DEFAULT_STALE_MS,
 } = {}) {
-  const lockPath = workspaceLockPath(projectHome, scope);
+  return withFileLock(workspaceLockPath(projectHome, scope), scope, fn, {
+    timeoutMs,
+    staleMs,
+  });
+}
+
+export async function withFileLock(lockPath, scope, fn, {
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+  staleMs = DEFAULT_STALE_MS,
+} = {}) {
   fs.mkdirSync(path.dirname(lockPath), { recursive: true });
   const token = crypto.randomUUID();
   const started = Date.now();

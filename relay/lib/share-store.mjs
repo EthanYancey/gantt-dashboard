@@ -64,7 +64,7 @@ export function createShareStore({
   `);
   const update = db.prepare(`
     UPDATE shares
-    SET preset = ?, expires_at = ?, password_protected = ?,
+    SET preset = ?, password_protected = ?,
         passcode_verifier = ?, envelope_json = ?, updated_at = ?
     WHERE share_id = ? AND account_id = ?
   `);
@@ -141,7 +141,6 @@ export function createShareStore({
         if (existing.account_id !== accountId) throw new Error('Share owner mismatch.');
         update.run(
           preset,
-          new Date(new Date(current).getTime() + expiresDays * DAY_MS).toISOString(),
           passwordProtected ? 1 : 0,
           passcodeVerifier,
           JSON.stringify(envelope),

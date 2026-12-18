@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Confirm share preview · Gantt Dashboard</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/share-confirm.css">
+</head>
+<body>
+  <main class="share-confirm">
+    <header class="share-header">
+      <a class="brand" href="/" aria-label="Gantt Dashboard">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>Gantt <strong>Dashboard</strong></span>
+      </a>
+      <div class="local-badge"><span></span>Local Owner confirmation</div>
+    </header>
+
+    <section class="intro" aria-labelledby="confirm-title">
+      <p class="eyebrow">Read-only encrypted share</p>
+      <h1 id="confirm-title">Review exactly what leaves this computer</h1>
+      <p class="lede">Nothing is uploaded on this page. Confirmation only unlocks a short-lived local consent record. Publishing happens after you run the create command or choose Create in the local Owner dashboard.</p>
+    </section>
+
+    <div class="status-card" id="loading-card" role="status">
+      <span class="spinner" aria-hidden="true"></span>
+      <span>Loading local share preview…</span>
+    </div>
+    <div class="status-card is-error" id="error-card" role="alert" hidden>
+      <strong>Preview unavailable</strong>
+      <span id="error-text"></span>
+      <a href="/">Return to the local dashboard</a>
+    </div>
+
+    <div id="preview" hidden>
+      <section class="summary-grid" aria-label="Share summary">
+        <article>
+          <span>Destination</span>
+          <strong id="destination">—</strong>
+        </article>
+        <article>
+          <span>Expires</span>
+          <strong id="expires-at">—</strong>
+        </article>
+        <article>
+          <span>Preset</span>
+          <strong id="preset">—</strong>
+        </article>
+        <article>
+          <span>Passcode</span>
+          <strong id="password-state">—</strong>
+        </article>
+      </section>
+
+      <section class="panel" aria-labelledby="goals-title">
+        <div class="panel-head">
+          <div>
+            <p class="eyebrow">Selected scope</p>
+            <h2 id="goals-title">Goals included</h2>
+          </div>
+          <span class="count" id="goal-count">0</span>
+        </div>
+        <ul class="goal-list" id="goal-list"></ul>
+        <p class="revocation-note" id="revocation-note" hidden>No shareable goals remain. Confirming will revoke the hosted link immediately; local tracking stays unchanged.</p>
+      </section>
+
+      <div class="disclosure-grid">
+        <section class="panel included" aria-labelledby="included-title">
+          <div class="panel-head">
+            <div>
+              <p class="eyebrow">Allowlist</p>
+              <h2 id="included-title">Included</h2>
+            </div>
+            <span class="count" id="included-count">0</span>
+          </div>
+          <ul class="field-list" id="included-list"></ul>
+        </section>
+        <section class="panel excluded" aria-labelledby="excluded-title">
+          <div class="panel-head">
+            <div>
+              <p class="eyebrow">Never uploaded</p>
+              <h2 id="excluded-title">Excluded</h2>
+            </div>
+            <span class="count" id="excluded-count">0</span>
+          </div>
+          <ul class="field-list" id="excluded-list"></ul>
+        </section>
+      </div>
+
+      <section class="privacy-note" aria-label="Privacy and lifecycle">
+        <div>
+          <strong>Encrypted before upload</strong>
+          <p>The Relay stores ciphertext and routing metadata. The decryption key stays in this computer and in the viewer link fragment, which browsers do not send to the server.</p>
+        </div>
+        <div>
+          <strong>Manual and reversible</strong>
+          <p>Local changes never auto-upload. You can sync, renew, revoke, or rotate the passcode later. Revocation deletes the hosted ciphertext immediately.</p>
+        </div>
+      </section>
+
+      <section class="confirm-panel" aria-labelledby="confirm-action-title">
+        <div>
+          <h2 id="confirm-action-title">Confirm this exact disclosure</h2>
+          <p id="confirm-copy">Changing goals, preset, expiry, password choice, or project progress invalidates this confirmation. After confirmation you will return to your Agent or local dashboard to create the hosted link.</p>
+          <p class="expiry-note">Confirmation window ends <strong id="confirmation-expiry">—</strong>.</p>
+          <p class="confirm-error" id="confirm-error" role="alert" hidden></p>
+        </div>
+        <div class="actions">
+          <a class="button secondary" href="/">Cancel</a>
+          <button class="button primary" id="confirm-button" type="button">Confirm share preview</button>
+        </div>
+      </section>
+
+      <section class="success-panel" id="success-panel" role="status" hidden>
+        <span class="success-mark" aria-hidden="true"></span>
+        <div>
+          <h2>Share preview confirmed</h2>
+          <p>Return to your Agent or local Owner dashboard and run the create action within the confirmation window. No data has been uploaded yet.</p>
+          <code id="confirmed-hash"></code>
+        </div>
+      </section>
+    </div>
+
+    <footer>
+      <span>Gantt Dashboard</span>
+      <span>Local-only confirmation · No automatic upload</span>
+    </footer>
+  </main>
+  <script type="module" src="/share-confirm.js"></script>
+</body>
+</html>

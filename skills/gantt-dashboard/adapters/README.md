@@ -67,6 +67,35 @@ When no update prompt is due, the Agent runs `help prompt --home "$PWD" --claim
 returns `kind: "table"`. Routine updates, cooldown, and update-prompt
 precedence stay quiet.
 
+## Encrypted sharing safety contract
+
+Share intents include “share progress”, “send to boss/client”, “create a
+read-only link”, “external view”, and equivalent Chinese phrases such as
+“分享进度”, “发给老板/客户”, “创建只读链接”, and “外部查看”.
+
+- Run `share prepare` first. It is local-only and makes zero network requests.
+  Show the Owner the destination `https://gantt.tryagainplz.com`, selected
+  confirmed/completed goals, exact included and excluded fields, preset,
+  expiry, password choice, preview hash, and revoke behavior.
+- Open the returned local confirmation page. Only the Owner's explicit action
+  on that page creates the short-lived local consent token. Do not treat a
+  chat reply, preparation, or a command flag as equivalent to that action.
+- Run `share create --confirm` only after the Owner explicitly asks to publish
+  and the local confirmation is complete. Changing goals, scope, preset,
+  expiry, password choice, or project progress invalidates the preview.
+- Run `share sync` only after a later explicit Owner request. First run
+  `share prepare --share-id ID` and require the Owner to confirm that refreshed
+  local preview; then run `share sync --request ID --confirm`. Local changes
+  never auto-upload. Missing goals are removed; zero remaining goals produces
+  a revocation preview and revokes the hosted link after confirmation.
+- Agent-visible text and JSON must never include the optional passcode,
+  256-bit encryption key, management token, or complete `#k=` viewer link.
+  Secrets appear only in the local Owner dashboard.
+- Only confirmed or completed goals are shareable. Unconfirmed, draft,
+  archived, deleted, and out-of-dashboard goals are rejected. Hosted Relay
+  storage is ciphertext-only; third-party viewing is free, while creating or
+  renewing a hosted link may require an active Owner subscription.
+
 Use `./install.sh --uninstall --with-adapters` to remove only entries/blocks
 marked by this project. Unrelated hooks, settings, and instructions are
 preserved.

@@ -7,12 +7,13 @@ description: >
   explainable completion estimates in a live local dashboard with quiet
   Quick actions. Use when the user asks project progress, on-track/behind
   status, finish date/ETA, roadmaps, Gantt view, parallel tasks, mid-project
-  tracking, goal/scope changes, multiple goals, or wants an agent to track an
-  outcome across folders, repositories, documents, and agent logs. Chinese
-  triggers include 项目进展到哪了、是不是延期、还有多久完成、帮我追踪目标、
-  目标变了、一个项目多个目标、项目状态看板. Not a fit for team permissions,
-  billing/time sheets, resource capacity planning, or static chart-only
-  requests.
+  tracking, goal/scope changes, multiple goals, encrypted read-only progress
+  sharing, or wants an agent to track an outcome across folders,
+  repositories, documents, and agent logs. Chinese triggers include
+  项目进展到哪了、是不是延期、还有多久完成、帮我追踪目标、目标变了、
+  一个项目多个目标、项目状态看板、分享进度、发给老板/客户、创建只读链接、
+  外部查看. Not a fit for team permissions, billing/time sheets, resource
+  capacity planning, or static chart-only requests.
 ---
 
 # Gantt Dashboard
@@ -118,6 +119,69 @@ scope change, inspect `goal list --json` and ask one confirmation question
 before acting. Use `--goal-id` for that one operation. Run `goal use` only
 when the user explicitly asks to change the default. Never silently switch,
 duplicate, archive, or rewrite a goal.
+
+## Encrypted read-only sharing
+
+Sharing is an explicit Owner action. It never happens during installation,
+tracking, export, or an ordinary progress update. Agent triggers include
+“share progress”, “send this to my boss/client”, “create a read-only link”,
+“external view”, and Chinese equivalents such as “分享进度”, “发给老板/客户”,
+“创建只读链接”, and “外部查看”.
+
+- Only goals from the current tracking dashboard may be selected. A goal must
+  be confirmed; completed goals remain shareable. Draft, unconfirmed,
+  archived, deleted, or out-of-dashboard goals are rejected.
+- Default disclosure is `standard`; `minimal` is selectable. Default expiry
+  is 14 days; allowed choices are 7, 14, or 30 days. A 4-character optional
+  passcode can be generated locally.
+- Start with a local-only preview:
+
+```bash
+$GD share prepare --home "$PWD" --goals main,second \
+  --preset standard --expires-days 14 [--password] --json
+```
+
+`share prepare` makes no network request. Show the exact destination,
+selected goals, included fields, excluded fields, preset, expiry, password
+choice, preview hash, and revocation behavior to the Owner. Then open the
+returned local confirmation path in the local dashboard. The Owner must
+explicitly confirm there. Chat agreement alone is not a consent token.
+
+- After local confirmation, create only when the Owner explicitly asked to
+  publish:
+
+```bash
+$GD share create --home "$PWD" --request sr_... --confirm --json
+```
+
+- A changed goal/selection/snapshot invalidates confirmation. Prepare and
+  confirm again instead of reusing the old preview.
+- Run `share sync` only after a new explicit Owner request; local progress is
+  never uploaded automatically. Every sync needs a fresh local preview and
+  confirmation bound to the current snapshot:
+
+```bash
+$GD share prepare --home "$PWD" --share-id sh_... --json
+$GD share sync --home "$PWD" --share-id sh_... --request sr_... --confirm --json
+```
+
+  Missing goals are removed on sync. If zero goals remain, the confirmation
+  page explains that sync will revoke the hosted link.
+- Renew, revoke, and passcode rotation are explicit Owner actions:
+
+```bash
+$GD share renew --home "$PWD" --share-id sh_... --expires-days 14 --confirm --json
+$GD share revoke --home "$PWD" --share-id sh_... --confirm --json
+$GD share password regenerate --home "$PWD" --share-id sh_... --confirm --json
+$GD share list --home "$PWD" --json
+$GD share status --home "$PWD" --share-id sh_... --json
+```
+
+Agent-facing output must never contain the passcode, encryption key,
+management token, or a complete `#k=` viewer link. Those secrets stay only
+in the local Owner dashboard under platform app data. The hosted Relay
+receives ciphertext, never snapshot plaintext. Third-party viewing is free;
+creating or renewing a hosted link may require an active Owner subscription.
 
 ## Quick actions: L0 + L2
 

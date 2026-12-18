@@ -26,7 +26,11 @@
   responses and notifications bind the configured platform-key serial and a
   five-minute callback timestamp window. A responsive hosted billing page
   covers email verification, account entitlement, plan selection, price and
-  refund disclosure, terms confirmation, and provider checkout launch.
+  refund disclosure, terms confirmation, and provider checkout launch. The
+  billing screen follows the `achromatic-ledger` app direction with a 48px
+  top bar, two-column settings layout, flat surfaces, ink primary action, and
+  one blue data hue; design-taste lint and browser inspection pass at
+  1440/768/390 with 0 FAIL and 0 WARN.
 - Pending: browser E2E for the hosted billing page, rendered QR image for WeChat Native checkout, provider production
   configuration, share create/update/renew/revoke/passcode routes, encrypted snapshot GET,
   unlock sessions and rate limits, viewer decryption UI, expiry purge, and

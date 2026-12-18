@@ -19,7 +19,7 @@ testing still require separate approval before implementation.
   transactional email provider, billing-page logout/session management,
   payment-timeout/reconciliation jobs, explicit session-expiry/rate-limit
   policy, provider refund calls, and production deployment. Basic
-  verified-email, order, account, hosted billing page, and webhook routes plus
+  verified-email, order, account, visually reviewed hosted billing page, and webhook routes plus
   Alipay RSA2 and WeChat Pay API v3 checkout/notification adapters are now in
   T43, including Alipay merchant-PID and WeChat platform-key serial/timestamp
   checks.

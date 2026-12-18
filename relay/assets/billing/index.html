@@ -4,17 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow,noarchive">
-  <title>Gantt Dashboard · 订阅与账单</title>
+  <title>订阅与账单 · Gantt Dashboard</title>
   <link rel="stylesheet" href="/billing/styles.css">
   <script type="module" src="/billing/app.js"></script>
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="/billing/">
+    <a class="brand" href="/billing/" aria-label="Gantt Dashboard 订阅与账单">
       <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
-      <span>Gantt Dashboard</span>
-      <span class="brand-divider">/</span>
-      <span class="brand-section">订阅与账单</span>
+      <span class="brand-name">Gantt Dashboard</span>
+      <span class="brand-scope">订阅与账单</span>
     </a>
     <div id="account-pill" class="account-pill" hidden>
       <span class="status-dot" aria-hidden="true"></span>
@@ -22,142 +21,135 @@
     </div>
   </header>
 
-  <main class="page-shell">
-    <section id="auth-view" class="auth-layout">
-      <div class="intro-panel">
-        <p class="eyebrow">OWNER SUBSCRIPTION</p>
-        <h1>让项目进展持续可见，<br>让每次分享值得信任。</h1>
-        <p class="intro-copy">订阅只用于发布和续期托管实时链接。本地追踪、离线导出和第三方只读查看保持免费。</p>
-        <ul class="trust-list">
-          <li><span>01</span>先验证邮箱，再创建支付订单</li>
-          <li><span>02</span>支付宝、微信支付由你主动选择</li>
-          <li><span>03</span>分享内容在本地加密，Relay 只保存密文</li>
-        </ul>
+  <main class="canvas">
+    <header class="page-title">
+      <div>
+        <h1>订阅与账单</h1>
+        <p>管理托管分享的订阅周期、有效期和使用额度。本地追踪、离线导出与第三方只读查看始终免费。</p>
       </div>
+      <p class="page-note">手动续费 · 不自动续费、不自动扣款</p>
+    </header>
 
-      <div class="card auth-card">
-        <div class="card-heading">
-          <div>
-            <p class="step-label">STEP 1</p>
-            <h2>验证订阅邮箱</h2>
-          </div>
-          <span class="secure-badge">邮箱验证码</span>
+    <section id="account-section" class="setting-row">
+      <div class="setting-label">
+        <h2>订阅账户</h2>
+        <p>账单、额度、到期和续费提醒会发送到已验证邮箱。验证邮箱后才能创建支付订单。</p>
+      </div>
+      <div class="setting-panel account-panel">
+        <div id="auth-form-area">
+          <form id="email-form" class="field-group">
+            <label for="email">接收账单的邮箱</label>
+            <div class="input-action">
+              <input id="email" name="email" type="email" autocomplete="email" required>
+              <button class="button dark" type="submit">发送验证码</button>
+            </div>
+          </form>
+          <form id="code-form" class="field-group" hidden>
+            <label for="code">邮箱验证码</label>
+            <div class="input-action">
+              <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="6 位数字" required>
+              <button class="button dark" type="submit">验证邮箱</button>
+            </div>
+            <p id="code-hint" class="field-hint"></p>
+          </form>
+          <p id="auth-error" class="form-error" role="alert" hidden></p>
         </div>
-        <p class="muted">账单、额度、到期和续费提醒都会发送到这个邮箱。</p>
-
-        <form id="email-form" class="stack-form">
-          <label for="email">接收账单的邮箱</label>
-          <div class="input-row">
-            <input id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
-            <button class="button primary" type="submit">发送验证码</button>
+        <div id="verified-account" class="verified-account" hidden>
+          <div>
+            <span class="meta-label">已验证邮箱</span>
+            <strong id="verified-email"></strong>
           </div>
-        </form>
-
-        <form id="code-form" class="stack-form" hidden>
-          <label for="code">邮箱验证码</label>
-          <div class="input-row">
-            <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="6 位数字" required>
-            <button class="button primary" type="submit">验证并继续</button>
-          </div>
-          <p id="code-hint" class="field-hint"></p>
-        </form>
-        <p id="auth-error" class="form-error" role="alert" hidden></p>
+          <span class="verified-note">可接收电子收据和到期提醒</span>
+        </div>
       </div>
     </section>
 
-    <section id="billing-view" class="billing-layout" hidden>
-      <div class="overview-grid">
-        <article class="card account-card">
-          <div class="card-heading compact">
-            <div>
-              <p class="step-label">ACCOUNT</p>
-              <h2>订阅权益</h2>
-            </div>
-          </div>
-          <div class="metric-grid">
-            <div><span>订阅状态</span><strong id="subscription-status">未订阅</strong></div>
-            <div><span>有效期至</span><strong id="subscription-expiry">—</strong></div>
-            <div><span>活跃链接</span><strong><b id="active-links">0</b> / 5</strong></div>
-            <div><span>新建额度</span><strong id="creation-credits">0</strong></div>
-          </div>
-          <p id="quota-note" class="muted small">已有链接同步、续期、撤销和改密码不消耗新建额度。</p>
-        </article>
-
-        <article class="card terms-summary">
-          <p class="step-label">IMPORTANT</p>
-          <h2>支付前请确认</h2>
-          <ul class="check-list">
-            <li>月付 ¥19，权益 30 天，新建额度 30 次。</li>
-            <li>年付 ¥128，权益 365 天，新建额度 360 次。</li>
-            <li>月付和年付均最多 5 个活跃链接，不自动续费。</li>
-            <li>7 天内退款需同时满足：未使用任何新建额度，且没有活跃托管链接。</li>
-          </ul>
-        </article>
+    <section id="entitlement-section" class="setting-row" hidden>
+      <div class="setting-label">
+        <h2>当前权益</h2>
+        <p>额度按账号全局计算。同步已有链接、续期、撤销和修改密码不消耗新建额度。</p>
       </div>
-
-      <section class="plans-section">
-        <div class="section-heading">
-          <div>
-            <p class="eyebrow">CHOOSE A PLAN</p>
-            <h2>选择订阅周期</h2>
+      <div class="setting-panel">
+        <div class="entitlement-strip" aria-label="当前订阅权益">
+          <div class="metric">
+            <span>订阅状态</span>
+            <strong id="subscription-status">未订阅</strong>
           </div>
-          <span class="muted">已有权益提前续费会顺延天数并累加额度</span>
-        </div>
-        <div class="plans-grid" role="radiogroup" aria-label="订阅套餐">
-          <button id="plan-monthly" class="plan-card selected" type="button" data-plan="monthly" aria-checked="true" role="radio">
-            <span class="plan-top"><b>月付</b><span class="plan-badge">灵活开始</span></span>
-            <span class="price"><em>¥</em>19<span>/ 30 天</span></span>
-            <span class="plan-rule"></span>
-            <span class="plan-feature"><b>30 次</b>新建链接额度</span>
-            <span class="plan-feature"><b>5 个</b>活跃托管链接</span>
-            <span class="plan-feature">手动续费，不自动扣款</span>
-          </button>
-          <button id="plan-annual" class="plan-card" type="button" data-plan="annual" aria-checked="false" role="radio">
-            <span class="plan-top"><b>年付</b><span class="plan-badge best">更划算</span></span>
-            <span class="price"><em>¥</em>128<span>/ 365 天</span></span>
-            <span class="plan-rule"></span>
-            <span class="plan-feature"><b>360 次</b>新建链接额度</span>
-            <span class="plan-feature"><b>5 个</b>活跃托管链接</span>
-            <span class="plan-feature">约 ¥10.7 / 月，不自动扣款</span>
-          </button>
-        </div>
-      </section>
-
-      <section class="payment-section card">
-        <div class="section-heading">
-          <div>
-            <p class="eyebrow">CONFIRM AND PAY</p>
-            <h2>确认规则并选择支付方式</h2>
+          <div class="metric">
+            <span>有效期至</span>
+            <strong id="subscription-expiry">—</strong>
+          </div>
+          <div class="metric metric-usage">
+            <div class="metric-line"><span>活跃链接</span><strong><b id="active-links">0</b> / 5</strong></div>
+            <div class="meter" aria-hidden="true"><i id="active-links-meter"></i></div>
+          </div>
+          <div class="metric">
+            <span>剩余新建额度</span>
+            <strong id="creation-credits">0</strong>
           </div>
         </div>
-        <label class="terms-box" for="terms-accepted">
-          <input id="terms-accepted" type="checkbox">
+      </div>
+    </section>
+
+    <section id="plans-section" class="setting-row">
+      <div class="setting-label">
+        <h2>选择订阅周期</h2>
+        <p>月付和年付都包含 5 个活跃托管链接。提前续费会顺延天数并累加额度，过期后旧额度失效。</p>
+      </div>
+      <div class="setting-panel plan-panel" role="radiogroup" aria-label="订阅套餐">
+        <button id="plan-monthly" class="plan-option selected" type="button" data-plan="monthly" role="radio" aria-checked="true">
+          <span class="radio-mark" aria-hidden="true"></span>
+          <span class="plan-copy">
+            <span class="plan-name">月付</span>
+            <span class="plan-detail">30 天 · 30 次新建额度 · 5 个活跃链接</span>
+          </span>
+          <span class="plan-price"><b>¥19</b><small>30 天</small></span>
+        </button>
+        <button id="plan-annual" class="plan-option" type="button" data-plan="annual" role="radio" aria-checked="false">
+          <span class="radio-mark" aria-hidden="true"></span>
+          <span class="plan-copy">
+            <span class="plan-name">年付 <small>约 ¥10.7 / 月</small></span>
+            <span class="plan-detail">365 天 · 360 次新建额度 · 5 个活跃链接</span>
+          </span>
+          <span class="plan-price"><b>¥128</b><small>365 天</small></span>
+        </button>
+      </div>
+    </section>
+
+    <section id="payment-section" class="setting-row">
+      <div class="setting-label">
+        <h2>确认并支付</h2>
+        <p>支付前请确认权益和退款规则。支付成功后，订阅立即绑定到当前已验证邮箱。</p>
+      </div>
+      <div class="setting-panel payment-panel">
+        <p id="payment-lock" class="quiet-notice">完成邮箱验证后即可创建支付订单。</p>
+        <label class="terms-row" for="terms-accepted">
+          <input id="terms-accepted" type="checkbox" disabled>
           <span>
-            <b>我已阅读并同意订阅权益、额度和退款规则。</b>
+            <strong>我已阅读并同意订阅权益、额度和退款规则。</strong>
             <small>7 天内，仅当未使用任何新建额度且没有活跃托管链接时可自助全额退款；创建链接或使用付费权益后不再自动退款。重复扣款或异常支付人工处理。</small>
           </span>
         </label>
-        <div class="provider-row">
-          <button id="pay-alipay" class="provider-button alipay" type="button" data-provider="alipay">
-            <span class="provider-icon">支</span>
-            <span><b>支付宝</b><small>电脑网站支付</small></span>
+        <div class="provider-grid">
+          <button id="pay-alipay" class="provider-option" type="button" data-provider="alipay" disabled>
+            <span class="provider-radio" aria-hidden="true"></span>
+            <span><strong>支付宝</strong><small>电脑网站支付</small></span>
           </button>
-          <button id="pay-wechat" class="provider-button wechat" type="button" data-provider="wechat">
-            <span class="provider-icon">微</span>
-            <span><b>微信支付</b><small>Native 扫码支付</small></span>
+          <button id="pay-wechat" class="provider-option" type="button" data-provider="wechat" disabled>
+            <span class="provider-radio" aria-hidden="true"></span>
+            <span><strong>微信支付</strong><small>Native 扫码支付</small></span>
           </button>
         </div>
         <p id="payment-message" class="form-error" role="alert" hidden></p>
         <div id="checkout-result" class="checkout-result" hidden>
           <div>
-            <p class="step-label">ORDER READY</p>
-            <h3 id="checkout-title">支付订单已创建</h3>
-            <p id="checkout-order" class="muted small"></p>
+            <strong id="checkout-title">支付订单已创建</strong>
+            <p id="checkout-order" class="field-hint"></p>
           </div>
-          <a id="checkout-link" class="button primary" target="_blank" rel="noopener noreferrer">继续支付</a>
+          <a id="checkout-link" class="button dark" target="_blank" rel="noopener noreferrer">继续支付</a>
           <code id="qr-payload" hidden></code>
         </div>
-      </section>
+      </div>
     </section>
   </main>
 </body>

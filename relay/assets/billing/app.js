@@ -18,11 +18,11 @@ async function api(path, options = {}) {
     },
   });
   let body = null;
-  try { body = await response.json(); } catch { /* empty */ }
+  try { body = await response.json(); } catch { /* empty response */ }
   return { response, body };
 }
 
-function setError(id, message) {
+function setMessage(id, message) {
   const element = byId(id);
   if (!element) return;
   element.textContent = message ?? '';
@@ -35,34 +35,52 @@ function setBusy(button, busy) {
   button.setAttribute('aria-busy', String(busy));
 }
 
-function showAuth() {
-  byId('auth-view').hidden = false;
-  byId('billing-view').hidden = true;
-  byId('account-pill').hidden = true;
+function setPaymentEnabled(enabled) {
+  byId('terms-accepted').disabled = !enabled;
+  byId('pay-alipay').disabled = !enabled;
+  byId('pay-wechat').disabled = !enabled;
+  byId('payment-lock').hidden = enabled;
 }
 
-function showBilling(accountState) {
+function applyAccount(accountState) {
   state.account = accountState;
-  byId('auth-view').hidden = true;
-  byId('billing-view').hidden = false;
   byId('account-pill').hidden = false;
   byId('account-email').textContent = accountState.account.email;
+  byId('verified-email').textContent = accountState.account.email;
+  byId('auth-form-area').hidden = true;
+  byId('verified-account').hidden = false;
+  byId('entitlement-section').hidden = false;
+  setPaymentEnabled(true);
+  renderEntitlement(accountState.entitlement);
+}
 
-  const entitlement = accountState.entitlement;
+function clearAccount() {
+  state.account = null;
+  byId('account-pill').hidden = true;
+  byId('auth-form-area').hidden = false;
+  byId('verified-account').hidden = true;
+  byId('entitlement-section').hidden = true;
+  setPaymentEnabled(false);
+}
+
+function renderEntitlement(entitlement) {
   byId('subscription-status').textContent = entitlement.active ? '生效中' : '未订阅';
   byId('subscription-expiry').textContent = entitlement.activeUntil
-    ? new Date(entitlement.activeUntil).toLocaleString('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })
+    ? new Date(entitlement.activeUntil).toLocaleDateString('zh-CN', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    })
     : '—';
   byId('active-links').textContent = String(entitlement.activeLinks ?? 0);
   byId('creation-credits').textContent = String(entitlement.newLinkCredits ?? 0);
-  byId('quota-note').textContent = entitlement.active
-    ? '已有链接同步、续期、撤销和改密码不消耗新建额度。'
-    : '选择套餐并完成支付后，即可在本地看板发布托管实时链接。';
+  const activeLinks = Math.max(0, Math.min(5, Number(entitlement.activeLinks) || 0));
+  byId('active-links-meter').style.width = `${activeLinks / 5 * 100}%`;
 }
 
 function selectPlan(plan) {
   state.plan = plan;
-  for (const button of document.querySelectorAll('.plan-card')) {
+  for (const button of document.querySelectorAll('.plan-option')) {
     const selected = button.dataset.plan === plan;
     button.classList.toggle('selected', selected);
     button.setAttribute('aria-checked', String(selected));
@@ -71,16 +89,13 @@ function selectPlan(plan) {
 
 async function loadAccount() {
   const { response, body } = await api('/api/billing/account');
-  if (response.ok) {
-    showBilling(body);
-  } else {
-    showAuth();
-  }
+  if (response.ok) applyAccount(body);
+  else clearAccount();
 }
 
 byId('email-form').addEventListener('submit', async (event) => {
   event.preventDefault();
-  setError('auth-error', '');
+  setMessage('auth-error', '');
   const button = event.submitter;
   const email = byId('email').value.trim().toLowerCase();
   if (!email) return;
@@ -94,10 +109,13 @@ byId('email-form').addEventListener('submit', async (event) => {
     state.email = body.email;
     byId('code-form').hidden = false;
     byId('code').focus();
-    const expires = new Date(body.expiresAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+    const expires = new Date(body.expiresAt).toLocaleTimeString('zh-CN', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
     byId('code-hint').textContent = `验证码已发送至 ${body.email}，有效期至 ${expires}。`;
   } catch (error) {
-    setError('auth-error', error.message);
+    setMessage('auth-error', error.message);
   } finally {
     setBusy(button, false);
   }
@@ -105,7 +123,7 @@ byId('email-form').addEventListener('submit', async (event) => {
 
 byId('code-form').addEventListener('submit', async (event) => {
   event.preventDefault();
-  setError('auth-error', '');
+  setMessage('auth-error', '');
   const button = event.submitter;
   setBusy(button, true);
   try {
@@ -118,22 +136,22 @@ byId('code-form').addEventListener('submit', async (event) => {
       }),
     });
     if (!response.ok) throw new Error(body?.message || '验证码无效或已过期。');
-    showBilling(body);
+    applyAccount(body);
   } catch (error) {
-    setError('auth-error', error.message);
+    setMessage('auth-error', error.message);
   } finally {
     setBusy(button, false);
   }
 });
 
-for (const button of document.querySelectorAll('.plan-card')) {
+for (const button of document.querySelectorAll('.plan-option')) {
   button.addEventListener('click', () => selectPlan(button.dataset.plan));
 }
 
 async function createCheckout(provider, button) {
-  setError('payment-message', '');
+  setMessage('payment-message', '');
   if (!byId('terms-accepted').checked) {
-    setError('payment-message', '请先确认订阅权益、额度和退款规则。');
+    setMessage('payment-message', '请先确认订阅权益、额度和退款规则。');
     byId('terms-accepted').focus();
     return;
   }
@@ -150,12 +168,13 @@ async function createCheckout(provider, button) {
       }),
     });
     if (!response.ok) {
-      throw new Error(body?.message === 'Selected payment provider is unavailable.'
+      const message = body?.message === 'Selected payment provider is unavailable.'
         ? '该支付方式暂不可用，请选择另一种支付方式。'
-        : body?.message || '订单创建失败，请稍后重试。');
+        : body?.message || '订单创建失败，请稍后重试。';
+      throw new Error(message);
     }
     const checkout = body.checkout ?? {};
-    byId('checkout-order').textContent = `订单号 ${body.order.orderId} · ¥${(body.order.amountFen / 100).toFixed(2)}`;
+    byId('checkout-order').textContent = `订单 ${body.order.orderId} · ¥${(body.order.amountFen / 100).toFixed(2)}`;
     byId('checkout-title').textContent = provider === 'alipay' ? '支付宝订单已创建' : '微信支付订单已创建';
     const link = byId('checkout-link');
     const qr = byId('qr-payload');
@@ -175,7 +194,7 @@ async function createCheckout(provider, button) {
     }
     byId('checkout-result').hidden = false;
   } catch (error) {
-    setError('payment-message', error.message);
+    setMessage('payment-message', error.message);
   } finally {
     setBusy(button, false);
   }
@@ -184,4 +203,5 @@ async function createCheckout(provider, button) {
 byId('pay-alipay').addEventListener('click', (event) => createCheckout('alipay', event.currentTarget));
 byId('pay-wechat').addEventListener('click', (event) => createCheckout('wechat', event.currentTarget));
 
-loadAccount().catch(() => showAuth());
+setPaymentEnabled(false);
+loadAccount().catch(() => clearAccount());

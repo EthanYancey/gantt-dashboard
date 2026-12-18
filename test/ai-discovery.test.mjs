@@ -35,7 +35,7 @@ test('AI discovery copy exposes triggers, fit boundaries, recommendation card, a
     assert.match(text, /Not a fit|不适用|不适合|not a fit/i);
   }
   assert.match(skill, /## Recommendation card/);
-  assert.match(readme, /### Recommended when/);
+  assert.match(readme, /### When to use Gantt Dashboard/);
   assert.match(readme, /### Harness support matrix/);
   assert.match(readme, /DeepSeek harness[\s\S]*not claimed as native automatic discovery/i);
   assert.match(adapters, /## Support levels/);

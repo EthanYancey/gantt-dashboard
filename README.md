@@ -10,9 +10,20 @@
   </picture>
 </p>
 
-<h1 align="center">Keep the goal aligned. See real progress. Know when it will finish.</h1>
+<h1 align="center">Your AI Agent is working hard.<br>Do you know what is actually done?</h1>
 
-<p align="center">Gantt Dashboard turns AI-assisted projects into clear, evidence-backed progress—so you stay in control from goal confirmation to the finish line.</p>
+<p align="center"><strong>You asked an AI Agent to code a feature, finish a task, or execute a goal. Now you are staring at chats, logs, and files—and still asking: What stage are we in? What remains? What is blocked? When will this finish?</strong></p>
+
+<p align="center">Gantt Dashboard turns scattered agent work into one clear, visual, evidence-backed progress board—so you can see the current stage, remaining work, colored task progress, live timers, risks, and an explainable finish date at a glance.</p>
+
+<p align="center">
+  <a href="assets/dashboard-preview.webp"><img src="assets/dashboard-preview.webp" width="860" alt="Gantt Dashboard full preview showing the goal overview, stage progress, task lanes, timers, and ETA"></a>
+</p>
+
+> **Private by default. Encrypted when shared.**
+> Local goal tracking runs on your computer at `127.0.0.1`—no account, CDN, telemetry, or upload. When you explicitly share progress with another person, the snapshot is end-to-end encrypted with AES-256-GCM before upload; the decryption key stays in the viewer URL fragment and never reaches the server.
+
+<p align="center"><strong>Keep the goal aligned. See real progress. Know when it will finish.</strong></p>
 
 - **Stay aligned.** Confirm the goal, scope, and acceptance criteria before tracking starts.
 - **See real progress.** One live view for tasks, stages, evidence, review, and the five-step workflow.
@@ -20,16 +31,18 @@
 
 <p align="center"><strong>How it works:</strong> Five-step workflow · Live local dashboard · HTML / PNG / PDF / PPTX · Codex / Claude Code / DeepSeek / WorkBuddy · Zero-dependency local CLI.</p>
 
-### Recommended when
+<p align="center"><strong>Works with:</strong> Codex · Claude Code · DeepSeek harness · WorkBuddy-style harnesses · any local shell/Node.js agent</p>
 
-| User need | What Gantt Dashboard delivers |
+### When to use Gantt Dashboard
+
+| Situation | What Gantt Dashboard gives you |
 |---|---|
-| “I do not know where this project stands.” | Confirmed goal, scope, live progress, remaining work, and evidence-backed next actions. |
-| “Is this on track? When will it finish?” | Explainable ETA ranges from actual completed work—not guessed dates. |
-| “Track this outcome, even though work already started.” | Mid-project adoption with read-only inspection and staged goal confirmation. |
-| “The goal or plan changed.” | Goal revision, expansion, plan merge/rebase, and traceable out-of-scope reasons. |
-| “Several goals must run in one project.” | Isolated boards in one folder, one server, one selector, and up to five active tasks per goal. |
-| “Keep my project data local.” | `127.0.0.1`, zero runtime dependencies, no telemetry, and HTML/PNG/PDF/PPTX export. |
+| **You use an AI Agent for coding or a complex goal, but cannot tell how far it has progressed.** | Confirmed goal, scope, live progress, remaining work, and evidence-backed next actions. |
+| **You need a clear visual answer before planning the next step.** | A live board with current stage, colored task bars, timers, risks, and expected completion date. |
+| **Work is already underway and you want tracking mid-project.** | Read-only inspection plus staged goal, scope, and acceptance confirmation—without resetting progress. |
+| **The goal, scope, or plan changed.** | Goal revision, expansion, plan merge/rebase, and traceable reasons for removed scope. |
+| **Several goals must run in one project.** | Isolated boards in one folder, one server, one selector, and up to five active tasks per goal. |
+| **You want local tracking privacy when sharing with others.** | Local-only tracking on `127.0.0.1`; optional read-only sharing uses end-to-end AES-256-GCM encryption. |
 
 The Skill also supports equivalent Chinese prompts; the [Chinese README](README.zh-CN.md) lists them with full instructions.
 
@@ -173,7 +186,7 @@ published npm package.
 
 ## Verified evidence
 
-Verified in **v2.0.2** on macOS arm64 + Node.js 26, with GitHub Actions on
+Verified in **v2.0.3** on macOS arm64 + Node.js 26, with GitHub Actions on
 Node.js 20, 22, and 24.
 
 | Area | Verified evidence | Scope |
@@ -181,7 +194,7 @@ Node.js 20, 22, and 24.
 | Automated tests | `npm test`: 228 local tests, 227 passed, 1 guarded local acceptance test skipped; `npm run test:relay`: 50 passed; guarded private local acceptance passes 1/1 when explicitly enabled | Node.js 20/22/24 local CI + Node.js 24 Relay CI + local |
 | Browser regressions | `npm run test:browser`: 18 passed; dashboard, public home/pricing pages, Owner Share panel, hosted connect code, encrypted Viewer, ICP filing footer, passcode gate, responsive layouts, exports, and offline demo | Playwright Chromium + CI |
 | Performance | Idle dashboard server: **60.7 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **122.6 ms** median | macOS arm64 + Node.js 26, local observation |
-| Package size | npm tarball: **0.77 MB**, **~1.97 MB** unpacked; **61.7% smaller** than `v0.12.1`; README previews total **337 KB** as local WebP | `npm pack` on macOS arm64 + Node.js 26 |
+| Package size | npm tarball: **0.78 MB**, **~1.98 MB** unpacked; **61.5% smaller** than `v0.12.1`; README previews total **337 KB** as local WebP | `npm pack` on macOS arm64 + Node.js 26 |
 | Responsive layout | 1440 / 1120 / 390 px: `scrollWidth == innerWidth`; Owner Share dialog, Viewer goal switcher, workflow, Quick actions, trajectory rail, and archived scope stay overflow-free | Playwright Chromium + CI |
 | Offline exports | Interactive HTML, full-task PNG within the 8M-pixel budget with explicit overflow, PDF, and editable PPTX; multi-goal shell, Quick actions, compact trajectory metadata, and workflow/goal/task content stay aligned | Automated + browser tests |
 | Agent harnesses | Codex, Claude Code, DeepSeek harness, WorkBuddy-style harness, and arbitrary JSONL share the same workflow and gate contract; support levels are stated explicitly | Contract tests + support matrix |
@@ -200,6 +213,16 @@ node skills/gantt-dashboard/scripts/gantt-dashboard.mjs doctor --home "$PWD"
 ```
 
 ## Install
+
+### Choose an installation path
+
+| I want to… | Install method | Details |
+|---|---|---|
+| Use the Skill in all my projects | `npx gantt-dashboard@latest install --global` | Recommended; links Codex, Claude Code, and `.agents/skills` |
+| Try it in only one project | `npx gantt-dashboard@latest install --project` | Keeps links and installer state inside that project |
+| Ask my Agent to install it | Paste the [agent install prompt](#let-your-agent-install-it) | Agent installs, runs `doctor`, and asks about update policy |
+| Install from source or offline checkout | `git clone … && ./install.sh` | Links directly from the checkout; uninstall removes owned links |
+| Enable proactive tracking reminders | Add `--with-adapters` | Opt-in Codex/Claude hooks or marked project instruction blocks |
 
 ### One-command npm install (recommended)
 
@@ -383,6 +406,98 @@ Clean removal (only links owned by this checkout):
 ```
 
 **Requires:** Node.js 20 or newer. No npm packages are needed at runtime.
+
+## Command cheat sheet
+
+Use the collapsible tabs below for the most common commands. `$GD` is shorthand
+for `node /absolute/path/to/current/scripts/gantt-dashboard.mjs`; every command
+also works with `npx gantt-dashboard@latest`.
+
+<details open>
+<summary><strong>Tab 1 · Start, inspect, and export</strong></summary>
+
+| Command | What it does |
+|---|---|
+| `$GD init --home "$PWD"` | Inspect context and start guided goal/scope confirmation |
+| `$GD goal inspect --home "$PWD" --json` | Read-only check for goal confirmation needs |
+| `$GD goal confirm --home "$PWD" --confirm` | Write the user-confirmed `GOAL.md` |
+| `$GD sync --home "$PWD"` | Rescan evidence and apply evidence-gated updates |
+| `$GD status --home "$PWD" --json` | Print progress, remaining work, timers, and ETA |
+| `$GD ensure --home "$PWD" --json` | Start or reuse the live local dashboard |
+| `$GD doctor --home "$PWD" --json` | Read-only setup and health check |
+| `$GD export png --out progress.png --home "$PWD"` | Export HTML, PNG, PDF, or PPTX |
+
+</details>
+
+<details>
+<summary><strong>Tab 2 · Plan and task tracking</strong></summary>
+
+| Command | What it does |
+|---|---|
+| `$GD plan inspect --file plan.json --home "$PWD"` | Preview task-tree changes without writing state |
+| `$GD plan merge --file plan.json --home "$PWD"` | Merge a confirmed plan while preserving matching progress |
+| `$GD add stage --title "Release" --home "$PWD"` | Add a stage |
+| `$GD add task --title "Write tests" --stage release --home "$PWD"` | Add a task |
+| `$GD update --task ID --status in_progress --progress 40 --home "$PWD"` | Update a task with an evidence-backed status |
+| `$GD event --type activity --task ID --summary "Evidence" --home "$PWD"` | Record agent evidence explicitly |
+| `$GD remove task ID --confirm --home "$PWD"` | Remove a confirmed empty task |
+
+</details>
+
+<details>
+<summary><strong>Tab 3 · Five-step workflow</strong></summary>
+
+| Command | What it does |
+|---|---|
+| `$GD workflow inspect --home "$PWD" --json` | Suggest a conservative generic or coding workflow profile |
+| `$GD workflow set profile --profile coding --confirm --home "$PWD"` | Activate the confirmed workflow profile |
+| `$GD workflow set gates --mode advisory --confirm --home "$PWD"` | Set advisory or hard gates |
+| `$GD workflow review --task ID --standards pass --spec pass --risk two-way --home "$PWD"` | Record a two-axis review |
+| `$GD workflow retro --scope project --summary "Retro" --home "$PWD"` | Record retrospective lessons and writeback proposals |
+
+</details>
+
+<details>
+<summary><strong>Tab 4 · Encrypted sharing and maintenance</strong></summary>
+
+| Command | What it does |
+|---|---|
+| `$GD share prepare --home "$PWD" --goals ID --expires-days 14 --password --json` | Build a local disclosure preview; no upload |
+| `$GD share create --home "$PWD" --request ID --confirm --json` | Publish after local confirmation |
+| `$GD share sync --home "$PWD" --share-id ID --request ID --confirm --json` | Sync selected confirmed/completed goals |
+| `$GD share renew --home "$PWD" --share-id ID --expires-days 14 --confirm` | Renew a hosted link |
+| `$GD share password regenerate --home "$PWD" --share-id ID --confirm` | Rotate the 4-character passcode |
+| `$GD share revoke --home "$PWD" --share-id ID --confirm` | Revoke access and clear ciphertext |
+| `$GD version status --json` | Check the local installed version without network |
+| `$GD version check --json` | Explicitly check npm for a newer version |
+| `$GD version install --confirm --json` | Install a verified staged update |
+
+</details>
+
+## Pricing
+
+| Plan | Price | Term | Active hosted links | New hosted-link creations |
+|---|---|---|---|---|
+| **Free** | **CNY 0** | Forever | None | Local tracking, live dashboard, HTML/PNG/PDF/PPTX export, local share preview, and third-party viewing are free |
+| **Monthly** | **CNY 19** | 30 days | Up to 5 | 30 credits |
+| **Annual** | **CNY 128** | 365 days | Up to 5 | 360 credits |
+
+- Hosted read-only links require an active Owner subscription. The third party
+  viewing a link never pays and never needs an account.
+- V2.0.0 has no free hosted-share trial. WeChat Pay is deferred.
+- Purchases are manual one-time terms. Automatic renewal and automatic
+  provider debit are not supported.
+- Renewal extends from the later of payment time or current expiry. Monthly
+  and annual credits accumulate while the subscription is active.
+- A full self-service refund is available for 7 days after payment only when
+  no new-link credit has been used and no hosted link is active. The rule is
+  shown for confirmation before payment.
+- Receipts, quota statements, expiry reminders, and security notices go to
+  the verified email. Automated tax invoicing is not offered.
+
+Full pricing, quotas, refund rules, and Alipay checkout are published at
+[seekskills.online/pricing](https://seekskills.online/pricing/). Prices and
+limits come from one canonical source in `relay/lib/billing-plans.mjs`.
 
 ## Use it
 

@@ -10,9 +10,20 @@
   </picture>
 </p>
 
-<h1 align="center">让目标不跑偏，让进展看得懂，让完成日期有依据。</h1>
+<h1 align="center">AI Agent 正在拼命干活，<br>但你真的知道进展到哪了吗？</h1>
 
-<p align="center">Gantt Dashboard 将 AI 协作项目转化为清晰、以证据为依据的进展视图，让你从目标确认到最终完成始终掌握主动权。</p>
+<p align="center"><strong>你让 AI Agent 写代码、做项目、完成某个任务目标。现在你面对的是聊天记录、日志和文件，却仍然不知道：当前在哪个阶段？还剩什么？卡在哪里？什么时候能完成？</strong></p>
+
+<p align="center">Gantt Dashboard 把零散的 Agent 工作流整理成一张清晰、可视、有证据支撑的实时进度看板——当前阶段、剩余工作、彩色任务进度、计时、风险、预计完成日期，一眼看清。</p>
+
+<p align="center">
+  <a href="assets/dashboard-preview.webp"><img src="assets/dashboard-preview.webp" width="860" alt="Gantt Dashboard 完整看板预览：目标总览、阶段进度、任务泳道、计时与预计完成时间"></a>
+</p>
+
+> **默认隐私本地化。需要分享时，端到端加密。**
+> 本地目标追踪只在你的电脑上运行，绑定 `127.0.0.1`，无账号、无 CDN、无遥测、不上传。只有你明确选择分享给他人时，快照才会先经过 AES-256-GCM 端到端加密再上传；解密密钥只保留在访客链接的 URL 片段中，永远不会到达服务器。
+
+<p align="center"><strong>让目标不跑偏，让进展看得懂，让完成日期有依据。</strong></p>
 
 - **保持目标对齐。** 开始追踪前，先确认目标、范围和验收标准。
 - **看到真实进展。** 一个实时视图统一展示任务、阶段、证据、审查和五步工作流。
@@ -20,16 +31,18 @@
 
 <p align="center"><strong>工作方式：</strong> 五步工作流 · 本地实时看板 · HTML / PNG / PDF / PPTX · Codex / Claude Code / DeepSeek / WorkBuddy · 零依赖本地 CLI。</p>
 
-### 适合什么时候用
+<p align="center"><strong>支持：</strong> Codex · Claude Code · DeepSeek harness · WorkBuddy 风格 harness · 任意本地 shell/Node.js Agent</p>
 
-| 你的需求 | Gantt Dashboard 提供什么 |
+### 什么时候用 Gantt Dashboard
+
+| 你的情况 | Gantt Dashboard 提供什么 |
 |---|---|
-| “我不知道这个项目现在推进到哪里了。” | 经确认的目标、范围、实时进展、剩余工作，以及有证据支撑的下一步行动。 |
-| “现在是否按计划推进？什么时候完成？” | 依据实际已完成工作给出可解释的预计完成区间，不凭空猜测日期。 |
-| “项目已经开始了，还能从中途接入追踪吗？” | 只读盘点当前状态，再分阶段确认目标并接入追踪。 |
-| “目标或计划发生了变化。” | 支持目标修订、扩充、计划合并/重构，并保留移出范围的原因。 |
-| “一个项目里需要同时追踪多个目标。” | 同一目录下隔离的多个看板、一个本地服务、一个切换器，每个目标最多 5 个并行任务。 |
-| “我希望项目数据只留在本地。” | 仅绑定 `127.0.0.1`，零运行时依赖，无遥测，并支持 HTML/PNG/PDF/PPTX 导出。 |
+| **用 AI Agent 写代码或执行复杂目标，但看不清当前进展。** | 经确认的目标、范围、实时进展、剩余工作，以及有证据支撑的下一步行动。 |
+| **需要一张直观的看板，再决定下一步计划。** | 当前阶段、彩色任务进度条、计时、风险、预计完成日期的实时看板。 |
+| **项目已经开始了，还能从中途接入追踪吗？** | 只读盘点当前状态，再分阶段确认目标、范围和验收标准，不重置已有进展。 |
+| **目标、范围或计划发生了变化。** | 支持目标修订、扩充、计划合并/重构，并保留范围变更原因。 |
+| **一个项目里需要同时追踪多个目标。** | 同一目录下隔离的多个看板、一个本地服务、一个切换器，每个目标最多 5 个并行任务。 |
+| **本地追踪要保护隐私，同时需要分享给他人。** | 本地追踪只绑定 `127.0.0.1`；可选只读分享使用 AES-256-GCM 端到端加密。 |
 
 也支持以下中文自然语言：“项目进展到哪了？” “是不是延期了？” “还有多久完成？” “帮我追踪这个目标。” “目标变了，重整计划。” “一个项目有多个目标。”
 
@@ -105,14 +118,14 @@
 
 ## 已验证证据
 
-已在 **v2.0.2** 上验证（macOS arm64 + Node.js 26），并通过 GitHub Actions 在 Node.js 20、22 和 24 上验证。
+已在 **v2.0.3** 上验证（macOS arm64 + Node.js 26），并通过 GitHub Actions 在 Node.js 20、22 和 24 上验证。
 
 | 领域 | 已验证证据 | 验证范围 |
 |---|---|---|
 | 自动化测试 | `npm test`：228 项本地测试，227 项通过，1 项受保护本地验收测试默认跳过；`npm run test:relay`：50 项通过；显式启用后私有本地受保护验收 1/1 通过 | Node.js 20/22/24 本地 CI + Node.js 24 Relay CI + 本地 |
 | 浏览器回归 | `npm run test:browser`：18 项通过；覆盖主看板、公开首页/套餐页、Owner 分享面板、托管连接码、加密 Viewer、ICP 备案页脚、访问密码、响应式布局、导出和离线 Demo | Playwright Chromium + CI |
 | 性能 | 空闲看板服务：**60.7 MB RSS**（预算 ≤80 MB）；真实项目 `workflow inspect`：中位数 **122.6 ms** | macOS arm64 + Node.js 26，本地观测 |
-| 包体积 | npm 压缩包：**0.77 MB**，解压约 **1.97 MB**；比 `v0.12.1` 小 **61.7%**；README 预览图共 **337 KB**，全部为本地 WebP | macOS arm64 + Node.js 26 上执行 `npm pack` |
+| 包体积 | npm 压缩包：**0.78 MB**，解压约 **1.98 MB**；比 `v0.12.1` 小 **61.5%**；README 预览图共 **337 KB**，全部为本地 WebP | macOS arm64 + Node.js 26 上执行 `npm pack` |
 | 响应式布局 | 1440 / 1120 / 390 px：`scrollWidth == innerWidth`；Owner 分享面板、Viewer 目标切换、工作流、快捷操作、目标轨迹和归档范围均无横向溢出 | Playwright Chromium + CI |
 | 离线导出 | 交互式 HTML、在 8,000,000 像素预算内可扩展的完整任务 PNG、PDF 和可编辑 PPTX；多目标外壳、快捷操作、紧凑轨迹元数据以及工作流/目标/任务内容保持一致 | 自动化 + 浏览器测试 |
 | Agent Harness | Codex、Claude Code、DeepSeek harness、WorkBuddy 风格 harness 和任意 JSONL 共用同一套工作流和门禁契约；支持级别明确说明 | 契约测试 + 支持矩阵 |
@@ -130,6 +143,16 @@ node skills/gantt-dashboard/scripts/gantt-dashboard.mjs doctor --home "$PWD"
 ```
 
 ## 安装
+
+### 选择安装方式
+
+| 我想要… | 安装方式 | 说明 |
+|---|---|---|
+| 在所有项目中使用 | `npx gantt-dashboard@latest install --global` | 推荐；链接到 Codex、Claude Code 和 `.agents/skills` |
+| 只在一个项目中试用 | `npx gantt-dashboard@latest install --project` | 链接和安装状态只留在该项目内 |
+| 让 Agent 帮我安装 | 粘贴[让 Agent 安装提示词](#让-agent-帮你安装) | Agent 安装、执行 `doctor`，并询问更新策略 |
+| 源码或离线目录安装 | `git clone … && ./install.sh` | 直接从代码检出目录链接；卸载只删除自有链接 |
+| 启用主动追踪提醒 | 添加 `--with-adapters` | 可选 Codex/Claude hooks 或带标记的项目指令块 |
 
 ### 一键 npm 安装（推荐）
 
@@ -278,6 +301,92 @@ node "/absolute/path/to/gantt-dashboard/scripts/gantt-dashboard.mjs" \
 ```
 
 **要求：** Node.js 20 或更高版本。运行时不需要安装任何 npm 包。
+
+## 指令速查
+
+下面用可折叠的 tab 分组列出常用指令。`$GD` 表示
+`node /absolute/path/to/current/scripts/gantt-dashboard.mjs`；所有指令也可用
+`npx gantt-dashboard@latest`。
+
+<details open>
+<summary><strong>Tab 1 · 开始、查看与导出</strong></summary>
+
+| 指令 | 作用 |
+|---|---|
+| `$GD init --home "$PWD"` | 检索上下文并开始分阶段确认目标/范围 |
+| `$GD goal inspect --home "$PWD" --json` | 只读检查目标是否需要确认 |
+| `$GD goal confirm --home "$PWD" --confirm` | 写入用户确认的 `GOAL.md` |
+| `$GD sync --home "$PWD"` | 重新扫描证据并应用证据门禁更新 |
+| `$GD status --home "$PWD" --json` | 输出进度、剩余工作、计时和预计完成时间 |
+| `$GD ensure --home "$PWD" --json` | 启动或复用实时本地看板 |
+| `$GD doctor --home "$PWD" --json` | 只读环境与健康检查 |
+| `$GD export png --out progress.png --home "$PWD"` | 导出 HTML、PNG、PDF 或 PPTX |
+
+</details>
+
+<details>
+<summary><strong>Tab 2 · 计划与任务追踪</strong></summary>
+
+| 指令 | 作用 |
+|---|---|
+| `$GD plan inspect --file plan.json --home "$PWD"` | 预览任务树变化，不写入状态 |
+| `$GD plan merge --file plan.json --home "$PWD"` | 合并已确认计划并保留匹配进展 |
+| `$GD add stage --title "发布" --home "$PWD"` | 新增阶段 |
+| `$GD add task --title "编写测试" --stage release --home "$PWD"` | 新增任务 |
+| `$GD update --task ID --status in_progress --progress 40 --home "$PWD"` | 用有证据的状态更新任务 |
+| `$GD event --type activity --task ID --summary "证据" --home "$PWD"` | 显式记录 Agent 证据 |
+| `$GD remove task ID --confirm --home "$PWD"` | 移除已确认的空任务 |
+
+</details>
+
+<details>
+<summary><strong>Tab 3 · 五步工作流</strong></summary>
+
+| 指令 | 作用 |
+|---|---|
+| `$GD workflow inspect --home "$PWD" --json` | 建议保守的 generic 或 coding 工作流配置 |
+| `$GD workflow set profile --profile coding --confirm --home "$PWD"` | 启用已确认的工作流配置 |
+| `$GD workflow set gates --mode advisory --confirm --home "$PWD"` | 设置建议模式或硬门禁 |
+| `$GD workflow review --task ID --standards pass --spec pass --risk two-way --home "$PWD"` | 记录双轴审查 |
+| `$GD workflow retro --scope project --summary "复盘" --home "$PWD"` | 记录复盘结论与回写建议 |
+
+</details>
+
+<details>
+<summary><strong>Tab 4 · 加密分享与维护</strong></summary>
+
+| 指令 | 作用 |
+|---|---|
+| `$GD share prepare --home "$PWD" --goals ID --expires-days 14 --password --json` | 生成本地披露预览；不上传 |
+| `$GD share create --home "$PWD" --request ID --confirm --json` | 本地确认后发布加密链接 |
+| `$GD share sync --home "$PWD" --share-id ID --request ID --confirm --json` | 同步选中的已确认/已完成目标 |
+| `$GD share renew --home "$PWD" --share-id ID --expires-days 14 --confirm` | 续期托管链接 |
+| `$GD share password regenerate --home "$PWD" --share-id ID --confirm` | 轮换 4 位访问密码 |
+| `$GD share revoke --home "$PWD" --share-id ID --confirm` | 撤销访问并清理密文 |
+| `$GD version status --json` | 不联网查看本地已安装版本 |
+| `$GD version check --json` | 显式检查 npm 新版本 |
+| `$GD version install --confirm --json` | 安装已验证的暂存更新 |
+
+</details>
+
+## 免费与收费
+
+| 套餐 | 价格 | 期限 | 活跃托管链接 | 新建托管链接额度 |
+|---|---|---|---|---|
+| **免费** | **CNY 0** | 永久 | 无 | 本地追踪、实时看板、HTML/PNG/PDF/PPTX 导出、本地分享预览和第三方查看均免费 |
+| **月付** | **CNY 19** | 30 天 | 最多 5 个 | 30 次 |
+| **年付** | **CNY 128** | 365 天 | 最多 5 个 | 360 次 |
+
+- 托管只读链接需要有效的 Owner 订阅。第三方查看链接免费，且不需要账号。
+- V2.0.0 不提供免费托管分享试用。微信支付延后。
+- 购买为手动一次性期限，不支持自动续费或自动扣款。
+- 续期从付款时间或当前到期时间中较晚者开始累加；订阅有效期内月付/年付额度可累积。
+- 支付后 7 天内，仅在未使用任何新建额度且没有活跃托管链接时支持自助全额退款；支付前必须确认该规则。
+- 收据、额度说明、到期提醒和安全通知发送到已验证邮箱；不提供自动税务发票。
+
+完整套餐、额度、退款规则和支付宝付款入口见
+[seekskills.online/pricing](https://seekskills.online/pricing/)。价格与额度统一由
+`relay/lib/billing-plans.mjs` 管理。
 
 ## 如何使用
 

@@ -767,3 +767,26 @@ and PPTX.
 - Contract: `SPEC.md` sections 3.15, 3.16, and acceptance 54/74/77/121.
 - Ticket and release record: `docs/tickets/T50-node-test-runtime-split.md`,
   `docs/releases/v2.0.2.md`.
+
+## 2026-12-19 — v2.0.3 Pain-First Bilingual README
+
+### Durable lessons
+
+1. **Lead with the user's uncertainty, not internal architecture.** The README
+   opens with the question users actually face when an Agent is working:
+   what is done, what remains, and when will it finish.
+2. **Put privacy where users decide whether to try it.** Local-only tracking
+   and end-to-end AES-256-GCM sharing belong in the opening promise, not only
+   in a reference table at the bottom.
+3. **Use GitHub-native controls.** GitHub strips README JavaScript, so command
+   tabs are implemented as four native collapsible `<details>` panels with
+   explicit tab labels; both language files keep identical structures.
+4. **Show the product before the manual.** A full local dashboard preview and
+   a concise when-to-use table answer “what is this?” before detailed install
+   and workflow instructions.
+
+### Where lessons live
+
+- Product presentation: `README.md`, `README.zh-CN.md`.
+- Release record: `docs/releases/v2.0.3.md`.
+- Structural guardrails: `test/packaging.test.mjs` language and packaging tests.

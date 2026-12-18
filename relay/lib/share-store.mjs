@@ -92,6 +92,11 @@ export function createShareStore({
     WHERE token_hash = ? AND share_id = ? AND passcode_version = ?
   `);
   const deleteSessions = db.prepare(`DELETE FROM share_unlock_sessions WHERE share_id = ?`);
+  const deleteShare = db.prepare(`DELETE FROM shares WHERE share_id = ?`);
+  const expiredShares = db.prepare(`
+    SELECT share_id, account_id FROM shares
+    WHERE expires_at <= ?
+  `);
 
   function rowToShare(row) {
     if (!row) return null;
@@ -182,6 +187,16 @@ export function createShareStore({
     },
     hasUnlockSession({ shareId, tokenHash, passcodeVersion }) {
       return Boolean(findSession.get(tokenHash, shareId, passcodeVersion));
+    },
+    listExpired(current = isoNow(now)) {
+      return expiredShares.all(current).map((row) => ({
+        shareId: row.share_id,
+        accountId: row.account_id,
+      }));
+    },
+    delete(shareId) {
+      deleteSessions.run(shareId);
+      return Number(deleteShare.run(shareId).changes) === 1;
     },
     close() {
       db.close();

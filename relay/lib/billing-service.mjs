@@ -936,6 +936,28 @@ export function createBillingService({
       }
     },
 
+    releaseShareByIdentity({ accountId, shareId } = {}) {
+      const normalizedShareId = String(shareId ?? '').trim();
+      const normalizedAccountId = String(accountId ?? '').trim();
+      if (!normalizedShareId || !normalizedAccountId) return false;
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const reservation = statements.findShareReservation.get(normalizedShareId);
+        if (!reservation || reservation.account_id !== normalizedAccountId) {
+          db.exec('COMMIT');
+          return false;
+        }
+        if (!reservation.released_at) {
+          statements.releaseShareReservation.run(nowIso(now), normalizedShareId);
+        }
+        db.exec('COMMIT');
+        return true;
+      } catch (error) {
+        try { db.exec('ROLLBACK'); } catch { /* transaction already closed */ }
+        throw error;
+      }
+    },
+
     requestEmailChange({ sessionToken, newEmail } = {}) {
       const account = accountFromSession(sessionToken);
       const normalizedNewEmail = requireEmail(newEmail);

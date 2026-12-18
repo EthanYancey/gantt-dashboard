@@ -57,11 +57,13 @@
   renders goal progress/ETA/scope/stages/tasks, supports goal switching and
   manual refresh, and contains no polling or Owner controls. Browser E2E
   covers both unprotected decrypt and password-protected wrong/correct
-  passcode flows.
+  passcode flows. Expired share rows are purged on share access; their stored
+  ciphertext and unlock sessions are deleted and their account-global active
+  link reservations are released.
 - Done: browser E2E covers verified-email login, plan switching, terms gating,
   order creation, and checkout launch with the full existing browser suite.
 - Pending: expiry/renewal notification scheduling and provider production
-  configuration, expiry purge, and
+  configuration, and
   production launch configuration.
 
 ## Non-goals

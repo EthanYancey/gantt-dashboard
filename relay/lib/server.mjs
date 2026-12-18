@@ -158,9 +158,20 @@ export function createRelayServer({
   const shareStore = createShareStore({ databasePath, now: clock });
   const unlockAttempts = new Map();
 
+  function purgeExpiredShares() {
+    const current = new Date(clock()).toISOString();
+    for (const expired of shareStore.listExpired(current)) {
+      billing.releaseShareByIdentity(expired);
+      shareStore.delete(expired.shareId);
+    }
+  }
+
   const server = http.createServer(async (request, response) => {
     try {
       const url = new URL(request.url ?? '/', 'http://relay.invalid');
+      if (url.pathname.startsWith('/api/shares/') || url.pathname.startsWith('/s/')) {
+        purgeExpiredShares();
+      }
       if (request.method === 'GET' && BILLING_ASSETS.has(url.pathname)) {
         const asset = BILLING_ASSETS.get(url.pathname);
         sendText(response, 200, fs.readFileSync(asset.file, 'utf8'), asset.contentType);

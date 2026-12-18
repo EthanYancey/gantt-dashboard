@@ -307,7 +307,8 @@ relayTest('Relay persists verification email through the durable queue', async (
 });
 
 relayTest('owner creates an encrypted share once and updates it without another credit', async () => {
-  const fixture = await startRelay(() => {});
+  let now = new Date('2026-12-18T08:00:00.000Z');
+  const fixture = await startRelay(() => {}, { now: () => now });
   try {
     await fetch(`${fixture.baseUrl}/api/billing/email/request`, {
       method: 'POST',
@@ -454,6 +455,11 @@ relayTest('owner creates an encrypted share once and updates it without another 
       body: JSON.stringify({ passcodeVerifier: 'verifier_2' }),
     });
     assert.equal(limited.status, 429);
+
+    now = new Date('2026-12-26T08:00:00.000Z');
+    assert.equal((await fetch(`${fixture.baseUrl}/api/shares/${protectedId}/snapshot`)).status, 404);
+    assert.equal(await fixture.relay.shareStore.get(protectedId), null);
+    assert.equal(fixture.relay.billing.getAccountState({ sessionToken }).entitlement.activeLinks, 0);
   } finally {
     await fixture.close();
   }

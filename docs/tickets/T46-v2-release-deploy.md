@@ -17,13 +17,14 @@
 
 ## Non-goals
 
-- No cloud account, billing, team roles, or collaboration.
+- No team roles or multi-person collaboration. Owner subscription billing and
+  entitlements are required V2.0.0 scope under T47.
 - No permanent share links or automatic sync/polling.
 - No external managed database required for V2.0.0 MVP.
 
 ## Dependencies
 
-- T42, T43, T44, T45.
+- T42, T43, T44, T45, T47.
 - User must confirm ECS/DNS access and approve production write/test payload
   before any production mutation.
 
@@ -37,6 +38,9 @@
 ## Acceptance tests
 
 - Local Relay integration passes on clean Node runtime with synthetic data.
+- Subscription entitlement gates new hosted link creation; monthly/annual
+  five-active-link and 30/360 new-link quotas pass without metering existing
+  link syncs, renewals, revocations, or passcode rotation.
 - Full `npm test`, `npm run test:browser`, Skill validation, relay tests, and
   hardening tests pass before deploy.
 - DNS resolves `gantt.tryagainplz.com` to ECS; HTTPS valid; security headers,

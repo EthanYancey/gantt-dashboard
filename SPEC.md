@@ -1152,14 +1152,43 @@ Scope and non-goals:
   - Never share task notes, blocker text, owner names, dependencies, raw
     evidence, test command output, local paths, source code, documents, logs,
     or unselected goals.
-- No multi-person/multi-agent contribution, comments, accounts, billing, or
-  cross-project portfolio merge in V2.0.0.
+- No multi-person/multi-agent contribution, comments, or cross-project
+  portfolio merge in V2.0.0.
+- Hosted live sharing is an Owner-paid feature. Local tracking, local exports,
+  and third-party reading remain free. The installed local Skill remains
+  zero-dependency and makes no network request until the Owner starts an
+  explicitly approved share flow.
 - Owner secrets and share keys stay local. Users may back up local app data;
   there is no cloud account recovery. Lost local state means active shares
   cannot be renewed, revoked, synced, or rotated until their maximum 30-day
   expiry.
 - Sharing is disabled by default. Local mode and all v1 local features remain
   available without an account, network call, or Relay.
+
+Owner subscription and commercial quotas:
+
+- Publishing or renewing a hosted live share requires an active Owner
+  subscription. Third-party viewing remains free and requires no account.
+- Monthly and annual subscriptions both allow at most five active hosted share
+  links.
+- Monthly allows up to 30 new share-link creations per billing cycle. Annual
+  allows up to 360 new share-link creations per billing cycle.
+- Updating an existing share through `Sync to share` does not consume the
+  commercial creation quota. Renewal, revocation, and passcode rotation never
+  consume quota and remain available when creation quota is exhausted.
+- Revoking or expiring a link releases an active-link slot. It does not refund
+  a creation already consumed in the current billing cycle.
+- Every share retains a 7, 14, or 30-day expiry choice; subscriptions do not
+  create permanent links.
+- When a subscription expires, the Owner cannot create or renew hosted links.
+  Existing links remain readable only until their own configured expiry.
+- Billing, provider verification, subscription state, and entitlement
+  enforcement live in the hosted Relay or a separate billing service. Alipay
+  and WeChat Pay are provider adapters behind one provider-neutral order and
+  entitlement contract. Provider secrets never enter the local Skill,
+  browser client, project state, or Agent output.
+- Multi-person collaboration, contributor statistics, and collaborator limits
+  are post-V2.0.0 work recorded in T48.
 
 Share snapshots and eligibility:
 
@@ -1937,6 +1966,13 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 119. Local runtime v1 behavior, offline exports, multi-goal state, CLI
      compatibility, Node 20+ local package, zero Skill runtime dependencies,
      and zero external calls when sharing is inactive remain intact.
+120. V2.0.0 hosted link publishing and renewal require an active Owner monthly
+     or annual subscription; third-party reading remains free. Both plans
+     allow five active links; monthly/annual creation quotas are 30/360.
+     Existing-link sync, renewal, revocation, and passcode rotation do not
+     consume creation quota. Alipay and WeChat Pay are server-side provider
+     adapters behind one entitlement contract; no provider secret enters the
+     local Skill or Agent-facing output.
 
 ## 9. Rollout, Rollback, and Migration
 

@@ -24,6 +24,8 @@
 ## Dependencies
 
 - T42 share protocol/crypto contracts.
+- T47 subscription entitlement and billing-provider contracts for paid hosted
+  link creation and quota enforcement.
 - `SPEC.md` section 3.23.
 
 ## Affected modules

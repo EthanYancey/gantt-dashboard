@@ -106,6 +106,67 @@ test('billing page keeps Alipay disabled until a payment provider is configured'
   }
 });
 
+test('receipt refund page explains conditions and confirms a full refund', async ({ page }) => {
+  const deliveries = [];
+  const relay = createRelayServer({
+    databasePath: ':memory:',
+    deliverEmail: (message) => deliveries.push(message),
+    generateCode: () => '123456',
+    randomBytes: (size) => crypto.randomBytes(size),
+    refundLinkBaseUrl: 'http://127.0.0.1',
+    paymentProviders: {
+      alipay: {
+        createCheckout: (order) => ({ checkoutUrl: `https://pay.example.test/${order.orderId}` }),
+        refund: async ({ order, refundId }) => ({
+          status: 'succeeded',
+          providerRefundId: refundId,
+        }),
+      },
+    },
+  });
+  await new Promise((resolve) => relay.server.listen(0, '127.0.0.1', resolve));
+  const baseUrl = `http://127.0.0.1:${relay.server.address().port}`;
+  try {
+    relay.billing.requestEmailVerification({ email: 'owner@example.com' });
+    const verified = relay.billing.verifyEmailCode({
+      email: 'owner@example.com',
+      code: '123456',
+    });
+    const order = relay.billing.createSubscriptionOrder({
+      sessionToken: verified.sessionToken,
+      plan: 'monthly',
+      provider: 'alipay',
+      termsVersion: 'v1',
+      acceptedTerms: true,
+    });
+    relay.billing.recordVerifiedPayment({
+      provider: 'alipay',
+      providerEventId: 'evt_refund_page',
+      orderId: order.orderId,
+      providerTransactionId: 'txn_refund_page',
+      amountFen: 1900,
+      currency: 'CNY',
+      status: 'succeeded',
+    });
+    const receipt = deliveries.find((message) => message.type === 'receipt');
+    const token = receipt.refundUrl.split('/').at(-1);
+
+    await page.goto(`${baseUrl}/billing/refund/${token}`);
+    await expect(page.locator('h1')).toHaveText('申请全额退款');
+    await expect(page.locator('.refund-conditions')).toContainText('支付后 7 天内');
+    await expect(page.locator('.refund-conditions')).toContainText('滚动 30 天');
+    await expect(page.locator('#refund-status-title')).toHaveText('符合全额退款条件');
+    await expect(page.locator('#refund-confirm')).toBeVisible();
+    await page.locator('#refund-confirm').click();
+    await expect(page.locator('#refund-status-title')).toHaveText('退款已完成');
+    await expect(page.locator('#refund-confirm')).toBeHidden();
+    expect(relay.billing.getAccountState({ sessionToken: verified.sessionToken }).entitlement.active).toBe(false);
+  } finally {
+    await new Promise((resolve) => relay.server.close(resolve));
+    relay.close();
+  }
+});
+
 test('read-only viewer decrypts an encrypted share in the browser', async ({ page }) => {
   const relay = createRelayServer({
     databasePath: ':memory:',

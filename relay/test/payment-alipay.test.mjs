@@ -306,3 +306,38 @@ test('Alipay query verifies GBK responses from exact raw bytes', async () => {
   assert.equal(result.status, 'succeeded');
   assert.equal(result.transactionId, '2026121822001450000000000001');
 });
+
+test('Alipay refund exposes the provider balance failure code', async () => {
+  const node = '{"code":"40004","msg":"Business Failed","sub_code":"ACQ.SELLER_BALANCE_NOT_ENOUGH","sub_msg":"卖家余额不足","refund_fee":"0.00"}';
+  const signer = crypto.createSign('RSA-SHA256');
+  signer.update(node, 'utf8');
+  signer.end();
+  const signature = signer.sign(alipayPrivateKey, 'base64');
+  const body = `{"alipay_trade_refund_response":${node},"sign":"${signature}"}`;
+  const adapter = createAlipayAdapter({
+    appId: '2026000000000001',
+    sellerId: '2088000000000001',
+    merchantPrivateKey: merchantPrivateKey.export({ type: 'pkcs8', format: 'pem' }),
+    alipayPublicKey: alipayPublicKey.export({ type: 'spki', format: 'pem' }),
+    notifyUrl: 'https://seekskills.online/api/webhooks/alipay',
+    returnUrl: 'https://seekskills.online/billing/return',
+    fetchImpl: async () => new Response(body, {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    }),
+  });
+
+  await assert.rejects(
+    () => adapter.refund({
+      order: { orderId: 'ord_abc123', amountFen: 1900 },
+      amountFen: 1900,
+      currency: 'CNY',
+      refundId: 'refund_ord_abc123',
+    }),
+    (error) => {
+      assert.equal(error.message, 'Alipay refund was rejected.');
+      assert.equal(error.providerCode, 'ACQ.SELLER_BALANCE_NOT_ENOUGH');
+      return true;
+    },
+  );
+});

@@ -12,6 +12,9 @@ This directory contains the server-side deployment shape for
    Generate `GANTT_BILLING_CODE_SECRET` once with 32 random bytes encoded as
    base64url and keep it stable; changing it invalidates pending verification
    codes, Owner sessions, and local connection codes.
+   Set `GANTT_REFUND_ALERT_EMAIL` to the operator address that should receive
+   balance-insufficient refund queue alerts. Keep it in the server-only
+   environment file, not in the repository or browser bundle.
 5. Put payment and email secrets in root-owned `0600` files or the
    environment; never in the repository or browser bundle.
 6. Install `gantt-relay.service` under `/etc/systemd/system/`, then run

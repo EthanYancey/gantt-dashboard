@@ -172,3 +172,65 @@ test('payment receipt includes order, amount, term, credits, and active-until da
   assert.match(sent[0].text, /2027-12-18/);
   assert.match(sent[0].html, /ord_abc123/);
 });
+
+test('payment receipt includes the refund link and rolling 30-day condition', async () => {
+  const sent = [];
+  const mailer = createBillingMailer({
+    fromAddress: 'no-reply@seekskills.online',
+    transport: {
+      async send(message) {
+        sent.push(message);
+        return { id: 'mail_receipt_refund' };
+      },
+    },
+  });
+
+  await mailer.deliverEmail({
+    to: 'owner@example.com',
+    type: 'receipt',
+    orderId: 'ord_refund123',
+    plan: 'monthly',
+    amountFen: 1900,
+    currency: 'CNY',
+    days: 30,
+    credits: 30,
+    paidAt: '2026-12-18T08:05:00.000Z',
+    activeUntil: '2027-01-17T08:05:00.000Z',
+    refundUrl: 'https://seekskills.online/billing/refund/test-token',
+    refundExpiresAt: '2026-12-25T08:05:00.000Z',
+  });
+
+  assert.match(sent[0].text, /支付后 7 天内/);
+  assert.match(sent[0].text, /滚动 30 天/);
+  assert.match(sent[0].text, /https:\/\/seekskills\.online\/billing\/refund\/test-token/);
+  assert.match(sent[0].html, /href="https:\/\/seekskills\.online\/billing\/refund\/test-token"/);
+  assert.match(sent[0].html, /滚动 30 天/);
+});
+
+test('refund balance alert includes total pending amount without customer data', async () => {
+  const sent = [];
+  const mailer = createBillingMailer({
+    fromAddress: 'no-reply@seekskills.online',
+    transport: {
+      async send(message) {
+        sent.push(message);
+        return { id: 'mail_refund_alert' };
+      },
+    },
+  });
+
+  await mailer.deliverEmail({
+    to: 'owner-alert@example.com',
+    type: 'refund_alert',
+    totalRefundFen: 21900,
+    pendingCount: 3,
+    occurredAt: '2026-12-18T08:30:00.000Z',
+  });
+
+  assert.match(sent[0].subject, /退款队列提醒/);
+  assert.match(sent[0].text, /¥219\.00/);
+  assert.match(sent[0].text, /3 笔/);
+  assert.match(sent[0].text, /每 15 分钟/);
+  assert.match(sent[0].text, /7 天/);
+  assert.equal(sent[0].text.includes('@qq.com'), false);
+});

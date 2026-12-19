@@ -190,6 +190,9 @@ management token, or a complete `#k=` viewer link. Those secrets stay only
 in the local Owner dashboard under platform app data. The hosted Relay
 receives ciphertext, never snapshot plaintext. Third-party viewing is free;
 creating or renewing a hosted link may require an active Owner subscription.
+Paid receipts can include a scoped refund link; eligible self-service refunds
+are limited to one successful refund per purchase email in a rolling 30-day
+period and may be queued automatically when the payment balance is insufficient.
 
 ## Quick actions: L0 + L2
 

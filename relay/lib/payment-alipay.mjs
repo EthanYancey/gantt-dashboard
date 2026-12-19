@@ -253,7 +253,11 @@ export function createAlipayAdapter({
       }
       if (!response.ok) throw new Error('Alipay refund was rejected.');
       const node = parsed.alipay_trade_refund_response;
-      if (node?.code !== '10000') throw new Error('Alipay refund was rejected.');
+      if (node?.code !== '10000') {
+        const error = new Error('Alipay refund was rejected.');
+        error.providerCode = String(node?.sub_code || node?.code || 'alipay_refund_rejected');
+        throw error;
+      }
       if (node.out_trade_no !== orderId) throw new Error('Alipay refund order mismatch.');
       if (fenFromYuan(node.refund_fee) !== refundAmount) {
         throw new Error('Alipay refund amount mismatch.');

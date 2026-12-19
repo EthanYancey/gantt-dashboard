@@ -87,14 +87,14 @@
 
 ### 已验证证据
 
-已在 **v2.0.7** 上验证：macOS arm64 + Node.js 26，以及 GitHub Actions 的 Node.js 20、22、24。
+已在 **v2.1.0** 上验证：macOS arm64 + Node.js 26，以及 GitHub Actions 的 Node.js 20、22、24。
 
 | 领域 | 已验证证据 | 范围 |
 |---|---|---|
-| 自动化测试 | `npm test`：本地 228 项，227 项通过，1 项受保护的本地验收测试跳过；`npm run test:relay`：51 项通过 | Node.js 20/22/24 本地 CI + Node.js 24 Relay CI |
-| 浏览器回归 | `npm run test:browser`：18 项通过；覆盖看板、分享、账单、查看页、响应式布局、导出和离线 Demo | Playwright Chromium + CI |
-| 性能 | 空闲看板服务：**61.8 MB RSS**（预算 ≤80 MB）；真实项目 `workflow inspect`：中位数 **122.0 ms** | macOS arm64 + Node.js 26 本地观测 |
-| 包体积 | npm 包：**0.75 MB**，解压 **~1.91 MB**；共 **73 个文件** | macOS arm64 + Node.js 26 运行 `npm pack` |
+| 自动化测试 | `npm test`：本地 228 项，227 项通过，1 项受保护的本地验收测试跳过；`npm run test:relay`：60 项通过 | Node.js 20/22/24 本地 CI + Node.js 24 Relay CI |
+| 浏览器回归 | `npm run test:browser`：19 项通过；覆盖看板、分享、账单、退款确认页、查看页、响应式布局、导出和离线 Demo | Playwright Chromium + CI |
+| 性能 | 空闲看板服务：**61.8 MB RSS**（预算 ≤80 MB）；真实项目 `workflow inspect`：中位数 **119.5 ms** | macOS arm64 + Node.js 26 本地观测 |
+| 包体积 | npm 包：**0.75 MB**，解压 **~1.92 MB**；共 **73 个文件** | macOS arm64 + Node.js 26 运行 `npm pack` |
 | 响应式布局 | 1440 / 1120 / 390 px：看板、分享、工作流和查看页均无横向溢出 | Playwright Chromium + CI |
 | 离线导出 | 交互式 HTML、PNG、PDF 和可编辑 PPTX；PNG 超过 40 个任务时扩展并明确报告溢出 | 自动化 + 浏览器测试 |
 | Agent harness | Codex、Claude Code、DeepSeek harness、WorkBuddy 类 harness 和任意 JSONL 共用工作流与门禁契约 | 契约测试 + 支持矩阵 |
@@ -264,7 +264,7 @@ node "/absolute/path/to/gantt-dashboard/scripts/gantt-dashboard.mjs" adapter con
 
 - 托管链接需要有效的 Owner 订阅；第三方查看始终免费，无需账号。
 - V2.0.0 不提供托管分享试用。支持支付宝，微信支付延后。
-- 只有支付后 7 天内未使用任何新建额度且没有活跃托管链接，才可自助全额退款。
+- 付费收据内包含专属退款链接。只有在支付后 7 天内、未使用任何新建额度且没有活跃托管链接时才可自助全额退款；同一付费邮箱任意滚动 30 天内仅可成功退款一次。若支付宝余额不足，退款会自动排队并冻结付费权益，系统每 15 分钟重试，最多排队 7 天，并邮件提醒运营者当前待退款总额。
 - 价格、额度、退款规则和结账页面公布在 [seekskills.online/pricing](https://seekskills.online/pricing/)。
 
 ## 如何使用

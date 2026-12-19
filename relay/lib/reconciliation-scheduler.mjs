@@ -50,10 +50,7 @@ export async function runRefundReconciliation({
   let failed = 0;
   for (const order of orders) {
     const adapter = paymentProviders[order.provider];
-    if (!adapter || typeof adapter.queryRefund !== 'function') {
-      failed += 1;
-      continue;
-    }
+    if (!adapter || typeof adapter.queryRefund !== 'function') continue;
     try {
       const result = await adapter.queryRefund({
         order,

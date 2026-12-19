@@ -31,6 +31,19 @@ export function loadRelayRuntimeConfig(env = process.env) {
   if (nodeEnv === 'production' && !billingCodeSecret) {
     throw new Error('GANTT_BILLING_CODE_SECRET is required in production.');
   }
+  const refundAlertEmail = text(env, 'GANTT_REFUND_ALERT_EMAIL');
+  if (refundAlertEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(refundAlertEmail)) {
+    throw new Error('GANTT_REFUND_ALERT_EMAIL must be a valid email address.');
+  }
+  const publicBaseUrl = text(env, 'GANTT_PUBLIC_URL', 'https://seekskills.online');
+  let normalizedPublicBaseUrl;
+  try {
+    const parsed = new URL(publicBaseUrl);
+    if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error('protocol');
+    normalizedPublicBaseUrl = parsed.toString().replace(/\/+$/u, '');
+  } catch {
+    throw new Error('GANTT_PUBLIC_URL must be an absolute HTTP(S) URL.');
+  }
 
   let mail = null;
   const mailProvider = text(env, 'GANTT_MAIL_PROVIDER').toLowerCase();
@@ -98,6 +111,8 @@ export function loadRelayRuntimeConfig(env = process.env) {
     port,
     databasePath,
     billingCodeSecret: billingCodeSecret || undefined,
+    refundAlertEmail: refundAlertEmail || undefined,
+    publicBaseUrl: normalizedPublicBaseUrl,
     mail,
     paymentProviders,
   };

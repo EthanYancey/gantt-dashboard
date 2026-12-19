@@ -57,7 +57,12 @@ Payment adapters in V2.0.0:
 Email adapters:
 
 - Resend and Aliyun DirectMail send verification, receipt, renewal, expiry,
-  and security notices through a durable SQLite queue with retry/backoff.
+  security, and refund-queue alert notices through a durable SQLite queue with
+  retry/backoff.
+- Paid receipts contain a scoped seven-day refund link. Eligible refunds queue
+  and freeze paid benefits when the provider balance is insufficient, retry
+  every 15 minutes for up to seven days, and email the configured operator
+  address with the total pending refund amount.
 
 Application logging is intentionally minimal: the production entrypoint writes
 only the loopback listen address or a startup error. Do not enable reverse

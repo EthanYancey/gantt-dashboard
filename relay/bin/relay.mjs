@@ -19,6 +19,7 @@ import {
   createPaymentReconciliationWorker,
   createRefundReconciliationWorker,
 } from '../lib/reconciliation-worker.mjs';
+import { createAutoRefundWorker } from '../lib/refund-automation.mjs';
 
 function readSecret(path, field) {
   try {
@@ -94,6 +95,8 @@ export async function startRelayFromEnv(env = process.env) {
     codeSecret: config.billingCodeSecret,
     mailQueue,
     paymentProviders,
+    refundLinkBaseUrl: config.publicBaseUrl,
+    refundAlertEmail: config.refundAlertEmail,
   });
   const reconciliationWorker = Object.keys(paymentProviders).length
     ? createPaymentReconciliationWorker({
@@ -107,11 +110,22 @@ export async function startRelayFromEnv(env = process.env) {
       paymentProviders,
     })
     : null;
+  const autoRefundWorker = Object.keys(paymentProviders).length
+    ? createAutoRefundWorker({
+      billing: relay.billing,
+      paymentProviders,
+      mailQueue,
+      alertEmail: config.refundAlertEmail,
+    })
+    : null;
   if (reconciliationWorker) {
     reconciliationWorker.start();
   }
   if (refundReconciliationWorker) {
     refundReconciliationWorker.start();
+  }
+  if (autoRefundWorker) {
+    autoRefundWorker.start();
   }
   await new Promise((resolve, reject) => {
     relay.server.once('error', reject);
@@ -125,10 +139,12 @@ export async function startRelayFromEnv(env = process.env) {
     mailWorker,
     reconciliationWorker,
     refundReconciliationWorker,
+    autoRefundWorker,
     async close() {
       mailWorker?.stop();
       reconciliationWorker?.stop();
       refundReconciliationWorker?.stop();
+      autoRefundWorker?.stop();
       await new Promise((resolve) => relay.server.close(resolve));
       relay.close();
       mailQueue?.close();

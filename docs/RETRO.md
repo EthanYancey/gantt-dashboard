@@ -878,3 +878,30 @@ and PPTX.
 - Regression coverage: `browser-tests/relay-billing.spec.mjs`,
   `relay/test/server.test.mjs`.
 - Release: `docs/releases/v2.0.7.md`.
+
+## 2026-12-19 — v2.1.0 Automated Refund Queue
+
+### Durable lessons
+
+1. **Treat a refund request as an entitlement state transition.** Entering
+   `refund_pending` must immediately exclude the order from entitlement
+   recalculation so a queued refund cannot be used again while waiting.
+2. **Bind abuse limits to the purchase email snapshot.** Using the mutable
+   account email would let an email change reset the rolling 30-day limit.
+3. **Retry by provider balance classification, not by generic failure.** The
+   Alipay adapter must preserve `ACQ.SELLER_BALANCE_NOT_ENOUGH`; the worker
+   queues and alerts, while other provider failures remain retryable.
+4. **Keep refund tokens out of persistent plaintext.** Receipts carry the raw
+   token; Relay stores only its HMAC hash and enforces token/order binding and
+   seven-day expiry.
+
+### Where lessons live
+
+- Domain state: `relay/lib/billing-service.mjs`.
+- Retry and alerting: `relay/lib/refund-automation.mjs`.
+- Provider classification: `relay/lib/payment-alipay.mjs`.
+- UI and email: `relay/assets/billing/refund.*`,
+  `relay/lib/mail-service.mjs`.
+- Regression: `relay/test/refund-automation.test.mjs`,
+  `relay/test/server.test.mjs`, `browser-tests/relay-billing.spec.mjs`.
+- Release: `docs/releases/v2.1.0.md`.

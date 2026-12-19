@@ -7,6 +7,7 @@ import {
   createBillingService,
 } from './billing-service.mjs';
 import { ACTIVE_LINK_LIMIT, BILLING_PLANS } from './billing-plans.mjs';
+import { attemptRefundOrder } from './refund-automation.mjs';
 import { createShareStore } from './share-store.mjs';
 
 const MAX_BODY_BYTES = 64 * 1024;
@@ -99,6 +100,14 @@ const BILLING_ASSETS = new Map([
     file: new URL('../assets/billing/app.js', import.meta.url),
     contentType: 'text/javascript; charset=utf-8',
   }],
+  ['/billing/refund.css', {
+    file: new URL('../assets/billing/refund.css', import.meta.url),
+    contentType: 'text/css; charset=utf-8',
+  }],
+  ['/billing/refund.js', {
+    file: new URL('../assets/billing/refund.js', import.meta.url),
+    contentType: 'text/javascript; charset=utf-8',
+  }],
   ['/viewer/styles.css', {
     file: new URL('../assets/viewer/styles.css', import.meta.url),
     contentType: 'text/css; charset=utf-8',
@@ -108,6 +117,10 @@ const BILLING_ASSETS = new Map([
     contentType: 'text/javascript; charset=utf-8',
   }],
 ]);
+const REFUND_PAGE_ASSET = {
+  file: new URL('../assets/billing/refund.html', import.meta.url),
+  contentType: 'text/html; charset=utf-8',
+};
 
 function sendJson(response, status, body, extraHeaders = {}) {
   const serialized = JSON.stringify(body);
@@ -201,6 +214,8 @@ export function createRelayServer({
   codeSecret,
   mailQueue,
   paymentProviders = {},
+  refundLinkBaseUrl = 'https://seekskills.online',
+  refundAlertEmail = '',
 } = {}) {
   const clock = typeof now === 'function' ? now : () => new Date();
   const emailDelivery = deliverEmail
@@ -212,6 +227,7 @@ export function createRelayServer({
     generateCode,
     randomBytes,
     codeSecret,
+    refundLinkBaseUrl,
   });
   const shareStore = createShareStore({ databasePath, now: clock });
   const unlockAttempts = new Map();
@@ -252,6 +268,18 @@ export function createRelayServer({
       if (request.method === 'GET' && BILLING_ASSETS.has(url.pathname)) {
         const asset = BILLING_ASSETS.get(url.pathname);
         sendText(response, 200, readAssetText(asset), asset.contentType);
+        return;
+      }
+      if (
+        request.method === 'GET'
+        && /^\/billing\/refund\/[A-Za-z0-9_-]{32,128}$/u.test(url.pathname)
+      ) {
+        sendText(
+          response,
+          200,
+          readAssetText(REFUND_PAGE_ASSET),
+          REFUND_PAGE_ASSET.contentType,
+        );
         return;
       }
       if (request.method === 'GET' && /^\/s\/sh_[A-Za-z0-9_-]{16,}$/.test(url.pathname)) {
@@ -310,38 +338,45 @@ export function createRelayServer({
           sessionToken,
           orderId: refundMatch[1],
         });
-        const adapter = paymentProviders[order.provider];
-        if (!adapter || typeof adapter.refund !== 'function') {
-          throw new BillingError('Refund provider is unavailable.', 'provider_unavailable', 503);
-        }
-        const providerResult = await adapter.refund({
-          order,
-          amountFen: order.amountFen,
-          currency: order.currency,
-          refundId: `refund_${order.orderId}`,
-        });
-        if (String(providerResult?.status ?? '').toLowerCase() !== 'succeeded') {
-          sendJson(response, 202, {
-            status: 'refund_pending',
-            orderId: order.orderId,
-            amountFen: order.amountFen,
-          });
-          return;
-        }
-        const completed = billing.recordVerifiedRefund({
-          provider: order.provider,
-          providerEventId: String(providerResult.eventId ?? `self:${order.orderId}`),
+        const attempt = await attemptRefundOrder({
+          billing,
+          paymentProviders,
           orderId: order.orderId,
-          providerRefundId: String(providerResult.providerRefundId ?? `refund_${order.orderId}`),
-          amountFen: order.amountFen,
-          currency: order.currency,
-          status: 'succeeded',
+          mailQueue,
+          alertEmail: refundAlertEmail,
+          now: clock,
         });
-        sendJson(response, 200, {
-          status: completed.order.status,
+        sendJson(response, attempt.status === 'refunded' ? 200 : 202, attempt);
+        return;
+      }
+      const refundTokenMatch = /^\/api\/billing\/refund\/([A-Za-z0-9_-]{32,128})$/u.exec(url.pathname);
+      if (request.method === 'GET' && refundTokenMatch) {
+        sendJson(
+          response,
+          200,
+          billing.inspectRefundByToken({ token: refundTokenMatch[1] }),
+        );
+        return;
+      }
+      if (request.method === 'POST' && refundTokenMatch) {
+        if (request.headers['x-gd-refund-confirm'] !== '1') {
+          throw new BillingError(
+            'Explicit refund confirmation is required.',
+            'refund_confirmation_required',
+            400,
+          );
+        }
+        await readJsonBody(request);
+        const order = billing.requestRefundByToken({ token: refundTokenMatch[1] });
+        const attempt = await attemptRefundOrder({
+          billing,
+          paymentProviders,
           orderId: order.orderId,
-          amountFen: order.amountFen,
+          mailQueue,
+          alertEmail: refundAlertEmail,
+          now: clock,
         });
+        sendJson(response, attempt.status === 'refunded' ? 200 : 202, attempt);
         return;
       }
       if (request.method === 'GET' && url.pathname === '/api/billing/account') {

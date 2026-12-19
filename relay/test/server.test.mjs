@@ -486,6 +486,89 @@ relayTest('owner self-refunds an unused order after provider success', async () 
   }
 });
 
+relayTest('receipt refund link renders conditions and completes refund after explicit confirmation', async () => {
+  const deliveries = [];
+  const refunds = [];
+  const fixture = await startRelay((message) => deliveries.push(message), {
+    now: () => new Date('2026-12-18T08:00:00.000Z'),
+    refundLinkBaseUrl: 'https://refund.example.test',
+    paymentProviders: {
+      alipay: {
+        createCheckout: (order) => ({ checkoutUrl: `https://pay.example.test/${order.orderId}` }),
+        refund: async ({ order, refundId }) => {
+          refunds.push({ orderId: order.orderId, refundId });
+          return { status: 'succeeded', providerRefundId: refundId };
+        },
+      },
+    },
+  });
+  try {
+    await fetch(`${fixture.baseUrl}/api/billing/email/request`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'owner@example.com' }),
+    });
+    const verifyResponse = await fetch(`${fixture.baseUrl}/api/billing/email/verify`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'owner@example.com', code: '123456' }),
+    });
+    const cookie = verifyResponse.headers.get('set-cookie').split(';', 1)[0];
+    const sessionToken = cookie.slice('gd_owner_session='.length);
+    const order = fixture.relay.billing.createSubscriptionOrder({
+      sessionToken,
+      plan: 'monthly',
+      provider: 'alipay',
+      termsVersion: 'v1',
+      acceptedTerms: true,
+    });
+    fixture.relay.billing.recordVerifiedPayment({
+      provider: 'alipay',
+      providerEventId: 'evt_link_paid',
+      orderId: order.orderId,
+      providerTransactionId: 'txn_link_paid',
+      amountFen: 1900,
+      currency: 'CNY',
+      status: 'succeeded',
+    });
+    const receipt = deliveries.find((message) => message.type === 'receipt');
+    const token = receipt.refundUrl.split('/').at(-1);
+
+    const page = await fetch(`${fixture.baseUrl}/billing/refund/${token}`);
+    assert.equal(page.status, 200);
+    assert.match(page.headers.get('content-security-policy') ?? '', /script-src 'self'/);
+    assert.equal((await page.text()).includes('同一订阅邮箱'), true);
+
+    const inspectedResponse = await fetch(`${fixture.baseUrl}/api/billing/refund/${token}`);
+    assert.equal(inspectedResponse.status, 200);
+    const inspected = await inspectedResponse.json();
+    assert.equal(inspected.canRequest, true);
+    assert.equal(inspected.amountFen, 1900);
+
+    const missingHeader = await fetch(`${fixture.baseUrl}/api/billing/refund/${token}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{}',
+    });
+    assert.equal(missingHeader.status, 400);
+
+    const confirmed = await fetch(`${fixture.baseUrl}/api/billing/refund/${token}`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-gd-refund-confirm': '1',
+      },
+      body: '{}',
+    });
+    assert.equal(confirmed.status, 200);
+    assert.equal((await confirmed.json()).status, 'refunded');
+    assert.equal(refunds.length, 1);
+    assert.equal(fixture.relay.billing.getAccountState({ sessionToken }).entitlement.active, false);
+  } finally {
+    await fixture.close();
+  }
+});
+
 relayTest('Relay persists verification email through the durable queue', async () => {
   const mailQueue = createDurableMailQueue({ databasePath: ':memory:' });
   const fixture = await startRelay(undefined, { mailQueue });

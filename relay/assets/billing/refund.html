@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <title>申请退款 · Gantt Dashboard</title>
+  <link rel="stylesheet" href="/billing/styles.css">
+  <link rel="stylesheet" href="/billing/refund.css">
+  <script type="module" src="/billing/refund.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Gantt Dashboard 首页">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span class="brand-name">Gantt Dashboard</span>
+      <span class="brand-scope">退款申请</span>
+    </a>
+    <nav class="billing-nav" aria-label="主导航">
+      <a href="/pricing/">产品与套餐</a>
+      <a href="/billing/">订阅与账单</a>
+    </nav>
+  </header>
+
+  <main class="canvas refund-canvas">
+    <header class="page-title">
+      <div>
+        <h1>申请全额退款</h1>
+        <p>本页面只处理邮件账单中的订单退款；退款只能原路退回原支付宝付款账户。</p>
+      </div>
+      <p class="page-note">只读确认 · 不修改订阅目标或分享内容</p>
+    </header>
+
+    <section id="refund-loading" class="setting-row">
+      <div class="setting-label">
+        <h2>正在读取退款资格</h2>
+        <p>请稍候。</p>
+      </div>
+    </section>
+
+    <section id="refund-content" class="setting-row" hidden>
+      <div class="setting-label">
+        <h2 id="refund-heading">退款条件核对</h2>
+        <p id="refund-description">请先确认你的订单是否符合以下全部条件。</p>
+      </div>
+      <div class="setting-panel refund-panel">
+        <div class="refund-order">
+          <div>
+            <span class="meta-label">退款金额</span>
+            <strong id="refund-amount" class="refund-amount">—</strong>
+          </div>
+          <div>
+            <span class="meta-label">支付时间</span>
+            <strong id="refund-paid-at">—</strong>
+          </div>
+          <div>
+            <span class="meta-label">退款链接截止</span>
+            <strong id="refund-deadline">—</strong>
+          </div>
+        </div>
+
+        <div class="refund-conditions">
+          <h3>自助全额退款条件</h3>
+          <ol>
+            <li>必须在支付后 7 天内提交申请。</li>
+            <li>支付后未使用任何新建额度。</li>
+            <li>当前没有活跃托管链接。</li>
+            <li>同一订阅邮箱在任意一次成功退款后的滚动 30 天内，只允许成功退款一次。</li>
+          </ol>
+          <p class="field-hint">退款只能退回原支付宝付款账户；系统不会要求你修改收款账户或提供支付密码。</p>
+        </div>
+
+        <div id="refund-status" class="refund-status" hidden>
+          <strong id="refund-status-title"></strong>
+          <p id="refund-status-copy"></p>
+          <ul id="refund-reasons"></ul>
+        </div>
+
+        <p id="refund-error" class="form-error" role="alert" hidden></p>
+
+        <div class="refund-actions">
+          <button id="refund-confirm" class="button danger" type="button" hidden>确认全额退款</button>
+          <p class="field-hint">点击确认即表示你已了解上述退款条件与 30 天限制。</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="refund-invalid" class="setting-row" hidden>
+      <div class="setting-label">
+        <h2>链接不可用</h2>
+        <p id="refund-invalid-copy">退款链接无效、已过期或不属于当前订单。</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <span>Gantt Dashboard</span>
+    <span class="footer-links">
+      <a href="/">首页</a>
+      <a href="/pricing/">产品与套餐</a>
+      <a href="/billing/">订阅与账单</a>
+    </span>
+    <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">皖ICP备2026041999号-1</a>
+  </footer>
+</body>
+</html>

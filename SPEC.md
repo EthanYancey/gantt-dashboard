@@ -1198,6 +1198,22 @@ Owner subscription and commercial quotas:
   use, only duplicate or abnormal charges are reviewed manually. The payment
   surface must show the rule and obtain explicit confirmation before an order
   can be created.
+- Each newly paid receipt includes a scoped, high-entropy refund link for that
+  order. The token is stored only as a hash, expires seven days after payment,
+  and opens a public confirmation page that displays the refund conditions
+  without requiring the Owner session. Refunds remain payable only to the
+  original Alipay payer account.
+- Successful self-service refunds are limited to one per purchase email in a
+  rolling 30-day window. The purchase email is snapshotted at payment time so
+  changing the account email cannot reset the limit. At most one pending
+  refund request may exist for an email.
+- Once an eligible refund is requested, the order enters `refund_pending` and
+  its paid entitlement is frozen immediately. If the provider reports
+  `SELLER_BALANCE_NOT_ENOUGH`, the refund remains queued, retries every 15
+  minutes for up to seven days, then stops automatic retries and enters manual
+  review while keeping the reservation. The operator email receives the total
+  amount of all pending refunds; alerts are cooldown-limited to 24 hours unless
+  the total increases or the request reaches manual review.
 - V2.0.0 sends electronic receipts and entitlement statements. Automated tax
   invoicing is not included.
 - Monthly and annual subscriptions both allow at most five active hosted share
@@ -2070,6 +2086,22 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
      `npm test` suite. Relay tests require `node:sqlite` and run separately via
      `npm run test:relay` on Node.js 24+; default `npm test` never fails on
      Node.js 20 because of a Relay-only built-in module.
+122. Newly paid receipts contain a single-order refund link whose token is
+     stored only as a hash and expires after seven days. The link opens a
+     no-login confirmation page that displays the seven-day, zero-credit,
+     zero-active-link, and rolling 30-day conditions before confirmation.
+123. The server enforces one successful refund per purchase email in a rolling
+     30-day window and one pending refund per email. Historical paid orders are
+     backfilled for the limit key but do not receive retroactive refund-link
+     emails.
+124. An eligible refund immediately enters `refund_pending` and freezes the
+     order's paid entitlement. When Alipay reports insufficient seller
+     balance, the request remains queued, retries every 15 minutes for up to
+     seven days, then moves to manual review with the reservation retained.
+125. Insufficient-balance alerts use the existing email queue and configured
+     operator address; they report the total pending refund amount and are
+     suppressed for 24 hours unless the total increases or manual review is
+     reached.
 
 ## 9. Rollout, Rollback, and Migration
 
@@ -2101,4 +2133,8 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
   disabling Pages fully rolls it back without affecting npm runtime or local
   tracking.
 - Rollback by reverting the ticket commits; no state migration is required.
+- Existing Relay databases add refund queue columns and backfill the purchase
+  email limit key without rewriting paid orders. Refund links are generated
+  only for newly paid orders; rolling back the code preserves the additive
+  columns and queued mail rows.
 

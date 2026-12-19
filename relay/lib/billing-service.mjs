@@ -11,6 +11,10 @@ const LOCAL_CONNECT_CODE_TTL_MS = 10 * 60 * 1000;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const REFUND_WINDOW_MS = 7 * DAY_MS;
+const REFUND_LIMIT_WINDOW_MS = 30 * DAY_MS;
+const REFUND_RETRY_INTERVAL_MS = 15 * 60 * 1000;
+const REFUND_RETRY_WINDOW_MS = 7 * DAY_MS;
+const REFUND_ALERT_COOLDOWN_MS = DAY_MS;
 
 export const PAYMENT_PROVIDERS = Object.freeze(['alipay', 'wechat']);
 
@@ -163,6 +167,7 @@ function initializeSchema(db) {
     CREATE TABLE IF NOT EXISTS billing_orders (
       id TEXT PRIMARY KEY,
       account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      purchase_email TEXT,
       plan TEXT NOT NULL,
       provider TEXT NOT NULL,
       amount_fen INTEGER NOT NULL,
@@ -176,6 +181,14 @@ function initializeSchema(db) {
       provider_transaction_id TEXT,
       provider_refund_event_id TEXT,
       provider_refund_id TEXT,
+      refund_token_hash TEXT,
+      refund_token_expires_at TEXT,
+      refund_requested_at TEXT,
+      refund_next_attempt_at TEXT,
+      refund_attempts INTEGER NOT NULL DEFAULT 0,
+      refund_last_attempt_at TEXT,
+      refund_last_error TEXT,
+      refund_manual_review_at TEXT,
       created_at TEXT NOT NULL,
       paid_at TEXT,
       refunded_at TEXT,
@@ -203,6 +216,43 @@ function initializeSchema(db) {
       PRIMARY KEY (account_id, reminder_key)
     );
   `);
+
+  const orderColumns = new Set(
+    db.prepare('PRAGMA table_info(billing_orders)').all().map((row) => row.name),
+  );
+  const addOrderColumn = (name, definition) => {
+    if (!orderColumns.has(name)) {
+      db.exec(`ALTER TABLE billing_orders ADD COLUMN ${name} ${definition}`);
+    }
+  };
+  addOrderColumn('purchase_email', 'TEXT');
+  addOrderColumn('refund_token_hash', 'TEXT');
+  addOrderColumn('refund_token_expires_at', 'TEXT');
+  addOrderColumn('refund_requested_at', 'TEXT');
+  addOrderColumn('refund_next_attempt_at', 'TEXT');
+  addOrderColumn('refund_attempts', 'INTEGER NOT NULL DEFAULT 0');
+  addOrderColumn('refund_last_attempt_at', 'TEXT');
+  addOrderColumn('refund_last_error', 'TEXT');
+  addOrderColumn('refund_manual_review_at', 'TEXT');
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS refund_alert_state (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      last_sent_at TEXT NOT NULL,
+      last_total_fen INTEGER NOT NULL
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_billing_orders_refund_token
+      ON billing_orders(refund_token_hash)
+      WHERE refund_token_hash IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS idx_billing_orders_purchase_refunds
+      ON billing_orders(purchase_email, status, refunded_at);
+    CREATE INDEX IF NOT EXISTS idx_billing_orders_refund_retry
+      ON billing_orders(status, refund_manual_review_at, refund_next_attempt_at);
+    UPDATE billing_orders
+      SET purchase_email = (
+        SELECT accounts.email FROM accounts WHERE accounts.id = billing_orders.account_id
+      )
+      WHERE purchase_email IS NULL;
+  `);
 }
 
 function prepareDatabasePath(databasePath) {
@@ -223,6 +273,7 @@ export function createBillingService({
   generateCode = defaultGenerateCode,
   randomBytes = crypto.randomBytes,
   codeSecret = process.env.GANTT_BILLING_CODE_SECRET || base64url(crypto.randomBytes(32)),
+  refundLinkBaseUrl = 'https://seekskills.online',
 } = {}) {
   const resolvedDatabasePath = prepareDatabasePath(databasePath);
   const db = new DatabaseSync(resolvedDatabasePath);
@@ -230,6 +281,10 @@ export function createBillingService({
     fs.chmodSync(resolvedDatabasePath, 0o600);
   }
   initializeSchema(db);
+  const normalizedRefundBaseUrl = String(refundLinkBaseUrl ?? '').trim().replace(/\/+$/u, '');
+  if (!/^https?:\/\//u.test(normalizedRefundBaseUrl)) {
+    throw new BillingError('Refund link base URL must be absolute.', 'invalid_refund_link_base');
+  }
 
   const statements = {
     invalidateCodes: db.prepare(`
@@ -332,23 +387,40 @@ export function createBillingService({
     `),
     insertOrder: db.prepare(`
       INSERT INTO billing_orders
-        (id, account_id, plan, provider, amount_fen, currency, days, credits,
+        (id, account_id, purchase_email, plan, provider, amount_fen, currency, days, credits,
          terms_version, terms_accepted_at, status, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_payment', ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_payment', ?, ?)
     `),
     findOrder: db.prepare(`
-      SELECT id, account_id, plan, provider, amount_fen, currency, days, credits,
+      SELECT id, account_id, purchase_email, plan, provider, amount_fen, currency, days, credits,
              terms_version, terms_accepted_at, status, provider_event_id,
              provider_transaction_id, provider_refund_event_id,
-             provider_refund_id, created_at, paid_at, refunded_at, updated_at
+             provider_refund_id, refund_token_hash, refund_token_expires_at,
+             refund_requested_at, refund_next_attempt_at, refund_attempts,
+             refund_last_attempt_at, refund_last_error, refund_manual_review_at,
+             created_at, paid_at, refunded_at, updated_at
       FROM billing_orders
       WHERE id = ?
+    `),
+    findOrderByRefundToken: db.prepare(`
+      SELECT id, account_id, purchase_email, plan, provider, amount_fen, currency, days, credits,
+             terms_version, terms_accepted_at, status, provider_event_id,
+             provider_transaction_id, provider_refund_event_id,
+             provider_refund_id, refund_token_hash, refund_token_expires_at,
+             refund_requested_at, refund_next_attempt_at, refund_attempts,
+             refund_last_attempt_at, refund_last_error, refund_manual_review_at,
+             created_at, paid_at, refunded_at, updated_at
+      FROM billing_orders
+      WHERE refund_token_hash = ?
     `),
     markOrderPaid: db.prepare(`
       UPDATE billing_orders
       SET status = 'paid',
           provider_event_id = ?,
           provider_transaction_id = ?,
+          purchase_email = ?,
+          refund_token_hash = ?,
+          refund_token_expires_at = ?,
           paid_at = ?,
           updated_at = ?
       WHERE id = ? AND status IN ('pending_payment', 'expired')
@@ -359,20 +431,26 @@ export function createBillingService({
       WHERE status = 'pending_payment' AND created_at <= ?
     `),
     listReconcilableOrders: db.prepare(`
-      SELECT id, account_id, plan, provider, amount_fen, currency, days, credits,
+      SELECT id, account_id, purchase_email, plan, provider, amount_fen, currency, days, credits,
              terms_version, terms_accepted_at, status, provider_event_id,
              provider_transaction_id, provider_refund_event_id,
-             provider_refund_id, created_at, paid_at, refunded_at, updated_at
+             provider_refund_id, refund_token_hash, refund_token_expires_at,
+             refund_requested_at, refund_next_attempt_at, refund_attempts,
+             refund_last_attempt_at, refund_last_error, refund_manual_review_at,
+             created_at, paid_at, refunded_at, updated_at
       FROM billing_orders
       WHERE status IN ('pending_payment', 'expired')
         AND created_at <= ? AND created_at > ?
       ORDER BY created_at ASC
     `),
     listRefundPendingOrders: db.prepare(`
-      SELECT id, account_id, plan, provider, amount_fen, currency, days, credits,
+      SELECT id, account_id, purchase_email, plan, provider, amount_fen, currency, days, credits,
              terms_version, terms_accepted_at, status, provider_event_id,
              provider_transaction_id, provider_refund_event_id,
-             provider_refund_id, created_at, paid_at, refunded_at, updated_at
+             provider_refund_id, refund_token_hash, refund_token_expires_at,
+             refund_requested_at, refund_next_attempt_at, refund_attempts,
+             refund_last_attempt_at, refund_last_error, refund_manual_review_at,
+             created_at, paid_at, refunded_at, updated_at
       FROM billing_orders
       WHERE status = 'refund_pending'
         AND updated_at <= ? AND updated_at > ?
@@ -386,14 +464,17 @@ export function createBillingService({
     listEntitlementOrders: db.prepare(`
       SELECT id, paid_at, days, credits
       FROM billing_orders
-      WHERE account_id = ? AND status IN ('paid', 'refund_pending')
+      WHERE account_id = ? AND status = 'paid'
         AND paid_at IS NOT NULL
         AND (? IS NULL OR paid_at >= ?)
       ORDER BY paid_at ASC, id ASC
     `),
     markRefundPending: db.prepare(`
       UPDATE billing_orders
-      SET status = 'refund_pending', updated_at = ?
+      SET status = 'refund_pending',
+          refund_requested_at = ?,
+          refund_next_attempt_at = ?,
+          updated_at = ?
       WHERE id = ? AND status = 'paid'
     `),
     markOrderRefunded: db.prepare(`
@@ -404,6 +485,60 @@ export function createBillingService({
           refunded_at = ?,
           updated_at = ?
       WHERE id = ? AND status = 'refund_pending'
+    `),
+    countRefundsSince: db.prepare(`
+      SELECT COUNT(*) AS count
+      FROM billing_orders
+      WHERE purchase_email = ? AND status = 'refunded'
+        AND refunded_at IS NOT NULL AND refunded_at > ?
+    `),
+    countOtherRefundPending: db.prepare(`
+      SELECT COUNT(*) AS count
+      FROM billing_orders
+      WHERE purchase_email = ? AND status = 'refund_pending' AND id <> ?
+    `),
+    listDueRefundRetries: db.prepare(`
+      SELECT id, account_id, purchase_email, plan, provider, amount_fen, currency, days, credits,
+             terms_version, terms_accepted_at, status, provider_event_id,
+             provider_transaction_id, provider_refund_event_id,
+             provider_refund_id, refund_token_hash, refund_token_expires_at,
+             refund_requested_at, refund_next_attempt_at, refund_attempts,
+             refund_last_attempt_at, refund_last_error, refund_manual_review_at,
+             created_at, paid_at, refunded_at, updated_at
+      FROM billing_orders
+      WHERE status = 'refund_pending'
+        AND refund_manual_review_at IS NULL
+        AND (refund_next_attempt_at IS NULL OR refund_next_attempt_at <= ?)
+      ORDER BY updated_at ASC
+      LIMIT ?
+    `),
+    pendingRefundSummary: db.prepare(`
+      SELECT COUNT(*) AS count, COALESCE(SUM(amount_fen), 0) AS total_fen
+      FROM billing_orders
+      WHERE status = 'refund_pending'
+    `),
+    recordRefundFailure: db.prepare(`
+      UPDATE billing_orders
+      SET refund_attempts = refund_attempts + 1,
+          refund_last_attempt_at = ?,
+          refund_last_error = ?,
+          refund_next_attempt_at = ?,
+          refund_manual_review_at = COALESCE(refund_manual_review_at, ?),
+          updated_at = ?
+      WHERE id = ? AND status = 'refund_pending'
+    `),
+    findRefundAlertState: db.prepare(`
+      SELECT last_sent_at, last_total_fen FROM refund_alert_state WHERE id = 1
+    `),
+    upsertRefundAlertState: db.prepare(`
+      INSERT INTO refund_alert_state (id, last_sent_at, last_total_fen)
+      VALUES (1, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        last_sent_at = excluded.last_sent_at,
+        last_total_fen = excluded.last_total_fen
+    `),
+    clearRefundAlertTotal: db.prepare(`
+      UPDATE refund_alert_state SET last_total_fen = 0 WHERE id = 1
     `),
     insertShareReservation: db.prepare(`
       INSERT INTO billing_share_reservations
@@ -510,6 +645,7 @@ export function createBillingService({
     return {
       orderId: row.id,
       accountId: row.account_id,
+      purchaseEmail: row.purchase_email ?? null,
       plan: row.plan,
       provider: row.provider,
       amountFen: Number(row.amount_fen),
@@ -523,6 +659,13 @@ export function createBillingService({
       providerTransactionId: row.provider_transaction_id,
       providerRefundEventId: row.provider_refund_event_id,
       providerRefundId: row.provider_refund_id,
+      refundTokenExpiresAt: row.refund_token_expires_at ?? null,
+      refundRequestedAt: row.refund_requested_at ?? null,
+      refundNextAttemptAt: row.refund_next_attempt_at ?? null,
+      refundAttempts: Number(row.refund_attempts ?? 0),
+      refundLastAttemptAt: row.refund_last_attempt_at ?? null,
+      refundLastError: row.refund_last_error ?? null,
+      refundManualReviewAt: row.refund_manual_review_at ?? null,
       createdAt: row.created_at,
       paidAt: row.paid_at,
       refundedAt: row.refunded_at,
@@ -570,6 +713,111 @@ export function createBillingService({
       accountId,
     );
     return accountFromRow(statements.findAccountById.get(accountId));
+  }
+
+  function refundEligibility(orderRow, account, current = nowIso(now)) {
+    const reasons = [];
+    const currentMs = new Date(current).getTime();
+    const paidMs = orderRow.paid_at ? new Date(orderRow.paid_at).getTime() : NaN;
+    const windowEndsAt = orderRow.paid_at
+      ? new Date(paidMs + REFUND_WINDOW_MS).toISOString()
+      : null;
+
+    if (orderRow.status === 'refunded') reasons.push('already_refunded');
+    if (orderRow.status === 'refund_pending') reasons.push('refund_pending');
+    if (orderRow.status !== 'paid' && orderRow.status !== 'refund_pending' && orderRow.status !== 'refunded') {
+      reasons.push('refund_not_available');
+    }
+    if (!Number.isFinite(paidMs) || paidMs > currentMs || paidMs + REFUND_WINDOW_MS < currentMs) {
+      reasons.push('refund_window_ended');
+    }
+
+    const activeLinks = Number(statements.countActiveShares.get(account.id).count);
+    if (activeLinks > 0) reasons.push('active_links');
+    if (Number.isFinite(paidMs)) {
+      const usedSincePayment = Number(
+        statements.countReservationsSince.get(account.id, orderRow.paid_at).count,
+      );
+      if (usedSincePayment > 0) reasons.push('credits_used');
+    }
+
+    const purchaseEmail = normalizeOptionalEmail(orderRow.purchase_email || account.email);
+    if (purchaseEmail) {
+      const cutoff = new Date(currentMs - REFUND_LIMIT_WINDOW_MS).toISOString();
+      if (Number(statements.countRefundsSince.get(purchaseEmail, cutoff).count) > 0) {
+        reasons.push('refund_limit_reached');
+      }
+      if (Number(statements.countOtherRefundPending.get(purchaseEmail, orderRow.id).count) > 0) {
+        reasons.push('refund_already_pending');
+      }
+    }
+
+    return {
+      reasons: [...new Set(reasons)],
+      windowEndsAt,
+    };
+  }
+
+  function normalizeOptionalEmail(value) {
+    const text = String(value ?? '').trim().toLowerCase();
+    return text && text.length <= 254 && EMAIL_PATTERN.test(text) ? text : null;
+  }
+
+  function beginRefundRecord({ orderRow, account, current } = {}) {
+    if (orderRow.status === 'refund_pending') return orderFromRow(orderRow);
+    if (orderRow.status === 'refunded') {
+      throw new BillingError(
+        'This order has already been refunded.',
+        'already_refunded',
+        409,
+      );
+    }
+    if (orderRow.status !== 'paid' || !orderRow.paid_at) {
+      throw new BillingError(
+        'Only a paid order can request a refund.',
+        'refund_not_available',
+        409,
+      );
+    }
+    const eligibility = refundEligibility(orderRow, account, current);
+    if (eligibility.reasons.includes('refund_window_ended')) {
+      throw new BillingError(
+        'The seven-day refund window has ended.',
+        'refund_window_ended',
+        409,
+      );
+    }
+    if (eligibility.reasons.includes('refund_limit_reached')) {
+      throw new BillingError(
+        'This email has already used a refund within the last 30 days.',
+        'refund_limit_reached',
+        409,
+      );
+    }
+    if (eligibility.reasons.includes('refund_already_pending')) {
+      throw new BillingError(
+        'Another refund request is already pending for this email.',
+        'refund_already_pending',
+        409,
+      );
+    }
+    if (eligibility.reasons.includes('active_links') || eligibility.reasons.includes('credits_used')) {
+      throw new BillingError(
+        'Refund is unavailable after creating a hosted link or consuming paid capability.',
+        'refund_not_available',
+        409,
+      );
+    }
+    if (eligibility.reasons.length > 0) {
+      throw new BillingError(
+        'Refund is not available for this order.',
+        'refund_not_available',
+        409,
+      );
+    }
+    statements.markRefundPending.run(current, current, current, orderRow.id);
+    recomputeAccountEntitlement(account.id, current);
+    return orderFromRow(statements.findOrder.get(orderRow.id));
   }
 
   function duplicatePaymentResult(orderRow, { provider, providerEventId, providerTransactionId }) {
@@ -845,6 +1093,7 @@ export function createBillingService({
       statements.insertOrder.run(
         orderId,
         account.id,
+        account.email,
         spec.plan,
         normalizedProvider,
         spec.amountFen,
@@ -911,7 +1160,21 @@ export function createBillingService({
         if (!existingActive) {
           statements.resetCreditEpoch.run(paidAt, paidAt, account.id);
         }
-        statements.markOrderPaid.run(eventId, transactionId, paidAt, paidAt, normalizedOrderId);
+        const refundToken = `${randomBase64url(randomBytes, 32)}${normalizedOrderId}`;
+        const refundTokenHash = hashToken(refundToken, codeSecret);
+        const refundTokenExpiresAt = new Date(
+          new Date(paidAt).getTime() + REFUND_WINDOW_MS,
+        ).toISOString();
+        statements.markOrderPaid.run(
+          eventId,
+          transactionId,
+          account.email,
+          refundTokenHash,
+          refundTokenExpiresAt,
+          paidAt,
+          paidAt,
+          normalizedOrderId,
+        );
         const updatedAccount = recomputeAccountEntitlement(account.id, paidAt);
         const paidOrder = statements.findOrder.get(normalizedOrderId);
         db.exec('COMMIT');
@@ -927,6 +1190,8 @@ export function createBillingService({
             credits: Number(paidOrder.credits),
             paidAt,
             activeUntil: updatedAccount.activeUntil,
+            refundUrl: `${normalizedRefundBaseUrl}/billing/refund/${refundToken}`,
+            refundExpiresAt: refundTokenExpiresAt,
           });
           if (delivery && typeof delivery.catch === 'function') {
             delivery.catch(() => {});
@@ -953,37 +1218,165 @@ export function createBillingService({
         if (!order || order.account_id !== account.id) {
           throw new BillingError('Subscription order was not found.', 'order_not_found', 404);
         }
-        if (order.status === 'refund_pending') {
-          db.exec('COMMIT');
-          return orderFromRow(order);
-        }
-        if (order.status !== 'paid' || !order.paid_at) {
-          throw new BillingError('Only a paid order can request a refund.', 'refund_not_available', 409);
-        }
         const current = nowIso(now);
-        const ageMs = new Date(current).getTime() - new Date(order.paid_at).getTime();
-        if (ageMs < 0 || ageMs > REFUND_WINDOW_MS) {
-          throw new BillingError('The seven-day refund window has ended.', 'refund_window_ended', 409);
-        }
-        const activeLinks = Number(statements.countActiveShares.get(account.id).count);
-        const usedSincePayment = Number(
-          statements.countReservationsSince.get(account.id, order.paid_at).count,
-        );
-        if (activeLinks > 0 || usedSincePayment > 0) {
-          throw new BillingError(
-            'Refund is unavailable after creating a hosted link or consuming paid capability.',
-            'refund_not_available',
-            409,
-          );
-        }
-        statements.markRefundPending.run(current, normalizedOrderId);
-        const pending = statements.findOrder.get(normalizedOrderId);
+        const pending = beginRefundRecord({ orderRow: order, account, current });
         db.exec('COMMIT');
-        return orderFromRow(pending);
+        return pending;
       } catch (error) {
         try { db.exec('ROLLBACK'); } catch { /* transaction already closed */ }
         throw error;
       }
+    },
+
+    inspectRefundByToken({ token } = {}) {
+      const normalizedToken = String(token ?? '').trim();
+      if (!/^[A-Za-z0-9_-]{32,128}$/u.test(normalizedToken)) {
+        throw new BillingError('Refund link is invalid.', 'invalid_refund_link', 404);
+      }
+      const tokenHash = hashToken(normalizedToken, codeSecret);
+      const order = statements.findOrderByRefundToken.get(tokenHash);
+      if (!order) {
+        throw new BillingError('Refund link is invalid or expired.', 'invalid_refund_link', 404);
+      }
+      const account = accountFromRow(statements.findAccountById.get(order.account_id));
+      if (!account) {
+        throw new BillingError('Refund link is invalid or expired.', 'invalid_refund_link', 404);
+      }
+      const current = nowIso(now);
+      const reasons = order.status === 'refund_pending'
+        ? (order.refund_manual_review_at ? ['manual_review'] : ['refund_pending'])
+        : (order.status === 'refunded'
+          ? ['already_refunded']
+          : [...refundEligibility(order, account, current).reasons]);
+      return {
+        status: order.status,
+        amountFen: Number(order.amount_fen),
+        plan: order.plan,
+        paidAt: order.paid_at,
+        refundWindowEndsAt: order.paid_at
+          ? new Date(new Date(order.paid_at).getTime() + REFUND_WINDOW_MS).toISOString()
+          : null,
+        canRequest: order.status === 'paid' && reasons.length === 0,
+        reasons: [...new Set(reasons)],
+        requestedAt: order.refund_requested_at ?? null,
+        nextAttemptAt: order.refund_next_attempt_at ?? null,
+        manualReview: Boolean(order.refund_manual_review_at),
+        refundedAt: order.refunded_at ?? null,
+      };
+    },
+
+    requestRefundByToken({ token } = {}) {
+      const normalizedToken = String(token ?? '').trim();
+      if (!/^[A-Za-z0-9_-]{32,128}$/u.test(normalizedToken)) {
+        throw new BillingError('Refund link is invalid.', 'invalid_refund_link', 404);
+      }
+      const tokenHash = hashToken(normalizedToken, codeSecret);
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const order = statements.findOrderByRefundToken.get(tokenHash);
+        if (!order) {
+          throw new BillingError('Refund link is invalid or expired.', 'invalid_refund_link', 404);
+        }
+        const current = nowIso(now);
+        if (
+          order.status === 'paid'
+          && (!order.refund_token_expires_at || order.refund_token_expires_at < current)
+        ) {
+          throw new BillingError(
+            'The seven-day refund window has ended.',
+            'refund_window_ended',
+            409,
+          );
+        }
+        const account = accountFromRow(statements.findAccountById.get(order.account_id));
+        if (!account) {
+          throw new BillingError('Refund link is invalid or expired.', 'invalid_refund_link', 404);
+        }
+        const pending = beginRefundRecord({ orderRow: order, account, current });
+        db.exec('COMMIT');
+        return pending;
+      } catch (error) {
+        try { db.exec('ROLLBACK'); } catch { /* transaction already closed */ }
+        throw error;
+      }
+    },
+
+    getOrder(orderId) {
+      return orderFromRow(statements.findOrder.get(String(orderId ?? '')));
+    },
+
+    listDueRefundRetries({ limit = 50 } = {}) {
+      const current = nowIso(now);
+      const safeLimit = Math.max(1, Math.min(200, Number(limit) || 50));
+      return statements.listDueRefundRetries.all(current, safeLimit).map(orderFromRow);
+    },
+
+    recordRefundAttemptFailure({
+      orderId,
+      errorCode = 'refund_failed',
+      at,
+    } = {}) {
+      const current = at ? new Date(at).toISOString() : nowIso(now);
+      const normalizedOrderId = String(orderId ?? '').trim();
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const order = statements.findOrder.get(normalizedOrderId);
+        if (!order || order.status !== 'refund_pending') {
+          throw new BillingError('Refund is not pending.', 'refund_not_pending', 409);
+        }
+        const requestedAt = order.refund_requested_at || current;
+        const manualReview = (
+          new Date(current).getTime() - new Date(requestedAt).getTime()
+          >= REFUND_RETRY_WINDOW_MS
+        );
+        const nextAttemptAt = manualReview
+          ? null
+          : new Date(new Date(current).getTime() + REFUND_RETRY_INTERVAL_MS).toISOString();
+        statements.recordRefundFailure.run(
+          current,
+          String(errorCode ?? 'refund_failed').slice(0, 128),
+          nextAttemptAt,
+          manualReview ? current : null,
+          current,
+          normalizedOrderId,
+        );
+        const updated = statements.findOrder.get(normalizedOrderId);
+        db.exec('COMMIT');
+        return {
+          order: orderFromRow(updated),
+          manualReview,
+        };
+      } catch (error) {
+        try { db.exec('ROLLBACK'); } catch { /* transaction already closed */ }
+        throw error;
+      }
+    },
+
+    getPendingRefundSummary() {
+      const row = statements.pendingRefundSummary.get();
+      return {
+        count: Number(row?.count ?? 0),
+        totalFen: Number(row?.total_fen ?? 0),
+      };
+    },
+
+    shouldSendRefundAlert({ totalFen } = {}) {
+      const amount = Number(totalFen);
+      if (!Number.isInteger(amount) || amount <= 0) return false;
+      const state = statements.findRefundAlertState.get();
+      if (!state) return true;
+      if (amount > Number(state.last_total_fen)) return true;
+      const currentMs = new Date(nowIso(now)).getTime();
+      const lastMs = new Date(state.last_sent_at).getTime();
+      return !Number.isFinite(lastMs) || currentMs - lastMs >= REFUND_ALERT_COOLDOWN_MS;
+    },
+
+    markRefundAlertSent({ totalFen } = {}) {
+      const amount = Number(totalFen);
+      if (!Number.isInteger(amount) || amount <= 0) {
+        throw new BillingError('Refund alert total is invalid.', 'invalid_refund_alert_total');
+      }
+      statements.upsertRefundAlertState.run(nowIso(now), amount);
     },
 
     expirePendingOrders({ olderThanMinutes = 30 } = {}) {
@@ -1080,6 +1473,10 @@ export function createBillingService({
         const refundedAt = nowIso(now);
         statements.markOrderRefunded.run(eventId, refundId, refundedAt, refundedAt, normalizedOrderId);
         const account = recomputeAccountEntitlement(order.account_id, refundedAt);
+        const pendingSummary = statements.pendingRefundSummary.get();
+        if (Number(pendingSummary?.count ?? 0) === 0) {
+          statements.clearRefundAlertTotal.run();
+        }
         const refundedOrder = statements.findOrder.get(normalizedOrderId);
         db.exec('COMMIT');
         return {

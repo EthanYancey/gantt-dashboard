@@ -10,6 +10,8 @@ test('runtime config parses loopback bind, database path, email, and payment pro
     GANTT_RELAY_DB: '/var/lib/gantt-relay/relay.sqlite',
     NODE_ENV: 'production',
     GANTT_BILLING_CODE_SECRET: '0123456789abcdef0123456789abcdef0123456789a',
+    GANTT_PUBLIC_URL: 'https://seekskills.online',
+    GANTT_REFUND_ALERT_EMAIL: 'alerts@example.com',
     GANTT_MAIL_PROVIDER: 'resend',
     GANTT_RESEND_API_KEY: 're_test',
     GANTT_MAIL_FROM: 'no-reply@seekskills.online',
@@ -29,6 +31,8 @@ test('runtime config parses loopback bind, database path, email, and payment pro
   assert.equal(config.port, 8787);
   assert.equal(config.databasePath, '/var/lib/gantt-relay/relay.sqlite');
   assert.equal(config.billingCodeSecret, '0123456789abcdef0123456789abcdef0123456789a');
+  assert.equal(config.publicBaseUrl, 'https://seekskills.online');
+  assert.equal(config.refundAlertEmail, 'alerts@example.com');
   assert.equal(config.mail.provider, 'resend');
   assert.equal(config.paymentProviders.alipay.appId, 'app');
   assert.equal(config.paymentProviders.wechat.mchId, '1900000109');
@@ -46,5 +50,13 @@ test('runtime config rejects public bind and incomplete email credentials', () =
   assert.throws(
     () => loadRelayRuntimeConfig({ NODE_ENV: 'production' }),
     /GANTT_BILLING_CODE_SECRET/,
+  );
+  assert.throws(
+    () => loadRelayRuntimeConfig({ GANTT_REFUND_ALERT_EMAIL: 'not-an-email' }),
+    /GANTT_REFUND_ALERT_EMAIL/,
+  );
+  assert.throws(
+    () => loadRelayRuntimeConfig({ GANTT_PUBLIC_URL: 'ftp://example.com' }),
+    /GANTT_PUBLIC_URL/,
   );
 });

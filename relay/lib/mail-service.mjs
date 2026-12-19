@@ -88,8 +88,40 @@ function receiptTemplate(message) {
   if (!Number.isFinite(paidAt.getTime()) || !Number.isFinite(activeUntil.getTime())) {
     throw new Error('Invalid receipt timestamps.');
   }
+  const refundUrl = message.refundUrl
+    ? new URL(requireString(message.refundUrl, 'refundUrl'))
+    : null;
+  if (refundUrl && !['http:', 'https:'].includes(refundUrl.protocol)) {
+    throw new Error('Invalid receipt refund URL.');
+  }
+  const refundExpiresAt = message.refundExpiresAt
+    ? new Date(requireString(message.refundExpiresAt, 'refundExpiresAt'))
+    : null;
+  if (refundExpiresAt && !Number.isFinite(refundExpiresAt.getTime())) {
+    throw new Error('Invalid refund link expiry.');
+  }
   const amount = `¥${Math.floor(message.amountFen / 100)}.${String(message.amountFen % 100).padStart(2, '0')}`;
   const planLabel = plan === 'annual' ? '年付' : '月付';
+  const refundLines = refundUrl ? [
+    '',
+    '退款申请：',
+    '支付后 7 天内，未使用任何新建额度且没有活跃托管链接时，可申请全额退款。',
+    '同一订阅邮箱在任意一次成功退款后的滚动 30 天内，仅可退款一次。',
+    `退款链接：${refundUrl.toString()}`,
+    ...(refundExpiresAt ? [`退款链接有效期至：${refundExpiresAt.toISOString()}`] : []),
+  ] : [];
+  const refundHtml = refundUrl
+    ? [
+      '<hr style="border:0;border-top:1px solid #e5e7eb;margin:20px 0">',
+      '<h3 style="font-size:16px;margin-bottom:8px">申请全额退款</h3>',
+      '<p>支付后 7 天内，未使用任何新建额度且没有活跃托管链接时，可申请全额退款。</p>',
+      '<p>同一订阅邮箱在任意一次成功退款后的滚动 30 天内，仅可退款一次。</p>',
+      `<p><a href="${escapeHtml(refundUrl.toString())}" style="color:#0f6bdc">打开退款申请页</a></p>`,
+      ...(refundExpiresAt
+        ? [`<p style="color:#6b7280">链接有效期至：${escapeHtml(refundExpiresAt.toISOString())}</p>`]
+        : []),
+    ].join('')
+    : '';
   return {
     subject: 'Gantt Dashboard 付款收据',
     text: [
@@ -101,6 +133,7 @@ function receiptTemplate(message) {
       `新增权益：${message.days} 天，${message.credits} 次新建额度`,
       `支付时间：${paidAt.toISOString()}`,
       `有效期至：${activeUntil.toISOString()}`,
+      ...refundLines,
       '',
       '本收据仅确认订阅权益。税务发票不在自动邮件内提供。',
     ].join('\n'),
@@ -113,7 +146,47 @@ function receiptTemplate(message) {
       `<p>新增权益：${message.days} 天，${message.credits} 次新建额度</p>`,
       `<p>支付时间：${escapeHtml(paidAt.toISOString())}</p>`,
       `<p>有效期至：<strong>${escapeHtml(activeUntil.toISOString())}</strong></p>`,
+      refundHtml,
       '<p style="color:#6b7280">本收据仅确认订阅权益。税务发票不在自动邮件内提供。</p>',
+      '</div>',
+    ].join(''),
+  };
+}
+
+function refundAlertTemplate(message) {
+  if (!Number.isInteger(message.totalRefundFen) || message.totalRefundFen <= 0) {
+    throw new Error('Invalid total refund amount.');
+  }
+  if (!Number.isInteger(message.pendingCount) || message.pendingCount <= 0) {
+    throw new Error('Invalid pending refund count.');
+  }
+  const occurredAt = new Date(requireString(message.occurredAt, 'occurredAt'));
+  if (!Number.isFinite(occurredAt.getTime())) {
+    throw new Error('Invalid refund alert timestamp.');
+  }
+  const amount = `¥${Math.floor(message.totalRefundFen / 100)}.${String(message.totalRefundFen % 100).padStart(2, '0')}`;
+  return {
+    subject: 'Gantt Dashboard 退款队列提醒：支付宝余额不足',
+    text: [
+      '退款队列需要处理。',
+      '',
+      `支付宝商户余额不足。当前等待退款总额：${amount}（${message.pendingCount} 笔）。`,
+      `发生时间：${occurredAt.toISOString()}`,
+      '',
+      message.manualReview
+        ? '该申请已连续等待 7 天，自动重试已停止并转人工处理。'
+        : '系统将每 15 分钟自动重试，最多排队 7 天；如待退款总额增加或连续等待满 24 小时仍未成功，会再次提醒。',
+      '请及时确认支付宝商户余额。',
+    ].join('\n'),
+    html: [
+      '<div style="font-family:Arial,sans-serif;color:#111827;line-height:1.6">',
+      '<h2 style="font-size:20px">退款队列需要处理</h2>',
+      `<p>支付宝商户余额不足。当前等待退款总额：<strong>${escapeHtml(amount)}</strong>（${message.pendingCount} 笔）。</p>`,
+      `<p>发生时间：${escapeHtml(occurredAt.toISOString())}</p>`,
+      `<p>${message.manualReview
+        ? '该申请已连续等待 7 天，自动重试已停止并转人工处理。'
+        : '系统将每 15 分钟自动重试，最多排队 7 天；如待退款总额增加或连续等待满 24 小时仍未成功，会再次提醒。'}</p>`,
+      '<p>请及时确认支付宝商户余额。</p>',
       '</div>',
     ].join(''),
   };
@@ -192,6 +265,8 @@ export function createBillingMailer({
         template = emailChangedTemplate(message);
       } else if (message.type === 'receipt') {
         template = receiptTemplate(message);
+      } else if (message.type === 'refund_alert') {
+        template = refundAlertTemplate(message);
       } else if (message.type === 'renewal_reminder') {
         template = renewalReminderTemplate(message);
       } else if (message.type === 'expiry_notice') {

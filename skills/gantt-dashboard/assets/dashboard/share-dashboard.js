@@ -19,6 +19,7 @@ let requestedLoginEmail = '';
 let emailLoginRequested = false;
 let loginCooldownUntil = 0;
 let loginCooldownTimer = null;
+let pendingBrowserSessionSync = null;
 const revealState = new Map();
 const SHARE_ERROR_KEYS = {
   relaySession: 'share_error_reconnect',
@@ -353,6 +354,127 @@ function resetEmailLogin() {
   const code = byId('share-login-code');
   if (code) code.value = '';
   renderEmailLoginState();
+}
+
+function closeBrowserSessionSync(result = false) {
+  const pending = pendingBrowserSessionSync;
+  if (!pending) return null;
+  pendingBrowserSessionSync = null;
+  clearTimeout(pending.timer);
+  try { pending.popup.close(); } catch { /* popup already closed */ }
+  pending.resolve(result);
+  return pending;
+}
+
+function closeSessionSyncPopup(popup) {
+  if (!popup) return;
+  try { popup.close(); } catch { /* popup already closed */ }
+}
+
+function openSessionSyncPopup() {
+  try {
+    return window.open(
+      'about:blank',
+      'gantt-dashboard-session-sync',
+      'popup,width=460,height=640',
+    );
+  } catch {
+    return null;
+  }
+}
+
+function navigateSessionSyncPopup(popup, href) {
+  try {
+    const link = popup.document.createElement('a');
+    link.href = href;
+    link.rel = 'noreferrer';
+    popup.document.body.append(link);
+    link.click();
+    link.remove();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function syncBrowserSessionFromRelay(popup = null) {
+  if (pendingBrowserSessionSync) {
+    if (popup !== pendingBrowserSessionSync.popup) closeSessionSyncPopup(popup);
+    return pendingBrowserSessionSync.promise;
+  }
+  if (!overview?.relayOrigin || !popup || popup.closed) {
+    closeSessionSyncPopup(popup);
+    return Promise.resolve(false);
+  }
+  let relayOrigin;
+  try {
+    relayOrigin = new URL(overview.relayOrigin).origin;
+  } catch {
+    closeSessionSyncPopup(popup);
+    return Promise.resolve(false);
+  }
+  const nonce = globalThis.crypto?.randomUUID?.()
+    ?? `sync-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const url = new URL('/billing/', relayOrigin);
+  url.hash = new URLSearchParams({
+    'gd-session-sync': '1',
+    origin: window.location.origin,
+    nonce,
+  }).toString();
+  if (!navigateSessionSyncPopup(popup, url.href)) {
+    closeSessionSyncPopup(popup);
+    return Promise.resolve(false);
+  }
+  window.focus();
+  let resolve;
+  const promise = new Promise((done) => { resolve = done; });
+  pendingBrowserSessionSync = {
+    popup,
+    nonce,
+    relayOrigin,
+    promise,
+    resolve,
+    timer: setTimeout(() => closeBrowserSessionSync(false), 5000),
+  };
+  return promise;
+}
+
+async function handleBrowserSessionMessage(event) {
+  const pending = pendingBrowserSessionSync;
+  if (!pending) return;
+  if (event.source !== pending.popup || event.origin !== pending.relayOrigin) return;
+  const payload = event.data;
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return;
+  if (Object.keys(payload).some((key) => (
+    !['type', 'nonce', 'status', 'code'].includes(key)
+  ))) return;
+  if (payload.type !== 'gantt-dashboard:browser-session') return;
+  if (payload.nonce !== pending.nonce) return;
+
+  clearTimeout(pending.timer);
+  pendingBrowserSessionSync = null;
+  try { pending.popup.close(); } catch { /* popup already closed */ }
+
+  if (
+    payload.status === 'connected'
+    && typeof payload.code === 'string'
+    && /^[A-Za-z0-9_-]{16,64}$/.test(payload.code)
+  ) {
+    try {
+      await api('/api/share/connect', {
+        method: 'POST',
+        body: { code: payload.code },
+      });
+      forceConnect = false;
+      await refreshOverview();
+      showNotice(t('share_notice_session_synced'));
+      pending.resolve(true);
+      return;
+    } catch (error) {
+      handleFailure(error, 'share_error_session_sync');
+    }
+  }
+  pending.resolve(false);
 }
 
 function renderStatusTree() {
@@ -822,7 +944,9 @@ async function consumeIncomingLocalConnect() {
       });
       forceConnect = false;
     }
-    await openShareDialog();
+    await openShareDialog({
+      syncBrowserSession: incoming.directShare && !incoming.code,
+    });
     if (incoming.board && overview) {
       const match = (overview.shareableGoals ?? [])
         .find((goal) => goal.title === incoming.board);
@@ -857,14 +981,28 @@ async function consumeIncomingLocalConnect() {
   return true;
 }
 
-async function openShareDialog() {
+async function openShareDialog({ syncBrowserSession = false } = {}) {
   clearMessages();
   const dialog = byId('share-dialog');
   if (!dialog.open) dialog.showModal();
+  const knownConnected = Boolean(overview?.connected) && !forceConnect;
+  const preopenAttempted = syncBrowserSession && !knownConnected;
+  const sessionPopup = preopenAttempted ? openSessionSyncPopup() : null;
   try {
     await refreshOverview();
+    if (!dialog.open) {
+      closeSessionSyncPopup(sessionPopup);
+      return;
+    }
     if (overview.connectionError) showError(t('share_error_unavailable'));
+    if (syncBrowserSession && !overview.connected && !forceConnect) {
+      const popup = preopenAttempted ? sessionPopup : openSessionSyncPopup();
+      await syncBrowserSessionFromRelay(popup);
+    } else {
+      closeSessionSyncPopup(sessionPopup);
+    }
   } catch (error) {
+    closeSessionSyncPopup(sessionPopup);
     handleFailure(error, 'share_error_unavailable');
   }
 }
@@ -1040,17 +1178,21 @@ async function initShareDashboard() {
   openButton.hidden = false;
   renderStaticText();
 
-  openButton.addEventListener('click', openShareDialog);
+  openButton.addEventListener('click', () => {
+    void openShareDialog({ syncBrowserSession: true });
+  });
   for (const id of ['share-portal-link', 'share-portal-link-connected']) {
     byId(id)?.addEventListener('click', openBillingPortal);
   }
   window.addEventListener('message', handleLocalBoardMessage);
+  window.addEventListener('message', handleBrowserSessionMessage);
   byId('share-close')?.addEventListener('click', () => dialog.close());
   dialog.addEventListener('click', (event) => {
     if (event.target === dialog) dialog.close();
   });
   dialog.addEventListener('close', () => {
     pendingPreview = null;
+    closeBrowserSessionSync(false);
     resetEmailLogin();
     clearMessages();
     render();

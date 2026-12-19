@@ -87,19 +87,19 @@ Six copyable walkthroughs live in [recipes/README.md](recipes/README.md), each w
 
 ### Verified evidence
 
-Verified in **v2.6.6** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
+Verified in **v2.6.7** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
 
 | Area | Verified evidence | Scope |
 |---|---|---|
 | Automated tests | `npm test`: 229 local tests, 228 passed, 1 guarded local acceptance test skipped; `npm run test:relay`: 72 passed | Node.js 20/22/24 local CI + Node.js 24 Relay CI |
-| Browser regressions | `npm run test:browser`: 28 passed; dashboard, local-board handshake, sharing, account menu, subscription quota, refund confirmation, viewer, responsive layout, exports, and offline demo | Playwright Chromium + CI |
-| Performance | Idle dashboard server: **60.9 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **117.9 ms** median | macOS arm64 + Node.js 26, local observation |
+| Browser regressions | `npm run test:browser`: 31 passed; dashboard, local-board handshake, sharing, browser-session sync and fallback, account menu, subscription quota, refund confirmation, viewer, responsive layout, exports, and offline demo | Playwright Chromium + CI |
+| Performance | Idle dashboard server: **61.0 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **117.1 ms** median | macOS arm64 + Node.js 26, local observation |
 | Package size | npm tarball: **0.76 MB**, **~1.96 MB** unpacked; **73 files** | `npm pack` on macOS arm64 + Node.js 26 |
 | Responsive layout | 1440 / 1120 / 390 px: no horizontal overflow in dashboard, sharing, subscription quota, public refund, workflow, and viewer surfaces | Playwright Chromium + CI |
 | Offline exports | Interactive HTML, PNG, PDF, and editable PPTX; PNG grows beyond 40 tasks and reports overflow explicitly | Automated + browser tests |
 | Agent harnesses | Codex, Claude Code, DeepSeek harness, WorkBuddy-style harness, and arbitrary JSONL share one workflow and gate contract | Contract tests + support matrix |
 | Managed npm installer | Global/project install, upgrade, rollback, uninstall, lock recovery, ownership checks, and update staging | Automated tests |
-| Encrypted sharing & Relay | Unified public chrome across home, subscription quota, and refund; simplified homepage with outcome hero, three value points, three workflow steps, static quota plans, and one subscription CTA; login-first **Subscription quota** page with local boards above plans, direct and one-time-code board actions, and a shared account popover that generates/copies one-time connection codes; origin-checked browser handshake receives only up to five board names plus loopback routing metadata; single-page Share dialog with email-code sign-in and collapsed one-time-code fallback; AES-256-GCM snapshots; masked sharer secrets; passcode unlock/rotation, expiry/revoke/purge, Alipay, raw GBK verification, and email verification | Relay and browser tests; WeChat Pay deferred |
+| Encrypted sharing & Relay | Unified public chrome across home, subscription quota, and refund; simplified homepage; login-first **Subscription quota** page with local boards above plans, direct and one-time-code board actions, and account-popover connection-code generation/copy; origin-checked browser handshake receives only up to five board names plus loopback routing metadata; local Share panel reuses an existing browser email login through a short-lived Relay popup and one-time code; single-page Share dialog also supports OTP sign-in and collapsed one-time-code fallback; AES-256-GCM snapshots; masked sharer secrets; passcode unlock/rotation, expiry/revoke/purge, Alipay, raw GBK verification, and email verification | Relay and browser tests; WeChat Pay deferred |
 | Real-project acceptance | Private local multi-stage project passed read-only inspection, temporary-copy reviews, Retro, and exports without changing original tracking hashes | Local macOS guarded test |
 
 Performance numbers are single-machine observations, not universal guarantees.
@@ -285,7 +285,7 @@ Multiple goals, plan moves, and archived scope stay isolated under one `.gantt-d
 
 ### Encrypted sharing
 
-Sharing is explicit and manual. The local **Share** dialog has one **Create link** page. It starts with a collapsed **Before you create a share link** disclosure containing four equal-weight facts, then presents email-code sign-in for creating share links. The sign-in module explains that a project on another computer can use a one-time connection code obtained from the signed-in account, while plans and quota stay in the signed-in account at [seekskills.online/billing](https://seekskills.online/billing/). Goal selection, link creation, and existing links remain on the primary path; share settings and the manual connection-code path stay collapsed. `share prepare` makes no upload; the sharer reviews the exact included fields on the local confirmation page. Each sync needs a fresh confirmation, and removing every shareable goal revokes the link.
+Sharing is explicit and manual. Opening the local **Share** dialog first reuses an existing browser email login through a short-lived Relay popup and one-time code; a signed-out popup closes quietly and leaves OTP sign-in available. The **Create link** page starts with a collapsed **Before you create a share link** disclosure containing four equal-weight facts, then presents email-code sign-in when needed. The sign-in module explains that a project on another computer can use a one-time connection code obtained from the signed-in account, while plans and quota stay in the signed-in account at [seekskills.online/billing](https://seekskills.online/billing/). Goal selection, link creation, and existing links remain on the primary path; share settings and the manual connection-code path stay collapsed. `share prepare` makes no upload; the sharer reviews the exact included fields on the local confirmation page. Each sync needs a fresh confirmation, and removing every shareable goal revokes the link.
 
 ```bash
 $GD share prepare --home "$PWD" --goals main,website --expires-days 14 --password --json

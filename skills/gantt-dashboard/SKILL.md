@@ -160,7 +160,13 @@ The live local dashboard exposes the same flow from **Share** as one
 **Create link** page. It starts with a collapsed **Before you create a share
 link** disclosure whose four equal-weight informational cards explain the
 link/credit, end-to-end encryption, payer model, and verified-email flow. Below
-it, direct email-code sign-in lets the sharer create links on this computer;
+it, opening Share without a local session first opens a short-lived Relay
+popup to reuse an existing browser email login through a one-time connection
+code. The popup URL fragment carries only the loopback origin and random
+nonce, and no project data enters the request. A signed-out popup closes
+quietly and leaves direct email-code sign-in available; the long-lived Relay
+session stays on the server side. Direct email-code sign-in lets the sharer
+create links on this computer;
 the same module explains that a project on another computer can use a one-time
 connection code obtained from the signed-in account. Goal selection, preview,
 creation, and existing share links stay on the primary path. Preset, expiry,

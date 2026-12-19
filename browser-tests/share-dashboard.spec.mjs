@@ -27,6 +27,164 @@ const PLAN = {
   }],
 };
 
+test('share panel syncs existing browser email sign-in before OTP', async ({
+  page,
+  context,
+}) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gtd-share-session-sync-'));
+  const shareRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gtd-share-session-sync-data-'));
+  const sessionToken = Buffer.alloc(32, 8).toString('base64url');
+  const relayCalls = [];
+  let sessionSyncRequest = null;
+  let server;
+  try {
+    await initWorkspace(root, {
+      name: 'Synthetic Session Sync',
+      goal: 'Sync an existing browser email login into the local board',
+      inScope: ['Session sync'],
+      definitionOfDone: ['Local board is connected'],
+      plan: PLAN,
+      collectEvidence: false,
+      now: NOW,
+    });
+    const shareFetchImpl = async (url, init = {}) => {
+      const requestUrl = new URL(String(url));
+      relayCalls.push({
+        path: requestUrl.pathname,
+        body: init.body ? JSON.parse(init.body) : null,
+      });
+      if (requestUrl.pathname === '/api/billing/connect-session') {
+        return new Response(JSON.stringify({
+          ok: true,
+          sessionToken,
+          expiresAt: '2027-01-17T00:00:00.000Z',
+        }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (requestUrl.pathname === '/api/billing/account') {
+        return new Response(JSON.stringify({
+          account: { email: 'owner@example.com' },
+          entitlement: {
+            active: true,
+            kind: 'single',
+            activeUntil: '2027-01-17T00:00:00.000Z',
+            activeLinks: 0,
+            activeLinkLimit: 1,
+            newLinkCredits: 1,
+          },
+        }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      throw new Error(`Unexpected Relay call: ${requestUrl.pathname}`);
+    };
+    await context.route('https://seekskills.online/billing/**', async (route) => {
+      sessionSyncRequest = {
+        referer: route.request().headers().referer ?? null,
+        url: route.request().url(),
+      };
+      await route.fulfill({
+        status: 200,
+        contentType: 'text/html; charset=utf-8',
+        body: `<!doctype html><script>
+          const params = new URLSearchParams(location.hash.slice(1));
+          if (window.opener && params.get('gd-session-sync') === '1') {
+            window.opener.postMessage({
+              type: 'gantt-dashboard:browser-session',
+              nonce: params.get('nonce'),
+              status: 'connected',
+              code: 'ABCDEFGHIJKLMNOP',
+            }, params.get('origin'));
+          }
+          setTimeout(() => window.close(), 100);
+        </script>`,
+      });
+    });
+    server = await startServer({
+      home: root,
+      port: 0,
+      idleMs: 0,
+      backgroundUpdate: false,
+      shareRoot,
+      shareFetchImpl,
+      now: () => NOW,
+    });
+    await page.goto(`${server.url}?lang=en`);
+    let releaseOverview;
+    const overviewGate = new Promise((resolve) => { releaseOverview = resolve; });
+    await context.route('**/api/share/overview', async (route) => {
+      await overviewGate;
+      await route.continue();
+    });
+    const popupPromise = page.waitForEvent('popup', { timeout: 2000 });
+    await page.locator('#share-open').click();
+    const popup = await popupPromise;
+    expect(popup.url()).toBe('about:blank');
+    releaseOverview();
+    await expect(page.locator('#share-connected-section')).toBeVisible();
+    await expect(page.locator('#share-create-view')).toBeVisible();
+    await expect(page.locator('#share-notice')).toContainText(
+      'Browser email sign-in synced to this computer',
+    );
+    expect(sessionSyncRequest?.referer).toBeNull();
+    expect(new URL(sessionSyncRequest?.url).search).toBe('');
+    expect(relayCalls.some((call) => (
+      call.path === '/api/billing/connect-session'
+      && call.body?.code === 'ABCDEFGHIJKLMNOP'
+    ))).toBe(true);
+  } finally {
+    await context.unroute('**/api/share/overview');
+    await context.unroute('https://seekskills.online/billing/**');
+    await server?.close();
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+    fs.rmSync(shareRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+  }
+});
+
+test('share panel falls back to OTP when browser popup is blocked', async ({
+  page,
+  context,
+}) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gtd-share-popup-blocked-'));
+  const shareRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gtd-share-popup-blocked-data-'));
+  let server;
+  try {
+    await initWorkspace(root, {
+      name: 'Synthetic Blocked Popup',
+      goal: 'Keep email code sign-in usable when popups are blocked',
+      inScope: ['Popup fallback'],
+      definitionOfDone: ['OTP form remains available'],
+      plan: PLAN,
+      collectEvidence: false,
+      now: NOW,
+    });
+    await page.addInitScript(() => {
+      window.open = () => null;
+    });
+    server = await startServer({
+      home: root,
+      port: 0,
+      idleMs: 0,
+      backgroundUpdate: false,
+      shareRoot,
+      now: () => NOW,
+    });
+    await page.goto(`${server.url}?lang=en`);
+    await page.locator('#share-open').click();
+    await expect(page.locator('#share-dialog')).toBeVisible();
+    await expect(page.locator('#share-connect-section')).toBeVisible();
+    await expect(page.locator('#share-login-form')).toBeVisible();
+    await expect(page.locator('#share-error')).toBeHidden();
+  } finally {
+    await server?.close();
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+    fs.rmSync(shareRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+  }
+});
+
 test('sharer panel creates, reveals, syncs, renews, rotates, revokes, and stays responsive', async ({
   page,
   context,
@@ -192,6 +350,23 @@ test('sharer panel creates, reveals, syncs, renews, rotates, revokes, and stays 
       throw new Error(`Unexpected Relay call: ${init.method} ${requestUrl.pathname}`);
     };
 
+    await context.route('https://seekskills.online/billing/**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'text/html; charset=utf-8',
+        body: `<!doctype html><script>
+          const params = new URLSearchParams(location.hash.slice(1));
+          if (window.opener && params.get('gd-session-sync') === '1') {
+            window.opener.postMessage({
+              type: 'gantt-dashboard:browser-session',
+              nonce: params.get('nonce'),
+              status: 'signed_out',
+            }, params.get('origin'));
+            setTimeout(() => window.close(), 50);
+          }
+        </script>`,
+      });
+    });
     server = await startServer({
       home: root,
       port: 0,
@@ -206,7 +381,13 @@ test('sharer panel creates, reveals, syncs, renews, rotates, revokes, and stays 
     page.on('pageerror', (error) => pageErrors.push(error.message));
     page.on('request', (request) => {
       const requestUrl = new URL(request.url());
-      if (requestUrl.origin !== origin && requestUrl.protocol !== 'data:') {
+      const sessionSyncCheck = requestUrl.origin === 'https://seekskills.online'
+        && requestUrl.pathname === '/billing/';
+      if (
+        requestUrl.origin !== origin
+        && requestUrl.protocol !== 'data:'
+        && !sessionSyncCheck
+      ) {
         externalRequests.push(request.url());
       }
     });
@@ -428,6 +609,7 @@ test('sharer panel creates, reveals, syncs, renews, rotates, revokes, and stays 
     expect(externalRequests).toEqual([]);
     expect(pageErrors).toEqual([]);
   } finally {
+    await context.unroute('https://seekskills.online/billing/**');
     await server?.close();
     fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
     fs.rmSync(shareRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
@@ -479,6 +661,17 @@ test('local dashboard sends only board names to the billing opener', async ({
         contentType: 'text/html; charset=utf-8',
         body: `<!doctype html>
           <script>
+            const sync = new URLSearchParams(location.hash.slice(1));
+            if (sync.get('gd-session-sync') === '1') {
+              if (window.opener) {
+                window.opener.postMessage({
+                  type: 'gantt-dashboard:browser-session',
+                  nonce: sync.get('nonce'),
+                  status: 'signed_out',
+                }, sync.get('origin'));
+              }
+              setTimeout(() => window.close(), 50);
+            } else {
             window.__received = null;
             window.addEventListener('message', (event) => {
               window.__received = event.data;
@@ -488,6 +681,7 @@ test('local dashboard sends only board names to the billing opener', async ({
                 type: 'gantt-dashboard:local-board-request',
                 requestId: 'board-name-request-1',
               }, '*');
+            }
             }
           </script>`,
       });
@@ -502,7 +696,10 @@ test('local dashboard sends only board names to the billing opener', async ({
       now: () => NOW,
     });
     await page.goto(`${server.url}?lang=en`);
+    const syncPopupPromise = context.waitForEvent('page');
     await page.locator('#share-open').click();
+    const syncPopup = await syncPopupPromise;
+    await expect.poll(() => syncPopup.isClosed()).toBe(true);
     await expect(page.locator('#share-dialog')).toBeVisible();
     const popupPromise = context.waitForEvent('page');
     await page.locator('#share-portal-link').click();

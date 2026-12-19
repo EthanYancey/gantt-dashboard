@@ -1449,3 +1449,52 @@ and PPTX.
   FluentTalk acceptance passed, 72 Relay tests, 28 browser tests, 60.9 MB
   idle RSS, 117.9 ms median `workflow inspect`, and
   a 73-file, 0.76 MB npm package.
+
+## 2026-12-20 — v2.6.7 Browser Email-Session Sync
+
+### Durable lessons
+
+1. **Reuse browser login without exposing its cookie.** The local Share panel
+   cannot read `seekskills.online` cookies. A short-lived Relay popup checks
+   the existing top-level browser session and returns only a one-time local
+   connection code.
+2. **Keep local routing metadata in the fragment.** The popup receives the
+   exact loopback origin and random nonce through the URL fragment, so they do
+   not enter HTTP request logs. It posts the code only to that exact origin.
+3. **Keep long-lived secrets server-side.** The local server still exchanges
+   the one-time code and stores the resulting 30-day session in local
+   application data; browser output only sees connected state.
+4. **Signed-out is not an error.** If the Relay popup has no browser session,
+   it closes quietly and leaves the OTP form available. Popup blocking or
+   network failure follows the same fallback.
+5. **Prefer an existing page's hash mode over a new backend route.** The sync
+   popup runs through `/billing/#gd-session-sync=1`, so production deployment
+   updates static assets without a Relay service restart or database change.
+6. **Open auth popups inside the click gesture.** Pre-open the popup before
+   awaiting local overview data, then navigate it to Relay after the check.
+   Deferring `window.open` until after an async request lets browser popup
+   blockers reject an otherwise expected sync flow.
+7. **Do not navigate a pre-opened popup with `location.replace`.** An
+   `about:blank` popup inherits the loopback opener origin, so ordinary
+   navigation can send that origin in `Referer`. Use a same-document anchor
+   with `rel="noreferrer"` to keep loopback routing metadata in the fragment
+   and out of HTTP headers while retaining the opener for the exact-origin
+   reply.
+
+### Where lessons live
+
+- Local sync trigger and exact-origin message handling:
+  `skills/gantt-dashboard/assets/dashboard/share-dashboard.js`,
+  `i18n.js`.
+- Relay sync mode:
+  `relay/assets/billing/app.js`, `styles.css`.
+- Regression:
+  `browser-tests/relay-billing.spec.mjs`,
+  `browser-tests/share-dashboard.spec.mjs`.
+- Spec and ticket: `SPEC.md`,
+  `docs/tickets/T62-browser-session-sync.md`.
+- Release: `docs/releases/v2.6.7.md`.
+- Verification: 229 local tests (228 passed, 1 guarded skip), guarded
+  FluentTalk acceptance passed, 72 Relay tests, 31 browser tests, 61.0 MB idle
+  RSS, 117.1 ms median `workflow inspect`, a 73-file 0.76 MB npm package, and
+  production static-asset smoke verification.

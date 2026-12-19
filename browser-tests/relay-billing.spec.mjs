@@ -434,6 +434,104 @@ test('account menu shows entitlement on billing and home with hover, keyboard, a
   expect(pageErrors).toEqual([]);
 });
 
+test('billing session-sync popup hands a one-time code to a loopback opener', async ({
+  page,
+  context,
+}) => {
+  const pageErrors = [];
+  const relay = createRelayServer({
+    databasePath: ':memory:',
+    deliverEmail: () => {},
+    generateCode: () => '123456',
+    randomBytes: (size) => crypto.randomBytes(size),
+  });
+  await new Promise((resolve) => relay.server.listen(0, '127.0.0.1', resolve));
+  const baseUrl = `http://127.0.0.1:${relay.server.address().port}`;
+  const localServer = http.createServer((request, response) => {
+    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    response.end(`<!doctype html>
+      <button id="sync" type="button">Sync</button>
+      <script>
+        window.__sync = null;
+        window.__openSync = (overrides = {}) => {
+          const params = new URLSearchParams({
+            'gd-session-sync': '1',
+            origin: overrides.origin ?? window.location.origin,
+            nonce: overrides.nonce ?? 'sync_nonce_1234567890',
+          });
+          return window.open(
+            ${JSON.stringify(`${baseUrl}/billing/`)} + '#' + params.toString(),
+            'gantt-dashboard-session-sync',
+            'popup,width=460,height=640',
+          );
+        };
+        window.addEventListener('message', (event) => {
+          if (event.data?.type === 'gantt-dashboard:browser-session') {
+            window.__sync = event.data;
+          }
+        });
+        document.getElementById('sync').addEventListener('click', () => {
+          window.__openSync();
+        });
+      </script>`);
+  });
+  try {
+    await new Promise((resolve) => localServer.listen(0, '127.0.0.1', resolve));
+    const localOrigin = `http://127.0.0.1:${localServer.address().port}`;
+    relay.billing.requestEmailVerification({ email: 'owner@example.com' });
+    const verified = relay.billing.verifyEmailCode({
+      email: 'owner@example.com',
+      code: '123456',
+    });
+    await context.addCookies([{
+      name: 'gd_owner_session',
+      value: verified.sessionToken,
+      url: baseUrl,
+    }]);
+    await page.goto(localOrigin);
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+    await page.locator('#sync').click();
+    await expect.poll(() => page.evaluate(() => window.__sync?.status)).toBe('connected');
+    const connected = await page.evaluate(() => window.__sync);
+    expect(Object.keys(connected).sort()).toEqual(['code', 'nonce', 'status', 'type']);
+    expect(connected.nonce).toBe('sync_nonce_1234567890');
+    expect(connected.code).toMatch(/^[A-Za-z0-9_-]{16,64}$/);
+
+    await page.evaluate(() => { window.__sync = null; });
+    const invalidOriginPromise = context.waitForEvent('page');
+    await page.evaluate(() => {
+      window.__openSync({ origin: 'https://attacker.example' });
+    });
+    const invalidOriginPage = await invalidOriginPromise;
+    await expect(invalidOriginPage.locator('#session-sync-status')).toContainText(
+      '请从本机 Gantt Dashboard 打开此同步窗口',
+    );
+    expect(await page.evaluate(() => window.__sync)).toBeNull();
+    await invalidOriginPage.close();
+
+    const invalidNoncePromise = context.waitForEvent('page');
+    await page.evaluate(() => {
+      window.__openSync({ nonce: 'short' });
+    });
+    const invalidNoncePage = await invalidNoncePromise;
+    await expect(invalidNoncePage.locator('#session-sync-status')).toContainText(
+      '请从本机 Gantt Dashboard 打开此同步窗口',
+    );
+    expect(await page.evaluate(() => window.__sync)).toBeNull();
+    await invalidNoncePage.close();
+
+    await context.clearCookies();
+    await page.evaluate(() => { window.__sync = null; });
+    await page.locator('#sync').click();
+    await expect.poll(() => page.evaluate(() => window.__sync?.status)).toBe('signed_out');
+  } finally {
+    await new Promise((resolve) => localServer.close(resolve));
+    await new Promise((resolve) => relay.server.close(resolve));
+    relay.close();
+  }
+  expect(pageErrors).toEqual([]);
+});
+
 test('in-flight connection code response cannot reappear after sign-out', async ({
   page,
 }) => {

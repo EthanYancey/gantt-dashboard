@@ -627,3 +627,36 @@ input[type="text"]:focus {
   .local-board-actions { display: grid; grid-template-columns: 1fr; }
   .local-board-card .button { width: 100%; }
 }
+
+.session-sync-shell {
+  min-height: 100vh;
+  padding: 24px;
+}
+
+.session-sync-card {
+  width: min(360px, 100%);
+  margin: 18vh auto 0;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.1);
+  text-align: center;
+}
+
+.session-sync-brand {
+  display: block;
+  margin-bottom: 10px;
+  font-size: 15px;
+}
+
+.session-sync-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.session-sync-card p[data-state="error"] {
+  color: #831c1e;
+}

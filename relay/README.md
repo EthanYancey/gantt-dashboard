@@ -23,6 +23,11 @@ tab-scoped storage only. The Relay never receives or stores that manifest.
 Each board card exposes a credit-gated direct-create action and a one-time-code
 action. Signed-out visitors verify the sharing email before boards, plans, or
 payment are revealed.
+The same `/billing/` page has a hash-only session-sync mode for the local Share
+panel. A short-lived popup receives the loopback origin and random nonce in
+the fragment, uses the existing browser email session, and posts back only a
+one-time connection code to that exact origin. Signed-out popups close without
+creating a session; no project data is exchanged.
 The homepage uses a concise business layout: outcome hero, three value points,
 three-step workflow, three static quota plans, and one subscription CTA.
 

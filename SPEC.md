@@ -1413,6 +1413,15 @@ Lifecycle, sync, refresh, and UI:
   session only in local app data, and never returns the session token to the
   browser or Agent/CLI output. A project on another computer may instead use a
   short-lived one-time connection code obtained from the signed-in account.
+- Before presenting OTP fields, opening Share with no local session performs a
+  bounded browser-session sync. The browser opens `/billing/` in a short-lived
+  popup with `gd-session-sync=1`, the exact loopback origin, and a random
+  nonce in the URL fragment; none of those values enters the HTTP request.
+  If the browser already has a Relay login cookie, the popup requests the
+  existing one-time connection code and posts it only to the exact loopback
+  origin. The local server exchanges that code for its normal local session.
+  If the browser is signed out, blocked, or unavailable, the popup closes or
+  is skipped and the normal OTP form remains. Project data is never included.
 - The **Create link** page starts with a collapsed **Before you create a share
   link** disclosure. Expanding it shows four equal-weight informational cards
   for link/credit, end-to-end encryption, sharer-paid/free viewing, and
@@ -2247,6 +2256,13 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
      fields, non-string names, and manifests above five names. The refund page keeps its
      receipt-specific content while remaining visually part of the same
      product.
+130. When the local Share panel opens without a local session, it starts a
+     short-lived Relay `/billing/` popup in hash-driven sync mode. The fragment
+     carries only a loopback origin and random nonce. A signed-in browser
+     yields one one-time connection code posted only to that exact loopback
+     origin; the local server exchanges it for the normal local session. A
+     signed-out or blocked/browser-unavailable session leaves the OTP form
+     usable and never exposes the long-lived Relay session or project data.
 
 ## 9. Rollout, Rollback, and Migration
 

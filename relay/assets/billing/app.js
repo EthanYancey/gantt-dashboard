@@ -1,5 +1,93 @@
 import { createAccountMenu } from '/shared/account.js';
 
+const sessionSyncParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+
+function loopbackOrigin(value) {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'http:') return null;
+    if (!['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)) return null;
+    return url.origin;
+  } catch {
+    return null;
+  }
+}
+
+function setSessionSyncStatus(message, state = '') {
+  const status = document.querySelector('#session-sync-status');
+  if (!status) return;
+  status.textContent = message;
+  status.dataset.state = state;
+}
+
+function renderSessionSyncShell() {
+  const main = document.createElement('main');
+  main.className = 'session-sync-shell';
+  const card = document.createElement('section');
+  card.className = 'session-sync-card';
+  const brand = document.createElement('strong');
+  brand.className = 'session-sync-brand';
+  brand.textContent = 'Gantt Dashboard';
+  const status = document.createElement('p');
+  status.id = 'session-sync-status';
+  status.setAttribute('role', 'status');
+  status.textContent = '正在同步浏览器登录状态…';
+  card.append(brand, status);
+  main.append(card);
+  document.body.replaceChildren(main);
+}
+
+async function runBrowserSessionSync(params) {
+  renderSessionSyncShell();
+  const localOrigin = loopbackOrigin(params.get('origin'));
+  const nonce = String(params.get('nonce') ?? '').trim();
+  const notify = (payload) => {
+    if (window.opener && localOrigin && nonce) {
+      window.opener.postMessage({
+        type: 'gantt-dashboard:browser-session',
+        nonce,
+        ...payload,
+      }, localOrigin);
+      setTimeout(() => window.close(), 80);
+    }
+  };
+  if (!window.opener || !localOrigin || !/^[A-Za-z0-9_-]{16,128}$/.test(nonce)) {
+    setSessionSyncStatus('请从本机 Gantt Dashboard 打开此同步窗口。', 'error');
+    return;
+  }
+  try {
+    const accountResponse = await fetch('/api/billing/account', {
+      credentials: 'same-origin',
+      cache: 'no-store',
+    });
+    if (accountResponse.status === 401) {
+      notify({ status: 'signed_out' });
+      return;
+    }
+    if (!accountResponse.ok) throw new Error('无法读取浏览器登录状态。');
+    const codeResponse = await fetch('/api/billing/connect-code', {
+      method: 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { 'content-type': 'application/json' },
+      body: '{}',
+    });
+    if (codeResponse.status === 401) {
+      notify({ status: 'signed_out' });
+      return;
+    }
+    const body = await codeResponse.json();
+    if (!codeResponse.ok || !body?.code) throw new Error('无法生成本机同步连接码。');
+    notify({ status: 'connected', code: body.code });
+  } catch {
+    setSessionSyncStatus('浏览器登录同步失败，请返回本机使用邮箱验证码登录。', 'error');
+    notify({ status: 'error' });
+  }
+}
+
+if (sessionSyncParams.get('gd-session-sync') === '1') {
+  void runBrowserSessionSync(sessionSyncParams);
+} else {
 const TERMS_VERSION = 'v1';
 const LOCAL_BOARDS_STORAGE_KEY = 'gdt-local-billing-board-names-v1';
 const LOCAL_BOARD_MESSAGE_TYPES = Object.freeze({
@@ -55,17 +143,6 @@ function setBusy(button, busy) {
   if (!button) return;
   button.disabled = busy;
   button.setAttribute('aria-busy', String(busy));
-}
-
-function loopbackOrigin(value) {
-  try {
-    const url = new URL(value);
-    if (url.protocol !== 'http:') return null;
-    if (!['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)) return null;
-    return url.origin;
-  } catch {
-    return null;
-  }
 }
 
 function normalizeBoardNames(value) {
@@ -629,3 +706,4 @@ setPaymentEnabled(false);
     }
   }
 })();
+}

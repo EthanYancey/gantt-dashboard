@@ -17,7 +17,7 @@ export const SHARE_REQUEST_ID_PATTERN = /^sr_[A-Za-z0-9_-]{16,}$/;
 export const SHARE_REVOCATION_POLICY = Object.freeze({
   mode: 'owner_manual',
   autoUpload: false,
-  revoke: 'Revocation deletes hosted ciphertext and unlock sessions immediately.',
+  revoke: 'Revocation deletes shared ciphertext and unlock sessions immediately.',
   expiry: 'An expired link becomes unavailable and is purged.',
   credits: 'Used new-link credits are not refunded.',
 });
@@ -40,7 +40,7 @@ export const SHARE_FIELD_DISCLOSURE = Object.freeze({
     excluded: Object.freeze([
       'Task notes and internal comments',
       'Blocker text',
-      'Owner names',
+      'Sharer names',
       'Task dependencies',
       'Raw evidence, source paths, and logs',
       'Test command output',
@@ -67,7 +67,7 @@ export const SHARE_FIELD_DISCLOSURE = Object.freeze({
       'Project start time',
       'Task notes and internal comments',
       'Blocker text',
-      'Owner names',
+      'Sharer names',
       'Task dependencies',
       'Raw evidence, source paths, and logs',
       'Test command output',

@@ -11,7 +11,7 @@ import { initWorkspace } from '../skills/gantt-dashboard/scripts/lib/workspace.m
 
 const NOW = new Date('2026-12-18T00:00:00.000Z');
 
-test('local Owner confirmation page is responsive, accessible, and makes no external request', async ({ page }) => {
+test('local sharer confirmation page is responsive, accessible, and makes no external request', async ({ page }) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gtd-share-confirm-browser-'));
   const shareRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gtd-share-confirm-owner-'));
   const requests = [];
@@ -23,7 +23,7 @@ test('local Owner confirmation page is responsive, accessible, and makes no exte
       goal: 'Approve the exact disclosure before upload',
       inScope: ['Core delivery'],
       outOfScope: ['Private notes'],
-      definitionOfDone: ['Owner confirms the preview'],
+      definitionOfDone: ['Sharer confirms the preview'],
       plan: {
         stages: [{
           id: 'delivery',

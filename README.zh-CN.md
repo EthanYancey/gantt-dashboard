@@ -21,7 +21,7 @@
 </p>
 
 > **默认本地私有，分享时端到端加密。**
-> 本地追踪只在电脑的 `127.0.0.1` 上运行，无账号、无 CDN、无遥测、无上传。只有你明确分享时，快照才会先用 AES-256-GCM 端到端加密后上传；密钥只保留在 URL fragment 中，永远不会发送到服务器。
+> 本地追踪只在电脑的 `127.0.0.1` 上运行，无需注册邮箱、无 CDN、无遥测、无上传。只有你明确分享时，快照才会先用 AES-256-GCM 端到端加密后上传；密钥只保留在 URL fragment 中，永远不会发送到服务器。
 
 <p align="center"><strong>让目标不跑偏，让进展看得懂，让完成日期有依据。</strong></p>
 
@@ -42,7 +42,7 @@
 | 项目已经做到一半，想中途接入追踪。 | 只读盘点加分阶段确认，不重置已有进度。 |
 | 目标变了，或范围、计划发生调整。 | 可追溯的目标修订、计划合并、移出范围原因和 Git 风格时间线。 |
 | 一个项目里有多个目标。 | 一个文件夹、一个服务、一个切换器中的独立看板；每个目标最多 5 个进行中任务。 |
-| 想把进展分享给别人，又不想泄露项目。 | 只读链接端到端加密；查看者不需要账号，也不需要安装 Skill。 |
+| 想把进展分享给别人，又不想泄露项目。 | 只读链接端到端加密；查看者不需要邮箱，也不需要安装 Skill。 |
 
 **不适用：** 团队权限管理、工时表、资源排期，或静态甘特图画图工具。
 
@@ -87,19 +87,19 @@
 
 ### 已验证证据
 
-已在 **v2.4.2** 上验证：macOS arm64 + Node.js 26，以及 GitHub Actions 的 Node.js 20、22、24。
+已在 **v2.5.0** 上验证：macOS arm64 + Node.js 26，以及 GitHub Actions 的 Node.js 20、22、24。
 
 | 领域 | 已验证证据 | 范围 |
 |---|---|---|
 | 自动化测试 | `npm test`：本地 229 项，228 项通过，1 项受保护的本地验收测试跳过；`npm run test:relay`：71 项通过 | Node.js 20/22/24 本地 CI + Node.js 24 Relay CI |
 | 浏览器回归 | `npm run test:browser`：22 项通过；覆盖看板、分享、账单、退款确认页、查看页、响应式布局、导出和离线 Demo | Playwright Chromium + CI |
-| 性能 | 空闲看板服务：**60.9 MB RSS**（预算 ≤80 MB）；真实项目 `workflow inspect`：中位数 **115.5 ms** | macOS arm64 + Node.js 26 本地观测 |
-| 包体积 | npm 包：**0.76 MB**，解压 **~1.94 MB**；共 **73 个文件** | macOS arm64 + Node.js 26 运行 `npm pack` |
+| 性能 | 空闲看板服务：**60.8 MB RSS**（预算 ≤80 MB）；真实项目 `workflow inspect`：中位数 **119.5 ms** | macOS arm64 + Node.js 26 本地观测 |
+| 包体积 | npm 包：**0.76 MB**，解压 **~1.95 MB**；共 **73 个文件** | macOS arm64 + Node.js 26 运行 `npm pack` |
 | 响应式布局 | 1440 / 1120 / 390 px：看板、分享、公开退款页、工作流和查看页均无横向溢出 | Playwright Chromium + CI |
 | 离线导出 | 交互式 HTML、PNG、PDF 和可编辑 PPTX；PNG 超过 40 个任务时扩展并明确报告溢出 | 自动化 + 浏览器测试 |
 | Agent harness | Codex、Claude Code、DeepSeek harness、WorkBuddy 类 harness 和任意 JSONL 共用工作流与门禁契约 | 契约测试 + 支持矩阵 |
-| 托管 npm 安装器 | 全局/项目安装、升级、回滚、卸载、锁恢复、归属校验和更新暂存 | 自动化测试 |
-| 加密分享与 Relay | 分享披露与折叠报价、AES-256-GCM 快照、Owner 密钥遮蔽、密码解锁/轮换、过期/撤销/清除、支付宝、GBK 原始响应验签和邮箱验证 | Relay 与浏览器测试；微信支付延后 |
+| npm 安装器 | 全局/项目安装、升级、回滚、卸载、锁恢复、归属校验和更新暂存 | 自动化测试 |
+| 加密分享与 Relay | 两页式分享弹窗（创建优先；额度、套餐和分享说明在第二页）、AES-256-GCM 快照、分享者密钥遮蔽、密码解锁/轮换、过期/撤销/清除、支付宝、GBK 原始响应验签和邮箱验证 | Relay 与浏览器测试；微信支付延后 |
 | 真实项目验收 | 私有本地多阶段项目通过只读盘点、临时副本审查、Retro 和导出，原追踪哈希未改变 | 本地 macOS 受保护测试 |
 
 性能数字是单机观测，不是通用保证。
@@ -185,8 +185,8 @@ node "/absolute/path/to/gantt-dashboard/scripts/gantt-dashboard.mjs" adapter con
 
 | Harness | Skill 发现方式 | 主动适配器 | 证据路径 |
 |---|---|---|---|
-| **Codex** | `~/.codex/skills` 和 `~/.agents/skills` 托管链接 | 可选 `SessionStart` hook | Codex JSONL、`--log`、共享 CLI |
-| **Claude Code** | `~/.claude/skills` 和 `~/.agents/skills` 托管链接 | 可选 `SessionStart` hook | Claude 会话、`--log`、共享 CLI |
+| **Codex** | `~/.codex/skills` 和 `~/.agents/skills` 符号链接 | 可选 `SessionStart` hook | Codex JSONL、`--log`、共享 CLI |
+| **Claude Code** | `~/.claude/skills` 和 `~/.agents/skills` 符号链接 | 可选 `SessionStart` hook | Claude 会话、`--log`、共享 CLI |
 | **使用 `.agents/skills` 的 harness** | 支持该约定时自动发现 | 通用 hook 或指令块 | 同一 CLI 和证据契约 |
 | **DeepSeek harness** | 不宣称原生自动发现；加载 `SKILL.md` 或调用 CLI | `adapter context --fail-open` | 通用 JSONL `--log` + CLI 更新 |
 | **WorkBuddy 类 harness** | 走 CLI 兼容路径；不假设原生插件发现 | 通用 hook 或项目指令 | 通用 JSONL 和共享契约 |
@@ -258,12 +258,12 @@ node "/absolute/path/to/gantt-dashboard/scripts/gantt-dashboard.mjs" adapter con
 
 | 套餐 | 价格 | 周期 | 活跃分享链接 | 新建分享链接额度 |
 |---|---|---|---|---|
-| **免费** | **CNY 0** | 永久 | 无 | 无托管额度（仅支持本地追踪、实时看板、HTML/PNG/PDF/PPTX 导出） |
+| **免费** | **CNY 0** | 永久 | 无 | 无分享额度（仅支持本地追踪、实时看板、HTML/PNG/PDF/PPTX 导出） |
 | **月付** | **CNY 19** | 30 天 | 最多 5 个 | 30 次 |
 | **年付** | **CNY 128** | 365 天 | 最多 5 个 | 365 次 |
 | **体验包** | **CNY 0.99** | 7 天 | 最多 1 个体验链接 | 每个连续周期固定 1 次体验额度 |
 
-- 创建新分享链接需要有效的月付/年付订阅或体验包。订阅与体验包独立计时，可按任意顺序同时购买。多次购买体验包只累加 7 天，不增加额度或活跃链接槽位；体验权益完全过期后重新购买，才开启新周期并重置 1 次额度。已有、活跃且未撤销链接的续期、同步、轮换访问密码和撤销保持免费，绝不触发 `402`。第三方查看始终免费，无需账号。
+- 创建新分享链接需要有效的月付/年付订阅或体验包。订阅与体验包独立计时，可按任意顺序同时购买。多次购买体验包只累加 7 天，不增加额度或活跃链接槽位；体验权益完全过期后重新购买，才开启新周期并重置 1 次额度。已有、活跃且未撤销链接的续期、同步、轮换访问密码和撤销保持免费，绝不触发 `402`。第三方查看始终免费，无需邮箱。
 - 支持支付宝，微信支付延后。
 - 付费收据内包含专属退款链接，点击后打开无需登录的响应式确认页，展示退款金额、订单日期、资格条件与实时处理状态。只有在支付后 7 天内、未使用任何新建额度且没有活跃分享链接时才可自助全额退款；同一付费邮箱任意滚动 30 天内仅可成功退款一次。若支付宝余额不足，退款会自动排队并冻结付费权益，系统每 15 分钟重试，最多排队 7 天，并邮件提醒运营者当前待退款总额。
 - 套餐、价格、额度、退款规则、邮箱验证和结账流程合并到 [seekskills.online/billing](https://seekskills.online/billing/) 单页。
@@ -285,7 +285,7 @@ $GD plan merge --file more-work.json --home "$PWD"
 
 ### 加密分享
 
-分享必须明确、手动执行。本地 **Share** 弹窗会先说明：发布将创建一个分享链接、快照采用端到端加密、分享者付费而查看者免费、账号只需验证一个账单邮箱；套餐与额度（包括 7 天体验包）默认折叠。连接分享邮箱后，弹窗会显示已验证分享邮箱的剩余新建额度、活跃链接上限和托管权益到期日。`share prepare` 不上传；分享者在本地确认页核对精确的披露字段。每次同步都需要新的本地确认；没有剩余可分享目标时，链接自动撤销。
+分享必须明确、手动执行。本地 **Share** 弹窗分为两页。**创建分享** 页面优先呈现连接分享邮箱、选择目标、创建链接和已有分享链接；连接步骤与分享设置默认折叠。**套餐与额度** 页面先展示已验证分享邮箱的剩余新建额度、活跃链接上限和分享权益到期日，再展示套餐信息（含 7 天体验包）和四项分享说明。`share prepare` 不上传；分享者在本地确认页核对精确的披露字段。每次同步都需要新的本地确认；没有剩余可分享目标时，链接自动撤销。
 
 ```bash
 $GD share prepare --home "$PWD" --goals main,website --expires-days 14 --password --json
@@ -294,7 +294,7 @@ $GD share renew --home "$PWD" --share-id sh_... --expires-days 14 --confirm
 $GD share revoke --home "$PWD" --share-id sh_... --confirm
 ```
 
-Owner 密钥在本地看板中默认遮蔽。第三方看到只读页面，输入可选的 4 位访问密码后在浏览器中解密。
+分享者密钥在本地看板中默认遮蔽。第三方看到只读页面，输入可选的 4 位访问密码后在浏览器中解密。
 
 ### 打开与导出
 
@@ -361,7 +361,7 @@ skills/gantt-dashboard/     自包含 Skill 和运行时
   assets/dashboard/         本地 UI 和内置 PptxGenJS
 examples/demo-project/       合成示例项目
 recipes/                    六套场景配方和截图
-relay/                      可选托管分享与账单服务
+relay/                      可选分享与账单服务
 SPEC.md                     产品和工程规格
 ```
 

@@ -13,7 +13,7 @@ const COPY = {
     unavailable_read: 'The shared progress could not be loaded right now.',
     passcode_eyebrow: 'Protected share',
     passcode_title: 'Access passcode required',
-    passcode_body: 'Enter the 4-character passcode from the Owner. Letters are not case-sensitive. Closing the browser session requires it again.',
+    passcode_body: 'Enter the 4-character passcode from the sharer. Letters are not case-sensitive. Closing the browser session requires it again.',
     passcode_label: '4-character passcode',
     unlock: 'Unlock',
     wrong_passcode: 'Passcode is incorrect.',

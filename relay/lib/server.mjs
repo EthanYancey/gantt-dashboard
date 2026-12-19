@@ -454,7 +454,7 @@ export function createRelayServer({
         }
         const existing = shareStore.get(shareId);
         if (existing?.accountId && existing.accountId !== accountState.account.id) {
-          throw new BillingError('Share belongs to another account.', 'share_forbidden', 403);
+          throw new BillingError('Share belongs to another sharing email.', 'share_forbidden', 403);
         }
         if (!existing) {
           billing.reserveNewShare({ sessionToken, shareId });

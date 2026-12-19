@@ -2046,9 +2046,9 @@ function formatPublicShare(share) {
     lines.push(`Removed goals: ${share.removedGoalIds.join(', ')}`);
   }
   if (share.revoked) {
-    lines.push(`Revocation reason: ${share.reason ?? 'Owner requested'}`);
+    lines.push(`Revocation reason: ${share.reason ?? 'Sharer requested'}`);
   }
-  lines.push('Secrets and the complete viewer link stay in the local Owner dashboard.');
+    lines.push('Secrets and the complete viewer link stay in the local sharer dashboard.');
   return `${lines.join('\n')}\n`;
 }
 
@@ -2120,7 +2120,7 @@ async function runShare(flags, positional, cwd, io, now, {
       });
     }
     const previewHeading = result.preview.result === 'revoke'
-      ? 'Hosted share revocation preview ready'
+      ? 'Share link revocation preview ready'
       : `Share preview ready: ${result.preview.goalTitles.map((goal) => goal.title).join(', ')}`;
     const text = [
       previewHeading,
@@ -2155,7 +2155,7 @@ async function runShare(flags, positional, cwd, io, now, {
     const shares = listLocalShares({ root: shareRoot, now: now() });
     const text = shares.length
       ? `${shares.map(formatPublicShare).join('\n')}\n`
-      : 'No hosted shares are stored on this device.\n';
+      : 'No share links are stored on this device.\n';
     shareOutput(io, flags, { shares }, text);
     return;
   }
@@ -2168,7 +2168,7 @@ async function runShare(flags, positional, cwd, io, now, {
     return;
   }
   if (subcommand === 'create') {
-    requireOwnerConfirmation(flags, 'Creating a hosted share');
+    requireOwnerConfirmation(flags, 'Creating a share link');
     const requestId = String(flags.request ?? '').trim();
     if (!requestId) {
       throw new ValidationError('share create requires --request ID from share prepare.', 'request');
@@ -2185,7 +2185,7 @@ async function runShare(flags, positional, cwd, io, now, {
     return;
   }
   if (subcommand === 'sync') {
-    requireOwnerConfirmation(flags, 'Syncing a hosted share');
+    requireOwnerConfirmation(flags, 'Syncing a share link');
     const requestId = String(flags.request ?? '').trim();
     if (!requestId) {
       throw new ValidationError(
@@ -2205,7 +2205,7 @@ async function runShare(flags, positional, cwd, io, now, {
     return;
   }
   if (subcommand === 'renew') {
-    requireOwnerConfirmation(flags, 'Renewing a hosted share');
+    requireOwnerConfirmation(flags, 'Renewing a share link');
     const expiresDays = normalizeShareExpiryDays(flags['expires-days'] ?? 14);
     const share = await renewHostedShare({
       shareId: requireShareId(flags),
@@ -2219,7 +2219,7 @@ async function runShare(flags, positional, cwd, io, now, {
     return;
   }
   if (subcommand === 'revoke') {
-    requireOwnerConfirmation(flags, 'Revoking a hosted share');
+    requireOwnerConfirmation(flags, 'Revoking a share link');
     const share = await revokeHostedShare({
       shareId: requireShareId(flags),
       root: shareRoot,

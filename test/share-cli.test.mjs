@@ -189,7 +189,7 @@ test('share prepare stays local, exposes exact disclosure, and never returns sec
     assert.ok(payload.preview.excludedFields.includes('Raw evidence, source paths, and logs'));
     assert.equal(payload.preview.revocation.mode, 'owner_manual');
     assert.equal(payload.preview.revocation.autoUpload, false);
-    assert.match(payload.preview.revocation.revoke, /deletes hosted ciphertext/i);
+    assert.match(payload.preview.revocation.revoke, /deletes shared ciphertext/i);
     assert.equal(payload.confirmationUrl, null);
     assert.match(payload.confirmationPath, /^\/share\/confirm\/sr_/);
     const serialized = JSON.stringify(payload);
@@ -424,7 +424,7 @@ test('share lifecycle commands require explicit confirmation and list stays reda
   }
 });
 
-test('create requires a connected Owner session and retries the same share id after Relay failure', async () => {
+test('create requires a connected sharer session and retries the same share id after Relay failure', async () => {
   const root = tempDir('gtd-share-cli-');
   const shareRoot = tempDir('gtd-share-owner-');
   try {

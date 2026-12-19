@@ -59,17 +59,17 @@ function emailChangedTemplate({ newEmail, changedAt }) {
   return {
     subject: 'Gantt Dashboard 订阅邮箱已更换',
     text: [
-      `你的订阅账号邮箱已更换为：${nextEmail}`,
+      `你的订阅邮箱已更换为：${nextEmail}`,
       `更换时间：${changed.toISOString()}`,
       '',
-      '如果这不是你本人操作，请立即联系支持并检查账号安全。',
+      '如果这不是你本人操作，请立即联系支持并检查邮箱安全。',
     ].join('\n'),
     html: [
       '<div style="font-family:Arial,sans-serif;color:#111827;line-height:1.6">',
       '<h2 style="font-size:20px">订阅邮箱已更换</h2>',
       `<p>新的订阅邮箱：<strong>${escapeHtml(nextEmail)}</strong></p>`,
       `<p>更换时间：${escapeHtml(changed.toISOString())}</p>`,
-      '<p style="color:#6b7280">如果这不是你本人操作，请立即联系支持并检查账号安全。</p>',
+      '<p style="color:#6b7280">如果这不是你本人操作，请立即联系支持并检查邮箱安全。</p>',
       '</div>',
     ].join(''),
   };
@@ -150,7 +150,7 @@ function receiptTemplate(message) {
       `支付金额：${amount}`,
       ...benefitLines,
       `支付时间：${paidAt.toISOString()}`,
-      `托管权益有效期至：${activeUntil.toISOString()}`,
+      `分享权益有效期至：${activeUntil.toISOString()}`,
       ...refundLines,
       '',
       '本收据仅确认本次购买权益。税务发票不在自动邮件内提供。',
@@ -163,7 +163,7 @@ function receiptTemplate(message) {
       `<p>支付金额：<strong>${escapeHtml(amount)}</strong></p>`,
       benefitHtml,
       `<p>支付时间：${escapeHtml(paidAt.toISOString())}</p>`,
-      `<p>托管权益有效期至：<strong>${escapeHtml(activeUntil.toISOString())}</strong></p>`,
+      `<p>分享权益有效期至：<strong>${escapeHtml(activeUntil.toISOString())}</strong></p>`,
       refundHtml,
       '<p style="color:#6b7280">本收据仅确认本次购买权益。税务发票不在自动邮件内提供。</p>',
       '</div>',
@@ -214,16 +214,16 @@ function renewalReminderTemplate({ activeUntil }) {
   const expiry = new Date(requireString(activeUntil, 'activeUntil'));
   if (!Number.isFinite(expiry.getTime())) throw new Error('Invalid renewal expiry.');
   return {
-    subject: 'Gantt Dashboard 托管权益即将到期',
+    subject: 'Gantt Dashboard 分享权益即将到期',
     text: [
-      '你的 Gantt Dashboard 托管权益即将到期。',
+      '你的 Gantt Dashboard 分享权益即将到期。',
       `当前有效期至：${expiry.toISOString()}`,
       '',
       '不会自动续费或自动扣款。请在需要时重新订阅或购买 7 天体验包；权益到期后无法新建分享链接，已有链接仍可使用、续期、同步、改密或撤销。',
     ].join('\n'),
     html: [
       '<div style="font-family:Arial,sans-serif;color:#111827;line-height:1.6">',
-      '<h2 style="font-size:20px">托管权益即将到期</h2>',
+      '<h2 style="font-size:20px">分享权益即将到期</h2>',
       `<p>当前有效期至：<strong>${escapeHtml(expiry.toISOString())}</strong></p>`,
       '<p>不会自动续费或自动扣款。请在需要时重新订阅或购买 7 天体验包。</p>',
       '<p style="color:#6b7280">权益到期后无法新建分享链接，已有链接仍可使用、续期、同步、改密或撤销。</p>',
@@ -236,9 +236,9 @@ function expiryNoticeTemplate({ activeUntil }) {
   const expiry = new Date(requireString(activeUntil, 'activeUntil'));
   if (!Number.isFinite(expiry.getTime())) throw new Error('Invalid expiry notice timestamp.');
   return {
-    subject: 'Gantt Dashboard 托管权益已到期',
+    subject: 'Gantt Dashboard 分享权益已到期',
     text: [
-      '你的 Gantt Dashboard 托管权益已到期。',
+      '你的 Gantt Dashboard 分享权益已到期。',
       `原有效期至：${expiry.toISOString()}`,
       '',
       '现在无法新建分享链接。已有链接仍可在各自到期日前只读访问，并可免费续期、同步、改密或撤销。',
@@ -246,7 +246,7 @@ function expiryNoticeTemplate({ activeUntil }) {
     ].join('\n'),
     html: [
       '<div style="font-family:Arial,sans-serif;color:#111827;line-height:1.6">',
-      '<h2 style="font-size:20px">托管权益已到期</h2>',
+      '<h2 style="font-size:20px">分享权益已到期</h2>',
       `<p>原有效期至：<strong>${escapeHtml(expiry.toISOString())}</strong></p>`,
       '<p>现在无法新建分享链接。已有链接仍可在各自到期日前只读访问，并可免费续期、同步、改密或撤销。</p>',
       '<p style="color:#6b7280">如需继续新建，请重新订阅或购买 7 天体验包。</p>',

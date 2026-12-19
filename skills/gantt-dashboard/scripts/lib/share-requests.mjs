@@ -327,7 +327,7 @@ export function requireConfirmedShareRequest(requestId, {
   const record = readShareRequest(requestId, { root, projectHome, now: current });
   if (!record.confirmedAt || !record.consentToken) {
     throw new ValidationError(
-      'Share was not confirmed in the local Gantt Dashboard. Show the preview and have the Owner confirm it first.',
+      'Share was not confirmed in the local Gantt Dashboard. Show the preview and have the sharer confirm it first.',
       'consentToken',
     );
   }

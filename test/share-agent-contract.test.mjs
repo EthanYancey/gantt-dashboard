@@ -73,12 +73,12 @@ test('adapter context and project instruction block both require local sharing c
     assert.match(context.instruction, /local confirmation/i);
     assert.match(context.instruction, /never expose passcodes, encryption keys, management tokens, or complete #k/i);
     assert.match(context.instruction, /share prepare --share-id ID/i);
-    assert.match(context.instruction, /require local Owner confirmation/i);
+    assert.match(context.instruction, /require local sharer confirmation/i);
     assert.match(context.instruction, /share sync with the new request id/i);
 
     const block = buildInstructionBlock();
     assert.match(block, /share prepare/);
-    assert.match(block, /Owner explicitly confirms locally/i);
+    assert.match(block, /sharer explicitly confirms locally/i);
     assert.match(block, /share prepare --share-id ID/i);
     assert.match(block, /share sync --request ID --confirm/i);
     assert.match(block, /Never expose passcodes, encryption keys, management tokens, or complete #k/i);

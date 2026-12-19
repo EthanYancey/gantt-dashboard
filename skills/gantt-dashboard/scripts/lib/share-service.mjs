@@ -62,7 +62,7 @@ function requireConfirm(confirm, action) {
 
 function assertShareActive(record) {
   if (!record || record.revokedAt) {
-    throw new ValidationError('Hosted share was not found or was revoked.', 'shareId');
+    throw new ValidationError('Share link was not found or was revoked.', 'shareId');
   }
 }
 
@@ -242,7 +242,7 @@ export async function prepareLocalShareSync({
   const record = getShareRecord(shareId, { root });
   assertShareActive(record);
   if (Date.parse(record.expiresAt) <= current.getTime()) {
-    throw new ValidationError('An expired hosted share cannot be synced.', 'shareId');
+    throw new ValidationError('An expired share link cannot be synced.', 'shareId');
   }
   const { goalIds } = partitionShareGoals(record);
   const snapshot = buildSyncSnapshot(record, goalIds, current);
@@ -318,7 +318,7 @@ export async function createHostedShare({
   randomBytes = crypto.randomBytes,
   randomInt = crypto.randomInt,
 } = {}) {
-  requireConfirm(confirm, 'Creating a hosted share');
+  requireConfirm(confirm, 'Creating a share link');
   const current = validDate(now);
   let record = findRecordByRequestId(root, requestId, projectHome);
   let client = null;
@@ -562,7 +562,7 @@ export function getLocalShareStatus(shareId, {
 }
 
 export async function syncHostedShare(options = {}) {
-  requireConfirm(options.confirm, 'Syncing a hosted share');
+  requireConfirm(options.confirm, 'Syncing a share link');
   if (!String(options.requestId ?? '').trim()) {
     throw new ValidationError(
       'share sync requires --request ID from share prepare --share-id.',
@@ -584,7 +584,7 @@ async function syncHostedShareUnlocked({
   sessionToken = null,
   randomBytes = crypto.randomBytes,
 } = {}) {
-  requireConfirm(confirm, 'Syncing a hosted share');
+  requireConfirm(confirm, 'Syncing a share link');
   const current = validDate(now);
   const record = getShareRecord(shareId, { root });
   assertShareActive(record);
@@ -691,7 +691,7 @@ async function syncHostedShareUnlocked({
 }
 
 export async function renewHostedShare(options = {}) {
-  requireConfirm(options.confirm, 'Renewing a hosted share');
+  requireConfirm(options.confirm, 'Renewing a share link');
   const root = options.root ?? resolveShareOwnerRoot();
   const { shareId } = options;
   return withShareOperationLock(shareId, root, () => renewHostedShareUnlocked(options));
@@ -706,7 +706,7 @@ async function renewHostedShareUnlocked({
   fetchImpl = fetch,
   sessionToken = null,
 } = {}) {
-  requireConfirm(confirm, 'Renewing a hosted share');
+  requireConfirm(confirm, 'Renewing a share link');
   const current = validDate(now);
   const record = getShareRecord(shareId, { root });
   assertShareActive(record);
@@ -735,7 +735,7 @@ async function renewHostedShareUnlocked({
 }
 
 export async function revokeHostedShare(options = {}) {
-  requireConfirm(options.confirm, 'Revoking a hosted share');
+  requireConfirm(options.confirm, 'Revoking a share link');
   const root = options.root ?? resolveShareOwnerRoot();
   const { shareId } = options;
   return withShareOperationLock(shareId, root, () => revokeHostedShareUnlocked(options));
@@ -749,7 +749,7 @@ async function revokeHostedShareUnlocked({
   fetchImpl = fetch,
   sessionToken = null,
 } = {}) {
-  requireConfirm(confirm, 'Revoking a hosted share');
+  requireConfirm(confirm, 'Revoking a share link');
   const current = validDate(now);
   const record = getShareRecord(shareId, { root });
   assertShareActive(record);
@@ -793,7 +793,7 @@ async function rotateHostedSharePasscodeUnlocked({
   const record = getShareRecord(shareId, { root });
   assertShareActive(record);
   if (!record.passwordProtected) {
-    throw new ValidationError('This hosted share does not use a passcode.', 'shareId');
+    throw new ValidationError('This share link does not use a passcode.', 'shareId');
   }
   const client = relayClientFor({ root, sessionToken, fetchImpl });
   const passcode = normalizeSharePasscode(generateSharePasscode(randomInt));

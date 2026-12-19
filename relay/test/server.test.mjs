@@ -58,7 +58,7 @@ relayTest('public storefront serves home and redirects pricing to billing', asyn
     assert.match(html, /与订阅独立计算/);
     assert.match(html, /最多 1 个活跃链接/);
     assert.match(html, /365 次新建额度/);
-    assert.match(html, /免费版无托管额度/);
+    assert.match(html, /免费版无分享额度/);
     assert.doesNotMatch(html, /微信支付|pay-wechat/);
 
     const pricing = await fetch(`${relay.baseUrl}/pricing/`, { redirect: 'manual' });
@@ -73,7 +73,7 @@ relayTest('public storefront serves home and redirects pricing to billing', asyn
     assert.match(pricingHtml, /独立计算/);
     assert.match(pricingHtml, /最多 1 个活跃链接/);
     assert.match(pricingHtml, /365 次/);
-    assert.match(pricingHtml, /免费版无托管额度/);
+    assert.match(pricingHtml, /免费版无分享额度/);
     assert.doesNotMatch(pricingHtml, /约\s*¥/);
     assert.match(pricingHtml, /7 天内/);
     assert.doesNotMatch(pricingHtml, /\{\{[A-Z0-9_]+\}\}/);
@@ -87,7 +87,7 @@ relayTest('public storefront serves home and redirects pricing to billing', asyn
   }
 });
 
-relayTest('email verification creates an HttpOnly owner session cookie', async () => {
+relayTest('email verification creates an HttpOnly sharer session cookie', async () => {
   const deliveries = [];
   const fixture = await startRelay((message) => deliveries.push(message));
   try {
@@ -132,7 +132,7 @@ relayTest('email verification creates an HttpOnly owner session cookie', async (
   }
 });
 
-relayTest('hosted Owner issues a one-time code that exchanges for a local session', async () => {
+relayTest('verified sharing email issues a one-time code that exchanges for a local session', async () => {
   let randomFill = 0;
   const fixture = await startRelay(() => {}, {
     randomBytes: (size) => Buffer.alloc(size, ++randomFill),
@@ -355,10 +355,10 @@ relayTest('hosted billing page discloses price, quotas, and refund rules under s
     assert.match(html, /id="terms-accepted"/);
     assert.match(html, /id="shares-section"/);
     assert.match(html, /id="shares-list"/);
-    assert.match(html, /订阅或体验账号就是接收账单的邮箱/);
+    assert.match(html, /订阅或体验邮箱就是接收账单的邮箱/);
     assert.match(html, /账单、额度、到期和续费提醒/);
     assert.match(html, /完成邮箱验证后才能创建支付订单/);
-    assert.match(html, /订阅或体验账号 \/ 接收账单邮箱（同一个邮箱）/);
+    assert.match(html, /订阅或体验邮箱 \/ 接收账单邮箱（同一个邮箱）/);
     assert.match(html, /id="plans-section" class="setting-row plan-row"/);
     assert.doesNotMatch(html, /id="plans-section"[^>]*\shidden/);
     assert.match(html, /id="payment-section" class="setting-row" hidden/);
@@ -391,7 +391,7 @@ relayTest('hosted billing page discloses price, quotas, and refund rules under s
   }
 });
 
-relayTest('read-only viewer page uses manual refresh and no owner controls', async () => {
+relayTest('read-only viewer page uses manual refresh and no sharer controls', async () => {
   const fixture = await startRelay(() => {});
   try {
     const response = await fetch(`${fixture.baseUrl}/s/sh_aaaaaaaaaaaaaaaa`);
@@ -425,7 +425,7 @@ relayTest('health endpoint returns only minimal service status', async () => {
   }
 });
 
-relayTest('owner logout revokes the server session and clears the cookie', async () => {
+relayTest('sharer logout revokes the server session and clears the cookie', async () => {
   const fixture = await startRelay(() => {});
   try {
     await fetch(`${fixture.baseUrl}/api/billing/email/request`, {
@@ -453,7 +453,7 @@ relayTest('owner logout revokes the server session and clears the cookie', async
   }
 });
 
-relayTest('owner self-refunds an unused order after provider success', async () => {
+relayTest('sharer self-refunds an unused order after provider success', async () => {
   const refunds = [];
   const fixture = await startRelay(() => {}, {
     now: () => new Date('2026-12-18T08:00:00.000Z'),
@@ -631,7 +631,7 @@ relayTest('Relay persists verification email through the durable queue', async (
   }
 });
 
-relayTest('owner creates an encrypted share once and updates it without another credit', async () => {
+relayTest('sharer creates an encrypted share once and updates it without another credit', async () => {
   let now = new Date('2026-12-18T08:00:00.000Z');
   const fixture = await startRelay(() => {}, { now: () => now });
   try {

@@ -751,7 +751,7 @@ export async function startServer({
       sendJson(response, 403, {
         ok: false,
         code: 'LOCAL_OWNER_REQUIRED',
-        error: 'Share Owner endpoints accept same-origin local dashboard requests only.',
+        error: 'Share endpoints accept same-origin local dashboard requests only.',
       });
       return;
     }

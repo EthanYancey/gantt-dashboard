@@ -11,7 +11,7 @@ This directory contains the server-side deployment shape for
    and keep the file readable only by the service account.
    Generate `GANTT_BILLING_CODE_SECRET` once with 32 random bytes encoded as
    base64url and keep it stable; changing it invalidates pending verification
-   codes, Owner sessions, and local connection codes.
+   codes, sharer sessions, and local connection codes.
    Set `GANTT_REFUND_ALERT_EMAIL` to the operator address that should receive
    balance-insufficient refund queue alerts. Keep it in the server-only
    environment file, not in the repository or browser bundle.
@@ -25,7 +25,7 @@ This directory contains the server-side deployment shape for
    `/api/billing/account` returns `401`, and viewer responses include strict
    security headers.
    `GET /` serves the product homepage, `/billing/` is the single plan,
-   verification, checkout, and account page, and `/pricing/` redirects to
+   verification, checkout, and sharing-email page, and `/pricing/` redirects to
    `/billing/`. Every public page displays the approved ICP filing link for
    `seekskills.online`.
 9. Do not write production test data yet. A production-chain test requires

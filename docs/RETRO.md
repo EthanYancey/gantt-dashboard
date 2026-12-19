@@ -1127,3 +1127,35 @@ and PPTX.
 - Regression: `browser-tests/share-dashboard.spec.mjs`,
   `relay/test/server.test.mjs`.
 - Release: `docs/releases/v2.4.2.md`.
+
+## 2026-12-20 — v2.5.0 Two-Page Share Dialog
+
+### Durable lessons
+
+1. **Separate the action path from reference information.** Link creation and
+   existing links belong on page one; quota, plans, and sharing rules belong on
+   page two. Collapsing secondary panels is weaker than removing them from the
+   primary flow.
+2. **Keep one primary action visible at a time.** Connection, goal selection,
+   and preview stay in sequence; duplicated success notices are redundant when
+   the connected state already explains the result.
+3. **Translate the user’s terms across every active surface.** Role and product
+   vocabulary must match in UI copy, CLI errors, mail, public pages, docs, and
+   tests, while internal identifiers remain stable.
+4. **Test the hierarchy, not just the DOM.** Browser coverage checks default
+   page, keyboard tab switching, collapsed settings, settings summaries,
+   responsive overflow, and the complete create/sync/revoke flow.
+
+### Where lessons live
+
+- Two-page Share UI: `skills/gantt-dashboard/assets/dashboard/share-dashboard.html`,
+  `skills/gantt-dashboard/assets/dashboard/share-dashboard.js`,
+  `skills/gantt-dashboard/assets/dashboard/styles.css`.
+- Terminology: `skills/gantt-dashboard/assets/dashboard/i18n.js`,
+  `relay/assets/*`, `relay/lib/mail-service.mjs`,
+  `skills/gantt-dashboard/scripts/lib/*`.
+- Regression: `browser-tests/share-dashboard.spec.mjs`,
+  `relay/test/server.test.mjs`, `browser-tests/relay-*.spec.mjs`.
+- Documentation: `README.md`, `README.zh-CN.md`, `SPEC.md`,
+  `skills/gantt-dashboard/SKILL.md`.
+- Release: `docs/releases/v2.5.0.md`.

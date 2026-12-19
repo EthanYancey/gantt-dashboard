@@ -688,12 +688,12 @@ export function createBillingService({
   function accountFromSession(sessionToken) {
     const token = String(sessionToken ?? '').trim();
     if (!token) {
-      throw new BillingError('A valid Owner session is required.', 'invalid_session', 401);
+      throw new BillingError('A valid sharer session is required.', 'invalid_session', 401);
     }
     const tokenHash = hashToken(token, codeSecret);
     const row = statements.findSession.get(tokenHash, nowIso(now));
     if (!row) {
-      throw new BillingError('A valid Owner session is required.', 'invalid_session', 401);
+      throw new BillingError('A valid sharer session is required.', 'invalid_session', 401);
     }
     statements.touchSession.run(nowIso(now), tokenHash);
     return accountFromRow(row);
@@ -1773,7 +1773,7 @@ export function createBillingService({
         const existing = statements.findShareReservation.get(normalizedShareId);
         if (existing) {
           if (existing.account_id !== account.id) {
-            throw new BillingError('Share id belongs to another account.', 'share_conflict', 409);
+            throw new BillingError('Share id belongs to another sharing email.', 'share_conflict', 409);
           }
           if (existing.released_at) {
             throw new BillingError('Released share ids cannot be reserved again.', 'share_released', 409);
@@ -1799,7 +1799,7 @@ export function createBillingService({
         const activeLinkLimit = entitlement.activeLinkLimit;
         if (activeLinks >= activeLinkLimit) {
           throw new BillingError(
-            `The account has reached its active share-link limit (${activeLinkLimit}).`,
+            `This sharing email has reached its active share-link limit (${activeLinkLimit}).`,
             'active_link_limit',
             409,
           );
@@ -1922,7 +1922,7 @@ export function createBillingService({
       }
       const owner = statements.findAccountByEmail.get(normalizedNewEmail);
       if (owner && owner.id !== account.id) {
-        throw new BillingError('Email is already bound to another account.', 'email_in_use', 409);
+        throw new BillingError('Email is already in use.', 'email_in_use', 409);
       }
       const createdAt = nowIso(now);
       const expiresAt = new Date(
@@ -2005,7 +2005,7 @@ export function createBillingService({
       });
       const owner = statements.findAccountByEmail.get(normalizedNewEmail);
       if (owner && owner.id !== account.id) {
-        throw new BillingError('Email is already bound to another account.', 'email_in_use', 409);
+        throw new BillingError('Email is already in use.', 'email_in_use', 409);
       }
       db.exec('BEGIN IMMEDIATE');
       try {

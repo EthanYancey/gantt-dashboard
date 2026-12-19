@@ -124,7 +124,7 @@ duplicate, archive, or rewrite a goal.
 
 ## Encrypted read-only sharing
 
-Sharing is an explicit Owner action. It never happens during installation,
+Sharing is an explicit sharer action. It never happens during installation,
 tracking, export, or an ordinary progress update. Agent triggers include
 “share progress”, “send this to my boss/client”, “create a read-only link”,
 “external view”, and Chinese equivalents such as “分享进度”, “发给老板/客户”,
@@ -145,40 +145,40 @@ $GD share prepare --home "$PWD" --goals main,second \
 
 `share prepare` makes no network request. Show the exact destination,
 selected goals, included fields, excluded fields, preset, expiry, password
-choice, preview hash, and revocation behavior to the Owner. Then open the
-returned local confirmation path in the local dashboard. The Owner must
+choice, preview hash, and revocation behavior to the sharer. Then open the
+returned local confirmation path in the local dashboard. The sharer must
 explicitly confirm there. Chat agreement alone is not a consent token.
 
-- After local confirmation, create only when the Owner explicitly asked to
+- After local confirmation, create only when the sharer explicitly asked to
   publish:
 
 ```bash
 $GD share create --home "$PWD" --request sr_... --confirm --json
 ```
 
-The live local dashboard exposes the same flow from **Share**: connect the
-sharing email with a one-time code from `seekskills.online/billing/`,
-select goals and disclosure preset, review the exact preview, then manage the
-resulting cards. Before connection, the dialog shows four facts: publication
-creates one share link, snapshots are end-to-end encrypted, the sharer pays
-while viewing is free, and account setup uses one verified billing email.
-The three ordered steps and a collapsed plan/quota disclosure stay visible
-without changing the email-verification or one-time connection-code contract.
-The disclosure includes monthly, annual, and the independent seven-day
-experience pass (CNY 0.99, one credit per continuous experience cycle, one
-active experience link). Subscription and experience time remain independent
-and can coexist; any verified account can buy either.
-Once connected, the local Share dialog refreshes the Owner entitlement from
-the verified hosted session and shows remaining new-link credits, active
-links against the active limit, and hosting-entitlement expiry. If the session is missing or expired, the
-quota card is hidden or reports that reconnection is required; viewer pages
-never expose it.
-Secure links and passcodes are masked by default with Owner reveal/copy
+The live local dashboard exposes the same flow from **Share** as a two-page
+dialog. Page 1, **Create share**, keeps the primary path first: connect the
+sharing email with a one-time code from `seekskills.online/billing/`, select
+goals, preview, create, and immediately manage the resulting share links.
+Connection steps and preset/expiry/passcode settings stay collapsed by default.
+Page 2, **Plans & quota**, leads with current sharing quota, then monthly,
+annual, and independent seven-day experience-pass plans (CNY 0.99, one credit
+per continuous experience cycle, one active experience link), followed by the
+four sharing facts. The split keeps package and quota details off the quick-create path
+without changing email verification or the one-time connection-code contract.
+Subscription and experience time remain independent and can coexist; any
+verified sharing email can buy either.
+Once connected, the local Share dialog refreshes the sharer entitlement from
+the verified sharing-email session and shows remaining new-link credits,
+active links against the active limit, and sharing-entitlement expiry. If the
+session is missing or expired, the quota section is hidden or reports that
+reconnection is required; viewer pages never expose it.
+Secure links and passcodes are masked by default with sharer reveal/copy
 controls and are never emitted by Agent-facing CLI output.
 
 - A changed goal/selection/snapshot invalidates confirmation. Prepare and
   confirm again instead of reusing the old preview.
-- Run `share sync` only after a new explicit Owner request; local progress is
+- Run `share sync` only after a new explicit sharer request; local progress is
   never uploaded automatically. Every sync needs a fresh local preview and
   confirmation bound to the current snapshot:
 
@@ -189,7 +189,7 @@ $GD share sync --home "$PWD" --share-id sh_... --request sr_... --confirm --json
 
   Missing goals are removed on sync. If zero goals remain, the confirmation
   page explains that sync will revoke the share link.
-- Renew, revoke, and passcode rotation are explicit Owner actions:
+- Renew, revoke, and passcode rotation are explicit sharer actions:
 
 ```bash
 $GD share renew --home "$PWD" --share-id sh_... --expires-days 14 --confirm --json
@@ -201,11 +201,11 @@ $GD share status --home "$PWD" --share-id sh_... --json
 
 Agent-facing output must never contain the passcode, encryption key,
 management token, or a complete `#k=` viewer link. Those secrets stay only
-in the local Owner dashboard under platform app data. The hosted Relay
+in the local sharer dashboard under platform app data. The sharing Relay
 receives ciphertext, never snapshot plaintext. Third-party viewing is free;
 creating a new share link requires an active subscription or experience
 entitlement. Renewing, syncing, rotating the passcode, and revoking an existing
-active, unrevoked link remain free and never trigger `402`. Any verified account can buy the seven-day experience
+active, unrevoked link remain free and never trigger `402`. Any verified sharing email can buy the seven-day experience
 pass; repeat purchases add seven days only and do not add credits or active
 link slots while the experience cycle remains active.
 Paid receipts can include a scoped refund link that opens a responsive,

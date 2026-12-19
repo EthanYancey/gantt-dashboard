@@ -1,24 +1,24 @@
 # Gantt Dashboard Relay
 
-The optional hosted Relay serves encrypted read-only progress shares at
+The optional sharing Relay serves encrypted read-only progress shares at
 `https://seekskills.online`. Local tracking, exports, and previews do not
 require it.
 
 The same Relay serves the public product homepage at `/`, the plan and
-refund-policy page is combined with the Owner billing console at `/billing/`.
+refund-policy page is combined with the sharer billing console at `/billing/`.
 `/pricing/` redirects to `/billing/`. These public pages are static and make no
 external request.
 
 ## Boundary
 
-- The local Owner dashboard prepares an allowlisted snapshot, encrypts it with
-  AES-256-GCM, and keeps the 256-bit content key on the Owner computer and in
+- The local sharer dashboard prepares an allowlisted snapshot, encrypts it with
+  AES-256-GCM, and keeps the 256-bit content key on the sharer computer and in
   the viewer URL fragment. The Relay stores ciphertext and routing metadata,
   never plaintext snapshots, content keys, or passcodes.
 - Creating a new share link requires billing entitlement. Renewal, sync,
   passcode rotation, and revocation for an existing active, unrevoked link
   remain free and never return `402`. Viewer access is free and requires no
-  account.
+  email.
 - The Relay binds `127.0.0.1` behind Caddy HTTPS. It sets `no-store`, strict
   CSP, `nosniff`, frame denial, and `noindex`; request bodies are size bounded.
 - Password-protected shares use PBKDF2 verifiers, constant-time comparison,
@@ -104,7 +104,7 @@ Rollback:
 3. Revert to the last verified release commit or service configuration.
 4. Verify `/api/health` or confirm the host is offline.
 5. Remove any explicitly approved synthetic test share by authoritative
-   account/share identity and verify both the database and viewer URL show no
+   sharing email/share identity and verify both the database and viewer URL show no
    residue.
 
 Production deployment, publishing, and production-chain write tests require

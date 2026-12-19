@@ -138,7 +138,7 @@ export function createShareStore({
       const existing = find.get(shareId);
       const current = isoNow(now);
       if (existing) {
-        if (existing.account_id !== accountId) throw new Error('Share owner mismatch.');
+        if (existing.account_id !== accountId) throw new Error('Sharing email mismatch.');
         update.run(
           preset,
           passwordProtected ? 1 : 0,

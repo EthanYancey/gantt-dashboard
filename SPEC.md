@@ -35,7 +35,7 @@ offline exports, CLI, and harness integrations follow as implementation proof.
 ## 2. Non-Goals
 
 - Not a multi-user SaaS, issue tracker, or replacement for Jira/Linear.
-- Not a cloud service; no telemetry or accounts. Normal tracking makes no
+- Not a cloud service; no telemetry or sign-in. Normal tracking makes no
   network calls; opt-in background update preparation is defined in 3.18.
 - Not an autonomous planner that silently invents scope or marks work complete.
 - Not a general-purpose spreadsheet or BI tool.
@@ -1157,26 +1157,26 @@ Scope and non-goals:
     or unselected goals.
 - No multi-person/multi-agent contribution, comments, or cross-project
   portfolio merge in V2.0.0.
-- Hosted live sharing is an Owner-paid feature. Free usage has no share-link
+- External live sharing is a sharer-paid feature. Free usage has no share-link
   quota; it supports only local tracking, the live dashboard, and
   HTML/PNG/PDF/PPTX exports. Third-party reading remains free and requires no
-  account. The installed local Skill remains zero-dependency and makes no
-  network request until the Owner starts an explicitly approved share flow.
-- Owner secrets and share keys stay local. Users may back up local app data;
-  there is no cloud account recovery. Lost local state means active shares
+  email. The installed local Skill remains zero-dependency and makes no
+  network request until the sharer starts an explicitly approved share flow.
+- Sharer secrets and share keys stay local. Users may back up local app data;
+  there is no cloud email recovery. Lost local state means active shares
   cannot be renewed, revoked, synced, or rotated until their maximum 30-day
   expiry.
 - Sharing is disabled by default. Local mode and all v1 local features remain
-  available without an account, network call, or Relay.
+  available without an email, network call, or Relay.
 
-Owner subscription and commercial quotas:
+Sharer subscription and commercial quotas:
 
-- Publishing a new hosted live share requires an active Owner subscription or
-  experience pass. Third-party viewing remains free and requires no account.
+- Publishing a new live share link requires an active sharer subscription or
+  experience pass. Third-party viewing remains free and requires no email.
   V2.0.0 has no free real-time-share trial; free usage has no share-link
   quota and supports only local tracking, the live dashboard, and
   HTML/PNG/PDF/PPTX exports.
-- The single billing purchase and account surface is
+- The single billing purchase and sharing-email surface is
   `https://seekskills.online/billing/`. It shows monthly, annual, and single
   experience plans first, advances to billing-email verification after plan selection, reveals
   payment only after verification, redirects to Alipay checkout, and returns
@@ -1188,7 +1188,8 @@ Owner subscription and commercial quotas:
   and new addresses and preserving subscription, quota, orders, and refund
   eligibility.
 - V2.0.0 has no login-device cap. A new device requires email verification.
-  Subscription and quotas are account-global; content keys remain local.
+  Subscription and quotas follow the verified sharing email; content keys
+  remain local.
 - Manual paid options are monthly (CNY 19, 30 days, 30 subscription credits,
   up to five active links), annual (CNY 128, 365 days, 365 subscription
   credits, up to five active links), and a standalone experience pass
@@ -1196,7 +1197,7 @@ Owner subscription and commercial quotas:
   experience link). No option auto-renews or auto-debits, and existing orders
   retain purchase-time price.
 - Subscription and experience entitlements are independent buckets. Any
-  verified Owner may purchase either in any order. Purchasing one bucket does
+  verified sharing email may purchase either in any order. Purchasing one bucket does
   not change the other bucket's expiry, credits, or link limit.
 - Subscription purchases stack only with subscription orders. Experience
   purchases stack only with experience orders. Multiple experience purchases
@@ -1226,15 +1227,15 @@ Owner subscription and commercial quotas:
 - Each newly paid receipt includes a scoped, high-entropy refund link for that
   order. The token is stored only as a hash, expires seven days after payment,
   and opens a public confirmation page that displays the refund conditions
-  without requiring the Owner session. Refunds remain payable only to the
-  original Alipay payer account. The public page uses the Gantt Dashboard
+  without requiring the sharer session. Refunds remain payable only to the
+  original Alipay payer. The public page uses the Gantt Dashboard
   billing visual language: it leads with the refund amount and order dates,
   keeps the four eligibility conditions visible, shows a clear live processing
   state, and uses a distinct destructive confirmation action on desktop and
   mobile layouts.
 - Successful self-service refunds are limited to one per purchase email in a
   rolling 30-day window. The purchase email is snapshotted at payment time so
-  changing the account email cannot reset the limit. At most one pending
+  changing the sharing email cannot reset the limit. At most one pending
   refund request may exist for an email.
 - Once an eligible refund is requested, the order enters `refund_pending` and
   its paid entitlement is frozen immediately. If the provider reports
@@ -1245,7 +1246,7 @@ Owner subscription and commercial quotas:
   the total increases or the request reaches manual review.
 - V2.0.0 sends electronic receipts and entitlement statements. Automated tax
   invoicing is not included.
-- Monthly and annual subscriptions both allow at most five active hosted share
+- Monthly and annual subscriptions both allow at most five active share
   links. An active experience bucket allows at most one active share link and
   exposes one experience credit per continuous experience cycle.
 - Monthly allows up to 30 new share-link creations per billing cycle. Annual
@@ -1254,7 +1255,7 @@ Owner subscription and commercial quotas:
   does not accumulate across experience cycles.
 - Updating an existing share through `Sync to share` does not consume the
   commercial creation quota. Renewal, revocation, and passcode rotation never
-  consume quota. Creating a new link requires an active hosted entitlement.
+  consume quota. Creating a new link requires an active sharing entitlement.
   Renewal, sync, passcode rotation, and revocation remain available for an
   existing active, unrevoked link without an active entitlement and never
   return `402`.
@@ -1262,24 +1263,24 @@ Owner subscription and commercial quotas:
   a creation already consumed in the current billing cycle.
 - Every share retains a 7, 14, or 30-day expiry choice; subscriptions do not
   create permanent links.
-- When every entitlement bucket expires, the Owner cannot create new hosted
+- When every entitlement bucket expires, the sharer cannot create new share
   links. Existing links remain readable until their configured expiry and can
   still be renewed, synced, passcode-rotated, or revoked for free.
 - Billing, provider verification, subscription state, and entitlement
-  enforcement live in the hosted Relay or a separate billing service. The
-  hosted billing page supports Alipay behind one provider-neutral order and
+  enforcement live in the sharing Relay or a separate billing service. The
+  billing page supports Alipay behind one provider-neutral order and
   entitlement contract in V2.0.0; WeChat Pay is deferred to a later version.
   SkillHub `402` is added
   only if the marketplace explicitly requires it. Provider secrets never
   enter the local Skill, browser client, project state, or Agent output.
   Alipay synchronous query and refund responses are verified against the
   exact response-node bytes in their declared charset, including GBK. A
-  production Relay requires a stable `GANTT_BILLING_CODE_SECRET` so Owner
+  production Relay requires a stable `GANTT_BILLING_CODE_SECRET` so sharer
   sessions and verification codes survive service restarts.
-  The hosted billing page displays plan selection immediately, reveals
+  The billing page displays plan selection immediately, reveals
   payment controls only after the subscription email is verified, and returns
-  to the same page after payment. The verified email is the subscription
-  account and receives bills, quota updates, expiry, and renewal reminders.
+  to the same page after payment. The verified email receives bills, quota
+  updates, expiry, and renewal reminders.
 - Multi-person collaboration, contributor statistics, and collaborator limits
   are post-V2.0.0 work recorded in T48.
 
@@ -1307,7 +1308,7 @@ Consent and Agent contract:
   included/excluded data, expiry, password-protection state, and revoke
   behavior.
 - The Agent must show the user that disclosure and require explicit
-  confirmation in the local Owner confirmation page. The local server issues a
+  confirmation in the local sharer confirmation page. The local server issues a
   short-lived consent token bound to the snapshot hash, selected goals,
   preset, expiry, and password-protection choice. Changing scope invalidates
   the token.
@@ -1316,7 +1317,7 @@ Consent and Agent contract:
   `x-gantt-dashboard-share: 1`; cross-origin requests receive `403`. Responses
   expose the preview and confirmation result, never the consent token.
 - Pending confirmations live in platform app data with restrictive
-  permissions. Owner share-state and confirmation writes share one
+  permissions. Sharer state and confirmation writes share one
   short-lived lock so concurrent CLI/server actions cannot overwrite each
   other.
 - `share create`/upload is impossible without the local confirmation token.
@@ -1325,7 +1326,7 @@ Consent and Agent contract:
   goals, preset, expiry, and password-protection choice.
   Agent-facing JSON contains no passcode, encryption key, or complete
   fragment-bearing link. After confirmation, those secrets appear only in the
-  Owner local Gantt Dashboard with copy/reveal controls.
+  sharer local Gantt Dashboard with copy/reveal controls.
 - `SKILL.md`, `agents/openai.yaml`, and adapter context carry the sharing
   safety contract and share-intent trigger language. Trigger phrases include
   share, send to boss/client, create link, external view, and equivalent
@@ -1336,7 +1337,7 @@ Consent and Agent contract:
 End-to-end encryption and passcode:
 
 - Every share generates a random 256-bit content key locally. The key exists
-  only in the Owner local store and the viewer URL fragment
+  only in the sharer local store and the viewer URL fragment
   (`/s/<shareId>#k=<key>`). Fragments are not sent to Relay.
 - Snapshot plaintext is encrypted locally with AES-256-GCM. AAD binds the
   ciphertext to the share id, schema version, and preset; renewing expiry does
@@ -1348,7 +1349,7 @@ End-to-end encryption and passcode:
   by `seekskills.online`, the product must not claim “absolute zero
   knowledge”; audit and client-integrity hardening remain future work.
 - Optional access password is four characters from `A-Z0-9`, normalized to
-  uppercase. It is independent from the encryption key. Local Owner UI shows
+  uppercase. It is independent from the encryption key. Local sharer UI shows
   it masked by default with click-to-reveal.
 - Passcodes are not stored plaintext on Relay. The client derives a verifier
   from normalized passcode + share id using a versioned KDF; Relay compares
@@ -1361,38 +1362,37 @@ End-to-end encryption and passcode:
 
 Lifecycle, sync, refresh, and UI:
 
-- Default expiry is 14 days. Owner may choose 7, 14, or 30 days at creation,
+- Default expiry is 14 days. Sharer may choose 7, 14, or 30 days at creation,
   renew within validity, and revoke immediately. No permanent links.
 - Sharing is fully manual on both sides:
-  - Local state changes are not auto-uploaded. Owner clicks “Sync to share” or
+  - Local state changes are not auto-uploaded. Sharer clicks “Sync to share” or
     runs an explicit sync command; an unsynced indicator shows pending local
     changes.
   - Viewer page never polls, opens SSE/WebSocket, or runs timers. It loads the
     latest Relay snapshot on open and fetches again only when the user clicks
     Refresh. Last-updated and last-refreshed timestamps are visible.
-- Owner local dashboard contains share selection, preview/confirmation,
+- Sharer local dashboard contains share selection, preview/confirmation,
   masked/reveal passcode, copyable secure link, active/pending sync state,
   renew, revoke, rotate-password, and expiry controls. Secrets are stored
   under platform app data with restrictive permissions, not in the project
   directory or repository.
-- The live dashboard exposes this flow through one **Share** dialog. An
-  authenticated Owner at `seekskills.online/billing/` can issue a
+- The live dashboard exposes this flow through one two-page **Share** dialog.
+  An authenticated sharer at `seekskills.online/billing/` can issue a
   short-lived, one-time connection code; the local dashboard exchanges it
-  server-side for a 30-day account session stored only in local app data.
+  server-side for a 30-day sharing-email session stored only in local app data.
   The long-lived session never enters browser output or Agent/CLI JSON.
-- Before connection, the **Share** dialog discloses four facts: publication
-  creates one share link and consumes one new-link credit; snapshots are
-  end-to-end encrypted before upload; the sharer pays while viewing is free;
-  and account setup needs one verified billing email. A collapsed
-  **Plans and quotas** disclosure shows free, monthly, and annual limits
-  plus the independent seven-day experience-pass limits without adding
-  another required decision. Connecting a sharing email does not upload
-  project data.
-- Owner cards mask the complete viewer link and passcode by default. Reveal
-  and copy are explicit Owner actions; the local card also shows pending-sync
+- Page 1, **Create share**, keeps connection, goal selection, link creation,
+  and existing share-link cards on the primary path. Connection steps and
+  share settings remain collapsed. Page 2, **Plans & quota**, leads with
+  current sharing quota, then free, monthly, annual, and independent seven-day
+  experience-pass limits, followed by the four sharing facts (one link/credit,
+  end-to-end encryption, sharer-paid/free viewing, verified-email setup). Connecting a
+  sharing email does not upload project data.
+- Sharer cards mask the complete viewer link and passcode by default. Reveal
+  and copy are explicit sharer actions; the local card also shows pending-sync
   status, expiry, sync time, and retry-publish state. Creation and every sync
   still pass through their local confirmation preview.
-- Viewer requires no installation or account. It is read-only, hides all
+- Viewer requires no installation or email. It is read-only, hides all
   mutation controls, supports switching between selected goals, displays only
   the selected preset, and shows a read-only/shared-scope header.
 - Viewer supports English and Simplified Chinese, shows last-updated and
@@ -1409,7 +1409,7 @@ Relay boundary, deployment, and operations:
   `101.201.208.170`. The service is public only through HTTPS; Node binds
   localhost behind Caddy. Security groups restrict SSH.
 - `GET /` serves the public product homepage. `GET /billing/` is the single
-  plan, email-verification, checkout, and account page. Legacy `/pricing/`
+  plan, email-verification, checkout, and sharing-email page. Legacy `/pricing/`
   links redirect permanently to `/billing/`. Marketing pages are indexable;
   billing and viewer pages remain `noindex`. All public Relay pages display
   the approved ICP filing
@@ -1419,7 +1419,7 @@ Relay boundary, deployment, and operations:
   CSP. The homepage tasks/evidence interaction is local DOM state; the
   storefront makes no external request and creates no entitlement or payment
   state.
-- Relay API stores owner-token hash, passcode verifier/KDF version, ciphertext
+- Relay API stores session-token hash, passcode verifier/KDF version, ciphertext
   envelope, expiry, revocation state, and timestamps. It never stores keys,
   plaintext snapshots, logs, local paths, or passcodes. Ciphertext is deleted
   immediately on revoke and purged after expiry.
@@ -2077,7 +2077,7 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 108. `README.zh-CN.md` remains at the repository root and is included in the
      npm package as a README language variant; the English README language tab
      links to its GitHub file.
-109. V2.0.0 adds read-only sharing for one project tracking dashboard. Owner
+109. V2.0.0 adds read-only sharing for one project tracking dashboard. Sharer
      can share one or multiple goals from that same dashboard; cross-project
      dashboard merge is rejected.
 110. Only confirmed or completed goals are shareable. Unconfirmed, draft,
@@ -2089,11 +2089,11 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
      output, paths, sources, logs, and unselected goals. Minimal is selectable.
 112. `share prepare` performs no network request and returns exact included/
      excluded disclosure, Relay destination, expiry, preset, and preview hash;
-     upload requires a local Owner confirmation token bound to that preview.
+     upload requires a local sharer confirmation token bound to that preview.
 113. `SKILL.md`, `openai.yaml`, and adapter context require the Agent to show
      the share disclosure before upload. Agent-facing output never contains
      passcode, encryption key, or fragment-bearing link; secrets appear only
-     in local Owner UI.
+     in local sharer UI.
 114. Each share has a random 256-bit AES-GCM key stored locally and in URL
      fragment only; Relay stores ciphertext and required metadata, never
      plaintext or keys. Viewer decrypts in-browser and fails closed on missing/
@@ -2101,11 +2101,11 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 115. Optional 4-char A-Z0-9 passcode is case-insensitive, generated locally,
      masked/revealable locally, rate-limited on Relay, and independent from
      the encryption key. Rotation invalidates old passcode and viewer sessions.
-116. Link expiry defaults to 14 days; Owner can choose 7/14/30, renew, revoke
+116. Link expiry defaults to 14 days; sharer can choose 7/14/30, renew, revoke
      immediately, and rotate passcode. No permanent links. Unlock persists for
      the browser session; refresh does not re-prompt; close/rotation/revoke/
      expiry requires re-entry or denies access.
-117. Local changes never auto-upload; Owner explicitly syncs. Viewer never
+117. Local changes never auto-upload; sharer explicitly syncs. Viewer never
      polls/uses SSE/WebSocket; manual Refresh fetches latest encrypted
      snapshot. Stale timestamps and pending-sync state are visible.
 118. Relay is an MIT service at `https://seekskills.online` with Caddy TLS,
@@ -2115,7 +2115,7 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 119. Local runtime v1 behavior, offline exports, multi-goal state, CLI
      compatibility, Node 20+ local package, zero Skill runtime dependencies,
      and zero external calls when sharing is inactive remain intact.
-120. Hosted link publishing requires an active subscription or experience
+120. Share-link publishing requires an active subscription or experience
      bucket; third-party reading remains free. Monthly/annual plans
      allow five active links and 30/365 subscription credits. The experience
      pass is CNY 0.99, seven days per purchase, one experience credit per
@@ -2159,20 +2159,21 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
      suppressed for 24 hours unless the total increases or manual review is
      reached.
 126. The local **Share** dialog keeps the existing email-verification and
-     one-time connection-code backend unchanged, while visibly explaining the
-     share-link creation, end-to-end encryption, payer model, email
-     verification path, three connection steps, and collapsed plan/quota
-     disclosure in English and Chinese.
+     one-time connection-code backend unchanged. It uses two pages in English
+     and Chinese: **Create share** prioritizes connection, goal selection,
+     link creation, and existing links, with connection steps and share
+     settings collapsed; **Plans & quota** gathers sharing facts, current
+     quota, and plans without competing with the create path.
 127. `/pricing/` redirects to `/billing/`. `/billing/` shows plan cards before
-     account verification, selecting a plan advances the user to email
+     email verification, selecting a plan advances the user to email
      verification, payment appears only after email verification, checkout
      redirects to Alipay in the same tab, and payment return lands back on the
      unified page with a live/pending/success entitlement status.
-128. After the local Owner connection is established, the local **Share**
-     dialog reads the sharing email entitlement through the stored Owner
+128. After the local sharer connection is established, the local **Share**
+     dialog reads the sharing email entitlement through the stored sharer
      session and shows remaining new-link credits, active links against the
-     active limit, and hosting-entitlement expiry. Unconnected devices and third-party viewer pages
-     never see that quota card.
+     active limit, and sharing-entitlement expiry. Unconnected devices and
+     third-party viewer pages never see that quota section.
 
 ## 9. Rollout, Rollback, and Migration
 

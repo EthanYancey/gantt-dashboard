@@ -33,10 +33,10 @@ test('owner verifies email, confirms terms, and starts Alipay checkout', async (
     await expect(page.locator('h1')).toHaveText('订阅与账单');
     await expect(page.locator('.site-footer')).toContainText('皖ICP备2026041999号-1');
     await expect(page.locator('.site-footer a[href="https://beian.miit.gov.cn/"]')).toHaveCount(1);
-    await expect(page.locator('#account-section')).toContainText('订阅或体验账号就是接收账单的邮箱');
+    await expect(page.locator('#account-section')).toContainText('订阅或体验邮箱就是接收账单的邮箱');
     await expect(page.locator('#account-section')).toContainText('账单、额度、到期和续费提醒都会发送到这个已验证邮箱');
     await expect(page.locator('#account-section')).toContainText('完成邮箱验证后才能创建支付订单');
-    await expect(page.locator('label[for="email"]')).toHaveText('订阅或体验账号 / 接收账单邮箱（同一个邮箱）');
+    await expect(page.locator('label[for="email"]')).toHaveText('订阅或体验邮箱 / 接收账单邮箱（同一个邮箱）');
     await expect(page.locator('#plans-section')).toBeVisible();
     await expect(page.locator('#plan-single')).toBeVisible();
     await expect(page.locator('#plan-single')).toContainText('¥0.99');

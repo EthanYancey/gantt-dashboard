@@ -21,7 +21,7 @@
 </p>
 
 > **Private by default. Encrypted when shared.**
-> Local tracking runs on your computer at `127.0.0.1`—no account, CDN, telemetry, or upload. When you explicitly share progress, the snapshot is end-to-end encrypted with AES-256-GCM before upload; the key stays in the URL fragment and never reaches the server.
+> Local tracking runs on your computer at `127.0.0.1`—no email registration, CDN, telemetry, or upload. When you explicitly share progress, the snapshot is end-to-end encrypted with AES-256-GCM before upload; the key stays in the URL fragment and never reaches the server.
 
 <p align="center"><strong>Keep the goal aligned. See real progress. Know when it will finish.</strong></p>
 
@@ -42,7 +42,7 @@
 | Work is already underway and you want to add tracking midway. | Read-only inspection and staged confirmation without resetting existing progress. |
 | The goal, scope, or plan changed. | Traceable goal revisions, plan merges, out-of-scope reasons, and a Git-style timeline. |
 | Several goals run in one project. | Isolated boards in one folder, one server, one selector, and up to five active tasks per goal. |
-| You want to share progress without exposing your project. | A read-only link encrypted end to end; viewers never need an account or the Skill. |
+| You want to share progress without exposing your project. | A read-only link encrypted end to end; viewers never need an email or the Skill. |
 
 **Not a fit:** team permission management, timesheets, capacity planning, or a static Gantt drawing tool.
 
@@ -87,19 +87,19 @@ Six copyable walkthroughs live in [recipes/README.md](recipes/README.md), each w
 
 ### Verified evidence
 
-Verified in **v2.4.2** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
+Verified in **v2.5.0** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
 
 | Area | Verified evidence | Scope |
 |---|---|---|
 | Automated tests | `npm test`: 229 local tests, 228 passed, 1 guarded local acceptance test skipped; `npm run test:relay`: 71 passed | Node.js 20/22/24 local CI + Node.js 24 Relay CI |
 | Browser regressions | `npm run test:browser`: 22 passed; dashboard, sharing, billing, refund confirmation, viewer, responsive layout, exports, and offline demo | Playwright Chromium + CI |
-| Performance | Idle dashboard server: **60.9 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **115.5 ms** median | macOS arm64 + Node.js 26, local observation |
-| Package size | npm tarball: **0.76 MB**, **~1.94 MB** unpacked; **73 files** | `npm pack` on macOS arm64 + Node.js 26 |
+| Performance | Idle dashboard server: **60.8 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **119.5 ms** median | macOS arm64 + Node.js 26, local observation |
+| Package size | npm tarball: **0.76 MB**, **~1.95 MB** unpacked; **73 files** | `npm pack` on macOS arm64 + Node.js 26 |
 | Responsive layout | 1440 / 1120 / 390 px: no horizontal overflow in dashboard, sharing, public refund, workflow, and viewer surfaces | Playwright Chromium + CI |
 | Offline exports | Interactive HTML, PNG, PDF, and editable PPTX; PNG grows beyond 40 tasks and reports overflow explicitly | Automated + browser tests |
 | Agent harnesses | Codex, Claude Code, DeepSeek harness, WorkBuddy-style harness, and arbitrary JSONL share one workflow and gate contract | Contract tests + support matrix |
 | Managed npm installer | Global/project install, upgrade, rollback, uninstall, lock recovery, ownership checks, and update staging | Automated tests |
-| Encrypted sharing & Relay | Share disclosure and folded pricing, AES-256-GCM snapshots, masked Owner secrets, passcode unlock/rotation, expiry/revoke/purge, Alipay, raw GBK response verification, and email verification | Relay and browser tests; WeChat Pay deferred |
+| Encrypted sharing & Relay | Two-page Share dialog (create first; quota, plans, and sharing facts on page two), AES-256-GCM snapshots, masked sharer secrets, passcode unlock/rotation, expiry/revoke/purge, Alipay, raw GBK response verification, and email verification | Relay and browser tests; WeChat Pay deferred |
 | Real-project acceptance | Private local multi-stage project passed read-only inspection, temporary-copy reviews, Retro, and exports without changing original tracking hashes | Local macOS guarded test |
 
 Performance numbers are single-machine observations, not universal guarantees.
@@ -263,7 +263,7 @@ Use the collapsible tabs below. `$GD` means `node /absolute/path/to/current/scri
 | **Annual** | **CNY 128** | 365 days | Up to 5 | 365 credits |
 | **Experience pass** | **CNY 0.99** | 7 days | Up to 1 experience link | Fixed 1 experience credit per cycle |
 
-- Creating a new share link requires an active monthly/annual subscription or experience pass. Subscription and experience time are calculated independently and can coexist in either purchase order. Repeat experience purchases add 7 days only—no extra credit or active-link slot. A fully expired experience cycle restarts with one credit. Renewing, syncing, rotating the passcode, and revoking an existing active, unrevoked link remain free and never trigger `402`. Viewing a link is always free and needs no account.
+- Creating a new share link requires an active monthly/annual subscription or experience pass. Subscription and experience time are calculated independently and can coexist in either purchase order. Repeat experience purchases add 7 days only—no extra credit or active-link slot. A fully expired experience cycle restarts with one credit. Renewing, syncing, rotating the passcode, and revoking an existing active, unrevoked link remain free and never trigger `402`. Viewing a link is always free and needs no email.
 - Alipay is supported; WeChat Pay is deferred.
 - Paid receipts include a scoped refund link that opens a responsive, no-login confirmation page with the amount, dates, eligibility conditions, and live processing state. A full self-service refund is available within 7 days only when no new-link credit has been used and no share link is active, with one successful refund per purchase email in any rolling 30 days. If Alipay balance is insufficient, the refund queues, paid benefits freeze, retries run every 15 minutes for up to 7 days, and the operator email receives the total pending refund amount.
 - Plans, prices, quotas, refund rules, email verification, and checkout live on one page at [seekskills.online/billing](https://seekskills.online/billing/).
@@ -285,7 +285,7 @@ Multiple goals, plan moves, and archived scope stay isolated under one `.gantt-d
 
 ### Encrypted sharing
 
-Sharing is explicit and manual. The local **Share** dialog first explains that publishing creates one share link, snapshots are end-to-end encrypted, the sharer pays while viewing is free, and account setup uses one verified billing email; plans and quotas—including the 7-day experience pass—stay folded until opened. After connection, it shows the verified sharing email’s remaining new-link credits, active-link limit, and hosting-entitlement expiry. `share prepare` makes no upload; the sharer reviews the exact included fields on the local confirmation page. Each sync needs a fresh confirmation, and removing every shareable goal revokes the link.
+Sharing is explicit and manual. The local **Share** dialog has two pages. **Create share** puts email connection, goal selection, link creation, and existing share links first; connection steps and share settings stay folded. **Plans & quota** leads with the verified sharing email’s remaining new-link credits, active-link limit, and entitlement expiry, followed by plans—including the 7-day experience pass—and the four sharing facts. `share prepare` makes no upload; the sharer reviews the exact included fields on the local confirmation page. Each sync needs a fresh confirmation, and removing every shareable goal revokes the link.
 
 ```bash
 $GD share prepare --home "$PWD" --goals main,website --expires-days 14 --password --json
@@ -294,7 +294,7 @@ $GD share renew --home "$PWD" --share-id sh_... --expires-days 14 --confirm
 $GD share revoke --home "$PWD" --share-id sh_... --confirm
 ```
 
-Owner secrets stay masked in the local dashboard. Viewers see a read-only page, enter the optional 4-character passcode, and decrypt in the browser.
+Sharer secrets stay masked in the local dashboard. Viewers see a read-only page, enter the optional 4-character passcode, and decrypt in the browser.
 
 ### Open and export
 
@@ -361,7 +361,7 @@ skills/gantt-dashboard/     self-contained Skill and runtime
   assets/dashboard/         local UI and vendored PptxGenJS
 examples/demo-project/       synthetic project
 recipes/                    six scenario recipes and screenshots
-relay/                      optional hosted-share and billing service
+relay/                      optional sharing and billing service
 SPEC.md                     product and engineering specification
 ```
 

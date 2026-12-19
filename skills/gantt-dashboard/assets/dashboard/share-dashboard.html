@@ -8,287 +8,314 @@
       <button type="button" class="icon-button" id="share-close" aria-label="Close sharing">×</button>
     </header>
 
-    <section class="share-disclosure-strip" aria-labelledby="share-disclosure-title">
-      <div class="share-disclosure-heading">
-        <p class="share-eyebrow" id="share-disclosure-title">Before you create a share link</p>
-        <p class="share-disclosure-lede" id="share-disclosure-lede"></p>
-      </div>
-      <div class="share-trust-grid">
-        <article class="share-trust-card primary">
-          <span class="share-trust-number">01</span>
-          <strong id="share-trust-link-title">Creates one share link</strong>
-          <p id="share-trust-link-body"></p>
-        </article>
-        <article class="share-trust-card">
-          <span class="share-trust-number">02</span>
-          <strong id="share-trust-encryption-title">End-to-end encrypted data privacy</strong>
-          <p id="share-trust-encryption-body"></p>
-        </article>
-        <article class="share-trust-card">
-          <span class="share-trust-number">03</span>
-          <strong id="share-trust-payer-title">Sharers pay, viewing is free</strong>
-          <p id="share-trust-payer-body"></p>
-        </article>
-        <article class="share-trust-card">
-          <span class="share-trust-number">04</span>
-          <strong id="share-trust-email-title">Just an email for quick sharing</strong>
-          <p id="share-trust-email-body"></p>
-        </article>
-      </div>
-    </section>
-
-    <details class="share-pricing-details" id="share-pricing-details">
-      <summary>
-        <span class="share-pricing-summary-copy">
-          <span class="share-pricing-summary-title" id="share-pricing-title">Plans and quotas</span>
-          <span class="share-pricing-summary-subtitle" id="share-pricing-subtitle">Sharers pay · viewing is free</span>
-        </span>
-        <span class="share-pricing-chevron" aria-hidden="true"></span>
-      </summary>
-      <div class="share-pricing-content">
-        <div class="share-plan-grid">
-          <article class="share-plan-card">
-            <span class="share-plan-name" id="share-plan-free">Free</span>
-            <strong class="share-plan-price" id="share-plan-free-price">CNY 0</strong>
-            <p id="share-plan-free-meta"></p>
-          </article>
-          <article class="share-plan-card featured">
-            <span class="share-plan-name" id="share-plan-monthly">Monthly</span>
-            <strong class="share-plan-price" id="share-plan-monthly-price">CNY 19</strong>
-            <p id="share-plan-monthly-meta"></p>
-          </article>
-          <article class="share-plan-card">
-            <span class="share-plan-name" id="share-plan-annual">Annual</span>
-            <strong class="share-plan-price" id="share-plan-annual-price">CNY 128</strong>
-            <p id="share-plan-annual-meta"></p>
-          </article>
-          <article class="share-plan-card">
-            <span class="share-plan-name" id="share-plan-single">Single</span>
-            <strong class="share-plan-price" id="share-plan-single-price">CNY 0.99</strong>
-            <p id="share-plan-single-meta"></p>
-          </article>
-        </div>
-        <p class="share-pricing-rules" id="share-pricing-rules"></p>
-        <a class="share-pricing-link" id="share-pricing-link" href="https://seekskills.online/billing/" target="_blank" rel="noopener noreferrer"></a>
-      </div>
-    </details>
+    <div class="share-dialog-tabs" role="tablist" aria-label="Share dialog sections" id="share-dialog-tabs">
+      <button class="share-dialog-tab" id="share-tab-create" type="button" role="tab" data-share-tab="create" aria-selected="true" aria-controls="share-pane-create" tabindex="0">Create share</button>
+      <button class="share-dialog-tab" id="share-tab-info" type="button" role="tab" data-share-tab="info" aria-selected="false" aria-controls="share-pane-info" tabindex="-1">Plans &amp; quota</button>
+    </div>
 
     <p class="share-error" id="share-error" role="alert" hidden></p>
     <p class="share-notice" id="share-notice" role="status" hidden></p>
 
-    <section class="share-connect-card" id="share-connect-section">
-      <div class="share-section-heading">
-        <div>
-          <p class="share-eyebrow" id="share-connect-kicker">Sharing email</p>
-          <h3 id="share-connect-title">Connect sharing email</h3>
-        </div>
-        <a class="share-button primary" id="share-portal-link" href="#" target="_blank" rel="noopener noreferrer">Connect sharing email</a>
-      </div>
-      <p class="share-help" id="share-connect-help"></p>
-      <ol class="share-flow-steps">
-        <li class="share-flow-step">
-          <span class="share-flow-step-number" aria-hidden="true">1</span>
+    <div class="share-pane" id="share-pane-create" role="tabpanel" aria-labelledby="share-tab-create">
+      <section class="share-connect-card" id="share-connect-section">
+        <div class="share-section-heading">
           <div>
-            <strong id="share-step-email-title">Verify billing email</strong>
-            <p id="share-step-email-body"></p>
+            <p class="share-eyebrow" id="share-connect-kicker">Sharing email</p>
+            <h3 id="share-connect-title">Connect sharing email</h3>
           </div>
-        </li>
-        <li class="share-flow-step">
-          <span class="share-flow-step-number" aria-hidden="true">2</span>
+          <a class="share-link-button" id="share-portal-link" href="#" target="_blank" rel="noopener noreferrer">Get one-time code</a>
+        </div>
+        <p class="share-help" id="share-connect-help"></p>
+        <form class="share-connect-form" id="share-connect-form">
+          <label for="share-connect-code" id="share-connect-label">One-time connection code</label>
+          <div class="share-inline-form">
+            <input id="share-connect-code" name="share-connect-code" type="text" autocomplete="one-time-code" spellcheck="false" maxlength="64">
+            <button class="share-button primary" id="share-connect-submit" type="submit">Connect</button>
+          </div>
+        </form>
+        <details class="share-guide-details" id="share-connect-guide-details">
+          <summary>
+            <span id="share-connect-guide">View connection steps</span>
+            <span class="share-expand-chevron" aria-hidden="true"></span>
+          </summary>
+          <ol class="share-flow-steps">
+            <li class="share-flow-step">
+              <span class="share-flow-step-number" aria-hidden="true">1</span>
+              <div>
+                <strong id="share-step-email-title">Verify billing email</strong>
+                <p id="share-step-email-body"></p>
+              </div>
+            </li>
+            <li class="share-flow-step">
+              <span class="share-flow-step-number" aria-hidden="true">2</span>
+              <div>
+                <strong id="share-step-code-title">Copy one-time code</strong>
+                <p id="share-step-code-body"></p>
+              </div>
+            </li>
+            <li class="share-flow-step">
+              <span class="share-flow-step-number" aria-hidden="true">3</span>
+              <div>
+                <strong id="share-step-publish-title">Create encrypted link</strong>
+                <p id="share-step-publish-body"></p>
+              </div>
+            </li>
+          </ol>
+        </details>
+      </section>
+
+      <section class="share-connected-bar" id="share-connected-section" aria-live="polite" hidden>
+        <div class="share-connected-main">
+          <span class="share-connected-dot" aria-hidden="true"></span>
           <div>
-            <strong id="share-step-code-title">Copy one-time code</strong>
-            <p id="share-step-code-body"></p>
+            <strong id="share-connected-title">Sharing email connected</strong>
+            <p id="share-connected-help"></p>
           </div>
-        </li>
-        <li class="share-flow-step">
-          <span class="share-flow-step-number" aria-hidden="true">3</span>
+        </div>
+        <div class="share-connected-actions">
+          <a class="share-link-button" id="share-portal-link-connected" href="#" target="_blank" rel="noopener noreferrer">Manage sharing email</a>
+          <button class="share-button subtle" id="share-disconnect" type="button">Disconnect</button>
+        </div>
+      </section>
+
+      <section class="share-card" id="share-create-view" hidden>
+        <div class="share-section-heading">
           <div>
-            <strong id="share-step-publish-title">Create encrypted link</strong>
-            <p id="share-step-publish-body"></p>
+            <p class="share-eyebrow" id="share-manage-kicker">New share link</p>
+            <h3 id="share-manage-title">Create a share link</h3>
+            <p class="share-help" id="share-manage-help"></p>
           </div>
-        </li>
-      </ol>
-      <form class="share-connect-form" id="share-connect-form">
-        <label for="share-connect-code" id="share-connect-label">One-time connection code</label>
-        <div class="share-inline-form">
-          <input id="share-connect-code" name="share-connect-code" type="text" autocomplete="one-time-code" spellcheck="false" maxlength="64">
-          <button class="share-button primary" id="share-connect-submit" type="submit">Connect</button>
         </div>
-      </form>
-    </section>
-
-    <section class="share-connected-bar" id="share-connected-section" hidden>
-      <div class="share-connected-main">
-        <span class="share-connected-dot" aria-hidden="true"></span>
-        <div>
-          <strong id="share-connected-title">Sharing email connected</strong>
-          <p id="share-connected-help"></p>
-        </div>
-      </div>
-      <div class="share-connected-actions">
-        <a class="share-link-button" id="share-portal-link-connected" href="#" target="_blank" rel="noopener noreferrer">Connect sharing email</a>
-        <button class="share-button subtle" id="share-reconnect" type="button">Reconnect</button>
-        <button class="share-button subtle" id="share-disconnect" type="button">Disconnect</button>
-      </div>
-    </section>
-
-    <section class="share-quota-card" id="share-quota-section" aria-live="polite" hidden>
-      <div class="share-quota-head">
-        <div>
-          <p class="share-eyebrow" id="share-quota-kicker">Owner hosted quota</p>
-          <p class="share-quota-help" id="share-quota-help"></p>
-        </div>
-        <a class="share-link-button" id="share-quota-manage" href="#" target="_blank" rel="noopener noreferrer">Manage subscription</a>
-      </div>
-      <p class="share-quota-error" id="share-quota-error" role="alert" hidden></p>
-      <div class="share-quota-grid" id="share-quota-grid">
-        <div class="share-quota-metric">
-          <span id="share-quota-credits-label">New-link credits</span>
-          <strong id="share-quota-credits">—</strong>
-        </div>
-        <div class="share-quota-metric">
-          <span id="share-quota-links-label">Active links</span>
-          <strong id="share-quota-links">—</strong>
-        </div>
-        <div class="share-quota-metric">
-          <span id="share-quota-expiry-label">Hosted entitlement until</span>
-          <strong id="share-quota-expiry">—</strong>
-        </div>
-      </div>
-    </section>
-
-    <section class="share-card" id="share-create-view" hidden>
-      <div class="share-section-heading">
-        <div>
-          <p class="share-eyebrow" id="share-manage-kicker">New share link</p>
-          <h3 id="share-manage-title">Create a share link</h3>
-          <p class="share-help" id="share-manage-help"></p>
-        </div>
-      </div>
-
-      <fieldset class="share-fieldset">
-        <legend id="share-goals-label">Goals to share</legend>
-        <div class="share-goal-options" id="share-goal-options"></div>
-        <p class="share-empty" id="share-no-goals" hidden></p>
-      </fieldset>
-
-      <div class="share-options-grid">
-        <fieldset class="share-fieldset">
-          <legend id="share-preset-label">Disclosure preset</legend>
-          <div class="share-choice-grid" id="share-preset-options">
-            <button type="button" class="share-choice" data-share-preset="standard" aria-pressed="true">
-              <strong id="share-standard-title">Standard</strong>
-              <small id="share-standard-help"></small>
-            </button>
-            <button type="button" class="share-choice" data-share-preset="minimal" aria-pressed="false">
-              <strong id="share-minimal-title">Minimal</strong>
-              <small id="share-minimal-help"></small>
-            </button>
-          </div>
-        </fieldset>
 
         <fieldset class="share-fieldset">
-          <legend id="share-expiry-label">Link lifetime</legend>
-          <div class="share-expiry-options" id="share-expiry-options" role="group">
-            <button type="button" class="share-choice compact" data-share-expiry="7" aria-pressed="false">7</button>
-            <button type="button" class="share-choice compact" data-share-expiry="14" aria-pressed="true">14</button>
-            <button type="button" class="share-choice compact" data-share-expiry="30" aria-pressed="false">30</button>
-          </div>
+          <legend id="share-goals-label">Goals to share</legend>
+          <div class="share-goal-options" id="share-goal-options"></div>
+          <p class="share-empty" id="share-no-goals" hidden></p>
         </fieldset>
-      </div>
 
-      <label class="share-passcode-option" for="share-password-toggle">
-        <input id="share-password-toggle" type="checkbox">
-        <span>
-          <strong id="share-password-label">Require a 4-character passcode</strong>
-          <small id="share-password-help"></small>
-        </span>
-      </label>
+        <details class="share-options-details" id="share-options-details">
+          <summary>
+            <span class="share-options-summary-copy">
+              <strong id="share-settings-title">Share settings</strong>
+              <span id="share-settings-summary"></span>
+            </span>
+            <span class="share-expand-chevron" aria-hidden="true"></span>
+          </summary>
+          <div class="share-options-body">
+            <div class="share-options-grid">
+              <fieldset class="share-fieldset">
+                <legend id="share-preset-label">Disclosure preset</legend>
+                <div class="share-choice-grid" id="share-preset-options">
+                  <button type="button" class="share-choice" data-share-preset="standard" aria-pressed="true">
+                    <strong id="share-standard-title">Standard</strong>
+                    <small id="share-standard-help"></small>
+                  </button>
+                  <button type="button" class="share-choice" data-share-preset="minimal" aria-pressed="false">
+                    <strong id="share-minimal-title">Minimal</strong>
+                    <small id="share-minimal-help"></small>
+                  </button>
+                </div>
+              </fieldset>
 
-      <div class="share-warning">
-        <strong id="share-data-loss-title">Keep this computer safe</strong>
-        <p id="share-data-loss-body"></p>
-      </div>
+              <fieldset class="share-fieldset">
+                <legend id="share-expiry-label">Link lifetime</legend>
+                <div class="share-expiry-options" id="share-expiry-options" role="group">
+                  <button type="button" class="share-choice compact" data-share-expiry="7" aria-pressed="false">7</button>
+                  <button type="button" class="share-choice compact" data-share-expiry="14" aria-pressed="true">14</button>
+                  <button type="button" class="share-choice compact" data-share-expiry="30" aria-pressed="false">30</button>
+                </div>
+              </fieldset>
+            </div>
 
-      <div class="share-primary-row">
-        <button class="share-button primary" id="share-review-create" type="button">Review disclosure</button>
-      </div>
-    </section>
+            <label class="share-passcode-option" for="share-password-toggle">
+              <input id="share-password-toggle" type="checkbox">
+              <span>
+                <strong id="share-password-label">Require a 4-character passcode</strong>
+                <small id="share-password-help"></small>
+              </span>
+            </label>
 
-    <section class="share-card share-confirm-card" id="share-confirm-view" hidden>
-      <div class="share-section-heading">
-        <div>
-          <p class="share-eyebrow" id="share-confirm-kicker">Owner confirmation</p>
-          <h3 id="share-confirm-title">Review and confirm</h3>
-          <p class="share-help" id="share-confirm-lede"></p>
+            <div class="share-warning">
+              <strong id="share-data-loss-title">Keep this computer safe</strong>
+              <p id="share-data-loss-body"></p>
+            </div>
+          </div>
+        </details>
+
+        <div class="share-primary-row">
+          <button class="share-button primary" id="share-review-create" type="button">Review disclosure</button>
         </div>
-      </div>
+      </section>
 
-      <div class="share-summary-grid">
-        <article>
-          <span id="share-confirm-destination-label">Destination</span>
-          <strong id="share-confirm-destination">—</strong>
-        </article>
-        <article>
-          <span id="share-confirm-expires-label">Expires</span>
-          <strong id="share-confirm-expires">—</strong>
-        </article>
-        <article>
-          <span id="share-confirm-preset-label">Preset</span>
-          <strong id="share-confirm-preset">—</strong>
-        </article>
-        <article>
-          <span id="share-confirm-password-label">Passcode</span>
-          <strong id="share-confirm-password">—</strong>
-        </article>
-      </div>
-
-      <div class="share-confirm-block">
-        <h4 id="share-confirm-goals-label">Goals included</h4>
-        <div class="share-confirm-goals" id="share-confirm-goals"></div>
-        <p class="share-inline-warning" id="share-confirm-revoke-note" hidden>No shareable goals remain. Confirming will revoke the share link immediately.</p>
-      </div>
-
-      <div class="share-disclosure-grid">
-        <section class="share-disclosure-panel included">
-          <h4 id="share-confirm-included-label">Included</h4>
-          <ul id="share-confirm-included"></ul>
-        </section>
-        <section class="share-disclosure-panel excluded">
-          <h4 id="share-confirm-excluded-label">Never uploaded</h4>
-          <ul id="share-confirm-excluded"></ul>
-        </section>
-      </div>
-
-      <div class="share-privacy-note">
-        <strong id="share-confirm-privacy-label">Encrypted before upload</strong>
-        <p id="share-confirm-privacy"></p>
-      </div>
-
-      <div class="share-confirm-actions">
-        <button class="share-button subtle" id="share-confirm-back" type="button">Back</button>
-        <button class="share-button primary" id="share-confirm-action" type="button">Confirm and create</button>
-      </div>
-    </section>
-
-    <section class="share-card" id="share-links-view" hidden>
-      <div class="share-section-heading">
-        <div>
-          <p class="share-eyebrow" id="share-links-kicker">Owner controls</p>
-          <h3 id="share-links-title">Share links</h3>
+      <section class="share-card share-confirm-card" id="share-confirm-view" hidden>
+        <div class="share-section-heading">
+          <div>
+            <p class="share-eyebrow" id="share-confirm-kicker">Sharer confirmation</p>
+            <h3 id="share-confirm-title">Review and confirm</h3>
+            <p class="share-help" id="share-confirm-lede"></p>
+          </div>
         </div>
-        <span class="share-links-count" id="share-links-count"></span>
-      </div>
-      <p class="share-empty" id="share-links-empty">No local share links yet.</p>
-      <div class="share-links-list" id="share-links-list"></div>
-    </section>
 
-    <p class="share-local-secret-note" id="share-local-secret-note"></p>
+        <div class="share-summary-grid">
+          <article>
+            <span id="share-confirm-destination-label">Destination</span>
+            <strong id="share-confirm-destination">—</strong>
+          </article>
+          <article>
+            <span id="share-confirm-expires-label">Expires</span>
+            <strong id="share-confirm-expires">—</strong>
+          </article>
+          <article>
+            <span id="share-confirm-preset-label">Preset</span>
+            <strong id="share-confirm-preset">—</strong>
+          </article>
+          <article>
+            <span id="share-confirm-password-label">Passcode</span>
+            <strong id="share-confirm-password">—</strong>
+          </article>
+        </div>
+
+        <div class="share-confirm-block">
+          <h4 id="share-confirm-goals-label">Goals included</h4>
+          <div class="share-confirm-goals" id="share-confirm-goals"></div>
+          <p class="share-inline-warning" id="share-confirm-revoke-note" hidden>No shareable goals remain. Confirming will revoke the share link immediately.</p>
+        </div>
+
+        <div class="share-disclosure-grid">
+          <section class="share-disclosure-panel included">
+            <h4 id="share-confirm-included-label">Included</h4>
+            <ul id="share-confirm-included"></ul>
+          </section>
+          <section class="share-disclosure-panel excluded">
+            <h4 id="share-confirm-excluded-label">Never uploaded</h4>
+            <ul id="share-confirm-excluded"></ul>
+          </section>
+        </div>
+
+        <div class="share-privacy-note">
+          <strong id="share-confirm-privacy-label">Encrypted before upload</strong>
+          <p id="share-confirm-privacy"></p>
+        </div>
+
+        <div class="share-confirm-actions">
+          <button class="share-button subtle" id="share-confirm-back" type="button">Back</button>
+          <button class="share-button primary" id="share-confirm-action" type="button">Confirm and create</button>
+        </div>
+      </section>
+
+      <section class="share-card" id="share-links-view" hidden>
+        <div class="share-section-heading">
+          <div>
+            <p class="share-eyebrow" id="share-links-kicker">Sharer controls</p>
+            <h3 id="share-links-title">Share links</h3>
+          </div>
+          <span class="share-links-count" id="share-links-count"></span>
+        </div>
+        <p class="share-empty" id="share-links-empty">No local share links yet.</p>
+        <div class="share-links-list" id="share-links-list"></div>
+      </section>
+    </div>
+
+    <div class="share-pane" id="share-pane-info" role="tabpanel" aria-labelledby="share-tab-info" hidden>
+      <section class="share-quota-card" id="share-quota-section" aria-live="polite" hidden>
+        <div class="share-quota-head">
+          <div>
+            <p class="share-eyebrow" id="share-quota-kicker">Sharer's sharing quota</p>
+            <p class="share-quota-help" id="share-quota-help"></p>
+          </div>
+          <a class="share-link-button" id="share-quota-manage" href="#" target="_blank" rel="noopener noreferrer">Manage subscription</a>
+        </div>
+        <p class="share-quota-error" id="share-quota-error" role="alert" hidden></p>
+        <div class="share-quota-grid" id="share-quota-grid">
+          <div class="share-quota-metric">
+            <span id="share-quota-credits-label">New-link credits</span>
+            <strong id="share-quota-credits">—</strong>
+          </div>
+          <div class="share-quota-metric">
+            <span id="share-quota-links-label">Active links</span>
+            <strong id="share-quota-links">—</strong>
+          </div>
+          <div class="share-quota-metric">
+            <span id="share-quota-expiry-label">Sharing entitlement until</span>
+            <strong id="share-quota-expiry">—</strong>
+          </div>
+        </div>
+      </section>
+
+      <section class="share-pricing-section" id="share-pricing-details" aria-labelledby="share-pricing-title">
+        <div class="share-info-section-heading">
+          <div>
+            <p class="share-eyebrow" id="share-pricing-title">Plans and quotas</p>
+            <p class="share-pricing-summary-subtitle" id="share-pricing-subtitle">Sharers pay · viewing is free</p>
+          </div>
+          <a class="share-link-button" id="share-pricing-link" href="https://seekskills.online/billing/" target="_blank" rel="noopener noreferrer"></a>
+        </div>
+        <div class="share-pricing-content">
+          <div class="share-plan-grid">
+            <article class="share-plan-card">
+              <span class="share-plan-name" id="share-plan-free">Free</span>
+              <strong class="share-plan-price" id="share-plan-free-price">CNY 0</strong>
+              <p id="share-plan-free-meta"></p>
+            </article>
+            <article class="share-plan-card featured">
+              <span class="share-plan-name" id="share-plan-monthly">Monthly</span>
+              <strong class="share-plan-price" id="share-plan-monthly-price">CNY 19</strong>
+              <p id="share-plan-monthly-meta"></p>
+            </article>
+            <article class="share-plan-card">
+              <span class="share-plan-name" id="share-plan-annual">Annual</span>
+              <strong class="share-plan-price" id="share-plan-annual-price">CNY 128</strong>
+              <p id="share-plan-annual-meta"></p>
+            </article>
+            <article class="share-plan-card">
+              <span class="share-plan-name" id="share-plan-single">7-day experience pass</span>
+              <strong class="share-plan-price" id="share-plan-single-price">CNY 0.99</strong>
+              <p id="share-plan-single-meta"></p>
+            </article>
+          </div>
+          <p class="share-pricing-rules" id="share-pricing-rules"></p>
+        </div>
+      </section>
+
+      <section class="share-disclosure-strip" aria-labelledby="share-disclosure-title">
+        <div class="share-disclosure-heading">
+          <div>
+            <p class="share-eyebrow" id="share-disclosure-title">Before you create a share link</p>
+            <p class="share-disclosure-lede" id="share-disclosure-lede"></p>
+          </div>
+          <p class="share-disclosure-summary" id="share-disclosure-summary"></p>
+        </div>
+        <div class="share-trust-grid">
+          <article class="share-trust-card primary">
+            <span class="share-trust-number">01</span>
+            <strong id="share-trust-link-title">Creates one share link</strong>
+            <p id="share-trust-link-body"></p>
+          </article>
+          <article class="share-trust-card">
+            <span class="share-trust-number">02</span>
+            <strong id="share-trust-encryption-title">End-to-end encrypted data privacy</strong>
+            <p id="share-trust-encryption-body"></p>
+          </article>
+          <article class="share-trust-card">
+            <span class="share-trust-number">03</span>
+            <strong id="share-trust-payer-title">Sharers pay, viewing is free</strong>
+            <p id="share-trust-payer-body"></p>
+          </article>
+          <article class="share-trust-card">
+            <span class="share-trust-number">04</span>
+            <strong id="share-trust-email-title">Just an email for quick sharing</strong>
+            <p id="share-trust-email-body"></p>
+          </article>
+        </div>
+      </section>
+    </div>
+
+    <p class="share-local-secret-note" id="share-local-secret-note" hidden></p>
   </div>
 </dialog>
 
 <dialog class="share-action-dialog" id="share-action-dialog" aria-labelledby="share-action-title">
-  <p class="section-kicker" id="share-action-kicker">Owner confirmation</p>
+  <p class="section-kicker" id="share-action-kicker">Sharer confirmation</p>
   <h3 id="share-action-title"></h3>
   <p id="share-action-body"></p>
   <p class="share-error" id="share-action-error" role="alert" hidden></p>

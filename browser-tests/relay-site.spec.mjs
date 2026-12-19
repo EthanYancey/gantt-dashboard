@@ -64,7 +64,7 @@ test('public pricing route lands on the unified plans and billing page', async (
     await expect(page.locator('body')).toContainText('7 天体验包');
     await expect(page.locator('body')).toContainText('订阅与体验包独立计算');
     await expect(page.locator('body')).toContainText('365 次');
-    await expect(page.locator('body')).toContainText('免费版无托管额度');
+    await expect(page.locator('body')).toContainText('免费版无分享额度');
     await expect(page.locator('body')).not.toContainText('约 ¥');
     await expect(page.locator('body')).toContainText('7 天内');
     await expect(page.locator('body')).not.toContainText('微信支付');

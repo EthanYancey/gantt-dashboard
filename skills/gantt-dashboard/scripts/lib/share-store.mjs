@@ -153,13 +153,13 @@ export function emptyShareOwnerState() {
 
 export function normalizeShareOwnerState(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
-    throw new ValidationError('Share owner state must be an object.', 'shareState');
+    throw new ValidationError('Sharer state must be an object.', 'shareState');
   }
   if (Number(input.schemaVersion) !== SHARE_OWNER_SCHEMA_VERSION) {
-    throw new ValidationError('Unsupported share owner state schema version.', 'shareState');
+    throw new ValidationError('Unsupported sharer state schema version.', 'shareState');
   }
   if (!Array.isArray(input.shares)) {
-    throw new ValidationError('Share owner state requires a shares array.', 'shareState');
+    throw new ValidationError('Sharer state requires a shares array.', 'shareState');
   }
   const shares = input.shares.map((record, index) => normalizeShareRecord(record, index));
   const seen = new Set();
@@ -185,7 +185,7 @@ export function readShareOwnerState({
     parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
   } catch (error) {
     throw new ValidationError(
-      `Share owner state cannot be read safely: ${error?.message ?? String(error)}`,
+      `Sharer state cannot be read safely: ${error?.message ?? String(error)}`,
       'shareState',
     );
   }

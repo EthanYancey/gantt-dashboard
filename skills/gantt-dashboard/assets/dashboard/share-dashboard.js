@@ -13,6 +13,7 @@ let pendingPreview = null;
 let actionHandler = null;
 let noticeTimer = null;
 let forceConnect = false;
+let activeShareTab = 'create';
 const revealState = new Map();
 const SHARE_ERROR_KEYS = {
   relaySession: 'share_error_reconnect',
@@ -99,6 +100,7 @@ function shareErrorMessage(error, fallbackKey = 'share_error_action') {
 function handleFailure(error, fallbackKey = 'share_error_action') {
   if (['relaySession', 'invalid_session', 'authentication_required'].includes(error?.code)) {
     forceConnect = true;
+    activeShareTab = 'create';
     render();
   }
   showError(shareErrorMessage(error, fallbackKey));
@@ -151,9 +153,13 @@ function renderStaticText() {
   setText('share-dialog-kicker', t('share_kicker'));
   setText('share-dialog-title', t('share_title'));
   byId('share-close')?.setAttribute('aria-label', t('share_close'));
+  byId('share-dialog-tabs')?.setAttribute('aria-label', t('share_tabs_label'));
+  setText('share-tab-create', t('share_tab_create'));
+  setText('share-tab-info', t('share_tab_info'));
 
   setText('share-disclosure-title', t('share_disclosure_title'));
   setText('share-disclosure-lede', t('share_disclosure_lede'));
+  setText('share-disclosure-summary', t('share_disclosure_summary'));
   setText('share-trust-link-title', t('share_trust_link_title'));
   setText('share-trust-link-body', t('share_trust_link_body'));
   setText('share-trust-encryption-title', t('share_trust_encryption_title'));
@@ -183,6 +189,7 @@ function renderStaticText() {
   setText('share-connect-kicker', t('share_hosted_account_kicker'));
   setText('share-connect-title', t('share_connect_title'));
   setText('share-connect-help', t('share_connect_help'));
+  setText('share-connect-guide', t('share_connect_guide'));
   setText('share-step-email-title', t('share_step_email_title'));
   setText('share-step-email-body', t('share_step_email_body'));
   setText('share-step-code-title', t('share_step_code_title'));
@@ -193,12 +200,11 @@ function renderStaticText() {
   byId('share-connect-code')?.setAttribute('placeholder', t('share_connect_placeholder'));
   setText('share-connect-submit', t('share_connect_action'));
   setText('share-portal-link', t('share_connect_portal'));
-  setText('share-portal-link-connected', t('share_connect_portal'));
+  setText('share-portal-link-connected', t('share_manage_portal'));
 
   setText('share-connected-title', t('share_connected'));
   setText('share-connected-help', t('share_connected_help'));
   setText('share-disconnect', t('share_disconnect'));
-  setText('share-reconnect', t('share_reconnect'));
   setText('share-quota-kicker', t('share_quota_kicker'));
   setText('share-quota-help', t('share_quota_help'));
   setText('share-quota-credits-label', t('share_quota_credits'));
@@ -206,6 +212,7 @@ function renderStaticText() {
   setText('share-quota-expiry-label', t('share_quota_expiry'));
   setText('share-quota-manage', t('share_quota_manage'));
 
+  setText('share-settings-title', t('share_settings_title'));
   setText('share-manage-kicker', t('share_new_link_kicker'));
   setText('share-manage-title', t('share_manage_title'));
   setText('share-manage-help', t('share_manage_help'));
@@ -291,6 +298,32 @@ function renderCreateForm() {
   }
   byId('share-password-toggle').checked = passwordProtected;
   byId('share-review-create').disabled = selectedGoalIds.size === 0;
+  setText(
+    'share-settings-summary',
+    t('share_settings_summary', {
+      preset: preset === 'minimal' ? t('share_preset_minimal') : t('share_preset_standard'),
+      days: expiryDays,
+      password: passwordProtected
+        ? t('share_password_enabled')
+        : t('share_password_disabled'),
+    }),
+  );
+}
+
+function renderShareTabs() {
+  for (const tab of document.querySelectorAll('[data-share-tab]')) {
+    const selected = tab.dataset.shareTab === activeShareTab;
+    tab.setAttribute('aria-selected', String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+  }
+  byId('share-pane-create').hidden = activeShareTab !== 'create';
+  byId('share-pane-info').hidden = activeShareTab !== 'info';
+}
+
+function setShareTab(tab, { focus = false } = {}) {
+  activeShareTab = tab === 'info' ? 'info' : 'create';
+  renderShareTabs();
+  if (focus) byId(`share-tab-${activeShareTab}`)?.focus();
 }
 
 function renderStatusTree() {
@@ -664,6 +697,7 @@ function renderShares() {
 
 function render() {
   renderStaticText();
+  renderShareTabs();
   if (!overview) return;
   renderStatusTree();
   renderQuota();
@@ -709,6 +743,8 @@ async function refreshOverview() {
 
 async function openShareDialog() {
   clearMessages();
+  activeShareTab = 'create';
+  renderShareTabs();
   const dialog = byId('share-dialog');
   if (!dialog.open) dialog.showModal();
   try {
@@ -838,6 +874,23 @@ async function initShareDashboard() {
 
   openButton.addEventListener('click', openShareDialog);
   byId('share-close')?.addEventListener('click', () => dialog.close());
+  for (const tab of document.querySelectorAll('[data-share-tab]')) {
+    tab.addEventListener('click', () => setShareTab(tab.dataset.shareTab));
+  }
+  byId('share-dialog-tabs')?.addEventListener('keydown', (event) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    if (event.key === 'Home') {
+      setShareTab('create', { focus: true });
+      return;
+    }
+    if (event.key === 'End') {
+      setShareTab('info', { focus: true });
+      return;
+    }
+    const next = activeShareTab === 'create' ? 'info' : 'create';
+    setShareTab(next, { focus: true });
+  });
   dialog.addEventListener('click', (event) => {
     if (event.target === dialog) dialog.close();
   });
@@ -859,7 +912,6 @@ async function initShareDashboard() {
         input.value = '';
         forceConnect = false;
         await refreshOverview();
-        showNotice(t('share_notice_connected'));
       });
     } catch (error) {
       handleFailure(error, 'share_error_connect');
@@ -879,12 +931,6 @@ async function initShareDashboard() {
       },
     });
   });
-  byId('share-reconnect')?.addEventListener('click', () => {
-    forceConnect = true;
-    clearMessages();
-    render();
-  });
-
   byId('share-review-create')?.addEventListener('click', previewCreate);
   for (const button of document.querySelectorAll('[data-share-preset]')) {
     button.addEventListener('click', () => {
@@ -901,6 +947,7 @@ async function initShareDashboard() {
   }
   byId('share-password-toggle')?.addEventListener('change', (event) => {
     passwordProtected = Boolean(event.target.checked);
+    renderCreateForm();
   });
   byId('share-confirm-back')?.addEventListener('click', () => {
     pendingPreview = null;

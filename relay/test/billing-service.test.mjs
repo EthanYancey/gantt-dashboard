@@ -61,6 +61,7 @@ relayTest('verified email creates an Owner account without exposing the code', (
   assert.equal(subscription.entitlement.kind, 'none');
   assert.equal(subscription.entitlement.activeLinks, 0);
   assert.equal(subscription.entitlement.newLinkCredits, 0);
+  assert.deepEqual(subscription.entitlement.planLabels, []);
 
   billing.close();
 });
@@ -123,6 +124,7 @@ relayTest('accepted terms create a pending order and verified payment grants ter
   assert.equal(paid.entitlement.kind, 'subscription');
   assert.equal(paid.entitlement.activeUntil, '2027-01-17T08:05:00.000Z');
   assert.equal(paid.entitlement.newLinkCredits, 30);
+  assert.deepEqual(paid.entitlement.planLabels, ['月付']);
   const receiptsAfterFirstPayment = deliveries.filter((message) => message.type === 'receipt');
   assert.equal(receiptsAfterFirstPayment.length, 1);
   assert.equal(receiptsAfterFirstPayment[0].to, 'owner@example.com');
@@ -210,6 +212,7 @@ relayTest('early renewal and monthly-to-annual purchase stack days and credits',
   });
   assert.equal(paid.entitlement.activeUntil, '2028-01-17T08:05:00.000Z');
   assert.equal(paid.entitlement.newLinkCredits, 395);
+  assert.deepEqual(paid.entitlement.planLabels, ['月付', '年付']);
 
   billing.close();
 });
@@ -263,6 +266,7 @@ relayTest('experience pass grants seven days and repeated purchases extend days 
   assert.equal(paid.entitlement.newLinkCredits, 1);
   assert.equal(paid.entitlement.subscription.active, false);
   assert.equal(paid.entitlement.experience.activeUntil, '2026-12-25T08:05:00.000Z');
+  assert.deepEqual(paid.entitlement.planLabels, ['7 天体验包']);
   const receipt = deliveries.find((message) => message.type === 'receipt');
   assert.equal(receipt?.plan, 'single');
   assert.equal(receipt?.days, 7);
@@ -323,6 +327,7 @@ relayTest('experience pass grants seven days and repeated purchases extend days 
   assert.equal(expired.active, false);
   assert.equal(expired.kind, 'none');
   assert.equal(expired.newLinkCredits, 0);
+  assert.deepEqual(expired.planLabels, []);
   assert.throws(
     () => billing.reserveNewShare({
       sessionToken,
@@ -478,6 +483,7 @@ relayTest('subscription and experience buckets remain independent in either purc
   assert.equal(both.entitlement.experience.activeUntil, '2026-12-26T08:05:00.000Z');
   assert.equal(both.entitlement.activeLinkLimit, 5);
   assert.equal(both.entitlement.newLinkCredits, 31);
+  assert.deepEqual(both.entitlement.planLabels, ['月付', '7 天体验包']);
 
   const firstShare = billing.reserveNewShare({
     sessionToken: member.sessionToken,
@@ -552,6 +558,7 @@ relayTest('subscription and experience buckets remain independent in either purc
   assert.equal(upgraded.entitlement.experience.activeUntil, '2026-12-26T08:05:00.000Z');
   assert.equal(upgraded.entitlement.subscription.activeUntil, '2027-01-19T08:05:00.000Z');
   assert.equal(upgraded.entitlement.newLinkCredits, 31);
+  assert.deepEqual(upgraded.entitlement.planLabels, ['月付', '7 天体验包']);
 
   billing.close();
 });
@@ -629,6 +636,7 @@ relayTest('expired subscription falls back to the active experience bucket', () 
   assert.equal(fallback.experience.newLinkCredits, 1);
   assert.equal(fallback.activeLinkLimit, 1);
   assert.equal(fallback.newLinkCredits, 1);
+  assert.deepEqual(fallback.planLabels, ['7 天体验包']);
 
   const reserved = billing.reserveNewShare({
     sessionToken,

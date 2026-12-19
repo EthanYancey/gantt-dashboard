@@ -10,7 +10,13 @@ const state = {
 };
 
 const byId = (id) => document.getElementById(id);
-const accountMenu = createAccountMenu(byId('account-pill'));
+const accountMenu = createAccountMenu(byId('account-pill'), {
+  onLogout: () => resetSignedOutView(),
+  onAccountUpdated: (next) => {
+    if (next) applyAccount(next, { syncMenu: false });
+    else clearAccount({ syncMenu: false });
+  },
+});
 
 async function api(path, options = {}) {
   const response = await fetch(path, {
@@ -72,14 +78,13 @@ function renderSelectedPlan() {
   const detail = button.querySelector('.plan-detail')?.textContent ?? '';
   const price = button.querySelector('.plan-price b')?.textContent ?? '';
   const summary = byId('selected-plan-summary');
-  if (summary) {
-    summary.replaceChildren();
-    const label = document.createElement('span');
-    label.textContent = '当前选择';
-    const value = document.createElement('strong');
-    value.textContent = `${name} · ${price} · ${detail}`;
-    summary.append(label, value);
-  }
+  if (!summary) return;
+  summary.replaceChildren();
+  const label = document.createElement('span');
+  label.textContent = '当前选择';
+  const value = document.createElement('strong');
+  value.textContent = `${name} · ${price} · ${detail}`;
+  summary.append(label, value);
 }
 
 function selectPlan(plan, { userInitiated = false } = {}) {
@@ -115,32 +120,26 @@ function syncPlanAvailability() {
     : '选择体验包';
 }
 
-function applyAccount(accountState) {
+function applyAccount(accountState, { syncMenu = true } = {}) {
   state.account = accountState;
-  accountMenu.update(accountState);
-  byId('verified-email').textContent = accountState.account.email;
-  byId('account-section').classList.add('is-verified');
+  if (syncMenu) accountMenu.update(accountState);
+  byId('account-section').hidden = true;
   byId('auth-form-area').hidden = true;
-  byId('verified-account').hidden = false;
-  byId('shares-section').hidden = false;
   byId('payment-section').hidden = false;
-  setMessage('connect-local-error', '');
   setPaymentEnabled(true);
   syncPlanAvailability();
   renderSelectedPlan();
   updateSteps();
-  void loadShares();
 }
 
-function clearAccount() {
+function clearAccount({ syncMenu = true } = {}) {
   state.account = null;
-  accountMenu.clear();
+  state.email = '';
+  if (syncMenu) accountMenu.clear();
+  byId('account-section').hidden = false;
   byId('auth-form-area').hidden = false;
-  byId('verified-account').hidden = true;
-  byId('account-section').classList.remove('is-verified');
-  byId('connect-local-panel').hidden = true;
-  setMessage('connect-local-error', '');
-  byId('shares-section').hidden = true;
+  byId('code-form').hidden = true;
+  byId('code').value = '';
   byId('payment-section').hidden = true;
   const single = byId('plan-single');
   if (single) {
@@ -151,73 +150,21 @@ function clearAccount() {
   updateSteps();
 }
 
+function resetSignedOutView() {
+  state.planChosen = false;
+  const notice = byId('payment-return-notice');
+  notice.hidden = true;
+  notice.textContent = '';
+  clearAccount({ syncMenu: false });
+}
+
 function showPaymentReturnNotice(active) {
   const notice = byId('payment-return-notice');
-  if (!notice) return;
   notice.hidden = false;
   notice.dataset.state = active ? 'success' : 'pending';
   notice.textContent = active
     ? '支付成功，所选权益已生效。'
     : '支付已返回，权益正在确认。若当前状态尚未更新，请稍后刷新页面。';
-}
-
-async function loadShares() {
-  setMessage('shares-message', '');
-  const { response, body } = await api('/api/shares');
-  if (!response.ok) {
-    setMessage('shares-message', '无法读取分享链接。');
-    return;
-  }
-  const list = byId('shares-list');
-  list.replaceChildren();
-  const shares = body.shares ?? [];
-  byId('shares-empty').hidden = shares.length > 0;
-  for (const share of shares) {
-    const row = document.createElement('div');
-    row.className = 'share-row';
-    const copy = document.createElement('div');
-    const id = document.createElement('strong');
-    id.textContent = share.shareId;
-    const detail = document.createElement('small');
-    detail.textContent = `${share.preset === 'minimal' ? '精简' : '标准'} · ${share.passwordProtected ? '密码保护' : '公开链接'} · 到期 ${new Date(share.expiresAt).toLocaleDateString('zh-CN')}`;
-    copy.append(id, detail);
-    const actions = document.createElement('div');
-    actions.className = 'share-actions';
-    const renew = document.createElement('button');
-    renew.type = 'button';
-    renew.className = 'button subtle';
-    renew.textContent = '续期 30 天';
-    renew.addEventListener('click', () => manageShare(share.shareId, 'renew', renew));
-    const revoke = document.createElement('button');
-    revoke.type = 'button';
-    revoke.className = 'button subtle';
-    revoke.textContent = '撤销';
-    revoke.addEventListener('click', () => manageShare(share.shareId, 'revoke', revoke));
-    actions.append(renew, revoke);
-    row.append(copy, actions);
-    list.append(row);
-  }
-}
-
-async function manageShare(shareId, action, button) {
-  setMessage('shares-message', '');
-  button.disabled = true;
-  try {
-    const { response, body } = await api(
-      action === 'renew' ? `/api/shares/${shareId}/renew` : `/api/shares/${shareId}`,
-      action === 'renew'
-        ? { method: 'POST', body: JSON.stringify({ expiresDays: 30 }) }
-        : { method: 'DELETE' },
-    );
-    if (!response.ok) throw new Error(body?.message || '操作失败，请稍后重试。');
-    await loadShares();
-    const latest = await api('/api/billing/account');
-    if (latest.response.ok) accountMenu.update(latest.body);
-  } catch (error) {
-    setMessage('shares-message', error.message);
-  } finally {
-    button.disabled = false;
-  }
 }
 
 async function loadAccount() {
@@ -229,49 +176,6 @@ async function loadAccount() {
   clearAccount();
   return false;
 }
-
-async function copyText(value) {
-  try {
-    await navigator.clipboard.writeText(String(value ?? ''));
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-byId('connect-local-button').addEventListener('click', async (event) => {
-  const button = event.currentTarget;
-  setBusy(button, true);
-  setMessage('connect-local-error', '');
-  try {
-    const { response, body } = await api('/api/billing/connect-code', {
-      method: 'POST',
-      body: JSON.stringify({}),
-    });
-    if (!response.ok) throw new Error('无法生成连接码，请稍后重试。');
-    byId('connect-code').textContent = body.code;
-    byId('connect-local-note').textContent = `有效至 ${new Date(body.expiresAt).toLocaleTimeString('zh-CN', {
-      hour: '2-digit',
-      minute: '2-digit',
-    })}`;
-    byId('connect-local-panel').hidden = false;
-  } catch (error) {
-    setMessage('connect-local-error', error.message);
-  } finally {
-    setBusy(button, false);
-  }
-});
-
-byId('copy-connect-code').addEventListener('click', async (event) => {
-  const button = event.currentTarget;
-  const copied = await copyText(byId('connect-code').textContent);
-  button.textContent = copied ? '已复制' : '请手动复制';
-  setTimeout(() => { button.textContent = '复制连接码'; }, 1600);
-  if (copied) {
-    byId('connect-code').textContent = '';
-    byId('connect-local-panel').hidden = true;
-  }
-});
 
 byId('email-form').addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -372,14 +276,6 @@ async function createCheckout(provider, button) {
 }
 
 byId('pay-alipay').addEventListener('click', (event) => createCheckout('alipay', event.currentTarget));
-byId('logout-button').addEventListener('click', async () => {
-  await api('/api/billing/logout', { method: 'POST' });
-  byId('code-form').hidden = true;
-  state.planChosen = false;
-  byId('payment-return-notice').hidden = true;
-  byId('payment-return-notice').textContent = '';
-  clearAccount();
-});
 
 const params = new URLSearchParams(window.location.search);
 const requestedPlan = params.get('plan');

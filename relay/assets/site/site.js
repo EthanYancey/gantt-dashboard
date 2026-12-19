@@ -28,34 +28,3 @@ for (const task of tasks) {
     }
   });
 }
-
-const revealItems = [...document.querySelectorAll('[data-reveal]')];
-const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-function revealAll() {
-  for (const item of revealItems) item.classList.add('is-visible');
-}
-
-window.addEventListener('error', () => {
-  document.documentElement.classList.remove('motion-ready');
-  revealAll();
-});
-
-if (revealItems.length > 0 && 'IntersectionObserver' in window && !reducedMotion) {
-  document.documentElement.classList.add('motion-ready');
-  try {
-    const observer = new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        if (!entry.isIntersecting) continue;
-        entry.target.classList.add('is-visible');
-        observer.unobserve(entry.target);
-      }
-    }, { threshold: 0.12, rootMargin: '0px 0px -8% 0px' });
-    for (const item of revealItems) observer.observe(item);
-  } catch {
-    document.documentElement.classList.remove('motion-ready');
-    revealAll();
-  }
-} else {
-  revealAll();
-}

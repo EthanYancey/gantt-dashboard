@@ -1276,3 +1276,44 @@ and PPTX.
 - Verification: 228/228 local tests, 72/72 Relay tests, 24/24 browser tests,
   guarded FluentTalk acceptance, 61.9 MB idle RSS, 135.5 ms median
   `workflow inspect`, and a 73-file npm package.
+
+## 2026-12-20 — v2.6.3 Business Homepage
+
+### Durable lessons
+
+1. **Lead with operational outcomes.** The homepage headline now states the
+   result directly—progress and delivery dates visible in one view—instead of
+   using a brand slogan.
+2. **Collapse repeated product stories into reusable structures.** Three long
+   explanatory sections became three value points, four capability cards, and
+   one three-step workflow.
+3. **Keep pricing concise but complete.** Each plan shows price, duration,
+   credits, active-link limit, one short audience note, and one CTA; the shared
+   free-tier disclosure remains below the cards.
+4. **Remove decorative motion from a business landing page.** The homepage no
+   longer initializes a scroll-reveal observer; task evidence selection and
+   account entitlement remain the only interactive elements.
+5. **Keep account operations with account identity.** Verified email, plan
+   classification, connection code, logout, and created-link management belong
+   in the shared top-right popover. The billing page keeps only plan → email →
+   payment.
+6. **A mutation invalidates earlier reads.** Link renew/revoke must force a
+   fresh share-list request and discard older in-flight responses; otherwise a
+   pre-mutation GET can reinsert a revoked row.
+7. **Keep account projections bounded.** Plan labels are display-only, use an
+   index-backed active-epoch query, and never run inside share authorization.
+   Opening the popover refreshes once on the closed → open transition; child
+   focus movement does not repeat the request.
+
+### Where lessons live
+
+- Homepage structure: `relay/assets/site/index.html`.
+- Business visual system: `relay/assets/site/styles.css`.
+- Interaction: `relay/assets/site/site.js`.
+- Regression: `relay/test/server.test.mjs`,
+  `browser-tests/relay-site.spec.mjs`,
+  `browser-tests/relay-billing.spec.mjs`.
+- Release: `docs/releases/v2.6.3.md`.
+- Verification: 228/228 local tests, 72/72 Relay tests, 24/24 browser tests,
+  guarded FluentTalk acceptance, 62.0 MB idle RSS, 123.1 ms median
+  `workflow inspect`, and a 73-file npm package.

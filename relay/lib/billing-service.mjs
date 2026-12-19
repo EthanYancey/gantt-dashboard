@@ -284,6 +284,8 @@ function initializeSchema(db) {
       ON billing_orders(purchase_email, status, refunded_at);
     CREATE INDEX IF NOT EXISTS idx_billing_orders_refund_retry
       ON billing_orders(status, refund_manual_review_at, refund_next_attempt_at);
+    CREATE INDEX IF NOT EXISTS idx_billing_orders_account_paid_plan
+      ON billing_orders(account_id, status, paid_at, plan);
     UPDATE billing_orders
       SET purchase_email = (
         SELECT accounts.email FROM accounts WHERE accounts.id = billing_orders.account_id
@@ -549,6 +551,14 @@ export function createBillingService({
         AND paid_at IS NOT NULL
       ORDER BY paid_at ASC, id ASC
     `),
+    listActiveSubscriptionPlansByAccount: db.prepare(`
+      SELECT plan
+      FROM billing_orders
+      WHERE account_id = ? AND status = 'paid' AND paid_at IS NOT NULL
+        AND plan IN (${[...SUBSCRIPTION_PLANS].map(() => '?').join(', ')})
+        AND paid_at >= COALESCE(?, '')
+      GROUP BY plan
+    `),
     markRefundPending: db.prepare(`
       UPDATE billing_orders
       SET status = 'refund_pending',
@@ -716,7 +726,29 @@ export function createBillingService({
     };
   }
 
-  function entitlementFromAccount(account, current) {
+  function activePlanLabels(accountId, rows, subscription, experience) {
+    const labels = [];
+    if (subscription.active) {
+      const subscriptionEpoch = rows.subscription?.epoch_started_at ?? '';
+      const activePlans = new Set(
+        statements.listActiveSubscriptionPlansByAccount
+          .all(accountId, ...SUBSCRIPTION_PLANS, subscriptionEpoch)
+          .map((order) => order.plan),
+      );
+      for (const [plan, definition] of Object.entries(BILLING_PLANS)) {
+        if (definition.entitlementKind !== 'subscription') continue;
+        if (activePlans.has(plan)) labels.push(definition.receiptLabel);
+      }
+      if (!labels.length) labels.push('订阅');
+    }
+    if (experience.active) {
+      const label = BILLING_PLANS.single.receiptLabel;
+      if (!labels.includes(label)) labels.push(label);
+    }
+    return labels;
+  }
+
+  function entitlementFromAccount(account, current, { includePlanLabels = false } = {}) {
     const rows = entitlementRows(account.id);
     const subscription = entitlementBucket(rows.subscription, current, 'subscription');
     const experience = entitlementBucket(rows.experience, current, 'experience');
@@ -738,6 +770,9 @@ export function createBillingService({
       activeUntil: activeExpiries.at(-1) ?? null,
       activeLinkLimit: Math.max(subscription.activeLinkLimit, experience.activeLinkLimit),
       newLinkCredits: subscription.newLinkCredits + experience.newLinkCredits,
+      ...(includePlanLabels
+        ? { planLabels: activePlanLabels(account.id, rows, subscription, experience) }
+        : {}),
       subscription,
       experience,
     };
@@ -787,7 +822,7 @@ export function createBillingService({
         emailVerifiedAt: account.emailVerifiedAt,
       },
       entitlement: {
-        ...entitlementFromAccount(account, current),
+        ...entitlementFromAccount(account, current, { includePlanLabels: true }),
         activeLinks,
       },
     };

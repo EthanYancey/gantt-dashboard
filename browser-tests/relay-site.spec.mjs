@@ -28,20 +28,20 @@ test('public home shows a working evidence fragment without external requests', 
 
   await withRelay(async (baseUrl) => {
     await page.goto(`${baseUrl}/`);
-    await expect(page.locator('h1')).toContainText('把目标进展');
+    await expect(page.locator('h1')).toContainText('让项目进展');
     await expect(page.locator('.hero-actions .button').first()).toHaveAttribute(
       'href',
       'https://github.com/EthanYancey/gantt-dashboard#install',
     );
     await expect(page.locator('.hero-actions .button.secondary')).toHaveAttribute('href', '/billing/');
     await expect(page.locator('.product-shell')).toHaveAttribute('data-ui', '');
-    await expect(page.locator('#evidence-title')).toHaveText('加密分享与权限校验');
+    await expect(page.locator('#evidence-title')).toHaveText('权限与支付联调');
 
     const thirdTask = page.locator('[data-task]').nth(2);
     await thirdTask.click();
     await expect(thirdTask).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('#evidence-title')).toHaveText('页面与支付审核待补齐');
-    await expect(page.locator('#evidence-detail')).toContainText('支付宝电脑网站支付');
+    await expect(page.locator('#evidence-title')).toHaveText('发布前检查');
+    await expect(page.locator('#evidence-detail')).toContainText('等待执行测试');
 
     await page.setViewportSize({ width: 390, height: 844 });
     const width = await page.evaluate(() => ({

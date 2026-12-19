@@ -6,15 +6,21 @@ const MENU_TEMPLATE = `
     <span class="account-trigger-chevron" aria-hidden="true"></span>
   </button>
   <div id="account-popover" class="account-popover" role="region"
-    aria-label="当前分享权益" aria-hidden="true" inert>
+    aria-label="分享邮箱与权益" aria-hidden="true" inert>
     <div class="account-popover-card">
       <div class="account-popover-head">
         <div class="account-popover-identity">
-          <span class="account-popover-kicker">当前分享权益</span>
+          <span class="account-popover-kicker">分享邮箱</span>
           <strong id="account-popover-email"></strong>
         </div>
         <span id="subscription-status" class="entitlement-status">未开通</span>
       </div>
+
+      <div class="account-plan-row">
+        <span>当前套餐</span>
+        <div id="account-plan-labels" class="account-plan-labels"></div>
+      </div>
+
       <div class="account-popover-grid">
         <div class="account-popover-metric account-popover-expiry">
           <span>有效期至</span>
@@ -32,9 +38,34 @@ const MENU_TEMPLATE = `
           <strong id="creation-credits">0</strong>
         </div>
       </div>
-      <div class="account-popover-foot">
-        <span>同步、续期、改密和撤销不消耗新建额度。</span>
-        <a id="account-plans-link" href="/billing/#plans-section" tabindex="-1">查看方案</a>
+
+      <div class="account-popover-actions">
+        <button id="connect-local-button" class="account-action" type="button">连接本地看板</button>
+        <button id="logout-button" class="account-action account-action-quiet" type="button">退出登录</button>
+      </div>
+
+      <div id="connect-local-panel" class="account-subpanel" hidden>
+        <div class="account-subpanel-head">
+          <strong>一次性连接码</strong>
+          <button id="close-connect-local" class="account-text-button" type="button">关闭</button>
+        </div>
+        <p>在本机 Gantt Dashboard 的 Share 面板中输入。10 分钟内有效，只能使用一次。</p>
+        <div class="account-connect-row">
+          <code id="connect-code"></code>
+          <button id="copy-connect-code" class="account-action" type="button">复制连接码</button>
+        </div>
+        <p id="connect-local-note" class="account-note"></p>
+        <p id="connect-local-error" class="account-error" role="alert" hidden></p>
+      </div>
+
+      <div class="account-shares">
+        <div class="account-section-head">
+          <strong>已创建链接</strong>
+          <span id="shares-count">0</span>
+        </div>
+        <p id="shares-empty" class="account-empty">还没有活跃的分享链接。</p>
+        <div id="shares-list" class="account-shares-list"></div>
+        <p id="shares-message" class="account-error" role="alert" hidden></p>
       </div>
     </div>
   </div>
@@ -50,7 +81,21 @@ function formatDay(value) {
   });
 }
 
-export function createAccountMenu(root) {
+async function requestJson(path, options = {}) {
+  const response = await fetch(path, {
+    credentials: 'same-origin',
+    ...options,
+    headers: {
+      ...(options.body ? { 'content-type': 'application/json' } : {}),
+      ...(options.headers ?? {}),
+    },
+  });
+  let body = null;
+  try { body = await response.json(); } catch { /* empty response */ }
+  return { response, body };
+}
+
+export function createAccountMenu(root, options = {}) {
   if (!root) {
     return {
       update() {},
@@ -61,20 +106,48 @@ export function createAccountMenu(root) {
   root.innerHTML = MENU_TEMPLATE;
   const trigger = root.querySelector('#account-trigger');
   const popover = root.querySelector('#account-popover');
-  const plansLink = root.querySelector('#account-plans-link');
+  const connectButton = root.querySelector('#connect-local-button');
+  const logoutButton = root.querySelector('#logout-button');
+  const connectPanel = root.querySelector('#connect-local-panel');
+  const connectCode = root.querySelector('#connect-code');
+  const connectNote = root.querySelector('#connect-local-note');
+  const connectError = root.querySelector('#connect-local-error');
+  const copyConnectButton = root.querySelector('#copy-connect-code');
+  const closeConnectButton = root.querySelector('#close-connect-local');
+  const sharesList = root.querySelector('#shares-list');
+  const sharesEmpty = root.querySelector('#shares-empty');
+  const sharesCount = root.querySelector('#shares-count');
+  const sharesMessage = root.querySelector('#shares-message');
   let closeTimer = null;
   let mousePressOpened = false;
   let suppressFocusOpen = false;
+  let accountState = null;
+  let shares = [];
+  let sharesRequest = null;
+  let sharesVersion = 0;
 
   const isOpen = () => root.dataset.open === 'true';
 
+  function setMessage(element, message) {
+    if (!element) return;
+    element.textContent = message ?? '';
+    element.hidden = !message;
+  }
+
+  function setBusy(button, busy) {
+    if (!button) return;
+    button.disabled = busy;
+    button.setAttribute('aria-busy', String(busy));
+  }
+
   function setOpen(open) {
     const next = Boolean(open);
+    const wasOpen = isOpen();
     root.dataset.open = String(next);
     trigger.setAttribute('aria-expanded', String(next));
     popover.setAttribute('aria-hidden', String(!next));
     popover.inert = !next;
-    plansLink.tabIndex = next ? 0 : -1;
+    if (next && !wasOpen && accountState?.account?.email) void refreshShares();
   }
 
   function scheduleClose() {
@@ -85,14 +158,121 @@ export function createAccountMenu(root) {
     }, 120);
   }
 
-  function update(accountState) {
-    const account = accountState?.account;
-    const entitlement = accountState?.entitlement ?? {};
+  function planLabels(entitlement) {
+    if (Array.isArray(entitlement?.planLabels)) {
+      return entitlement.planLabels
+        .map((label) => String(label ?? '').trim())
+        .filter(Boolean);
+    }
+    if (entitlement?.kind === 'single') return ['7 天体验包'];
+    if (entitlement?.kind === 'subscription' || entitlement?.kind === 'both') return ['订阅'];
+    return [];
+  }
+
+  function renderShares() {
+    sharesList.replaceChildren();
+    sharesCount.textContent = String(shares.length);
+    sharesEmpty.hidden = shares.length > 0;
+    for (const share of shares) {
+      const row = document.createElement('div');
+      row.className = 'account-share-row';
+      const copy = document.createElement('div');
+      copy.className = 'account-share-copy';
+      const id = document.createElement('strong');
+      id.textContent = share.shareId;
+      const detail = document.createElement('small');
+      detail.textContent = [
+        share.preset === 'minimal' ? '精简' : '标准',
+        share.passwordProtected ? '密码保护' : '公开链接',
+        `到期 ${formatDay(share.expiresAt)}`,
+      ].join(' · ');
+      copy.append(id, detail);
+
+      const actions = document.createElement('div');
+      actions.className = 'account-share-actions';
+      const renew = document.createElement('button');
+      renew.type = 'button';
+      renew.className = 'account-link-action';
+      renew.textContent = '续期 30 天';
+      renew.addEventListener('click', () => manageShare(share.shareId, 'renew', renew));
+      const revoke = document.createElement('button');
+      revoke.type = 'button';
+      revoke.className = 'account-link-action account-link-action-danger';
+      revoke.textContent = '撤销';
+      revoke.addEventListener('click', () => manageShare(share.shareId, 'revoke', revoke));
+      actions.append(renew, revoke);
+      row.append(copy, actions);
+      sharesList.append(row);
+    }
+  }
+
+  async function refreshShares({ force = false } = {}) {
+    if (!accountState?.account?.email) return;
+    if (!force && sharesRequest) return sharesRequest.promise;
+    setMessage(sharesMessage, '');
+    const version = ++sharesVersion;
+    const promise = (async () => {
+      try {
+        const { response, body } = await requestJson('/api/shares');
+        if (version !== sharesVersion || !accountState?.account?.email) return;
+        if (response.status === 401) {
+          clear();
+          options.onLogout?.();
+          return;
+        }
+        if (!response.ok) throw new Error('无法读取分享链接。');
+        shares = Array.isArray(body?.shares) ? body.shares : [];
+        renderShares();
+      } catch (error) {
+        if (version !== sharesVersion || !accountState?.account?.email) return;
+        setMessage(sharesMessage, error.message || '无法读取分享链接。');
+      } finally {
+        if (version === sharesVersion) sharesRequest = null;
+      }
+    })();
+    sharesRequest = { version, promise };
+    return promise;
+  }
+
+  async function refreshAccount() {
+    const { response, body } = await requestJson('/api/billing/account');
+    if (!response.ok) {
+      clear();
+      options.onAccountUpdated?.(null);
+      return;
+    }
+    update(body);
+    options.onAccountUpdated?.(body);
+  }
+
+  async function manageShare(shareId, action, button) {
+    setMessage(sharesMessage, '');
+    setBusy(button, true);
+    try {
+      const { response, body } = await requestJson(
+        action === 'renew' ? `/api/shares/${shareId}/renew` : `/api/shares/${shareId}`,
+        action === 'renew'
+          ? { method: 'POST', body: JSON.stringify({ expiresDays: 30 }) }
+          : { method: 'DELETE' },
+      );
+      if (!response.ok) throw new Error(body?.message || '操作失败，请稍后重试。');
+      await Promise.all([refreshShares({ force: true }), refreshAccount()]);
+    } catch (error) {
+      setMessage(sharesMessage, error.message || '操作失败，请稍后重试。');
+    } finally {
+      setBusy(button, false);
+    }
+  }
+
+  function update(nextAccountState) {
+    const account = nextAccountState?.account;
+    const entitlement = nextAccountState?.entitlement ?? {};
     if (!account?.email) {
       clear();
       return;
     }
 
+    accountState = nextAccountState;
     root.hidden = false;
     const active = Boolean(entitlement.active);
     const activeLinkLimit = Math.max(0, Number(entitlement.activeLinkLimit) || 0);
@@ -111,13 +291,27 @@ export function createAccountMenu(root) {
     root.querySelector('#account-email').textContent = account.email;
     root.querySelector('#account-popover-email').textContent = account.email;
     trigger.setAttribute('aria-label', `分享邮箱 ${account.email}，查看当前分享权益`);
-    plansLink.textContent = window.location.pathname.startsWith('/billing')
-      ? '查看当前方案'
-      : '查看方案与账单';
 
     const status = root.querySelector('#subscription-status');
     status.textContent = active ? '生效中' : '未开通';
     status.dataset.state = active ? 'active' : 'inactive';
+
+    const labels = planLabels(entitlement);
+    const planContainer = root.querySelector('#account-plan-labels');
+    planContainer.replaceChildren();
+    if (!labels.length) {
+      const empty = document.createElement('span');
+      empty.className = 'account-plan-empty';
+      empty.textContent = '未开通';
+      planContainer.append(empty);
+    } else {
+      for (const label of labels) {
+        const chip = document.createElement('span');
+        chip.className = 'account-plan-chip';
+        chip.textContent = label;
+        planContainer.append(chip);
+      }
+    }
 
     root.querySelector('#subscription-expiry').textContent = expiries.length
       ? expiries.join(' · ')
@@ -130,15 +324,28 @@ export function createAccountMenu(root) {
     root.querySelector('#active-links-meter').style.width = activeLinkLimit > 0
       ? `${activeLinks / activeLinkLimit * 100}%`
       : '0%';
+    renderShares();
   }
 
   function clear() {
     clearTimeout(closeTimer);
+    accountState = null;
+    shares = [];
+    sharesRequest = null;
+    sharesVersion += 1;
     setOpen(false);
     root.hidden = true;
     root.querySelector('#account-email').textContent = '';
     root.querySelector('#account-popover-email').textContent = '';
     trigger.removeAttribute('aria-label');
+    connectPanel.hidden = true;
+    connectCode.textContent = '';
+    connectNote.textContent = '';
+    setMessage(connectError, '');
+    setMessage(sharesMessage, '');
+    sharesList.replaceChildren();
+    sharesCount.textContent = '0';
+    sharesEmpty.hidden = false;
   }
 
   root.addEventListener('pointerenter', (event) => {
@@ -180,6 +387,60 @@ export function createAccountMenu(root) {
       return;
     }
     setOpen(!isOpen());
+  });
+
+  connectButton.addEventListener('click', async () => {
+    setBusy(connectButton, true);
+    setMessage(connectError, '');
+    try {
+      const { response, body } = await requestJson('/api/billing/connect-code', {
+        method: 'POST',
+        body: JSON.stringify({}),
+      });
+      if (!response.ok) throw new Error('无法生成连接码，请稍后重试。');
+      connectCode.textContent = body.code;
+      connectNote.textContent = `有效至 ${new Date(body.expiresAt).toLocaleTimeString('zh-CN', {
+        hour: '2-digit',
+        minute: '2-digit',
+      })}`;
+      connectPanel.hidden = false;
+    } catch (error) {
+      setMessage(connectError, error.message);
+    } finally {
+      setBusy(connectButton, false);
+    }
+  });
+
+  copyConnectButton.addEventListener('click', async () => {
+    const text = connectCode.textContent;
+    try {
+      await navigator.clipboard.writeText(text);
+      copyConnectButton.textContent = '已复制';
+      connectCode.textContent = '';
+      connectPanel.hidden = true;
+      setTimeout(() => { copyConnectButton.textContent = '复制连接码'; }, 1600);
+    } catch {
+      copyConnectButton.textContent = '请手动复制';
+      setTimeout(() => { copyConnectButton.textContent = '复制连接码'; }, 1600);
+    }
+  });
+
+  closeConnectButton.addEventListener('click', () => {
+    connectCode.textContent = '';
+    connectNote.textContent = '';
+    setMessage(connectError, '');
+    connectPanel.hidden = true;
+  });
+
+  logoutButton.addEventListener('click', async () => {
+    setBusy(logoutButton, true);
+    try {
+      await requestJson('/api/billing/logout', { method: 'POST' });
+      clear();
+      options.onLogout?.();
+    } finally {
+      setBusy(logoutButton, false);
+    }
   });
 
   document.addEventListener('pointerdown', (event) => {

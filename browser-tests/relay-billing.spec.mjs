@@ -38,7 +38,6 @@ test('owner verifies email, confirms terms, and starts Alipay checkout', async (
       'plans-section',
       'account-section',
       'payment-section',
-      'shares-section',
     ]);
     await expect(page.locator('.site-footer')).toContainText('皖ICP备2026041999号-1');
     await expect(page.locator('.site-footer a[href="https://beian.miit.gov.cn/"]')).toHaveCount(1);
@@ -77,25 +76,25 @@ test('owner verifies email, confirms terms, and starts Alipay checkout', async (
 
     await page.locator('#code').fill(deliveries[0].code);
     await page.locator('#code-form button[type="submit"]').click();
-    await expect(page.locator('#verified-email')).toHaveText('owner@example.com');
-    await expect(page.locator('#account-section')).toHaveClass(/is-verified/);
-    await expect(page.locator('#account-section .setting-label')).toBeHidden();
+    await expect(page.locator('#account-section')).toBeHidden();
     await expect(page.locator('#account-pill')).toBeVisible();
     await page.locator('#account-trigger').hover();
     await expect(page.locator('#account-trigger')).toHaveAttribute('aria-expanded', 'true');
     await expect(page.locator('#account-popover')).toBeVisible();
+    await expect(page.locator('#account-popover-email')).toHaveText('owner@example.com');
     await expect(page.locator('#subscription-status')).toHaveText('未开通');
+    await expect(page.locator('#account-plan-labels')).toHaveText('未开通');
     await expect(page.locator('#active-links-limit')).toHaveText('0');
-    await page.mouse.move(0, 0);
-    await expect(page.locator('#account-trigger')).toHaveAttribute('aria-expanded', 'false');
+    await page.locator('#connect-local-button').click();
+    await expect(page.locator('#connect-local-panel')).toBeVisible();
+    await expect(page.locator('#connect-code')).toHaveText(/^[A-Za-z0-9_-]{16}$/);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#account-popover')).toBeHidden();
     await expect(page.locator('#plans-section')).toBeVisible();
     await expect(page.locator('#payment-section')).toBeVisible();
     await expect(page.locator('#selected-plan-summary')).toContainText('年付');
     await expect(page.locator('#selected-plan-summary')).toContainText('¥128');
     await expect(page.locator('#pay-alipay')).toBeEnabled();
-    await page.locator('#connect-local-button').click();
-    await expect(page.locator('#connect-local-panel')).toBeVisible();
-    await expect(page.locator('#connect-code')).toHaveText(/^[A-Za-z0-9_-]{16}$/);
 
     await page.locator('#pay-alipay').click();
     await expect(page.locator('#payment-message')).toContainText('请先确认');
@@ -121,12 +120,15 @@ test('owner verifies email, confirms terms, and starts Alipay checkout', async (
     await page.locator('#account-trigger').hover();
     await expect(page.locator('#account-popover')).toBeVisible();
     await expect(page.locator('#subscription-status')).toHaveText('生效中');
+    await expect(page.locator('#account-plan-labels')).toHaveText('年付');
     await expect(page.locator('#subscription-expiry')).toContainText('订阅');
     await expect(page.locator('#active-links-limit')).toHaveText('5');
     await expect(page.locator('#creation-credits')).toHaveText('365');
     await expect(page.locator('#plan-single')).toBeEnabled();
     await expect(page.locator('#plan-single')).toContainText('选择体验包');
     await page.locator('#logout-button').click();
+    await expect(page.locator('#account-pill')).toBeHidden();
+    await expect(page.locator('#account-section')).toBeVisible();
     await expect(page.locator('#auth-form-area')).toBeVisible();
     await expect(page.locator('#plans-section')).toBeVisible();
     await expect(page.locator('#plan-single')).toBeEnabled();
@@ -196,6 +198,7 @@ test('independent 7-day experience pass creates a CNY 0.99 checkout with one lin
     await page.locator('#account-trigger').hover();
     await expect(page.locator('#account-popover')).toBeVisible();
     await expect(page.locator('#subscription-status')).toHaveText('生效中');
+    await expect(page.locator('#account-plan-labels')).toHaveText('7 天体验包');
     await expect(page.locator('#active-links-limit')).toHaveText('1');
     await expect(page.locator('#creation-credits')).toHaveText('1');
   } finally {
@@ -207,12 +210,18 @@ test('independent 7-day experience pass creates a CNY 0.99 checkout with one lin
 
 test('account menu shows entitlement on billing and home with hover, keyboard, and mobile layouts', async ({ page }) => {
   const pageErrors = [];
+  let randomSequence = 0;
   page.on('pageerror', (error) => pageErrors.push(error.message));
   const relay = createRelayServer({
     databasePath: ':memory:',
     deliverEmail: () => {},
     generateCode: () => '123456',
-    randomBytes: (size) => Buffer.alloc(size, 11),
+    randomBytes: (size) => {
+      const bytes = Buffer.alloc(size, 11);
+      bytes[0] = randomSequence;
+      randomSequence += 1;
+      return bytes;
+    },
     paymentProviders: {
       alipay: {
         createCheckout: () => ({ checkoutUrl: 'https://pay.example.test/account-menu' }),
@@ -256,11 +265,33 @@ test('account menu shows entitlement on billing and home with hover, keyboard, a
     await expect(page.locator('#account-trigger')).toHaveAttribute('aria-expanded', 'false');
     await expect(page.locator('#account-popover')).toBeHidden();
 
+    let shareReads = 0;
+    const countShareReads = (request) => {
+      if (
+        request.method() === 'GET'
+        && new URL(request.url()).pathname === '/api/shares'
+      ) {
+        shareReads += 1;
+      }
+    };
+    page.on('request', countShareReads);
+    const initialSharesRead = page.waitForResponse((response) => (
+      response.request().method() === 'GET'
+      && new URL(response.url()).pathname === '/api/shares'
+    ));
     await page.locator('#account-trigger').hover();
+    await initialSharesRead;
     await expect(page.locator('#account-popover')).toBeVisible();
     await expect(page.locator('#subscription-status')).toHaveText('生效中');
+    await expect(page.locator('#account-plan-labels')).toHaveText('月付');
     await expect(page.locator('#active-links-limit')).toHaveText('5');
     await expect(page.locator('#creation-credits')).toHaveText('30');
+    expect(shareReads).toBe(1);
+    await page.locator('#connect-local-button').focus();
+    await page.waitForTimeout(60);
+    expect(shareReads).toBe(1);
+    page.off('request', countShareReads);
+    await page.evaluate(() => document.activeElement?.blur());
     await page.mouse.move(0, 0);
     await expect(page.locator('#account-popover')).toBeHidden();
 
@@ -274,10 +305,74 @@ test('account menu shows entitlement on billing and home with hover, keyboard, a
     await page.evaluate(() => document.getElementById('account-trigger').blur());
     await page.locator('#account-trigger').focus();
     await expect(page.locator('#account-trigger')).toHaveAttribute('aria-expanded', 'true');
-    await page.locator('#account-plans-link').focus();
+    await page.locator('#connect-local-button').focus();
     await page.keyboard.press('Escape');
     await expect(page.locator('#account-trigger')).toHaveAttribute('aria-expanded', 'false');
     await expect(page.locator('#account-trigger')).toBeFocused();
+
+    const account = relay.billing.getAccountState({
+      sessionToken: verified.sessionToken,
+    }).account;
+    const shareId = 'sh_browser_share_0001';
+    relay.billing.reserveNewShare({
+      sessionToken: verified.sessionToken,
+      shareId,
+    });
+    relay.shareStore.upsert({
+      shareId,
+      accountId: account.id,
+      preset: 'standard',
+      expiresDays: 7,
+      passwordProtected: false,
+      envelope: {
+        version: 1,
+        algorithm: 'AES-256-GCM',
+        iv: 'iv',
+        ciphertext: 'ciphertext',
+        tag: 'tag',
+      },
+    });
+    await page.reload();
+    await page.locator('#account-trigger').hover();
+    await expect(page.locator('#account-popover')).toBeVisible();
+    await expect(page.locator('#shares-count')).toHaveText('1');
+    await expect(page.locator('.account-share-row')).toContainText(shareId);
+    await expect(page.locator('.account-share-row')).toContainText('公开链接');
+    const firstExpiry = await page.locator('.account-share-copy small').textContent();
+    expect(firstExpiry).toBeTruthy();
+    await page.getByRole('button', { name: '续期 30 天' }).click();
+    await expect(page.locator('.account-share-copy small')).not.toHaveText(firstExpiry);
+    const revokeResponse = page.waitForResponse((response) => (
+      response.url().endsWith(`/api/shares/${shareId}`)
+      && response.request().method() === 'DELETE'
+    ));
+    await page.getByRole('button', { name: '撤销' }).click();
+    expect((await revokeResponse).status()).toBe(204);
+    expect(relay.shareStore.listByAccount(account.id)).toEqual([]);
+    await expect(page.locator('.account-share-row')).toHaveCount(0);
+    await expect(page.locator('#shares-empty')).toBeVisible();
+
+    const singleOrder = relay.billing.createSubscriptionOrder({
+      sessionToken: verified.sessionToken,
+      plan: 'single',
+      provider: 'alipay',
+      termsVersion: 'v1',
+      acceptedTerms: true,
+    });
+    relay.billing.recordVerifiedPayment({
+      provider: 'alipay',
+      providerEventId: 'evt_account_menu_single',
+      orderId: singleOrder.orderId,
+      providerTransactionId: 'txn_account_menu_single',
+      amountFen: singleOrder.amountFen,
+      currency: 'CNY',
+      status: 'succeeded',
+    });
+    await page.reload();
+    await page.locator('#account-trigger').hover();
+    await expect(page.locator('#account-plan-labels')).toContainText('月付');
+    await expect(page.locator('#account-plan-labels')).toContainText('7 天体验包');
+    await expect(page.locator('#active-links-limit')).toHaveText('5');
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.locator('#account-trigger').click();
@@ -300,8 +395,9 @@ test('account menu shows entitlement on billing and home with hover, keyboard, a
     await page.locator('#account-trigger').focus();
     await expect(page.locator('#account-popover')).toBeVisible();
     await expect(page.locator('#subscription-status')).toHaveText('生效中');
+    await expect(page.locator('#account-plan-labels')).toContainText('月付');
+    await expect(page.locator('#account-plan-labels')).toContainText('7 天体验包');
     await expect(page.locator('#active-links-limit')).toHaveText('5');
-    await expect(page.locator('#creation-credits')).toHaveText('30');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   } finally {
     await new Promise((resolve) => relay.server.close(resolve));

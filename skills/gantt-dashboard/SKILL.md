@@ -174,8 +174,12 @@ Subscription and experience time remain independent and can coexist; any
 verified sharing email can buy either.
 On the public homepage and billing page, the verified sharing email owns one
 shared top-right account popover. Hover, focus, or click/tap reveals current
-entitlement status, expiry, active links, and remaining new-link credits; the
-billing purchase flow itself stays plan → email → payment → links.
+plan classification, verified email, entitlement status, expiry, active links,
+remaining new-link credits, one-time local connection code, logout, and
+created-link renew/revoke actions; the billing purchase flow itself stays
+plan → email → payment.
+The public homepage presents the same product in a concise business layout:
+outcome, value points, capabilities, workflow, plans, and next action.
 Once connected, the local Share dialog refreshes the sharer entitlement from
 the verified sharing-email session and shows remaining new-link credits,
 active links against the active limit, and sharing-entitlement expiry. If the

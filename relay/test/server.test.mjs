@@ -46,7 +46,7 @@ relayTest('public storefront serves home and redirects pricing to billing', asyn
     assert.match(response.headers.get('content-type') ?? '', /^text\/html/);
     assert.equal(response.headers.get('x-robots-tag'), 'index, follow');
     const html = await response.text();
-    assert.match(html, /把目标进展/);
+    assert.match(html, /让项目进展/);
     assert.match(html, /href="https:\/\/github\.com\/EthanYancey\/gantt-dashboard#install"/);
     assert.match(html, /class="button secondary" href="\/billing\/"/);
     assert.match(html, /href="\/billing\/"/);
@@ -62,7 +62,7 @@ relayTest('public storefront serves home and redirects pricing to billing', asyn
     assert.match(html, new RegExp(`¥${BILLING_PLANS.annual.amountFen / 100}`));
     assert.match(html, new RegExp(`¥${BILLING_PLANS.single.amountFen / 100}`));
     assert.match(html, /7 天体验包/);
-    assert.match(html, /与订阅独立计算/);
+    assert.match(html, /订阅与体验包独立计算/);
     assert.match(html, /最多 1 个活跃链接/);
     assert.match(html, /365 次新建额度/);
     assert.match(html, /免费版无分享额度/);
@@ -370,6 +370,7 @@ relayTest('verified provider webhook activates entitlement exposed by the accoun
     assert.equal(state.entitlement.kind, 'subscription');
     assert.equal(state.entitlement.activeLinkLimit, 5);
     assert.equal(state.entitlement.newLinkCredits, 365);
+    assert.deepEqual(state.entitlement.planLabels, ['年付']);
   } finally {
     for (const item of fixtures) await item.close();
   }
@@ -391,8 +392,9 @@ relayTest('hosted billing page discloses price, quotas, and refund rules under s
     assert.match(html, /id="plan-annual"/);
     assert.match(html, /id="plan-single"/);
     assert.match(html, /id="terms-accepted"/);
-    assert.match(html, /id="shares-section"/);
-    assert.match(html, /id="shares-list"/);
+    assert.doesNotMatch(html, /id="shares-section"/);
+    assert.doesNotMatch(html, /id="verified-account"/);
+    assert.doesNotMatch(html, /id="connect-local-panel"/);
     assert.match(html, /订阅或体验邮箱就是接收账单的邮箱/);
     assert.match(html, /账单、额度、到期和续费提醒/);
     assert.match(html, /完成邮箱验证后才能创建支付订单/);

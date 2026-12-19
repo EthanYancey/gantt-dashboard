@@ -1184,10 +1184,13 @@ Sharer subscription and commercial quotas:
   responses never pass through the Agent or CLI.
 - The public homepage and billing page share one top-right account trigger when
   a sharing-email session is present. Hover, keyboard focus, or click/tap opens
-  one compact entitlement popover containing status, subscription/experience
-  expiry, active links against the limit, and remaining new-link credits.
-  Billing does not repeat a standalone entitlement card in the main purchase
-  flow; verified-email status collapses into one compact row after verification.
+  one compact account popover containing verified email, current plan
+  classification (monthly, annual, experience, or active combinations),
+  subscription/experience expiry, active links against the limit, remaining
+  new-link credits, one-time local connection code, logout, and created-link
+  renew/revoke actions. Billing does not repeat a standalone entitlement card,
+  verified-account row, connection panel, or created-links section in the main
+  purchase flow. Its main flow is plan → email → payment.
 - Email must be verified before order creation. Receipts, plan/quota details,
   expiry and renewal reminders, and security notices go to the verified
   address. Marketing email is opt-in. Email change requires verifying both old
@@ -1427,6 +1430,11 @@ Relay boundary, deployment, and operations:
 - The homepage hero presents the free local-start path first and the paid
   sharing-plan path second; opening billing is not required to discover that
   local tracking and exports are free.
+- The homepage information architecture is concise and business-oriented:
+  outcome hero with product preview, three value points, four capability
+  cards, a three-step workflow, three plans, and one final action band.
+  Decorative scroll reveals are omitted; only task evidence selection and the
+  shared account menu remain interactive.
 - Storefront assets are static files served by the Relay with the same strict
   CSP. The homepage tasks/evidence interaction is local DOM state; the
   storefront makes no external request and creates no entitlement or payment
@@ -2197,10 +2205,13 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
      `/shared/chrome.css`, use the same brand/header/navigation/footer markup
      and dimensions, and share one typography, surface, border, and button
      language. The homepage and billing page also load one shared
-     `/shared/account.js` account menu; its entitlement popover opens on hover,
-     focus, and click/tap and fits within a 390 px viewport. The refund page
-     keeps its receipt-specific content while remaining visually part of the
-     same product.
+     `/shared/account.js` account menu; its account popover opens on hover,
+     focus, and click/tap, exposes plan classification, verified email,
+     connection code, logout, entitlement, and created-link management, and
+     fits within a 390 px viewport. Mutations force a fresh share-list read so
+     an older in-flight read cannot restore a renewed or revoked row. The
+     refund page keeps its receipt-specific content while remaining visually
+     part of the same product.
 
 ## 9. Rollout, Rollback, and Migration
 

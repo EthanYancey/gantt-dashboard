@@ -1411,12 +1411,16 @@ Lifecycle, sync, refresh, and UI:
   short-lived, one-time connection code; the local dashboard exchanges it
   server-side for a 30-day sharing-email session stored only in local app data.
   The long-lived session never enters browser output or Agent/CLI JSON.
-- Page 1, **Create share**, starts with a collapsed **Before you create a share
+- Page 1, **Create link**, starts with a collapsed **Before you create a share
   link** disclosure. Expanding it shows four equal-weight informational cards
   for link/credit, end-to-end encryption, sharer-paid/free viewing, and
   verified-email setup; the cards are not controls. Connection, goal selection,
   link creation, and existing share-link cards stay on the primary path, with
-  connection steps and share settings collapsed. Page 2, **Plans & quota**,
+  share settings collapsed. The redundant “Sharing email / Connect sharing
+  email” heading pair and the three-step connection guide are omitted; the
+  primary billing link and privacy explanation stay visible, and the manual
+  connection-code path is labelled **Use a connection code to create a link**.
+  Page 2, **Plans & quota**,
   contains only current sharing quota and free, monthly, annual, and independent
   seven-day experience-pass limits. Those four plan cards are equal-weight
   static information cards: none is clickable, preselected, or styled as a
@@ -2201,12 +2205,13 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
      reached.
 126. The local **Share** dialog keeps the existing email-verification and
      one-time connection-code backend unchanged. It uses two pages in English
-     and Chinese: **Create share** contains the collapsed four-fact disclosure,
+     and Chinese: **Create link** contains the collapsed four-fact disclosure,
      a primary link that opens billing for the origin-checked board-name
      handshake, a collapsed manual connection-code fallback, goal selection,
-     link creation, and existing links, with connection steps and share
-     settings collapsed; the disclosure expands to four equal-weight static
-     cards with no fake primary action. **Plans & quota** contains only current
+     link creation, and existing links, with share settings collapsed; the
+     disclosure expands to four equal-weight static cards with no fake primary
+     action. There is no separate connection heading pair and no three-step
+     guide module in the primary path. **Plans & quota** contains only current
      quota and the free, monthly, annual, and independent seven-day
      experience-pass plans. Its four plan cards are equal-weight static
      information cards with no click, hover, selected, or radio semantics.

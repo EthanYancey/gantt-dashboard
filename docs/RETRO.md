@@ -1360,3 +1360,28 @@ and PPTX.
 - Verification: 228/228 local tests, 72/72 Relay tests, 26/26 browser tests,
   guarded FluentTalk acceptance, 61.1 MB idle RSS, 118.8 ms median
   `workflow inspect`, and a 73-file, 0.76 MB npm package.
+
+## 2026-12-20 — v2.6.5 Local Share Dialog Copy Cleanup
+
+### Durable lessons
+
+1. **Remove labels that do not help the current decision.** The local Share
+   connection card no longer repeats “Sharing email / Connect sharing email”;
+   the privacy explanation and billing action carry the whole message.
+2. **Do not teach a flow twice.** The three-step connection guide duplicated
+   the visible billing link, manual fallback label, and in-page privacy text, so
+   the module and its CSS were removed.
+3. **Use action language in tabs and fallbacks.** The first tab is **Create
+   link**, and the manual fallback is **Use a connection code to create a link**,
+   matching what the user is trying to produce.
+
+### Where lessons live
+
+- Share dialog markup: `skills/gantt-dashboard/assets/dashboard/share-dashboard.html`.
+- Copy: `skills/gantt-dashboard/assets/dashboard/i18n.js`.
+- Styling: `skills/gantt-dashboard/assets/dashboard/styles.css`.
+- Regression: `browser-tests/share-dashboard.spec.mjs`.
+- Release: `docs/releases/v2.6.5.md`.
+- Verification: 228/228 local tests, 72/72 Relay tests, 26/26 browser tests,
+  guarded FluentTalk acceptance, 61.1 MB idle RSS, 119.6 ms median
+  `workflow inspect`, and a 73-file, 0.76 MB npm package.

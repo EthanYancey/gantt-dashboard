@@ -188,16 +188,7 @@ function renderStaticText() {
   setText('share-pricing-rules', t('share_pricing_rules'));
   setText('share-pricing-link', t('share_pricing_link'));
 
-  setText('share-connect-kicker', t('share_hosted_account_kicker'));
-  setText('share-connect-title', t('share_connect_title'));
   setText('share-connect-help', t('share_connect_help'));
-  setText('share-connect-guide', t('share_connect_guide'));
-  setText('share-step-email-title', t('share_step_email_title'));
-  setText('share-step-email-body', t('share_step_email_body'));
-  setText('share-step-code-title', t('share_step_code_title'));
-  setText('share-step-code-body', t('share_step_code_body'));
-  setText('share-step-publish-title', t('share_step_publish_title'));
-  setText('share-step-publish-body', t('share_step_publish_body'));
   setText('share-connect-label', t('share_connect_code'));
   byId('share-connect-code')?.setAttribute('placeholder', t('share_connect_placeholder'));
   setText('share-connect-submit', t('share_connect_action'));

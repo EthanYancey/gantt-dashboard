@@ -9,7 +9,7 @@
     </header>
 
     <div class="share-dialog-tabs" role="tablist" aria-label="Share dialog sections" id="share-dialog-tabs">
-      <button class="share-dialog-tab" id="share-tab-create" type="button" role="tab" data-share-tab="create" aria-selected="true" aria-controls="share-pane-create" tabindex="0">Create share</button>
+      <button class="share-dialog-tab" id="share-tab-create" type="button" role="tab" data-share-tab="create" aria-selected="true" aria-controls="share-pane-create" tabindex="0">Create link</button>
       <button class="share-dialog-tab" id="share-tab-info" type="button" role="tab" data-share-tab="info" aria-selected="false" aria-controls="share-pane-info" tabindex="-1">Plans &amp; quota</button>
     </div>
 
@@ -53,17 +53,13 @@
       </details>
 
       <section class="share-connect-card" id="share-connect-section">
-        <div class="share-section-heading">
-          <div>
-            <p class="share-eyebrow" id="share-connect-kicker">Sharing email</p>
-            <h3 id="share-connect-title">Connect sharing email</h3>
-          </div>
+        <div class="share-connect-toolbar">
+          <p class="share-help" id="share-connect-help"></p>
           <a class="share-link-button" id="share-portal-link" href="#" target="_blank" rel="noopener noreferrer">Open billing to connect</a>
         </div>
-        <p class="share-help" id="share-connect-help"></p>
         <details class="share-expand-details share-manual-details" id="share-manual-details">
           <summary>
-            <span id="share-connect-manual">Use a one-time code manually</span>
+            <span id="share-connect-manual">Use a connection code to create a link</span>
             <span class="share-expand-chevron" aria-hidden="true"></span>
           </summary>
           <div class="share-manual-body">
@@ -75,35 +71,6 @@
               </div>
             </form>
           </div>
-        </details>
-        <details class="share-expand-details share-guide-details" id="share-connect-guide-details">
-          <summary>
-            <span id="share-connect-guide">View connection steps</span>
-            <span class="share-expand-chevron" aria-hidden="true"></span>
-          </summary>
-          <ol class="share-flow-steps">
-            <li class="share-flow-step">
-              <span class="share-flow-step-number" aria-hidden="true">1</span>
-              <div>
-                <strong id="share-step-email-title">Verify billing email</strong>
-                <p id="share-step-email-body"></p>
-              </div>
-            </li>
-            <li class="share-flow-step">
-              <span class="share-flow-step-number" aria-hidden="true">2</span>
-              <div>
-                <strong id="share-step-code-title">Copy one-time code</strong>
-                <p id="share-step-code-body"></p>
-              </div>
-            </li>
-            <li class="share-flow-step">
-              <span class="share-flow-step-number" aria-hidden="true">3</span>
-              <div>
-                <strong id="share-step-publish-title">Create encrypted link</strong>
-                <p id="share-step-publish-body"></p>
-              </div>
-            </li>
-          </ol>
         </details>
       </section>
 

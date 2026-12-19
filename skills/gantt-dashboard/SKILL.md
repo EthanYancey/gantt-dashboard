@@ -157,13 +157,16 @@ $GD share create --home "$PWD" --request sr_... --confirm --json
 ```
 
 The live local dashboard exposes the same flow from **Share** as a two-page
-dialog. Page 1, **Create share**, starts with a collapsed **Before you create a
+dialog. Page 1, **Create link**, starts with a collapsed **Before you create a
 share link** disclosure whose four equal-weight informational cards explain the
 link/credit, end-to-end encryption, payer model, and verified-email flow. Below
 it, the primary path connects the sharing email with a one-time code from
 `seekskills.online/billing/`, selects goals, previews, creates, and immediately
-manages the resulting share links. Connection steps and preset/expiry/passcode
-settings stay collapsed by default. Page 2, **Plans & quota**, contains only
+manages the resulting share links. Preset/expiry/passcode settings stay
+collapsed by default. The redundant “Sharing email / Connect sharing email”
+heading pair and the three-step connection guide are omitted; the manual
+connection-code form is labelled **Use a connection code to create a link** and
+remains collapsed as a fallback. Page 2, **Plans & quota**, contains only
 current sharing quota, then monthly, annual, and independent seven-day
 experience-pass plans (CNY 0.99, one credit per continuous experience cycle,
 one active experience link). All four plan cards are equal-weight static

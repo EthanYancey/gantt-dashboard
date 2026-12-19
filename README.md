@@ -87,13 +87,13 @@ Six copyable walkthroughs live in [recipes/README.md](recipes/README.md), each w
 
 ### Verified evidence
 
-Verified in **v2.6.4** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
+Verified in **v2.6.5** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
 
 | Area | Verified evidence | Scope |
 |---|---|---|
 | Automated tests | `npm test`: 229 local tests, 228 passed, 1 guarded local acceptance test skipped; `npm run test:relay`: 72 passed | Node.js 20/22/24 local CI + Node.js 24 Relay CI |
 | Browser regressions | `npm run test:browser`: 26 passed; dashboard, local-board handshake, sharing, account menu, billing, refund confirmation, viewer, responsive layout, exports, and offline demo | Playwright Chromium + CI |
-| Performance | Idle dashboard server: **61.1 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **118.8 ms** median | macOS arm64 + Node.js 26, local observation |
+| Performance | Idle dashboard server: **61.1 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **119.6 ms** median | macOS arm64 + Node.js 26, local observation |
 | Package size | npm tarball: **0.76 MB**, **~1.96 MB** unpacked; **73 files** | `npm pack` on macOS arm64 + Node.js 26 |
 | Responsive layout | 1440 / 1120 / 390 px: no horizontal overflow in dashboard, sharing, public refund, workflow, and viewer surfaces | Playwright Chromium + CI |
 | Offline exports | Interactive HTML, PNG, PDF, and editable PPTX; PNG grows beyond 40 tasks and reports overflow explicitly | Automated + browser tests |
@@ -285,7 +285,7 @@ Multiple goals, plan moves, and archived scope stay isolated under one `.gantt-d
 
 ### Encrypted sharing
 
-Sharing is explicit and manual. The local **Share** dialog has two pages. **Create share** starts with a collapsed **Before you create a share link** disclosure containing four equal-weight facts, then keeps email connection, goal selection, link creation, and existing share links on the primary path; connection steps and share settings stay folded. **Plans & quota** contains only the verified sharing email’s remaining new-link credits, active-link limit, entitlement expiry, and plans—including the 7-day experience pass. `share prepare` makes no upload; the sharer reviews the exact included fields on the local confirmation page. Each sync needs a fresh confirmation, and removing every shareable goal revokes the link.
+Sharing is explicit and manual. The local **Share** dialog has two pages. **Create link** starts with a collapsed **Before you create a share link** disclosure containing four equal-weight facts, then keeps billing connection, goal selection, link creation, and existing share links on the primary path; the redundant connection heading and three-step guide are removed, while share settings stay folded and the manual connection-code path remains as a collapsed fallback. **Plans & quota** contains only the verified sharing email’s remaining new-link credits, active-link limit, entitlement expiry, and plans—including the 7-day experience pass. `share prepare` makes no upload; the sharer reviews the exact included fields on the local confirmation page. Each sync needs a fresh confirmation, and removing every shareable goal revokes the link.
 
 ```bash
 $GD share prepare --home "$PWD" --goals main,website --expires-days 14 --password --json

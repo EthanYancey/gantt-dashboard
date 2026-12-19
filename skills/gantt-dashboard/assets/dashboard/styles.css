@@ -2667,11 +2667,6 @@ h1 {
   margin-bottom: 2px;
 }
 
-.share-guide-details > summary > span:first-child {
-  font-size: 13px;
-  font-weight: 780;
-}
-
 .share-summary-copy strong {
   font-size: 13px;
   line-height: 1.35;
@@ -2700,15 +2695,8 @@ h1 {
 }
 
 .share-disclosure-details[open] .share-expand-chevron,
-.share-guide-details[open] .share-expand-chevron,
 .share-options-details[open] .share-expand-chevron {
   transform: rotate(225deg) translate(-2px, -2px);
-}
-
-.share-guide-details[open] .share-flow-steps {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
 }
 
 .share-options-body {
@@ -2820,55 +2808,6 @@ h1 {
   padding: 0 12px 12px;
 }
 
-.share-flow-steps {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 9px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.share-flow-step {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
-}
-
-.share-flow-step-number {
-  display: inline-grid;
-  flex: 0 0 28px;
-  width: 28px;
-  height: 28px;
-  place-items: center;
-  border-radius: 9px;
-  background: var(--blue-soft);
-  color: var(--blue);
-  font-size: 11px;
-  font-weight: 820;
-}
-
-.share-flow-step > div {
-  display: grid;
-  gap: 3px;
-}
-
-.share-flow-step strong {
-  font-size: 12px;
-  line-height: 1.25;
-}
-
-.share-flow-step p {
-  margin: 0;
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1.42;
-}
-
 .share-connect-form label,
 .share-fieldset legend {
   color: var(--text);
@@ -2912,6 +2851,17 @@ h1 {
 
 .share-link-button:hover {
   text-decoration: underline;
+}
+
+.share-connect-toolbar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.share-connect-toolbar .share-help {
+  max-width: 640px;
 }
 
 .share-connected-bar {
@@ -3538,7 +3488,6 @@ h1 {
 
   .share-trust-grid,
   .share-plan-grid,
-  .share-flow-steps,
   .share-quota-grid {
     grid-template-columns: 1fr;
   }
@@ -3560,6 +3509,7 @@ h1 {
   }
 
   .share-section-heading,
+  .share-connect-toolbar,
   .share-connected-bar {
     align-items: flex-start;
     flex-direction: column;

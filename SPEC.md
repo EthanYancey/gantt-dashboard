@@ -1202,7 +1202,11 @@ Owner subscription and commercial quotas:
   order. The token is stored only as a hash, expires seven days after payment,
   and opens a public confirmation page that displays the refund conditions
   without requiring the Owner session. Refunds remain payable only to the
-  original Alipay payer account.
+  original Alipay payer account. The public page uses the Gantt Dashboard
+  billing visual language: it leads with the refund amount and order dates,
+  keeps the four eligibility conditions visible, shows a clear live processing
+  state, and uses a distinct destructive confirmation action on desktop and
+  mobile layouts.
 - Successful self-service refunds are limited to one per purchase email in a
   rolling 30-day window. The purchase email is snapshotted at payment time so
   changing the account email cannot reset the limit. At most one pending
@@ -2089,7 +2093,11 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 122. Newly paid receipts contain a single-order refund link whose token is
      stored only as a hash and expires after seven days. The link opens a
      no-login confirmation page that displays the seven-day, zero-credit,
-     zero-active-link, and rolling 30-day conditions before confirmation.
+     zero-active-link, and rolling 30-day conditions before confirmation. The
+     public page remains readable at mobile and desktop widths, presents the
+     refund amount and order dates before the conditions, and visibly reports
+     loading, eligible, pending, manual-review, refunded, ineligible, and
+     invalid-link states without changing the existing refund API contract.
 123. The server enforces one successful refund per purchase email in a rolling
      30-day window and one pending refund per email. Historical paid orders are
      backfilled for the limit key but do not receive retroactive refund-link

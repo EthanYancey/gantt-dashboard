@@ -905,3 +905,28 @@ and PPTX.
 - Regression: `relay/test/refund-automation.test.mjs`,
   `relay/test/server.test.mjs`, `browser-tests/relay-billing.spec.mjs`.
 - Release: `docs/releases/v2.1.0.md`.
+
+## 2026-12-19 — v2.1.1 Public Refund Page Redesign
+
+### Durable lessons
+
+1. **A public refund page is a trust surface, not an internal settings row.**
+   Lead with the refund amount and order dates, keep the eligibility rules
+   visible, and make the destructive confirmation action unmistakable.
+2. **State transitions need both visual hierarchy and testable markers.**
+   The page exposes stable `data-state` values for eligible, pending,
+   manual-review, refunded, ineligible, and invalid states while keeping the
+   existing API contract unchanged.
+3. **Responsive public pages need layout assertions, not only screenshots.**
+   Browser tests verify desktop ordering, mobile full-width confirmation, and
+   no horizontal overflow at 1440, 1120, and 390 pixels.
+
+### Where lessons live
+
+- UI: `relay/assets/billing/refund.html`,
+  `relay/assets/billing/refund.css`, `relay/assets/billing/refund.js`.
+- Regression: `relay/test/server.test.mjs`,
+  `browser-tests/relay-billing.spec.mjs`.
+- Specification: `SPEC.md` and
+  `docs/tickets/T52-refund-page-redesign.md`.
+- Release: `docs/releases/v2.1.1.md`.

@@ -152,15 +152,102 @@ test('receipt refund page explains conditions and confirms a full refund', async
     const token = receipt.refundUrl.split('/').at(-1);
 
     await page.goto(`${baseUrl}/billing/refund/${token}`);
+    await expect(page.locator('body')).toHaveClass('refund-page');
+    await expect(page.locator('body')).toHaveCSS('display', 'flex');
     await expect(page.locator('h1')).toHaveText('申请全额退款');
+    await expect(page.locator('.refund-summary')).toBeVisible();
+    await expect(page.locator('#refund-amount')).toHaveText('¥19.00');
     await expect(page.locator('.refund-conditions')).toContainText('支付后 7 天内');
     await expect(page.locator('.refund-conditions')).toContainText('滚动 30 天');
+    await expect(page.locator('.condition-item')).toHaveCount(4);
     await expect(page.locator('#refund-status-title')).toHaveText('符合全额退款条件');
+    await expect(page.locator('#refund-status')).toHaveAttribute('data-state', 'eligible');
     await expect(page.locator('#refund-confirm')).toBeVisible();
+    await expect(page.locator('#refund-action-panel')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+    const desktopStatus = await page.locator('.refund-status-card').boundingBox();
+    const desktopConditions = await page.locator('.refund-conditions').boundingBox();
+    expect(desktopStatus && desktopConditions).toBeTruthy();
+    expect(desktopStatus.x + desktopStatus.width).toBeLessThanOrEqual(desktopConditions.x + 1);
+
+    await page.setViewportSize({ width: 1120, height: 900 });
+    await expect(page.locator('.refund-summary')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.locator('.condition-list')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    const mobileButton = await page.locator('#refund-confirm').boundingBox();
+    expect(mobileButton && mobileButton.width).toBeGreaterThan(300);
+
     await page.locator('#refund-confirm').click();
     await expect(page.locator('#refund-status-title')).toHaveText('退款已完成');
+    await expect(page.locator('#refund-status')).toHaveAttribute('data-state', 'refunded');
     await expect(page.locator('#refund-confirm')).toBeHidden();
+    await expect(page.locator('#refund-action-panel')).toBeHidden();
     expect(relay.billing.getAccountState({ sessionToken: verified.sessionToken }).entitlement.active).toBe(false);
+  } finally {
+    await new Promise((resolve) => relay.server.close(resolve));
+    relay.close();
+  }
+});
+
+test('refund page renders pending, manual-review, and invalid states clearly', async ({ page }) => {
+  const relay = createRelayServer({ databasePath: ':memory:' });
+  await new Promise((resolve) => relay.server.listen(0, '127.0.0.1', resolve));
+  const baseUrl = `http://127.0.0.1:${relay.server.address().port}`;
+  const token = 'B'.repeat(43);
+  let refundState = {
+    status: 'refund_pending',
+    canRequest: false,
+    manualReview: false,
+    amountFen: 1900,
+    paidAt: '2026-12-18T08:00:00.000Z',
+    refundWindowEndsAt: '2026-12-25T08:00:00.000Z',
+    reasons: [],
+  };
+  await page.route(`**/api/billing/refund/${token}`, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(refundState),
+    });
+  });
+  try {
+    await page.goto(`${baseUrl}/billing/refund/${token}`);
+    await expect(page.locator('#refund-loading')).toBeVisible();
+    await expect(page.locator('#refund-loading')).toHaveAttribute('aria-busy', 'true');
+    await expect(page.locator('#refund-status')).toHaveAttribute('data-state', 'pending');
+    await expect(page.locator('#refund-status-title')).toHaveText('退款申请已提交');
+    await expect(page.locator('#refund-action-panel')).toBeHidden();
+    await expect(page.locator('#refund-confirm')).toBeHidden();
+
+    refundState = { ...refundState, status: 'refund_pending', manualReview: true };
+    await page.reload();
+    await expect(page.locator('#refund-status')).toHaveAttribute('data-state', 'manual-review');
+    await expect(page.locator('#refund-status-title')).toHaveText('退款申请已转人工处理');
+
+    refundState = {
+      ...refundState,
+      status: 'paid',
+      manualReview: false,
+      canRequest: false,
+      reasons: ['credits_used'],
+    };
+    await page.reload();
+    await expect(page.locator('#refund-status')).toHaveAttribute('data-state', 'ineligible');
+    await expect(page.locator('#refund-status-title')).toHaveText('暂不符合退款条件');
+    await expect(page.locator('#refund-reasons')).toContainText('支付后已经使用过新建额度');
+    await expect(page.locator('#refund-confirm')).toBeHidden();
+
+    await page.unroute(`**/api/billing/refund/${token}`);
+    await page.goto(`${baseUrl}/billing/refund/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA`);
+    await expect(page.locator('#refund-invalid')).toBeVisible();
+    await expect(page.locator('#refund-invalid-title')).toHaveText('无法打开退款申请');
+    await expect(page.locator('#refund-content')).toBeHidden();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   } finally {
     await new Promise((resolve) => relay.server.close(resolve));
     relay.close();

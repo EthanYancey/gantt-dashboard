@@ -4,13 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="theme-color" content="#f4f7fc">
   <title>申请退款 · Gantt Dashboard</title>
   <link rel="stylesheet" href="/billing/styles.css">
   <link rel="stylesheet" href="/billing/refund.css">
   <script type="module" src="/billing/refund.js"></script>
 </head>
-<body>
-  <header class="topbar">
+<body class="refund-page">
+  <a class="skip-link" href="#refund-main">跳到主要内容</a>
+
+  <header class="topbar refund-topbar">
     <a class="brand" href="/" aria-label="Gantt Dashboard 首页">
       <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
       <span class="brand-name">Gantt Dashboard</span>
@@ -22,73 +25,156 @@
     </nav>
   </header>
 
-  <main class="canvas refund-canvas">
-    <header class="page-title">
+  <main id="refund-main" class="refund-shell">
+    <section class="refund-intro" aria-labelledby="refund-page-title">
+      <div class="refund-intro-copy">
+        <p class="refund-eyebrow">
+          <span class="refund-eyebrow-dot" aria-hidden="true"></span>
+          付款收据 · 单订单退款
+        </p>
+        <h1 id="refund-page-title">申请全额退款</h1>
+        <p class="refund-lede">
+          本页只处理付款收据中的这一笔订单。无需登录，退款会原路退回原支付宝付款账户。
+        </p>
+      </div>
+      <aside class="refund-trust-card" aria-label="安全说明">
+        <span class="refund-trust-icon" aria-hidden="true"><i></i></span>
+        <div>
+          <strong>只处理这笔订单</strong>
+          <p>不会修改你的本地目标、分享内容，也不会要求支付密码。</p>
+        </div>
+      </aside>
+    </section>
+
+    <section
+      id="refund-loading"
+      class="refund-loading-card"
+      aria-live="polite"
+      aria-busy="true"
+    >
+      <span class="refund-spinner" aria-hidden="true"></span>
       <div>
-        <h1>申请全额退款</h1>
-        <p>本页面只处理邮件账单中的订单退款；退款只能原路退回原支付宝付款账户。</p>
-      </div>
-      <p class="page-note">只读确认 · 不修改订阅目标或分享内容</p>
-    </header>
-
-    <section id="refund-loading" class="setting-row">
-      <div class="setting-label">
         <h2>正在读取退款资格</h2>
-        <p>请稍候。</p>
+        <p>正在核对订单、额度与托管链接状态，请稍候。</p>
       </div>
     </section>
 
-    <section id="refund-content" class="setting-row" hidden>
-      <div class="setting-label">
-        <h2 id="refund-heading">退款条件核对</h2>
-        <p id="refund-description">请先确认你的订单是否符合以下全部条件。</p>
+    <section id="refund-content" class="refund-content" hidden>
+      <div class="refund-summary">
+        <div class="refund-summary-amount">
+          <span class="refund-summary-label">退款金额</span>
+          <strong id="refund-amount">—</strong>
+          <p>全额原路退回至原支付宝付款账户</p>
+        </div>
+        <dl class="refund-meta-grid">
+          <div>
+            <dt>支付时间</dt>
+            <dd id="refund-paid-at">—</dd>
+          </div>
+          <div>
+            <dt>申请截止</dt>
+            <dd id="refund-deadline">—</dd>
+          </div>
+        </dl>
       </div>
-      <div class="setting-panel refund-panel">
-        <div class="refund-order">
-          <div>
-            <span class="meta-label">退款金额</span>
-            <strong id="refund-amount" class="refund-amount">—</strong>
+
+      <div class="refund-main-grid">
+        <div class="refund-status-card">
+          <div id="refund-status" class="refund-status" aria-live="polite" hidden>
+            <span class="refund-status-icon" aria-hidden="true"></span>
+            <div class="refund-status-copy">
+              <strong id="refund-status-title"></strong>
+              <p id="refund-status-copy"></p>
+              <ul id="refund-reasons"></ul>
+            </div>
           </div>
-          <div>
-            <span class="meta-label">支付时间</span>
-            <strong id="refund-paid-at">—</strong>
-          </div>
-          <div>
-            <span class="meta-label">退款链接截止</span>
-            <strong id="refund-deadline">—</strong>
+
+          <div id="refund-action-panel" class="refund-action-panel" hidden>
+            <div class="refund-action-copy">
+              <span class="refund-action-icon" aria-hidden="true"></span>
+              <div>
+                <strong>确认前请核对</strong>
+                <p id="refund-action-note">
+                  确认后会立即冻结本订单相关付费权益，并尝试原路全额退款。
+                </p>
+              </div>
+            </div>
+            <p id="refund-error" class="form-error" role="alert" hidden></p>
+            <div class="refund-actions">
+              <button
+                id="refund-confirm"
+                class="button refund-confirm-button"
+                type="button"
+                aria-describedby="refund-action-note"
+              >
+                确认全额退款
+              </button>
+              <p class="refund-legal-note">
+                点击确认即表示你已阅读并同意退款条件与滚动 30 天限制。
+              </p>
+            </div>
           </div>
         </div>
 
-        <div class="refund-conditions">
-          <h3>自助全额退款条件</h3>
-          <ol>
-            <li>必须在支付后 7 天内提交申请。</li>
-            <li>支付后未使用任何新建额度。</li>
-            <li>当前没有活跃托管链接。</li>
-            <li>同一订阅邮箱在任意一次成功退款后的滚动 30 天内，只允许成功退款一次。</li>
+        <aside class="refund-conditions" aria-labelledby="refund-conditions-title">
+          <div class="refund-conditions-head">
+            <span class="refund-conditions-badge">需全部满足</span>
+            <h2 id="refund-conditions-title">自助全额退款条件</h2>
+            <p>系统仅按以下条件判断，不收取额外手续费。</p>
+          </div>
+          <ol class="condition-list">
+            <li class="condition-item">
+              <span class="condition-number">01</span>
+              <div>
+                <strong>7 天内提交</strong>
+                <p>必须在支付后 7 天内提交申请。</p>
+              </div>
+            </li>
+            <li class="condition-item">
+              <span class="condition-number">02</span>
+              <div>
+                <strong>未使用新建额度</strong>
+                <p>支付后没有使用任何新建托管链接额度。</p>
+              </div>
+            </li>
+            <li class="condition-item">
+              <span class="condition-number">03</span>
+              <div>
+                <strong>没有活跃托管链接</strong>
+                <p>当前没有仍在有效期内的托管链接。</p>
+              </div>
+            </li>
+            <li class="condition-item">
+              <span class="condition-number">04</span>
+              <div>
+                <strong>30 天退款间隔</strong>
+                <p>同一订阅邮箱在任意一次成功退款后的滚动 30 天内，只允许成功退款一次。</p>
+              </div>
+            </li>
           </ol>
-          <p class="field-hint">退款只能退回原支付宝付款账户；系统不会要求你修改收款账户或提供支付密码。</p>
-        </div>
-
-        <div id="refund-status" class="refund-status" hidden>
-          <strong id="refund-status-title"></strong>
-          <p id="refund-status-copy"></p>
-          <ul id="refund-reasons"></ul>
-        </div>
-
-        <p id="refund-error" class="form-error" role="alert" hidden></p>
-
-        <div class="refund-actions">
-          <button id="refund-confirm" class="button danger" type="button" hidden>确认全额退款</button>
-          <p class="field-hint">点击确认即表示你已了解上述退款条件与 30 天限制。</p>
-        </div>
+          <p class="refund-condition-note">
+            退款只能退回原支付宝付款账户；系统不会要求你修改收款账户或提供支付密码。
+          </p>
+        </aside>
       </div>
     </section>
 
-    <section id="refund-invalid" class="setting-row" hidden>
-      <div class="setting-label">
-        <h2>链接不可用</h2>
-        <p id="refund-invalid-copy">退款链接无效、已过期或不属于当前订单。</p>
+    <section
+      id="refund-invalid"
+      class="refund-invalid-card"
+      aria-labelledby="refund-invalid-title"
+      hidden
+    >
+      <span class="refund-invalid-icon" aria-hidden="true">!</span>
+      <p class="refund-eyebrow">链接不可用</p>
+      <h2 id="refund-invalid-title">无法打开退款申请</h2>
+      <p id="refund-invalid-copy">退款链接无效、已过期或不属于当前订单。</p>
+      <p class="refund-invalid-help">
+        请确认你打开的是付款收据邮件中的完整链接。退款链接 7 天内有效，且只能用于对应订单。
+      </p>
+      <div class="refund-invalid-actions">
+        <a class="button refund-secondary-button" href="/">返回 Gantt Dashboard</a>
+        <a class="text-link" href="/billing/">查看订阅与账单</a>
       </div>
     </section>
   </main>

@@ -213,8 +213,10 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(license, /Copyright \(c\) 2026 EthanYancey/);
   assert.match(workflow, /node-version: \[20, 22, 24\]/);
   assert.equal(pkg.name, 'gantt-dashboard');
-  assert.equal(pkg.version, '2.1.0');
+  assert.match(pkg.version, /^\d+\.\d+\.\d+$/);
   assert.equal(skillVersion, pkg.version);
+  assert.equal(lock.version, pkg.version);
+  assert.equal(lock.packages[''].version, pkg.version);
   assert.equal(pkg.bin['gantt-dashboard'], 'skills/gantt-dashboard/scripts/gantt-dashboard.mjs');
   assert.equal(pkg.repository.url, 'git+https://github.com/EthanYancey/gantt-dashboard.git');
   assert.equal(pkg.scripts.test, 'node scripts/run-tests.mjs test');
@@ -339,7 +341,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(readme, /No `NPM_TOKEN` or long-lived npm credential is stored in GitHub/);
   assert.match(readme, /npm test`: 228 local tests, 227 passed, 1 guarded local acceptance test skipped/);
   assert.match(readme, /npm run test:relay`: 60 passed/);
-  assert.match(readme, /npm run test:browser`: 19 passed/);
+  assert.match(readme, /npm run test:browser`: 20 passed/);
   assert.match(readme, /Playwright is a devDependency; it is excluded from the npm tarball/);
   assert.match(readme, /Manual stage open\/closed choices survive live updates/);
   assert.match(readme, /PNG grows beyond 40 tasks/);
@@ -453,8 +455,9 @@ test('README language tabs switch between complete English and Chinese versions'
   assert.ok(chinese.startsWith(chineseNav));
   assert.deepEqual(english.match(/\p{Script=Han}+/gu) ?? [], ['简体中文']);
   assert.match(chinese, /让目标不跑偏，让进展看得懂，让完成日期有依据。/);
-  assert.match(english, /Verified in \*\*v2\.1\.0\*\*/);
-  assert.match(chinese, /已在 \*\*v2\.1\.0\*\* 上验证/);
+  const escapedVersion = pkg.version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  assert.match(english, new RegExp(`Verified in \\*\\*v${escapedVersion}\\*\\*`));
+  assert.match(chinese, new RegExp(`已在 \\*\\*v${escapedVersion}\\*\\* 上验证`));
 
   const headingLevels = (source) => [...source.matchAll(/^(#{2,3}) /gm)].map((match) => match[1]);
   assert.deepEqual(headingLevels(chinese), headingLevels(english));

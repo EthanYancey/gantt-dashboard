@@ -537,7 +537,25 @@ relayTest('receipt refund link renders conditions and completes refund after exp
     const page = await fetch(`${fixture.baseUrl}/billing/refund/${token}`);
     assert.equal(page.status, 200);
     assert.match(page.headers.get('content-security-policy') ?? '', /script-src 'self'/);
-    assert.equal((await page.text()).includes('同一订阅邮箱'), true);
+    assert.match(page.headers.get('content-security-policy') ?? '', /style-src 'self'/);
+    const pageHtml = await page.text();
+    assert.match(pageHtml, /class="refund-page"/);
+    assert.match(pageHtml, /class="refund-summary"/);
+    assert.match(pageHtml, /class="condition-list"/);
+    assert.match(pageHtml, /id="refund-status"[^>]*aria-live="polite"/);
+    assert.match(pageHtml, /同一订阅邮箱/);
+    assert.match(pageHtml, /\/billing\/refund\.css/);
+    assert.match(pageHtml, /\/billing\/refund\.js/);
+
+    const refundCss = await fetch(`${fixture.baseUrl}/billing/refund.css`);
+    assert.equal(refundCss.status, 200);
+    assert.match(refundCss.headers.get('content-type'), /^text\/css/);
+    assert.match(await refundCss.text(), /\.refund-summary/);
+
+    const refundJs = await fetch(`${fixture.baseUrl}/billing/refund.js`);
+    assert.equal(refundJs.status, 200);
+    assert.match(refundJs.headers.get('content-type'), /^text\/javascript/);
+    assert.match(await refundJs.text(), /dataset\.state/);
 
     const inspectedResponse = await fetch(`${fixture.baseUrl}/api/billing/refund/${token}`);
     assert.equal(inspectedResponse.status, 200);

@@ -1,114 +1,826 @@
-.refund-canvas {
-  max-width: 1100px;
+.refund-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  color: #0f172a;
+  background:
+    radial-gradient(circle at 12% 0%, rgba(49, 87, 255, 0.12), transparent 36rem),
+    radial-gradient(circle at 100% 12%, rgba(34, 197, 94, 0.07), transparent 34rem),
+    linear-gradient(180deg, #f8faff 0%, #eef3fb 100%);
+  -webkit-font-smoothing: antialiased;
 }
 
-.refund-panel {
+.refund-page a {
+  color: inherit;
+}
+
+.refund-page .skip-link {
+  position: fixed;
+  z-index: 30;
+  top: 12px;
+  left: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  color: #fff;
+  background: #111827;
+  transform: translateY(-160%);
+}
+
+.refund-page .skip-link:focus {
+  transform: translateY(0);
+}
+
+.refund-page .topbar {
+  width: min(1080px, calc(100% - 48px));
+  min-height: 72px;
+  border-bottom-color: rgba(15, 23, 42, 0.08);
+  background: transparent;
+}
+
+.refund-page .brand {
+  gap: 11px;
+}
+
+.refund-page .brand-mark {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  box-shadow: 0 7px 18px rgba(49, 87, 255, 0.24);
+}
+
+.refund-page .billing-nav a {
+  color: #4b5b73;
+}
+
+.refund-page .billing-nav a:hover {
+  color: #0f172a;
+}
+
+.refund-shell {
+  width: min(1080px, calc(100% - 48px));
+  margin: 0 auto;
+  padding: 46px 0 78px;
+  flex: 1;
+}
+
+.refund-intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 350px);
+  align-items: end;
+  gap: 40px;
+  margin-bottom: 34px;
+}
+
+.refund-eyebrow {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: #3157ff;
+  font-size: 12px;
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.refund-eyebrow-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #3157ff;
+  box-shadow: 0 0 0 5px rgba(49, 87, 255, 0.11);
+}
+
+.refund-intro h1 {
+  margin: 15px 0 12px;
+  color: #0b1220;
+  font-size: clamp(38px, 5vw, 58px);
+  line-height: 1;
+  font-weight: 680;
+  letter-spacing: -0.045em;
+}
+
+.refund-lede {
+  max-width: 42em;
+  margin: 0;
+  color: #526078;
+  font-size: 16px;
+  line-height: 1.65;
+}
+
+.refund-trust-card {
+  min-height: 92px;
+  padding: 18px 20px;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  border: 1px solid rgba(203, 216, 238, 0.95);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.78);
+  box-shadow: 0 18px 46px rgba(35, 56, 94, 0.08);
+  backdrop-filter: blur(12px);
+}
+
+.refund-trust-icon,
+.refund-action-icon {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  color: #0b5cbf;
+  background: #edf4ff;
+}
+
+.refund-trust-icon::before {
+  content: "";
+  width: 12px;
+  height: 15px;
+  border: 2px solid currentColor;
+  border-radius: 4px 4px 6px 6px;
+  box-shadow: inset 0 0 0 2px #edf4ff;
+}
+
+.refund-trust-icon i {
+  position: absolute;
+  top: 7px;
+  width: 8px;
+  height: 8px;
+  border: 2px solid currentColor;
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+}
+
+.refund-trust-card strong,
+.refund-action-copy strong {
+  display: block;
+  margin-bottom: 5px;
+  color: #172033;
+  font-size: 14px;
+}
+
+.refund-trust-card p,
+.refund-action-copy p {
+  margin: 0;
+  color: #5b6880;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.refund-loading-card,
+.refund-invalid-card {
+  padding: 32px;
+  border: 1px solid rgba(203, 216, 238, 0.95);
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 24px 70px rgba(35, 56, 94, 0.1);
+}
+
+.refund-loading-card {
+  min-height: 220px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  text-align: left;
+}
+
+.refund-loading-card h2,
+.refund-invalid-card h2 {
+  margin: 0 0 8px;
+  color: #111827;
+  font-size: 22px;
+  line-height: 1.25;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.refund-loading-card p,
+.refund-invalid-card p {
+  margin: 0;
+  color: #5b6880;
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.refund-spinner {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border: 3px solid #dbe7ff;
+  border-top-color: #3157ff;
+  border-radius: 50%;
+  animation: refund-spin 0.85s linear infinite;
+}
+
+@keyframes refund-spin {
+  to { transform: rotate(360deg); }
+}
+
+.refund-content {
   display: grid;
   gap: 24px;
-  padding: 28px;
+  animation: refund-rise 0.35s ease-out both;
 }
 
-.refund-order {
+@keyframes refund-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.refund-summary {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 30px 32px;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-  padding: 20px;
-  border: 1px solid #dbe7f6;
+  grid-template-columns: minmax(0, 1fr) minmax(360px, 0.78fr);
+  align-items: stretch;
+  gap: 28px;
+  color: #fff;
+  border-radius: 26px;
+  background:
+    radial-gradient(circle at 86% 6%, rgba(115, 157, 255, 0.5), transparent 34%),
+    linear-gradient(135deg, #0a1736 0%, #16336d 58%, #2850c9 100%);
+  box-shadow: 0 24px 70px rgba(21, 48, 112, 0.25);
+}
+
+.refund-summary::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  right: -110px;
+  bottom: -170px;
+  width: 360px;
+  height: 360px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 42px rgba(255, 255, 255, 0.035),
+    0 0 0 90px rgba(255, 255, 255, 0.025);
+}
+
+.refund-summary-amount {
+  min-width: 0;
+  align-self: center;
+}
+
+.refund-summary-label {
+  display: block;
+  margin-bottom: 8px;
+  color: rgba(226, 236, 255, 0.78);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.refund-summary-amount strong {
+  display: block;
+  color: #fff;
+  font-size: clamp(42px, 6vw, 64px);
+  line-height: 0.96;
+  font-weight: 680;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.045em;
+}
+
+.refund-summary-amount p {
+  margin: 13px 0 0;
+  color: rgba(226, 236, 255, 0.78);
+  font-size: 13px;
+}
+
+.refund-meta-grid {
+  margin: 0;
+  padding: 16px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
   border-radius: 18px;
-  background: #f5f9ff;
+  background: rgba(4, 15, 42, 0.2);
 }
 
-.refund-order > div {
+.refund-meta-grid > div {
+  min-width: 0;
+  padding: 4px 8px;
+}
+
+.refund-meta-grid dt {
+  margin-bottom: 7px;
+  color: rgba(226, 236, 255, 0.68);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.refund-meta-grid dd {
+  margin: 0;
+  color: #fff;
+  font-size: 14px;
+  line-height: 1.45;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.refund-main-grid {
   display: grid;
-  gap: 6px;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  align-items: start;
+  gap: 24px;
 }
 
-.refund-order strong {
-  font-size: 16px;
-  line-height: 1.4;
-}
-
-.refund-amount {
-  font-size: 24px !important;
-  color: #0b5cbf;
-}
-
+.refund-status-card,
 .refund-conditions {
-  display: grid;
-  gap: 10px;
+  border: 1px solid rgba(203, 216, 238, 0.95);
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 18px 50px rgba(35, 56, 94, 0.08);
 }
 
-.refund-conditions h3 {
-  margin: 0;
-  font-size: 17px;
-}
-
-.refund-conditions ol {
+.refund-status-card {
+  min-width: 0;
+  padding: 24px;
   display: grid;
-  gap: 8px;
-  margin: 0;
-  padding-left: 22px;
-  color: #374151;
-  line-height: 1.65;
+  gap: 20px;
 }
 
 .refund-status {
   display: grid;
-  gap: 8px;
-  padding: 18px 20px;
-  border-radius: 16px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  grid-template-columns: 42px minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid #dbe5f5;
+  border-radius: 17px;
+  background: #f7faff;
 }
 
-.refund-status strong {
-  font-size: 17px;
+.refund-status-icon {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  color: #3157ff;
+  background: #e8efff;
+  font-size: 20px;
+  line-height: 1;
+  font-weight: 750;
 }
 
-.refund-status p,
-.refund-status ul {
-  margin: 0;
-  color: #4b5563;
-  line-height: 1.6;
-}
-
-.refund-status ul {
-  padding-left: 20px;
+.refund-status-icon::before {
+  content: "i";
 }
 
 .refund-status.success {
-  background: #ecfdf5;
-  border-color: #a7f3d0;
+  border-color: #bde8cf;
+  background: #f1fbf5;
+}
+
+.refund-status.success .refund-status-icon {
+  color: #166c43;
+  background: #d8f4e3;
+}
+
+.refund-status.success .refund-status-icon::before {
+  content: "✓";
 }
 
 .refund-status.pending {
-  background: #eff6ff;
-  border-color: #bfdbfe;
+  border-color: #c5d6ff;
+  background: #f1f5ff;
+}
+
+.refund-status.pending .refund-status-icon {
+  color: #2449d8;
+  background: #dce7ff;
+}
+
+.refund-status.pending .refund-status-icon::before {
+  content: "↻";
 }
 
 .refund-status.error {
-  background: #fff7ed;
-  border-color: #fed7aa;
+  border-color: #f0d3a5;
+  background: #fff8ed;
+}
+
+.refund-status.error .refund-status-icon {
+  color: #a04c0b;
+  background: #ffead0;
+}
+
+.refund-status.error .refund-status-icon::before {
+  content: "!";
+}
+
+.refund-status-copy {
+  min-width: 0;
+}
+
+.refund-status-copy strong {
+  display: block;
+  margin-bottom: 5px;
+  color: #172033;
+  font-size: 17px;
+  line-height: 1.3;
+}
+
+.refund-status-copy p {
+  margin: 0;
+  color: #526078;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.refund-status-copy ul {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  color: #526078;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.refund-action-panel {
+  display: grid;
+  gap: 16px;
+  padding-top: 2px;
+}
+
+.refund-action-copy {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 15px 16px;
+  border-radius: 15px;
+  background: #f3f6fb;
+}
+
+.refund-action-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  color: #4c5d78;
+  background: #e4eaf4;
+}
+
+.refund-action-icon::before {
+  content: "";
+  width: 13px;
+  height: 10px;
+  border-left: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-2px) rotate(-45deg);
 }
 
 .refund-actions {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 14px;
+  flex-direction: column;
+  gap: 10px;
 }
 
-.button.danger {
-  background: #b42318;
+.refund-confirm-button {
+  width: 100%;
+  min-height: 52px;
+  padding: 0 22px;
+  border-radius: 13px;
   color: #fff;
+  background: linear-gradient(180deg, #c62b27 0%, #a91d1a 100%);
+  box-shadow: 0 12px 24px rgba(169, 29, 26, 0.2);
+  font-size: 15px;
 }
 
-@media (max-width: 760px) {
-  .refund-order {
+.refund-confirm-button:hover:not([disabled]) {
+  background: linear-gradient(180deg, #b72320 0%, #951714 100%);
+}
+
+.refund-confirm-button[disabled] {
+  opacity: 0.58;
+  box-shadow: none;
+}
+
+.refund-legal-note {
+  margin: 0;
+  color: #6b7890;
+  font-size: 12px;
+  line-height: 1.55;
+  text-align: center;
+}
+
+.refund-page .form-error {
+  margin: 0;
+  padding: 11px 13px;
+  border: 1px solid #f1c6c1;
+  border-radius: 11px;
+  color: #8d1f1d;
+  background: #fff1ef;
+  font-size: 12px;
+}
+
+.refund-conditions {
+  padding: 24px;
+}
+
+.refund-conditions-head {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.refund-conditions-badge {
+  width: fit-content;
+  padding: 5px 9px;
+  border-radius: 999px;
+  color: #3157ff;
+  background: #eaf0ff;
+  font-size: 11px;
+  line-height: 1;
+  font-weight: 700;
+}
+
+.refund-conditions h2 {
+  margin: 0;
+  color: #172033;
+  font-size: 18px;
+  line-height: 1.3;
+  font-weight: 650;
+}
+
+.refund-conditions-head p {
+  margin: 0;
+  color: #68758d;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.condition-list {
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+  list-style: none;
+}
+
+.condition-item {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid #e5ecf7;
+  border-radius: 14px;
+  background: #f8faff;
+}
+
+.condition-number {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  color: #3157ff;
+  background: #eaf0ff;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+}
+
+.condition-item strong {
+  display: block;
+  margin-bottom: 3px;
+  color: #243047;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.condition-item p {
+  margin: 0;
+  color: #607089;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.refund-condition-note {
+  margin: 14px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid #e5ecf7;
+  color: #6b7890;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.refund-invalid-card {
+  max-width: 620px;
+  margin: 28px auto 0;
+  text-align: center;
+}
+
+.refund-invalid-icon {
+  width: 54px;
+  height: 54px;
+  margin: 0 auto 18px;
+  display: grid;
+  place-items: center;
+  border-radius: 18px;
+  color: #a04c0b;
+  background: #ffead0;
+  font-size: 25px;
+  line-height: 1;
+  font-weight: 750;
+}
+
+.refund-invalid-card .refund-eyebrow {
+  justify-content: center;
+  margin-bottom: 10px;
+  color: #a04c0b;
+}
+
+.refund-invalid-card .refund-invalid-help {
+  margin-top: 12px;
+  color: #78859a;
+  font-size: 12px;
+}
+
+.refund-invalid-actions {
+  margin-top: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 14px 22px;
+}
+
+.refund-secondary-button {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 11px;
+  color: #fff;
+  background: #182236;
+  text-decoration: none;
+}
+
+.refund-secondary-button:hover {
+  background: #0e1626;
+}
+
+.refund-page .text-link {
+  color: #3157ff;
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.refund-page .text-link:hover {
+  text-decoration: underline;
+}
+
+.refund-page .site-footer {
+  width: min(1080px, calc(100% - 48px));
+  border-top-color: rgba(15, 23, 42, 0.08);
+  color: #66748b;
+}
+
+.refund-page a:focus-visible,
+.refund-page button:focus-visible {
+  outline: 3px solid rgba(49, 87, 255, 0.32);
+  outline-offset: 3px;
+}
+
+@media (max-width: 900px) {
+  .refund-intro {
     grid-template-columns: 1fr;
+    gap: 22px;
   }
 
-  .refund-panel {
-    padding: 20px;
+  .refund-trust-card {
+    max-width: none;
+  }
+
+  .refund-summary {
+    grid-template-columns: 1fr;
+    gap: 22px;
+  }
+
+  .refund-main-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 620px) {
+  .refund-page .topbar,
+  .refund-shell,
+  .refund-page .site-footer {
+    width: min(100% - 32px, 1080px);
+  }
+
+  .refund-page .topbar {
+    min-height: 64px;
+    gap: 10px;
+  }
+
+  .refund-page .billing-nav {
+    gap: 12px;
+  }
+
+  .refund-page .billing-nav a {
+    font-size: 12px;
+  }
+
+  .refund-shell {
+    padding: 28px 0 54px;
+  }
+
+  .refund-intro {
+    margin-bottom: 24px;
+  }
+
+  .refund-intro h1 {
+    margin-top: 12px;
+    font-size: 36px;
+  }
+
+  .refund-lede {
+    font-size: 14px;
+  }
+
+  .refund-trust-card,
+  .refund-loading-card,
+  .refund-invalid-card {
+    padding: 18px;
+    border-radius: 18px;
+  }
+
+  .refund-loading-card {
+    min-height: 180px;
+    justify-content: flex-start;
+  }
+
+  .refund-summary {
+    padding: 22px;
+    border-radius: 20px;
+  }
+
+  .refund-summary-amount strong {
+    font-size: 42px;
+  }
+
+  .refund-meta-grid {
+    grid-template-columns: 1fr 1fr;
+    padding: 12px;
+  }
+
+  .refund-meta-grid > div {
+    padding: 4px;
+  }
+
+  .refund-status-card,
+  .refund-conditions {
+    padding: 18px;
+    border-radius: 18px;
+  }
+
+  .refund-status {
+    grid-template-columns: 36px minmax(0, 1fr);
+    padding: 14px;
+  }
+
+  .refund-status-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+  }
+
+  .refund-confirm-button {
+    width: 100%;
+  }
+
+  .refund-invalid-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .refund-secondary-button {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .refund-content {
+    animation: none;
+  }
+
+  .refund-spinner {
+    animation-duration: 1.8s;
   }
 }

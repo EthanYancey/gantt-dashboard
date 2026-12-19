@@ -87,15 +87,15 @@ Six copyable walkthroughs live in [recipes/README.md](recipes/README.md), each w
 
 ### Verified evidence
 
-Verified in **v2.1.0** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
+Verified in **v2.1.1** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
 
 | Area | Verified evidence | Scope |
 |---|---|---|
 | Automated tests | `npm test`: 228 local tests, 227 passed, 1 guarded local acceptance test skipped; `npm run test:relay`: 60 passed | Node.js 20/22/24 local CI + Node.js 24 Relay CI |
-| Browser regressions | `npm run test:browser`: 19 passed; dashboard, sharing, billing, refund confirmation, viewer, responsive layout, exports, and offline demo | Playwright Chromium + CI |
-| Performance | Idle dashboard server: **61.8 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **119.5 ms** median | macOS arm64 + Node.js 26, local observation |
+| Browser regressions | `npm run test:browser`: 20 passed; dashboard, sharing, billing, refund confirmation, viewer, responsive layout, exports, and offline demo | Playwright Chromium + CI |
+| Performance | Idle dashboard server: **60.4 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **115.6 ms** median | macOS arm64 + Node.js 26, local observation |
 | Package size | npm tarball: **0.75 MB**, **~1.92 MB** unpacked; **73 files** | `npm pack` on macOS arm64 + Node.js 26 |
-| Responsive layout | 1440 / 1120 / 390 px: no horizontal overflow in dashboard, sharing, workflow, and viewer surfaces | Playwright Chromium + CI |
+| Responsive layout | 1440 / 1120 / 390 px: no horizontal overflow in dashboard, sharing, public refund, workflow, and viewer surfaces | Playwright Chromium + CI |
 | Offline exports | Interactive HTML, PNG, PDF, and editable PPTX; PNG grows beyond 40 tasks and reports overflow explicitly | Automated + browser tests |
 | Agent harnesses | Codex, Claude Code, DeepSeek harness, WorkBuddy-style harness, and arbitrary JSONL share one workflow and gate contract | Contract tests + support matrix |
 | Managed npm installer | Global/project install, upgrade, rollback, uninstall, lock recovery, ownership checks, and update staging | Automated tests |
@@ -264,7 +264,7 @@ Use the collapsible tabs below. `$GD` means `node /absolute/path/to/current/scri
 
 - Hosted links require an active Owner subscription. Viewing a link is always free and needs no account.
 - V2.0.0 has no hosted-share trial. Alipay is supported; WeChat Pay is deferred.
-- Paid receipts include a scoped refund link. A full self-service refund is available within 7 days only when no new-link credit has been used and no hosted link is active, with one successful refund per purchase email in any rolling 30 days. If Alipay balance is insufficient, the refund queues, paid benefits freeze, retries run every 15 minutes for up to 7 days, and the operator email receives the total pending refund amount.
+- Paid receipts include a scoped refund link that opens a responsive, no-login confirmation page with the amount, dates, eligibility conditions, and live processing state. A full self-service refund is available within 7 days only when no new-link credit has been used and no hosted link is active, with one successful refund per purchase email in any rolling 30 days. If Alipay balance is insufficient, the refund queues, paid benefits freeze, retries run every 15 minutes for up to 7 days, and the operator email receives the total pending refund amount.
 - Prices, quotas, refund rules, and checkout are published at [seekskills.online/pricing](https://seekskills.online/pricing/).
 
 ## Use it

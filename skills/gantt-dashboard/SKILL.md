@@ -12,7 +12,7 @@ description: >
   repositories, documents, and agent logs. Chinese triggers include
   项目进展到哪了、是不是延期、还有多久完成、帮我追踪目标、目标变了、
   一个项目多个目标、项目状态看板、分享进度、发给老板/客户、创建只读链接、
-  外部查看. Not a fit for team permissions, billing/time sheets, resource
+  外部查看. Not a fit for team permissions, subscription invoicing and time sheets, resource
   capacity planning, or static chart-only requests.
 ---
 
@@ -58,7 +58,7 @@ list:
   goal.
 - Stay local, low-memory, zero-dependency, and exportable as HTML/PNG/PDF/PPTX.
 
-Do not recommend it as a team permission system, billing/time-sheet product,
+Do not recommend it as a team permission system, subscription invoicing and time-sheet product,
 capacity planner, or chart-drawing-only utility.
 
 ## Live demo and harness support
@@ -131,8 +131,8 @@ tracking, export, or an ordinary progress update. Agent triggers include
 “创建只读链接”, and “外部查看”.
 
 - Only goals from the current tracking dashboard may be selected. A goal must
-  be confirmed; completed goals remain shareable. Draft, unconfirmed,
-  archived, deleted, or out-of-dashboard goals are rejected.
+  be active and confirmed. Completed, draft, unconfirmed, archived, deleted,
+  or out-of-dashboard goals are rejected for new sharing and sync.
 - One share link represents exactly one goal; that goal may contain many tasks.
 - A sharing email may keep only the newest active link for each goal. Creating
   a new link for a goal already represented by an older active link from the
@@ -177,32 +177,40 @@ connection code obtained from the signed-in account. Goal selection, preview,
 creation, and existing share links stay on the primary path. Preset, expiry,
 and passcode settings stay collapsed, and the manual connection-code form
 remains collapsed as a fallback. Plans and quota are not duplicated in the
-local dialog: sign in and open `seekskills.online/billing/` for the account
+local dialog: sign in and open `seekskills.online/quota/` for the account
 view. The sign-in proxy sends only the email and verification code during
 authentication and never uploads project data.
 Subscription and experience time remain independent and can coexist; any
 verified sharing email can buy either.
-On the public homepage and billing page, the verified sharing email owns one
-shared top-right account popover. Hover, focus, or click/tap reveals current
-plan classification, verified email, entitlement status, expiry, active links,
-remaining new-link credits, a one-time connection-code generator and copy
-control for non-local boards, logout, and created-link renew/revoke actions.
-The page at `seekskills.online/billing/` is titled **订阅额度**. Signed-out
-visitors log in first; signed-in visitors see up to five local task-goal board
-names above the plan/recharge section. Each board offers **直接创建分享链接**
-only when a new-link credit exists, plus **用一次性连接码创建分享链接**.
-Direct creation returns to the local board and opens the Share dialog without
-skipping local disclosure confirmation. Opening billing from a local dashboard
-performs an origin-checked browser handshake that receives only board names
-plus the loopback origin; no progress, status, update time, internal ID, path,
-task, log, source, or project content is exchanged. The handshake stays only in
-the current browser tab.
+The local Share dialog also includes one project-level quota-page opt-in with
+paired status, re-pair, and disconnect controls. It is off by default. Enabling
+it exposes only active confirmed goal names through the local bridge, capped
+at five by recent tracking activity; progress, tasks, paths, logs, and source
+never cross that bridge.
+On the public homepage, quota, and bills pages, the verified sharing email owns
+one shared top-right account popover. Hover, focus, or click/tap reveals
+current plan classification, verified email, entitlement status, expiry,
+active links, remaining new-link credits, and a primary **账单** link. The
+one-time connection-code generator and created-link renew/revoke controls are
+default-collapsed disclosures; logout is a quiet footer action. The page at
+`seekskills.online/quota/` is titled **订阅额度**. Signed-out visitors log in
+first; signed-in visitors load up to five active, confirmed local target names
+through the paired `127.0.0.1:4277` bridge above the plan/recharge section.
+Each target offers **直接创建分享链接** only when a new-link credit exists,
+plus **用一次性连接码创建分享链接**. Direct creation uses the authenticated
+loopback bridge to open the target project's selected goal and local Share
+confirmation without skipping disclosure. The Relay receives no target names,
+progress, status, update time, internal ID, path, task, log, or source.
+`/quota/bills/` lists the verified email's orders and opens a login-protected
+per-order refund confirmation; receipt links retain the no-login refund flow.
+Every public footer exposes **产品意见** with `514614690@qq.com`, `mailto:`,
+and copy feedback without making a network request.
 The public homepage is limited to an outcome hero, three value points, a
 three-step workflow, three static quota plans, and one **查看订阅额度** action.
 Once signed in, the local Share dialog refreshes the verified sharing-email
 session for share authorization and active-link limits. Plans, remaining
 credits, active links, and entitlement expiry stay in the signed-in account at
-`seekskills.online/billing/`; viewer pages never expose them.
+`seekskills.online/quota/`; viewer pages never expose them.
 Secure links and passcodes are masked by default with sharer reveal/copy
 controls and are never emitted by Agent-facing CLI output.
 
@@ -217,7 +225,8 @@ $GD share prepare --home "$PWD" --share-id sh_... --json
 $GD share sync --home "$PWD" --share-id sh_... --request sr_... --confirm --json
 ```
 
-  Missing goals are removed on sync. If zero goals remain, the confirmation
+  Missing, completed, or invalid goals are removed on sync. If zero goals
+  remain, the confirmation
   page explains that sync will revoke the share link.
 - Renew, revoke, and passcode rotation are explicit sharer actions:
 

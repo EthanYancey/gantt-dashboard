@@ -255,13 +255,13 @@ const scenarios = [
   },
   {
     slug: 'mid-project-adoption',
-    name: 'Billing Portal Migration',
+    name: 'Quota Portal Migration',
     async build(home) {
       await initSyntheticProject(home, {
-        name: 'Billing Portal Migration',
-        goal: 'Move the billing portal to the new account service without customer-visible downtime.',
+        name: 'Quota Portal Migration',
+        goal: 'Move the quota portal to the new account service without customer-visible downtime.',
         inScope: ['Legacy flow audit', 'Account-service adapters', 'Invoice and payment migration', 'Production cutover'],
-        outOfScope: ['New pricing rules', 'Billing UI redesign', 'Mobile billing'],
+        outOfScope: ['New pricing rules', 'Quota UI redesign', 'Mobile quota'],
         definitionOfDone: ['Shadow reconciliation matches legacy invoices', 'Payment update flow passes in staging', 'Cutover rollback drill succeeds'],
         keyDecisions: ['Use dual-read adapters during migration', 'Keep legacy writes behind a feature flag until cutover'],
         preservedBehavior: ['Existing customer invoices remain readable during migration'],
@@ -271,7 +271,7 @@ const scenarios = [
               id: 'discovery',
               title: 'Discovery',
               tasks: [
-                { id: 'D01', title: 'Audit legacy billing flows', effort: 3, status: 'not_started' },
+                { id: 'D01', title: 'Audit legacy quota flows', effort: 3, status: 'not_started' },
                 { id: 'D02', title: 'Map account-service contracts', effort: 2, status: 'not_started' },
               ],
             },
@@ -297,7 +297,7 @@ const scenarios = [
         },
       }, '2026-12-08T09:00:00.000Z');
 
-      updateTask(home, 'D01', { status: 'done', note: 'Legacy billing flows mapped' }, '2026-12-09T15:00:00.000Z');
+      updateTask(home, 'D01', { status: 'done', note: 'Legacy quota flows mapped' }, '2026-12-09T15:00:00.000Z');
       updateTask(home, 'D02', { status: 'done', note: 'Account-service contracts agreed' }, '2026-12-10T14:00:00.000Z');
       updateTask(home, 'M01', { status: 'done', note: 'Dual-read adapter implemented' }, '2026-12-11T17:00:00.000Z');
       updateTask(home, 'M02', { status: 'done', note: 'Invoice history backfilled' }, '2026-12-12T16:00:00.000Z');

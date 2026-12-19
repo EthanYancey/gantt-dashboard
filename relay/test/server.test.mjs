@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { createDurableMailQueue } from '../lib/mail-queue.mjs';
-import { BILLING_PLANS } from '../lib/billing-plans.mjs';
+import { QUOTA_PLANS } from '../lib/quota-plans.mjs';
 
 let createRelayServer;
 let sqliteAvailable = true;
@@ -38,7 +38,7 @@ async function startRelay(deliverEmail, overrides = {}) {
   };
 }
 
-relayTest('public storefront serves home and redirects pricing to billing', async () => {
+relayTest('public storefront serves home and redirects pricing to quota', async () => {
   const relay = await startRelay(async () => {});
   try {
     const response = await fetch(`${relay.baseUrl}/`, { redirect: 'manual' });
@@ -48,10 +48,10 @@ relayTest('public storefront serves home and redirects pricing to billing', asyn
     const html = await response.text();
     assert.match(html, /让项目进展/);
     assert.match(html, /href="https:\/\/github\.com\/EthanYancey\/gantt-dashboard#install"/);
-    assert.match(html, /class="button secondary" href="\/billing\/"/);
-    assert.match(html, /href="\/billing\/"/);
+    assert.match(html, /class="button secondary" href="\/quota\/"/);
+    assert.match(html, /href="\/quota\/"/);
     assert.doesNotMatch(html, /id="features"|class="cta-band"|class="plan-note"/);
-    assert.equal(html.match(/class="button secondary" href="\/billing\/"/g)?.length, 1);
+    assert.equal(html.match(/class="button secondary" href="\/quota\/"/g)?.length, 1);
     assert.doesNotMatch(html, /href="\/pricing\/"/);
     assert.match(html, /href="\/shared\/chrome\.css"/);
     assert.match(html, /<header class="site-header">/);
@@ -60,9 +60,9 @@ relayTest('public storefront serves home and redirects pricing to billing', asyn
     assert.match(html, /id="account-pill" class="account-pill" hidden/);
     assert.match(html, /\/site\/site\.js/);
     assert.doesNotMatch(html, /\{\{[A-Z0-9_]+\}\}/);
-    assert.match(html, new RegExp(`¥${BILLING_PLANS.monthly.amountFen / 100}`));
-    assert.match(html, new RegExp(`¥${BILLING_PLANS.annual.amountFen / 100}`));
-    assert.match(html, new RegExp(`¥${BILLING_PLANS.single.amountFen / 100}`));
+    assert.match(html, new RegExp(`¥${QUOTA_PLANS.monthly.amountFen / 100}`));
+    assert.match(html, new RegExp(`¥${QUOTA_PLANS.annual.amountFen / 100}`));
+    assert.match(html, new RegExp(`¥${QUOTA_PLANS.single.amountFen / 100}`));
     assert.match(html, /7 天体验包/);
     assert.match(html, /订阅与体验包独立计算/);
     assert.match(html, /最多 1 个分享目标（1 条链接）/);
@@ -72,8 +72,22 @@ relayTest('public storefront serves home and redirects pricing to billing', asyn
 
     const pricing = await fetch(`${relay.baseUrl}/pricing/`, { redirect: 'manual' });
     assert.equal(pricing.status, 301);
-    assert.equal(pricing.headers.get('location'), '/billing/');
-    const pricingHtml = await (await fetch(`${relay.baseUrl}/billing/`)).text();
+    assert.equal(pricing.headers.get('location'), '/quota/');
+    const legacyQuota = await fetch(`${relay.baseUrl}/billing/`, { redirect: 'manual' });
+    assert.equal(legacyQuota.status, 301);
+    assert.equal(legacyQuota.headers.get('location'), '/quota/');
+    const legacyRefund = await fetch(
+      `${relay.baseUrl}/billing/refund/${'B'.repeat(32)}`,
+      { redirect: 'manual' },
+    );
+    assert.equal(legacyRefund.status, 301);
+    assert.equal(
+      legacyRefund.headers.get('location'),
+      `/quota/refund/${'B'.repeat(32)}`,
+    );
+    const legacyApi = await fetch(`${relay.baseUrl}/api/billing/account`);
+    assert.equal(legacyApi.status, 404);
+    const pricingHtml = await (await fetch(`${relay.baseUrl}/quota/`)).text();
     assert.match(pricingHtml, /¥19/);
     assert.match(pricingHtml, /¥128/);
     assert.match(pricingHtml, /¥0\.99/);
@@ -107,10 +121,16 @@ relayTest('public storefront serves home and redirects pricing to billing', asyn
   }
 });
 
-relayTest('storefront, billing, and refund pages share one product chrome', async () => {
+relayTest('storefront, quota, and refund pages share one product chrome', async () => {
   const fixture = await startRelay(() => {});
   try {
-    const paths = ['/', '/billing/', `/billing/refund/${'A'.repeat(32)}`];
+    const paths = [
+      '/',
+      '/quota/',
+      '/quota/bills/',
+      `/quota/bills/ord_browser_test/refund/`,
+      `/quota/refund/${'A'.repeat(32)}`,
+    ];
     for (const pathname of paths) {
       const response = await fetch(`${fixture.baseUrl}${pathname}`);
       assert.equal(response.status, 200, pathname);
@@ -121,6 +141,8 @@ relayTest('storefront, billing, and refund pages share one product chrome', asyn
       assert.match(html, /class="site-header-actions"/, pathname);
       assert.match(html, /<footer class="site-footer">/, pathname);
       assert.match(html, /class="footer-grid"/, pathname);
+      assert.match(html, /\/shared\/feedback\.js/, pathname);
+      assert.match(html, /data-gd-feedback>产品意见/, pathname);
     }
   } finally {
     await fixture.close();
@@ -131,7 +153,7 @@ relayTest('email verification creates an HttpOnly sharer session cookie', async 
   const deliveries = [];
   const fixture = await startRelay((message) => deliveries.push(message));
   try {
-    const requestResponse = await fetch(`${fixture.baseUrl}/api/billing/email/request`, {
+    const requestResponse = await fetch(`${fixture.baseUrl}/api/quota/email/request`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ email: 'owner@example.com', purpose: 'checkout' }),
@@ -147,7 +169,7 @@ relayTest('email verification creates an HttpOnly sharer session cookie', async 
     assert.equal(requested.accepted, true);
     assert.equal(deliveries[0].code, '123456');
 
-    const verifyResponse = await fetch(`${fixture.baseUrl}/api/billing/email/verify`, {
+    const verifyResponse = await fetch(`${fixture.baseUrl}/api/quota/email/verify`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
@@ -178,18 +200,18 @@ relayTest('verified sharing email issues a one-time code that exchanges for a lo
     randomBytes: (size) => Buffer.alloc(size, ++randomFill),
   });
   try {
-    await fetch(`${fixture.baseUrl}/api/billing/email/request`, {
+    await fetch(`${fixture.baseUrl}/api/quota/email/request`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ email: 'owner@example.com' }),
     });
-    const verifyResponse = await fetch(`${fixture.baseUrl}/api/billing/email/verify`, {
+    const verifyResponse = await fetch(`${fixture.baseUrl}/api/quota/email/verify`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ email: 'owner@example.com', code: '123456' }),
     });
     const cookie = verifyResponse.headers.get('set-cookie').split(';', 1)[0];
-    const codeResponse = await fetch(`${fixture.baseUrl}/api/billing/connect-code`, {
+    const codeResponse = await fetch(`${fixture.baseUrl}/api/quota/connect-code`, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
@@ -202,7 +224,7 @@ relayTest('verified sharing email issues a one-time code that exchanges for a lo
     assert.match(issued.code, /^[A-Za-z0-9_-]{16}$/);
     assert.match(issued.expiresAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
 
-    const exchangeResponse = await fetch(`${fixture.baseUrl}/api/billing/connect-session`, {
+    const exchangeResponse = await fetch(`${fixture.baseUrl}/api/quota/connect-session`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ code: issued.code }),
@@ -212,7 +234,7 @@ relayTest('verified sharing email issues a one-time code that exchanges for a lo
     assert.equal(exchanged.ok, true);
     assert.match(exchanged.sessionToken, /^[A-Za-z0-9_-]{43}$/);
     assert.doesNotMatch(JSON.stringify(issued), new RegExp(exchanged.sessionToken));
-    assert.equal((await fetch(`${fixture.baseUrl}/api/billing/connect-session`, {
+    assert.equal((await fetch(`${fixture.baseUrl}/api/quota/connect-session`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ code: issued.code }),
@@ -249,19 +271,19 @@ relayTest('accepted terms create an order through the selected payment adapter',
   );
   fixtures.push(fixture);
   try {
-    await fetch(`${fixture.baseUrl}/api/billing/email/request`, {
+    await fetch(`${fixture.baseUrl}/api/quota/email/request`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ email: 'owner@example.com' }),
     });
-    const verifyResponse = await fetch(`${fixture.baseUrl}/api/billing/email/verify`, {
+    const verifyResponse = await fetch(`${fixture.baseUrl}/api/quota/email/verify`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ email: 'owner@example.com', code: '123456' }),
     });
     const cookie = verifyResponse.headers.get('set-cookie').split(';', 1)[0];
 
-    const rejected = await fetch(`${fixture.baseUrl}/api/billing/orders`, {
+    const rejected = await fetch(`${fixture.baseUrl}/api/quota/orders`, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
@@ -276,7 +298,7 @@ relayTest('accepted terms create an order through the selected payment adapter',
     });
     assert.equal(rejected.status, 400);
 
-    const response = await fetch(`${fixture.baseUrl}/api/billing/orders`, {
+    const response = await fetch(`${fixture.baseUrl}/api/quota/orders`, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
@@ -331,19 +353,19 @@ relayTest('verified provider webhook activates entitlement exposed by the accoun
   );
   fixtures.push(fixture);
   try {
-    await fetch(`${fixture.baseUrl}/api/billing/email/request`, {
+    await fetch(`${fixture.baseUrl}/api/quota/email/request`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ email: 'owner@example.com' }),
     });
-    const verifyResponse = await fetch(`${fixture.baseUrl}/api/billing/email/verify`, {
+    const verifyResponse = await fetch(`${fixture.baseUrl}/api/quota/email/verify`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ email: 'owner@example.com', code: '123456' }),
     });
     const cookie = verifyResponse.headers.get('set-cookie').split(';', 1)[0];
 
-    const orderResponse = await fetch(`${fixture.baseUrl}/api/billing/orders`, {
+    const orderResponse = await fetch(`${fixture.baseUrl}/api/quota/orders`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', cookie },
       body: JSON.stringify({
@@ -363,7 +385,7 @@ relayTest('verified provider webhook activates entitlement exposed by the accoun
     assert.equal(webhook.status, 200);
     assert.deepEqual(await webhook.json(), { received: true });
 
-    const stateResponse = await fetch(`${fixture.baseUrl}/api/billing/account`, {
+    const stateResponse = await fetch(`${fixture.baseUrl}/api/quota/account`, {
       headers: { cookie },
     });
     assert.equal(stateResponse.status, 200);
@@ -381,12 +403,13 @@ relayTest('verified provider webhook activates entitlement exposed by the accoun
 relayTest('hosted subscription quota page discloses price, quotas, and refund rules under strict CSP', async () => {
   const fixture = await startRelay(() => {});
   try {
-    const response = await fetch(`${fixture.baseUrl}/billing/`);
+    const response = await fetch(`${fixture.baseUrl}/quota/`);
     assert.equal(response.status, 200);
     assert.match(response.headers.get('content-type'), /^text\/html/);
     const csp = response.headers.get('content-security-policy');
     assert.match(csp, /script-src 'self'/);
     assert.match(csp, /style-src 'self'/);
+    assert.match(csp, /connect-src 'self' http:\/\/127\.0\.0\.1:4277/);
     assert.equal(csp.includes('unsafe-inline'), false);
     const html = await response.text();
     assert.match(html, /id="email-form"/);
@@ -401,7 +424,7 @@ relayTest('hosted subscription quota page discloses price, quotas, and refund ru
     assert.match(html, /id="local-boards-section"/);
     assert.match(html, /id="local-privacy-copy"/);
     assert.match(html, /id="local-boards-credit-note"/);
-    assert.match(html, /项目数据只收录看板名称，最多 5 个；另保存本机页面地址用于一键回连/);
+    assert.match(html, /项目数据只收录看板名称，最多 5 个/);
     assert.match(html, /不会读取或接收进度、状态、更新时间、内部编号、文件路径、任务、日志或源代码/);
     assert.match(html, /id="step-local"/);
     assert.doesNotMatch(html, /id="local-manual-connect"/);
@@ -430,24 +453,83 @@ relayTest('hosted subscription quota page discloses price, quotas, and refund ru
     assert.match(html, /365 次新建额度/);
     assert.doesNotMatch(html, /约\s*¥/);
     assert.doesNotMatch(html, /ANNUAL_MONTHLY_PRICE/);
-    assert.match(html, /不自动续费/);
+    assert.match(html, /不自动续费、不自动扣款/);
+    assert.ok(html.indexOf('不自动续费、不自动扣款') > html.indexOf('id="payment-section"'));
     assert.match(html, /7 天内/);
     assert.match(html, /未使用任何新建额度/);
     assert.match(html, /没有活跃分享链接/);
-    assert.match(html, /\/billing\/styles\.css/);
-    assert.match(html, /\/billing\/app\.js/);
+    assert.match(html, /\/quota\/styles\.css/);
+    assert.match(html, /\/quota\/app\.js/);
+    assert.match(html, /\/shared\/feedback\.js/);
+    assert.match(html, /data-gd-feedback>产品意见/);
     assert.doesNotMatch(html, /\{\{[A-Z0-9_]+\}\}/);
     assert.doesNotMatch(html, /pay-wechat|微信支付/);
 
-    const script = await fetch(`${fixture.baseUrl}/billing/app.js`);
+    const script = await fetch(`${fixture.baseUrl}/quota/app.js`);
     assert.equal(script.status, 200);
     assert.match(script.headers.get('content-type'), /^text\/javascript/);
-    assert.equal((await script.text()).includes('document.cookie'), false);
+    const appText = await script.text();
+    assert.equal(appText.includes('document.cookie'), false);
+    assert.equal(appText.includes('gantt-dashboard:local-board-request'), false);
+    assert.equal(appText.includes('gantt-dashboard:local-board-manifest'), false);
+    assert.match(appText, /127\.0\.0\.1:4277/);
     const accountScript = await fetch(`${fixture.baseUrl}/shared/account.js`);
     assert.equal(accountScript.status, 200);
     const accountText = await accountScript.text();
     assert.equal(accountText.includes('connect-local-button'), false);
-    assert.equal(accountText.includes('/api/billing/connect-code'), true);
+    assert.equal(accountText.includes('/api/quota/connect-code'), true);
+    assert.equal(accountText.includes('/quota/bills/'), true);
+    assert.equal(accountText.includes('account-connect-details'), true);
+    assert.equal(accountText.includes('account-shares-details'), true);
+  } finally {
+    await fixture.close();
+  }
+});
+
+relayTest('quota bills and account refund routes serve protected UI assets and shared feedback', async () => {
+  const fixture = await startRelay(() => {});
+  try {
+    const billsPage = await fetch(`${fixture.baseUrl}/quota/bills/`);
+    assert.equal(billsPage.status, 200);
+    assert.match(billsPage.headers.get('content-type'), /^text\/html/);
+    const billsHtml = await billsPage.text();
+    assert.match(billsHtml, /id="account-pill"/);
+    assert.match(billsHtml, /id="bills-list"/);
+    assert.match(billsHtml, /\/quota\/bills\.js/);
+    assert.match(billsHtml, /\/shared\/feedback\.js/);
+    assert.match(billsHtml, /data-gd-feedback>产品意见/);
+
+    const refundPage = await fetch(
+      `${fixture.baseUrl}/quota/bills/ord_browser_test/refund/`,
+    );
+    assert.equal(refundPage.status, 200);
+    const refundHtml = await refundPage.text();
+    assert.match(refundHtml, /\/quota\/bill-refund\.js/);
+    assert.match(refundHtml, /自助全额退款条件/);
+    assert.match(refundHtml, /data-gd-feedback>产品意见/);
+
+    for (const assetPath of [
+      '/quota/bills.js',
+      '/quota/bill-refund.js',
+      '/shared/feedback.js',
+    ]) {
+      const asset = await fetch(`${fixture.baseUrl}${assetPath}`);
+      assert.equal(asset.status, 200, assetPath);
+      assert.match(asset.headers.get('content-type'), /^text\/javascript/, assetPath);
+    }
+
+    const legacyBills = await fetch(`${fixture.baseUrl}/billing/bills/`, {
+      redirect: 'manual',
+    });
+    assert.equal(legacyBills.status, 301);
+    assert.equal(legacyBills.headers.get('location'), '/quota/bills/');
+
+    const signedOutBills = await fetch(`${fixture.baseUrl}/api/quota/bills`);
+    assert.equal(signedOutBills.status, 401);
+    const signedOutRefund = await fetch(
+      `${fixture.baseUrl}/api/quota/bills/ord_browser_test/refund`,
+    );
+    assert.equal(signedOutRefund.status, 401);
   } finally {
     await fixture.close();
   }
@@ -490,24 +572,24 @@ relayTest('health endpoint returns only minimal service status', async () => {
 relayTest('sharer logout revokes the server session and clears the cookie', async () => {
   const fixture = await startRelay(() => {});
   try {
-    await fetch(`${fixture.baseUrl}/api/billing/email/request`, {
+    await fetch(`${fixture.baseUrl}/api/quota/email/request`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ email: 'owner@example.com' }),
     });
-    const verify = await fetch(`${fixture.baseUrl}/api/billing/email/verify`, {
+    const verify = await fetch(`${fixture.baseUrl}/api/quota/email/verify`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ email: 'owner@example.com', code: '123456' }),
     });
     const cookie = verify.headers.get('set-cookie').split(';', 1)[0];
-    const logout = await fetch(`${fixture.baseUrl}/api/billing/logout`, {
+    const logout = await fetch(`${fixture.baseUrl}/api/quota/logout`, {
       method: 'POST',
       headers: { cookie },
     });
     assert.equal(logout.status, 204);
     assert.match(logout.headers.get('set-cookie'), /Max-Age=0/);
-    assert.equal((await fetch(`${fixture.baseUrl}/api/billing/account`, {
+    assert.equal((await fetch(`${fixture.baseUrl}/api/quota/account`, {
       headers: { cookie },
     })).status, 401);
   } finally {
@@ -530,26 +612,26 @@ relayTest('sharer self-refunds an unused order after provider success', async ()
     },
   });
   try {
-    await fetch(`${fixture.baseUrl}/api/billing/email/request`, {
+    await fetch(`${fixture.baseUrl}/api/quota/email/request`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ email: 'owner@example.com' }),
     });
-    const verifyResponse = await fetch(`${fixture.baseUrl}/api/billing/email/verify`, {
+    const verifyResponse = await fetch(`${fixture.baseUrl}/api/quota/email/verify`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ email: 'owner@example.com', code: '123456' }),
     });
     const cookie = verifyResponse.headers.get('set-cookie').split(';', 1)[0];
     const sessionToken = cookie.slice('gd_owner_session='.length);
-    const order = fixture.relay.billing.createSubscriptionOrder({
+    const order = fixture.relay.quota.createSubscriptionOrder({
       sessionToken,
       plan: 'monthly',
       provider: 'alipay',
       termsVersion: 'v1',
       acceptedTerms: true,
     });
-    fixture.relay.billing.recordVerifiedPayment({
+    fixture.relay.quota.recordVerifiedPayment({
       provider: 'alipay',
       providerEventId: 'evt_refund_paid',
       orderId: order.orderId,
@@ -558,7 +640,7 @@ relayTest('sharer self-refunds an unused order after provider success', async ()
       currency: 'CNY',
       status: 'succeeded',
     });
-    const response = await fetch(`${fixture.baseUrl}/api/billing/orders/${order.orderId}/refund`, {
+    const response = await fetch(`${fixture.baseUrl}/api/quota/orders/${order.orderId}/refund`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', cookie },
       body: '{}',
@@ -569,7 +651,63 @@ relayTest('sharer self-refunds an unused order after provider success', async ()
     assert.equal(result.amountFen, 1900);
     assert.equal(refunds.length, 1);
     assert.equal(refunds[0].orderId, order.orderId);
-    assert.equal(fixture.relay.billing.getAccountState({ sessionToken }).entitlement.active, false);
+    assert.equal(fixture.relay.quota.getAccountState({ sessionToken }).entitlement.active, false);
+  } finally {
+    await fixture.close();
+  }
+});
+
+relayTest('verified email lists its own quota bills and inspects one order refund', async () => {
+  const fixture = await startRelay(() => {}, {
+    now: () => new Date('2026-12-18T08:00:00.000Z'),
+  });
+  try {
+    await fetch(`${fixture.baseUrl}/api/quota/email/request`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'bills-owner@example.com' }),
+    });
+    const verifyResponse = await fetch(`${fixture.baseUrl}/api/quota/email/verify`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'bills-owner@example.com', code: '123456' }),
+    });
+    const cookie = verifyResponse.headers.get('set-cookie').split(';', 1)[0];
+    const sessionToken = cookie.slice('gd_owner_session='.length);
+    const order = fixture.relay.quota.createSubscriptionOrder({
+      sessionToken,
+      plan: 'monthly',
+      provider: 'alipay',
+      termsVersion: 'v1',
+      acceptedTerms: true,
+    });
+    fixture.relay.quota.recordVerifiedPayment({
+      provider: 'alipay',
+      providerEventId: 'evt_bills_list_paid',
+      orderId: order.orderId,
+      providerTransactionId: 'txn_bills_list_paid',
+      amountFen: 1900,
+      currency: 'CNY',
+      status: 'succeeded',
+    });
+    const billsResponse = await fetch(`${fixture.baseUrl}/api/quota/bills`, {
+      headers: { cookie },
+    });
+    assert.equal(billsResponse.status, 200);
+    const bills = await billsResponse.json();
+    assert.equal(bills.orders.length, 1);
+    assert.equal(bills.orders[0].orderId, order.orderId);
+    assert.equal(bills.orders[0].refund.canRequest, true);
+    assert.equal(bills.orders[0].refund.reasons.length, 0);
+
+    const inspectionResponse = await fetch(
+      `${fixture.baseUrl}/api/quota/bills/${order.orderId}/refund`,
+      { headers: { cookie } },
+    );
+    assert.equal(inspectionResponse.status, 200);
+    const inspection = await inspectionResponse.json();
+    assert.equal(inspection.amountFen, 1900);
+    assert.equal(inspection.canRequest, true);
   } finally {
     await fixture.close();
   }
@@ -592,26 +730,26 @@ relayTest('receipt refund link renders conditions and completes refund after exp
     },
   });
   try {
-    await fetch(`${fixture.baseUrl}/api/billing/email/request`, {
+    await fetch(`${fixture.baseUrl}/api/quota/email/request`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ email: 'owner@example.com' }),
     });
-    const verifyResponse = await fetch(`${fixture.baseUrl}/api/billing/email/verify`, {
+    const verifyResponse = await fetch(`${fixture.baseUrl}/api/quota/email/verify`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ email: 'owner@example.com', code: '123456' }),
     });
     const cookie = verifyResponse.headers.get('set-cookie').split(';', 1)[0];
     const sessionToken = cookie.slice('gd_owner_session='.length);
-    const order = fixture.relay.billing.createSubscriptionOrder({
+    const order = fixture.relay.quota.createSubscriptionOrder({
       sessionToken,
       plan: 'monthly',
       provider: 'alipay',
       termsVersion: 'v1',
       acceptedTerms: true,
     });
-    fixture.relay.billing.recordVerifiedPayment({
+    fixture.relay.quota.recordVerifiedPayment({
       provider: 'alipay',
       providerEventId: 'evt_link_paid',
       orderId: order.orderId,
@@ -623,7 +761,7 @@ relayTest('receipt refund link renders conditions and completes refund after exp
     const receipt = deliveries.find((message) => message.type === 'receipt');
     const token = receipt.refundUrl.split('/').at(-1);
 
-    const page = await fetch(`${fixture.baseUrl}/billing/refund/${token}`);
+    const page = await fetch(`${fixture.baseUrl}/quota/refund/${token}`);
     assert.equal(page.status, 200);
     assert.match(page.headers.get('content-security-policy') ?? '', /script-src 'self'/);
     assert.match(page.headers.get('content-security-policy') ?? '', /style-src 'self'/);
@@ -633,35 +771,35 @@ relayTest('receipt refund link renders conditions and completes refund after exp
     assert.match(pageHtml, /class="condition-list"/);
     assert.match(pageHtml, /id="refund-status"[^>]*aria-live="polite"/);
     assert.match(pageHtml, /同一购买邮箱/);
-    assert.match(pageHtml, /\/billing\/refund\.css/);
-    assert.match(pageHtml, /\/billing\/refund\.js/);
+    assert.match(pageHtml, /\/quota\/refund\.css/);
+    assert.match(pageHtml, /\/quota\/refund\.js/);
     assert.match(pageHtml, /href="\/shared\/chrome\.css"/);
     assert.match(pageHtml, /<header class="site-header">/);
 
-    const refundCss = await fetch(`${fixture.baseUrl}/billing/refund.css`);
+    const refundCss = await fetch(`${fixture.baseUrl}/quota/refund.css`);
     assert.equal(refundCss.status, 200);
     assert.match(refundCss.headers.get('content-type'), /^text\/css/);
     assert.match(await refundCss.text(), /\.refund-summary/);
 
-    const refundJs = await fetch(`${fixture.baseUrl}/billing/refund.js`);
+    const refundJs = await fetch(`${fixture.baseUrl}/quota/refund.js`);
     assert.equal(refundJs.status, 200);
     assert.match(refundJs.headers.get('content-type'), /^text\/javascript/);
     assert.match(await refundJs.text(), /dataset\.state/);
 
-    const inspectedResponse = await fetch(`${fixture.baseUrl}/api/billing/refund/${token}`);
+    const inspectedResponse = await fetch(`${fixture.baseUrl}/api/quota/refund/${token}`);
     assert.equal(inspectedResponse.status, 200);
     const inspected = await inspectedResponse.json();
     assert.equal(inspected.canRequest, true);
     assert.equal(inspected.amountFen, 1900);
 
-    const missingHeader = await fetch(`${fixture.baseUrl}/api/billing/refund/${token}`, {
+    const missingHeader = await fetch(`${fixture.baseUrl}/api/quota/refund/${token}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: '{}',
     });
     assert.equal(missingHeader.status, 400);
 
-    const confirmed = await fetch(`${fixture.baseUrl}/api/billing/refund/${token}`, {
+    const confirmed = await fetch(`${fixture.baseUrl}/api/quota/refund/${token}`, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
@@ -672,7 +810,7 @@ relayTest('receipt refund link renders conditions and completes refund after exp
     assert.equal(confirmed.status, 200);
     assert.equal((await confirmed.json()).status, 'refunded');
     assert.equal(refunds.length, 1);
-    assert.equal(fixture.relay.billing.getAccountState({ sessionToken }).entitlement.active, false);
+    assert.equal(fixture.relay.quota.getAccountState({ sessionToken }).entitlement.active, false);
   } finally {
     await fixture.close();
   }
@@ -682,7 +820,7 @@ relayTest('Relay persists verification email through the durable queue', async (
   const mailQueue = createDurableMailQueue({ databasePath: ':memory:' });
   const fixture = await startRelay(undefined, { mailQueue });
   try {
-    const response = await fetch(`${fixture.baseUrl}/api/billing/email/request`, {
+    const response = await fetch(`${fixture.baseUrl}/api/quota/email/request`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ email: 'owner@example.com' }),
@@ -699,12 +837,12 @@ relayTest('sharer creates an encrypted share once and updates it without another
   let now = new Date('2026-12-18T08:00:00.000Z');
   const fixture = await startRelay(() => {}, { now: () => now });
   try {
-    await fetch(`${fixture.baseUrl}/api/billing/email/request`, {
+    await fetch(`${fixture.baseUrl}/api/quota/email/request`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ email: 'owner@example.com' }),
     });
-    const verifyResponse = await fetch(`${fixture.baseUrl}/api/billing/email/verify`, {
+    const verifyResponse = await fetch(`${fixture.baseUrl}/api/quota/email/verify`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ email: 'owner@example.com', code: '123456' }),
@@ -712,14 +850,14 @@ relayTest('sharer creates an encrypted share once and updates it without another
     const setCookie = verifyResponse.headers.get('set-cookie');
     const cookie = setCookie.split(';', 1)[0];
     const sessionToken = cookie.slice('gd_owner_session='.length);
-    const order = fixture.relay.billing.createSubscriptionOrder({
+    const order = fixture.relay.quota.createSubscriptionOrder({
       sessionToken,
       plan: 'monthly',
       provider: 'alipay',
       termsVersion: 'v1',
       acceptedTerms: true,
     });
-    fixture.relay.billing.recordVerifiedPayment({
+    fixture.relay.quota.recordVerifiedPayment({
       provider: 'alipay',
       providerEventId: 'evt_share_setup',
       orderId: order.orderId,
@@ -755,7 +893,7 @@ relayTest('sharer creates an encrypted share once and updates it without another
       updatedAt: createResponse.headers.get('date') ? (await fixture.relay.shareStore.get(shareId)).updatedAt : undefined,
       supersededShareIds: [],
     });
-    assert.equal(fixture.relay.billing.getAccountState({ sessionToken }).entitlement.newLinkCredits, 29);
+    assert.equal(fixture.relay.quota.getAccountState({ sessionToken }).entitlement.newLinkCredits, 29);
     const listResponse = await fetch(`${fixture.baseUrl}/api/shares`, {
       headers: { cookie },
     });
@@ -778,7 +916,7 @@ relayTest('sharer creates an encrypted share once and updates it without another
       }),
     });
     assert.equal(updateResponse.status, 200);
-    assert.equal(fixture.relay.billing.getAccountState({ sessionToken }).entitlement.newLinkCredits, 29);
+    assert.equal(fixture.relay.quota.getAccountState({ sessionToken }).entitlement.newLinkCredits, 29);
     assert.equal((await fixture.relay.shareStore.get(shareId)).preset, 'minimal');
     assert.equal((await fixture.relay.shareStore.get(shareId)).expiresAt, originalExpiry);
 
@@ -796,14 +934,14 @@ relayTest('sharer creates an encrypted share once and updates it without another
       body: JSON.stringify({ expiresDays: 30 }),
     });
     assert.equal(renewResponse.status, 200);
-    assert.equal(fixture.relay.billing.getAccountState({ sessionToken }).entitlement.newLinkCredits, 29);
+    assert.equal(fixture.relay.quota.getAccountState({ sessionToken }).entitlement.newLinkCredits, 29);
 
     const revokeResponse = await fetch(`${fixture.baseUrl}/api/shares/${shareId}`, {
       method: 'DELETE',
       headers: { cookie },
     });
     assert.equal(revokeResponse.status, 204);
-    assert.equal(fixture.relay.billing.getAccountState({ sessionToken }).entitlement.activeLinks, 0);
+    assert.equal(fixture.relay.quota.getAccountState({ sessionToken }).entitlement.activeLinks, 0);
     assert.ok((await fixture.relay.shareStore.get(shareId)).revokedAt);
     assert.equal((await fixture.relay.shareStore.get(shareId)).envelope, null);
 
@@ -861,7 +999,7 @@ relayTest('sharer creates an encrypted share once and updates it without another
     now = new Date('2026-12-26T08:00:00.000Z');
     assert.equal((await fetch(`${fixture.baseUrl}/api/shares/${protectedId}/snapshot`)).status, 404);
     assert.equal(await fixture.relay.shareStore.get(protectedId), null);
-    assert.equal(fixture.relay.billing.getAccountState({ sessionToken }).entitlement.activeLinks, 0);
+    assert.equal(fixture.relay.quota.getAccountState({ sessionToken }).entitlement.activeLinks, 0);
   } finally {
     await fixture.close();
   }
@@ -881,26 +1019,26 @@ relayTest('new share links supersede older links sharing a goal key within one a
   };
   const goalKey = (fill) => Buffer.alloc(32, fill).toString('base64url');
   const createAccount = async (email) => {
-    await fetch(`${fixture.baseUrl}/api/billing/email/request`, {
+    await fetch(`${fixture.baseUrl}/api/quota/email/request`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ email }),
     });
-    const verify = await fetch(`${fixture.baseUrl}/api/billing/email/verify`, {
+    const verify = await fetch(`${fixture.baseUrl}/api/quota/email/verify`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ email, code: '123456' }),
     });
     const cookie = verify.headers.get('set-cookie').split(';', 1)[0];
     const sessionToken = cookie.slice('gd_owner_session='.length);
-    const order = fixture.relay.billing.createSubscriptionOrder({
+    const order = fixture.relay.quota.createSubscriptionOrder({
       sessionToken,
       plan: 'monthly',
       provider: 'alipay',
       termsVersion: 'v1',
       acceptedTerms: true,
     });
-    fixture.relay.billing.recordVerifiedPayment({
+    fixture.relay.quota.recordVerifiedPayment({
       provider: 'alipay',
       providerEventId: `evt_${email}`,
       orderId: order.orderId,
@@ -979,7 +1117,7 @@ relayTest('new share links supersede older links sharing a goal key within one a
     assert.equal(activeHintRetry.status, 200);
     assert.deepEqual((await activeHintRetry.json()).supersededShareIds, []);
     assert.equal((await fetch(`${fixture.baseUrl}/api/shares/${firstId}/snapshot`)).status, 200);
-    assert.equal(fixture.relay.billing.getAccountState({
+    assert.equal(fixture.relay.quota.getAccountState({
       sessionToken: accountA.sessionToken,
     }).entitlement.activeLinks, 2);
 
@@ -1004,7 +1142,7 @@ relayTest('new share links supersede older links sharing a goal key within one a
     });
     assert.equal(reconciledRetry.status, 200);
     assert.deepEqual((await reconciledRetry.json()).supersededShareIds, [firstId]);
-    assert.equal(fixture.relay.billing.getAccountState({
+    assert.equal(fixture.relay.quota.getAccountState({
       sessionToken: accountA.sessionToken,
     }).entitlement.activeLinks, 2);
 
@@ -1047,10 +1185,10 @@ relayTest('new share links supersede older links sharing a goal key within one a
     assert.equal((await fetch(
       `${fixture.baseUrl}/api/shares/${saturatedReplacementId}/snapshot`,
     )).status, 200);
-    assert.equal(fixture.relay.billing.getAccountState({
+    assert.equal(fixture.relay.quota.getAccountState({
       sessionToken: accountA.sessionToken,
     }).entitlement.activeLinks, 5);
-    assert.equal(fixture.relay.billing.getAccountState({
+    assert.equal(fixture.relay.quota.getAccountState({
       sessionToken: accountA.sessionToken,
     }).entitlement.newLinkCredits, 22);
 
@@ -1063,7 +1201,7 @@ relayTest('new share links supersede older links sharing a goal key within one a
     });
     assert.equal(otherAccount.status, 201);
     assert.deepEqual((await otherAccount.json()).supersededShareIds, []);
-    assert.equal(fixture.relay.billing.getAccountState({
+    assert.equal(fixture.relay.quota.getAccountState({
       sessionToken: accountB.sessionToken,
     }).entitlement.newLinkCredits, 29);
     assert.equal((await fetch(
@@ -1090,26 +1228,26 @@ relayTest('expired entitlement still allows existing-link renewal, sync, passcod
     },
   });
   try {
-    await fetch(`${fixture.baseUrl}/api/billing/email/request`, {
+    await fetch(`${fixture.baseUrl}/api/quota/email/request`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ email: 'expired@example.com' }),
     });
-    const verifyResponse = await fetch(`${fixture.baseUrl}/api/billing/email/verify`, {
+    const verifyResponse = await fetch(`${fixture.baseUrl}/api/quota/email/verify`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ email: 'expired@example.com', code: '123456' }),
     });
     let cookie = verifyResponse.headers.get('set-cookie').split(';', 1)[0];
     let sessionToken = cookie.slice('gd_owner_session='.length);
-    const order = fixture.relay.billing.createSubscriptionOrder({
+    const order = fixture.relay.quota.createSubscriptionOrder({
       sessionToken,
       plan: 'monthly',
       provider: 'alipay',
       termsVersion: 'v1',
       acceptedTerms: true,
     });
-    fixture.relay.billing.recordVerifiedPayment({
+    fixture.relay.quota.recordVerifiedPayment({
       provider: 'alipay',
       providerEventId: 'evt_expired_entitlement',
       orderId: order.orderId,
@@ -1142,12 +1280,12 @@ relayTest('expired entitlement still allows existing-link renewal, sync, passcod
     assert.equal(createResponse.status, 201);
 
     now = new Date('2027-01-18T08:00:00.000Z');
-    await fetch(`${fixture.baseUrl}/api/billing/email/request`, {
+    await fetch(`${fixture.baseUrl}/api/quota/email/request`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ email: 'expired@example.com' }),
     });
-    const refreshedVerify = await fetch(`${fixture.baseUrl}/api/billing/email/verify`, {
+    const refreshedVerify = await fetch(`${fixture.baseUrl}/api/quota/email/verify`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ email: 'expired@example.com', code: '123456' }),
@@ -1205,7 +1343,7 @@ relayTest('expired entitlement still allows existing-link renewal, sync, passcod
       headers: { cookie },
     });
     assert.equal(revoked.status, 204);
-    assert.equal(fixture.relay.billing.getAccountState({ sessionToken }).entitlement.activeLinks, 0);
+    assert.equal(fixture.relay.quota.getAccountState({ sessionToken }).entitlement.activeLinks, 0);
   } finally {
     await fixture.close();
   }

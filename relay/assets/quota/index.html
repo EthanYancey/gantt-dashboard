@@ -6,8 +6,8 @@
   <meta name="robots" content="noindex,nofollow,noarchive">
   <title>订阅额度 · Gantt Dashboard</title>
   <link rel="stylesheet" href="/shared/chrome.css">
-  <link rel="stylesheet" href="/billing/styles.css">
-  <script type="module" src="/billing/app.js"></script>
+  <link rel="stylesheet" href="/quota/styles.css">
+  <script type="module" src="/quota/app.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">跳到主要内容</a>
@@ -20,7 +20,7 @@
       <div class="site-header-actions">
         <nav class="site-nav" aria-label="主导航">
           <a href="/">首页</a>
-          <a class="nav-action" href="/billing/" aria-current="page">订阅额度</a>
+          <a class="nav-action" href="/quota/" aria-current="page">订阅额度</a>
         </nav>
         <div id="account-pill" class="account-pill" hidden></div>
       </div>
@@ -34,10 +34,6 @@
         <h1>订阅额度</h1>
         <p>登录分享邮箱后，查看本地任务目标看板并按需选择套餐补充新建额度。查看者免费；免费版无分享额度，仅支持本地追踪与导出。</p>
       </div>
-      <ul class="page-meta" aria-label="额度规则">
-        <li>手动续费</li>
-        <li>不自动续费、不自动扣款</li>
-      </ul>
     </header>
 
     <ol class="checkout-steps" id="checkout-steps" aria-label="分享与充值流程">
@@ -109,8 +105,9 @@
         </div>
         <div id="local-boards-empty" class="local-boards-state" hidden>
           <strong>尚未收到本机看板名称</strong>
-          <p>从本机 Gantt Dashboard 的分享面板打开本页后，这里会显示最多 5 个看板名称。非本机看板可在右上角个人模块生成一次性连接码。</p>
+          <p>请在本机 Gantt Dashboard 的分享面板中连接订阅额度页。这里只显示最近追踪的 5 个进行中且已确认目标。</p>
         </div>
+        <button id="local-boards-retry" class="button subtle local-boards-retry" type="button" hidden>重新读取本机看板</button>
         <div id="local-boards-summary" class="local-boards-summary" hidden></div>
         <p id="local-boards-credit-note" class="local-boards-credit-note" hidden></p>
         <div id="local-boards-list" class="local-boards-list"></div>
@@ -153,7 +150,7 @@
           <span class="plan-cta">选择体验包</span>
         </button>
       </div>
-      <details class="billing-rules">
+      <details class="quota-rules">
         <summary>查看额度与叠加规则</summary>
         <p>订阅与体验包独立计算，可同时购买。多条链接必须对应不同目标，一个目标只保留最新链接。多次购买体验包只累加体验天数，不新增额度或分享目标数；体验权益完全过期后重新购买，才会开启新的 {{SINGLE_DAYS}} 天周期并重置 {{SINGLE_CREDITS}} 次额度。</p>
       </details>
@@ -166,6 +163,10 @@
         <p>当前支持支付宝电脑网站支付。支付成功后，权益会绑定到已验证邮箱并自动回到本页。</p>
       </div>
       <div class="setting-panel payment-panel">
+        <ul class="payment-meta" aria-label="付款说明">
+          <li>手动续费</li>
+          <li>不自动续费、不自动扣款</li>
+        </ul>
         <div id="selected-plan-summary" class="selected-plan-summary" aria-live="polite"></div>
         <p id="payment-lock" class="quiet-notice">完成邮箱验证后即可创建支付订单。</p>
         <label class="terms-row" for="terms-accepted">
@@ -204,7 +205,8 @@
       </div>
       <nav class="footer-links" aria-label="页脚导航">
         <a href="/">首页</a>
-        <a href="/billing/">订阅额度</a>
+        <a href="/quota/">订阅额度</a>
+        <button type="button" class="footer-feedback" data-gd-feedback>产品意见</button>
       </nav>
       <div class="footer-meta">
         <span>Gantt Dashboard</span>
@@ -212,5 +214,6 @@
       </div>
     </div>
   </footer>
+  <script type="module" src="/shared/feedback.js"></script>
 </body>
 </html>

@@ -37,6 +37,8 @@ export const REQUIRED_RUNTIME_FILES = Object.freeze([
   'scripts/lib/insights.mjs',
   'scripts/lib/installer-runtime.mjs',
   'scripts/lib/installer.mjs',
+  'scripts/lib/local-bridge-store.mjs',
+  'scripts/lib/local-quota-bridge.mjs',
   'scripts/lib/logs.mjs',
   'scripts/lib/manifest.mjs',
   'scripts/lib/planner.mjs',

@@ -43,7 +43,7 @@
 ## Tests and documentation
 
 - Run `npm test` (dependency-free local Skill suite on Node.js 20+). Run
-  `npm run test:relay` separately on Node.js 24+ because Relay billing uses
+  `npm run test:relay` separately on Node.js 24+ because Relay quota uses
   `node:sqlite`, which is unavailable on Node.js 20. Server tests bind
   ephemeral localhost ports.
 - Add behavior tests under `test/` for every domain, CLI, server, or export

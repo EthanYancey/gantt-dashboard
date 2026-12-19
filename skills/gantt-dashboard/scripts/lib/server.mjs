@@ -4,6 +4,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { logSourcesSignature } from './logs.mjs';
+import { ValidationError } from './manifest.mjs';
 import { dashboardPath, writeJsonAtomic } from './store.mjs';
 import { readSnapshot, requireProject, syncWorkspace } from './workspace.mjs';
 import {
@@ -37,6 +38,18 @@ import {
   verifyHostedEmailCode,
 } from './share-service.mjs';
 import { resolveShareOwnerRoot } from './share-store.mjs';
+import {
+  listLocalBridgeTargets,
+  resolveLocalBridgeTarget,
+  setLocalBridgeProjectEnabled,
+} from './local-bridge-store.mjs';
+import {
+  LOCAL_QUOTA_BRIDGE_PORT,
+  startLocalQuotaBridge,
+  clearBridgePairing,
+  createBridgePairingCode,
+} from './local-quota-bridge.mjs';
+import { SHARE_RELAY_ORIGIN } from './share-policy.mjs';
 
 const LIB_DIR = path.dirname(fileURLToPath(import.meta.url));
 const CLI_ENTRY = path.resolve(LIB_DIR, '..', 'gantt-dashboard.mjs');
@@ -612,6 +625,8 @@ export async function startServer({
   version = readSkillVersion(SKILL_DIR),
   shareRoot = resolveShareOwnerRoot(),
   shareFetchImpl = fetch,
+  bridgePort = LOCAL_QUOTA_BRIDGE_PORT,
+  bridgeAllowedOrigin = undefined,
 } = {}) {
   const resolvedHome = path.resolve(home);
   let registry = readGoalRegistry(resolvedHome);
@@ -649,6 +664,13 @@ export async function startServer({
   const lastLogSignatures = new Map();
   let closed = false;
   let resolveClosed;
+  let bridgeHandle = null;
+  let bridgeInfo = {
+    available: false,
+    port: typeof bridgePort === 'number' ? bridgePort : null,
+    origin: null,
+    reason: null,
+  };
   const closedPromise = new Promise((resolve) => {
     resolveClosed = resolve;
   });
@@ -731,6 +753,9 @@ export async function startServer({
       '/api/share/email/verify',
       '/api/share/connect',
       '/api/share/disconnect',
+      '/api/share/bridge',
+      '/api/share/bridge/pair',
+      '/api/share/bridge/disconnect',
     ]);
     const isShareMethodAllowed = (
       ['GET', 'HEAD'].includes(request.method)
@@ -881,6 +906,32 @@ export async function startServer({
           });
         } else if (pathname === '/api/share/disconnect') {
           result = await disconnectHostedAccount({ root: shareRoot });
+        } else if (pathname === '/api/share/bridge') {
+          if (typeof body.enabled !== 'boolean') {
+            throw new ValidationError('enabled must be a boolean.', 'enabled');
+          }
+          const state = setLocalBridgeProjectEnabled(resolvedHome, body.enabled, {
+            now: now(),
+          });
+          result = {
+            enabled: state.projects.some((project) => (
+              project.projectHome === resolvedHome
+            )),
+          };
+        } else if (pathname === '/api/share/bridge/pair') {
+          if (!bridgeInfo.available) {
+            throw new ValidationError(
+              'Local quota bridge is unavailable. Check port 4277 and retry.',
+              'bridge',
+            );
+          }
+          const pending = createBridgePairingCode({ now: now() });
+          result = {
+            url: `${SHARE_RELAY_ORIGIN}/quota/#gd-bridge-pair=${encodeURIComponent(pending.code)}`,
+            expiresAt: pending.expiresAt,
+          };
+        } else if (pathname === '/api/share/bridge/disconnect') {
+          result = clearBridgePairing();
         }
         sendJson(response, 200, { ok: true, ...result });
       } catch (error) {
@@ -1061,6 +1112,42 @@ export async function startServer({
 
   const actualPort = server.address().port;
   const url = `http://${host}:${actualPort}/`;
+  if (bridgePort !== false && bridgePort != null) {
+    try {
+      bridgeHandle = await startLocalQuotaBridge({
+        port: bridgePort,
+        allowedOrigin: bridgeAllowedOrigin,
+        now,
+        getTargets: () => listLocalBridgeTargets({ now: now() }),
+        resolveTarget: (targetId) => resolveLocalBridgeTarget(targetId),
+        openTarget: async (target) => {
+          const ensured = await ensureServer({
+            home: target.projectHome,
+            goalId: target.goalId,
+            open: 'none',
+          });
+          const targetUrl = new URL(ensured.url);
+          const fragment = new URLSearchParams(targetUrl.hash.replace(/^#/, ''));
+          fragment.set('gd-share', '1');
+          targetUrl.hash = fragment.toString();
+          return targetUrl.toString();
+        },
+      });
+      bridgeInfo = {
+        available: true,
+        port: bridgeHandle.port,
+        origin: bridgeHandle.origin,
+        reason: null,
+      };
+    } catch (error) {
+      bridgeInfo = {
+        available: false,
+        port: typeof bridgePort === 'number' ? bridgePort : null,
+        origin: null,
+        reason: error?.code ?? 'unavailable',
+      };
+    }
+  }
   writeServerRegistry(resolvedHome, {
     host,
     port: actualPort,
@@ -1198,7 +1285,9 @@ export async function startServer({
     }
     clients.clear();
     removeOwnedServerRegistry(resolvedHome, process.pid, actualPort);
-    server.close(() => resolveClosed());
+    const mainClosed = new Promise((resolve) => server.close(resolve));
+    const bridgeClosed = bridgeHandle ? bridgeHandle.close() : Promise.resolve();
+    Promise.all([mainClosed, bridgeClosed]).then(resolveClosed);
     server.closeAllConnections?.();
     return closedPromise;
   };
@@ -1217,5 +1306,6 @@ export async function startServer({
     get clientCount() {
       return clients.size;
     },
+    bridge: bridgeInfo,
   };
 }

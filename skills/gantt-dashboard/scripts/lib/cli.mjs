@@ -47,6 +47,10 @@ import { resolveManagedInstall } from './update-store.mjs';
 import { SKILL_DIR, packageVersion } from './version.mjs';
 import { normalizeShareExpiryDays, validateShareGoalIds } from './share-policy.mjs';
 import {
+  listLocalBridgeTargets,
+  setLocalBridgeProjectEnabled,
+} from './local-bridge-store.mjs';
+import {
   createHostedShare,
   getLocalShareStatus,
   listLocalShares,
@@ -209,6 +213,8 @@ Usage:
   gantt-dashboard version decide later|skip [--home DIR] [--json]
   gantt-dashboard version install [--home DIR] --confirm [--json]
   gantt-dashboard adapter context [--home DIR] [--json]
+  gantt-dashboard bridge project enable|disable [--home DIR] [--json]
+  gantt-dashboard bridge targets [--json]
   gantt-dashboard help prompt [--home DIR] [--goal-id ID] [--trigger auto|routine|explicit|unfamiliar]
                               [--lang zh|en] [--claim] [--json]
   gantt-dashboard export FORMAT --out PATH [--home DIR] [--lang zh|en] [--json]
@@ -223,6 +229,7 @@ Commands:
   set     Update a requirement, test, or decision.
   plan    Inspect a proposed plan or merge a confirmed plan into a project.
   workflow Inspect and confirm the evidence-derived five-step workflow.
+  bridge  Control local quota-page targets and inspect their LRU order.
   remove  Remove an empty task after explicit confirmation.
   event   Record an activity, waiting state, or explicit test result.
   serve   Start the localhost live dashboard server.
@@ -1908,6 +1915,19 @@ export async function runCli(argv, {
           'kind',
         );
       }
+    } else if (command === 'bridge') {
+      const valid = (
+        (positional.length === 1 && positional[0] === 'targets')
+        || (positional.length === 2
+          && positional[0] === 'project'
+          && ['enable', 'disable'].includes(positional[1]))
+      );
+      if (!valid) {
+        throw new ValidationError(
+          'Usage: gantt-dashboard bridge project enable|disable | bridge targets',
+          'kind',
+        );
+      }
     } else if (command === 'help') {
       if (positional.length !== 1 || positional[0] !== 'prompt') {
         throw new ValidationError('Usage: gantt-dashboard help prompt [--home DIR] [--json]', 'kind');
@@ -1954,6 +1974,7 @@ export async function runCli(argv, {
         fetchImpl,
         shareRoot,
       });
+      else if (command === 'bridge') runBridge(flags, positional, cwd, io, now);
       else if (command === 'help') runHelpPrompt(flags, cwd, io, now);
       else if (command === 'export') await runExport(flags, positional, cwd, io, now);
       else if (command === 'add') runAdd(flags, positional, cwd, io, now);
@@ -2246,4 +2267,40 @@ async function runShare(flags, positional, cwd, io, now, {
     return;
   }
   throw new ValidationError('Unsupported share command.', 'kind');
+}
+
+function runBridge(flags, positional, cwd, io, now) {
+  if (positional.length === 1 && positional[0] === 'targets') {
+    const targets = listLocalBridgeTargets({ now: now() });
+    const text = targets.length
+      ? [
+        'Local quota targets (LRU):',
+        ...targets.map((target, index) => `  ${index + 1}. ${target.name}`),
+        '',
+      ].join('\n')
+      : 'No local quota targets.\n';
+    outputSummary(io, flags, { targets }, text);
+    return;
+  }
+  if (
+    positional.length === 2
+    && positional[0] === 'project'
+    && ['enable', 'disable'].includes(positional[1])
+  ) {
+    const projectHome = findProjectHome(flags, cwd);
+    requireProject(projectHome);
+    const enabled = positional[1] === 'enable';
+    setLocalBridgeProjectEnabled(projectHome, enabled, { now: now() });
+    outputSummary(
+      io,
+      flags,
+      { projectHome, enabled },
+      `${enabled ? 'Enabled' : 'Disabled'} local quota targets for ${projectHome}.\n`,
+    );
+    return;
+  }
+  throw new ValidationError(
+    'Usage: gantt-dashboard bridge project enable|disable | bridge targets',
+    'kind',
+  );
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { createBillingService } from '../lib/billing-service.mjs';
+import { createQuotaService } from '../lib/quota-service.mjs';
 import { runPaymentReconciliation } from '../lib/reconciliation-scheduler.mjs';
 import { runRefundReconciliation } from '../lib/reconciliation-scheduler.mjs';
 import {
@@ -12,7 +12,7 @@ import {
 test('payment reconciliation activates an order confirmed by the provider query', async () => {
   let now = new Date('2026-12-18T08:00:00.000Z');
   let sequence = 0;
-  const billing = createBillingService({
+  const quota = createQuotaService({
     databasePath: ':memory:',
     now: () => now,
     deliverEmail: () => {},
@@ -24,12 +24,12 @@ test('payment reconciliation activates an order confirmed by the provider query'
       return bytes;
     },
   });
-  billing.requestEmailVerification({ email: 'owner@example.com' });
-  const { sessionToken } = billing.verifyEmailCode({
+  quota.requestEmailVerification({ email: 'owner@example.com' });
+  const { sessionToken } = quota.verifyEmailCode({
     email: 'owner@example.com',
     code: '123456',
   });
-  const order = billing.createSubscriptionOrder({
+  const order = quota.createSubscriptionOrder({
     sessionToken,
     plan: 'monthly',
     provider: 'alipay',
@@ -38,7 +38,7 @@ test('payment reconciliation activates an order confirmed by the provider query'
   });
   now = new Date('2026-12-18T08:02:00.000Z');
   const result = await runPaymentReconciliation({
-    billing,
+    quota,
     paymentProviders: {
       alipay: {
         async queryPayment({ order: current }) {
@@ -55,17 +55,17 @@ test('payment reconciliation activates an order confirmed by the provider query'
     },
   });
   assert.deepEqual(result, { checked: 1, paid: 1, failed: 0 });
-  const state = billing.getAccountState({ sessionToken });
+  const state = quota.getAccountState({ sessionToken });
   assert.equal(state.entitlement.active, true);
   assert.equal(state.entitlement.newLinkCredits, 30);
-  billing.close();
+  quota.close();
 });
 
 test('reconciliation worker does not overlap concurrent runs', async () => {
   let paid = 0;
   const worker = createPaymentReconciliationWorker({
     intervalMs: 1000,
-    billing: {
+    quota: {
       listReconcilableOrders: () => [{
         orderId: 'ord_fixture',
         provider: 'alipay',
@@ -98,7 +98,7 @@ test('reconciliation worker does not overlap concurrent runs', async () => {
 test('refund reconciliation completes only a provider-confirmed refund', async () => {
   let now = new Date('2026-12-18T08:00:00.000Z');
   let sequence = 0;
-  const billing = createBillingService({
+  const quota = createQuotaService({
     databasePath: ':memory:',
     now: () => now,
     deliverEmail: () => {},
@@ -110,19 +110,19 @@ test('refund reconciliation completes only a provider-confirmed refund', async (
       return bytes;
     },
   });
-  billing.requestEmailVerification({ email: 'owner@example.com' });
-  const { sessionToken } = billing.verifyEmailCode({
+  quota.requestEmailVerification({ email: 'owner@example.com' });
+  const { sessionToken } = quota.verifyEmailCode({
     email: 'owner@example.com',
     code: '123456',
   });
-  const order = billing.createSubscriptionOrder({
+  const order = quota.createSubscriptionOrder({
     sessionToken,
     plan: 'monthly',
     provider: 'wechat',
     termsVersion: 'v1',
     acceptedTerms: true,
   });
-  billing.recordVerifiedPayment({
+  quota.recordVerifiedPayment({
     provider: 'wechat',
     providerEventId: 'evt_paid',
     orderId: order.orderId,
@@ -131,10 +131,10 @@ test('refund reconciliation completes only a provider-confirmed refund', async (
     currency: 'CNY',
     status: 'succeeded',
   });
-  billing.requestSelfServiceRefund({ sessionToken, orderId: order.orderId });
+  quota.requestSelfServiceRefund({ sessionToken, orderId: order.orderId });
   now = new Date('2026-12-18T08:02:00.000Z');
   const result = await runRefundReconciliation({
-    billing,
+    quota,
     paymentProviders: {
       wechat: {
         async queryRefund({ order: current, refundId }) {
@@ -152,15 +152,15 @@ test('refund reconciliation completes only a provider-confirmed refund', async (
     },
   });
   assert.deepEqual(result, { checked: 1, refunded: 1, failed: 0 });
-  assert.equal(billing.getAccountState({ sessionToken }).entitlement.active, false);
-  billing.close();
+  assert.equal(quota.getAccountState({ sessionToken }).entitlement.active, false);
+  quota.close();
 });
 
 test('refund reconciliation worker prevents overlapping runs', async () => {
   let completed = 0;
   const worker = createRefundReconciliationWorker({
     intervalMs: 1000,
-    billing: {
+    quota: {
       listRefundPendingOrders: () => [{
         orderId: 'ord_refund_fixture',
         provider: 'wechat',

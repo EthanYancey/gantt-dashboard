@@ -15,16 +15,16 @@ export function isBalanceInsufficient(errorCode) {
 }
 
 export function maybeQueueRefundBalanceAlert({
-  billing,
+  quota,
   mailQueue,
   alertEmail,
   now = () => new Date(),
   force = false,
 } = {}) {
   if (!alertEmail || !mailQueue || typeof mailQueue.enqueue !== 'function') return false;
-  const summary = billing.getPendingRefundSummary();
+  const summary = quota.getPendingRefundSummary();
   if (!summary || summary.totalFen <= 0) return false;
-  if (!force && !billing.shouldSendRefundAlert({ totalFen: summary.totalFen })) return false;
+  if (!force && !quota.shouldSendRefundAlert({ totalFen: summary.totalFen })) return false;
   try {
     mailQueue.enqueue({
       to: alertEmail,
@@ -34,7 +34,7 @@ export function maybeQueueRefundBalanceAlert({
       occurredAt: nowIso(now),
       manualReview: force,
     });
-    billing.markRefundAlertSent({ totalFen: summary.totalFen });
+    quota.markRefundAlertSent({ totalFen: summary.totalFen });
     return true;
   } catch {
     return false;
@@ -42,7 +42,7 @@ export function maybeQueueRefundBalanceAlert({
 }
 
 export async function attemptRefundOrder({
-  billing,
+  quota,
   paymentProviders = {},
   orderId,
   mailQueue,
@@ -55,7 +55,7 @@ export async function attemptRefundOrder({
   }
   inFlightRefunds.add(normalizedOrderId);
   try {
-    const order = billing.getOrder(normalizedOrderId);
+    const order = quota.getOrder(normalizedOrderId);
     if (!order || order.status !== 'refund_pending') {
       return {
         status: order?.status ?? 'not_found',
@@ -65,7 +65,7 @@ export async function attemptRefundOrder({
     }
     const adapter = paymentProviders[order.provider];
     if (!adapter || typeof adapter.refund !== 'function') {
-      const failed = billing.recordRefundAttemptFailure({
+      const failed = quota.recordRefundAttemptFailure({
         orderId: order.orderId,
         errorCode: 'provider_unavailable',
         at: nowIso(now),
@@ -86,7 +86,7 @@ export async function attemptRefundOrder({
         refundId: `refund_${order.orderId}`,
       });
       if (String(providerResult?.status ?? '').toLowerCase() !== 'succeeded') {
-        const failed = billing.recordRefundAttemptFailure({
+        const failed = quota.recordRefundAttemptFailure({
           orderId: order.orderId,
           errorCode: 'provider_pending',
           at: nowIso(now),
@@ -99,7 +99,7 @@ export async function attemptRefundOrder({
           errorCode: 'provider_pending',
         };
       }
-      const completed = billing.recordVerifiedRefund({
+      const completed = quota.recordVerifiedRefund({
         provider: order.provider,
         providerEventId: String(providerResult.eventId ?? `self:${order.orderId}`),
         orderId: order.orderId,
@@ -118,14 +118,14 @@ export async function attemptRefundOrder({
       };
     } catch (error) {
       const errorCode = providerErrorCode(error);
-      const failed = billing.recordRefundAttemptFailure({
+      const failed = quota.recordRefundAttemptFailure({
         orderId: order.orderId,
         errorCode,
         at: nowIso(now),
       });
       const alertQueued = isBalanceInsufficient(errorCode)
         ? maybeQueueRefundBalanceAlert({
-          billing,
+          quota,
           mailQueue,
           alertEmail,
           now,
@@ -147,20 +147,20 @@ export async function attemptRefundOrder({
 }
 
 export async function runRefundRetryBatch({
-  billing,
+  quota,
   paymentProviders = {},
   mailQueue,
   alertEmail,
   now = () => new Date(),
   limit = 50,
 } = {}) {
-  const due = billing.listDueRefundRetries({ limit });
+  const due = quota.listDueRefundRetries({ limit });
   let refunded = 0;
   let pending = 0;
   let manualReview = 0;
   for (const order of due) {
     const result = await attemptRefundOrder({
-      billing,
+      quota,
       paymentProviders,
       orderId: order.orderId,
       mailQueue,
@@ -175,7 +175,7 @@ export async function runRefundRetryBatch({
 }
 
 export function createAutoRefundWorker({
-  billing,
+  quota,
   paymentProviders = {},
   mailQueue,
   alertEmail,
@@ -196,7 +196,7 @@ export function createAutoRefundWorker({
     running = true;
     try {
       return await runRefundRetryBatch({
-        billing,
+        quota,
         paymentProviders,
         mailQueue,
         alertEmail,

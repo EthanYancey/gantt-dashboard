@@ -4,32 +4,37 @@ The optional sharing Relay serves encrypted read-only progress shares at
 `https://seekskills.online`. Local tracking, exports, and previews do not
 require it.
 
-The same Relay serves the public product homepage at `/`; `/billing/` is the
-**订阅额度** page for email sign-in, local-board return actions, quota plans,
-checkout, and refund policy.
-`/pricing/` redirects to `/billing/`. These public pages are static and make no
-external request. The homepage, billing console, and receipt-linked refund
-page share `/shared/chrome.css` so the brand header, navigation, footer,
+The same Relay serves the public product homepage at `/`; `/quota/` is the
+**订阅额度** page for email sign-in, local-target bridge actions, quota plans,
+checkout, payment disclosure, and refund policy. `/quota/bills/` lists the
+verified email's orders and opens the login-protected per-order refund page;
+email receipts retain the no-login `/quota/refund/<token>` route.
+`/pricing/` redirects to `/quota/`. These public pages are static and make no
+external request. Legacy `/billing/` and `/billing/refund/<token>` routes
+return 301 to their `/quota/` equivalents. The homepage, quota console, bills,
+and refund pages share `/shared/chrome.css` so the brand header, navigation, footer,
 typography, and product spacing stay identical across all public surfaces.
-The homepage and billing console also share `/shared/account.js` for the
+The homepage and quota console also share `/shared/account.js` for the
 top-right account menu; signed-in users open one account popover by hover,
 keyboard focus, or click/tap. It carries a one-time connection-code generator
-and copy control, plan classification, verified email, entitlement, logout, and
-created-link renew/revoke actions. After sign-in, the billing body places the
-local-board list above the plan/recharge section: an origin-checked browser
-handshake receives up to five board names
-plus the loopback routing origin, with visible privacy disclosure and
-tab-scoped storage only. The Relay never receives or stores that manifest.
-Each board card exposes a credit-gated direct-create action and a one-time-code
-action. Signed-out visitors verify the sharing email before boards, plans, or
-payment are revealed.
-The same `/billing/` page has a hash-only session-sync mode for the local Share
+and copy control, plan classification, verified email, entitlement, a primary
+**账单** link, logout, and default-collapsed one-time-code and created-link
+disclosures. After sign-in, the quota body places the local-target list above
+the plan/recharge section. The list comes only from the paired loopback bridge
+at `127.0.0.1:4277`: the Relay never receives or stores target names, progress,
+paths, tasks, logs, or source. Each local target card exposes a credit-gated
+direct-create action and a one-time-code action. Signed-out visitors verify
+the sharing email before targets, plans, or payment are revealed.
+The same `/quota/` page has a hash-only session-sync mode for the local Share
 panel. A short-lived popup receives the loopback origin and random nonce in
 the fragment, uses the existing browser email session, and posts back only a
 one-time connection code to that exact origin. Signed-out popups close without
 creating a session; no project data is exchanged.
 The homepage uses a concise business layout: outcome hero, three value points,
 three-step workflow, three static quota plans, and one subscription CTA.
+Every public footer also exposes **产品意见**, opening an accessible local
+dialog with `514614690@qq.com`, `mailto:`, and copy feedback; it makes no
+network request.
 
 ## Boundary
 
@@ -37,7 +42,7 @@ three-step workflow, three static quota plans, and one subscription CTA.
   AES-256-GCM, and keeps the 256-bit content key on the sharer computer and in
   the viewer URL fragment. The Relay stores ciphertext and routing metadata,
   never plaintext snapshots, content keys, or passcodes.
-- Creating a new share link requires billing entitlement. Renewal, sync,
+- Creating a new share link requires quota entitlement. Renewal, sync,
   passcode rotation, and revocation for an existing active, unrevoked link
   remain free and never return `402`. Viewer access is free and requires no
   email.
@@ -55,6 +60,9 @@ three-step workflow, three static quota plans, and one subscription CTA.
   limiting.
 - Production writes fail closed. Revocation clears ciphertext and unlock
   sessions; expiry purges rows and releases active-link capacity.
+- Local quota-page pairing uses an exact `https://seekskills.online` Origin,
+  one-time code exchange, a single hashed device token, and authenticated
+  `/api/quota/bridge/targets` and `/api/quota/bridge/open` calls.
 
 ## Runtime
 
@@ -83,7 +91,7 @@ Payment adapters in V2.0.0:
 - Alipay page checkout, notification, payment query, refund, and refund query
   use RSA2 signing and verified seller/app/amount bindings.
 - WeChat Pay API v3 code remains in the repository for a later release, but
-  it is not exposed in the V2.0.0 billing UI, not configured in production,
+  it is not exposed in the V2.0.0 quota UI, not configured in production,
   and not part of V2.0.0 acceptance.
 
 Email adapters:

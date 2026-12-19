@@ -24,7 +24,7 @@ test('production deploy configs pin the domain, loopback relay, and hardened sys
   assert.match(env, /^GANTT_RELAY_HOST=127\.0\.0\.1$/m);
   assert.match(env, /^GANTT_RELAY_PORT=8787$/m);
   assert.match(env, /^GANTT_RELAY_DB=\/var\/lib\/gantt-relay\/relay\.sqlite$/m);
-  assert.match(env, /^GANTT_BILLING_CODE_SECRET=$/m);
+  assert.match(env, /^GANTT_QUOTA_CODE_SECRET=$/m);
   assert.match(env, /^GANTT_PUBLIC_URL=https:\/\/seekskills\.online$/m);
   assert.match(env, /^GANTT_REFUND_ALERT_EMAIL=$/m);
   assert.equal(/NPM_TOKEN|NODE_AUTH_TOKEN/.test(env), false);
@@ -36,8 +36,8 @@ test('public relay pages expose the approved ICP filing link', () => {
   const assets = path.resolve(import.meta.dirname, '..', 'assets');
   for (const page of [
     path.join(assets, 'site', 'index.html'),
-    path.join(assets, 'billing', 'index.html'),
-    path.join(assets, 'billing', 'refund.html'),
+    path.join(assets, 'quota', 'index.html'),
+    path.join(assets, 'quota', 'refund.html'),
     path.join(assets, 'viewer', 'index.html'),
   ]) {
     const html = fs.readFileSync(page, 'utf8');

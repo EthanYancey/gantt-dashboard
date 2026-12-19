@@ -1,6 +1,6 @@
 export const ACTIVE_LINK_LIMIT = 5;
 
-export const BILLING_PLANS = Object.freeze({
+export const QUOTA_PLANS = Object.freeze({
   monthly: Object.freeze({
     plan: 'monthly',
     entitlementKind: 'subscription',
@@ -37,13 +37,13 @@ export const BILLING_PLANS = Object.freeze({
 });
 
 export function plansForEntitlementKind(kind) {
-  return Object.values(BILLING_PLANS)
+  return Object.values(QUOTA_PLANS)
     .filter((definition) => definition.entitlementKind === kind)
     .map((definition) => definition.plan);
 }
 
 export function checkoutSubjectForPlan(plan) {
-  const definition = BILLING_PLANS[plan];
-  if (!definition) throw new Error('Invalid billing plan.');
+  const definition = QUOTA_PLANS[plan];
+  if (!definition) throw new Error('Invalid quota plan.');
   return definition.checkoutSubject;
 }

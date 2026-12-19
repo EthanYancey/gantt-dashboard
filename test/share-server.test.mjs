@@ -226,7 +226,7 @@ test('Owner dashboard API connects once, creates a share, and exposes secrets on
         path: requestUrl.pathname,
         body,
       });
-      if (requestUrl.pathname === '/api/billing/connect-session') {
+      if (requestUrl.pathname === '/api/quota/connect-session') {
         return new Response(JSON.stringify({
           ok: true,
           sessionToken,
@@ -236,7 +236,7 @@ test('Owner dashboard API connects once, creates a share, and exposes secrets on
           headers: { 'content-type': 'application/json' },
         });
       }
-      if (requestUrl.pathname === '/api/billing/email/request') {
+      if (requestUrl.pathname === '/api/quota/email/request') {
         if (body.email !== 'owner@example.com') {
           return new Response(JSON.stringify({
             error: 'A valid email address is required.',
@@ -255,7 +255,7 @@ test('Owner dashboard API connects once, creates a share, and exposes secrets on
           headers: { 'content-type': 'application/json' },
         });
       }
-      if (requestUrl.pathname === '/api/billing/email/verify') {
+      if (requestUrl.pathname === '/api/quota/email/verify') {
         if (body.code !== '123456') {
           return new Response(JSON.stringify({
             error: 'Verification code is invalid or expired.',
@@ -275,7 +275,7 @@ test('Owner dashboard API connects once, creates a share, and exposes secrets on
           },
         });
       }
-      if (requestUrl.pathname === '/api/billing/account') {
+      if (requestUrl.pathname === '/api/quota/account') {
         return new Response(JSON.stringify({
           account: { email: 'owner@example.com' },
           entitlement: {
@@ -396,7 +396,7 @@ test('Owner dashboard API connects once, creates a share, and exposes secrets on
     });
     assert.equal(connected.response.status, 200);
     assert.equal(JSON.stringify(connected.body).includes(sessionToken), false);
-    assert.equal(relayCalls[0].path, '/api/billing/connect-session');
+    assert.equal(relayCalls[0].path, '/api/quota/connect-session');
 
     const created = await api('/api/share/create', 'POST', {
       requestId: prepared.body.requestId,
@@ -468,7 +468,7 @@ test('Owner dashboard API connects once, creates a share, and exposes secrets on
     assert.equal(requestedCode.body.email, 'owner@example.com');
     assert.equal(JSON.stringify(requestedCode.body).includes(sessionToken), false);
     const emailRequestCall = relayCalls.filter((call) => (
-      call.path === '/api/billing/email/request'
+      call.path === '/api/quota/email/request'
     )).at(-1);
     assert.deepEqual(emailRequestCall.body, {
       email: 'owner@example.com',

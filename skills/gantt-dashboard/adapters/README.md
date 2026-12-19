@@ -93,7 +93,7 @@ read-only link”, “external view”, and equivalent Chinese phrases such as
   Secrets appear only in the local sharer **Share** panel, where cards mask
   links and passcodes by default and require an explicit reveal/copy action.
 - The sharing email connection uses a short-lived one-time code generated at
-  `seekskills.online/billing/`; the long-lived session is stored only in
+  `seekskills.online/quota/`; the long-lived session is stored only in
   local app data and never passes through Agent output.
 - Only confirmed or completed goals are shareable. Unconfirmed, draft,
   archived, deleted, and out-of-dashboard goals are rejected. Sharing Relay

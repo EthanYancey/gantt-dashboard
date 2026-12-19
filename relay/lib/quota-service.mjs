@@ -2,23 +2,23 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { BILLING_PLANS, plansForEntitlementKind } from './billing-plans.mjs';
+import { QUOTA_PLANS, plansForEntitlementKind } from './quota-plans.mjs';
 
-export { BILLING_PLANS };
+export { QUOTA_PLANS };
 
 const SUBSCRIPTION_PLANS = new Set(plansForEntitlementKind('subscription'));
 const EXPERIENCE_PLANS = new Set(plansForEntitlementKind('experience'));
 const SUBSCRIPTION_LINK_LIMIT = Math.max(
   ...[...SUBSCRIPTION_PLANS].map(
-    (plan) => Number(BILLING_PLANS[plan].activeLinkLimit),
+    (plan) => Number(QUOTA_PLANS[plan].activeLinkLimit),
   ),
 );
 const EXPERIENCE_CREDIT_CAP = Math.max(
-  ...[...EXPERIENCE_PLANS].map((plan) => Number(BILLING_PLANS[plan].credits)),
+  ...[...EXPERIENCE_PLANS].map((plan) => Number(QUOTA_PLANS[plan].credits)),
 );
 const EXPERIENCE_LINK_LIMIT = Math.max(
   ...[...EXPERIENCE_PLANS].map(
-    (plan) => Number(BILLING_PLANS[plan].activeLinkLimit),
+    (plan) => Number(QUOTA_PLANS[plan].activeLinkLimit),
   ),
 );
 const EMAIL_VERIFICATION_TTL_MS = 10 * 60 * 1000;
@@ -33,10 +33,10 @@ const REFUND_ALERT_COOLDOWN_MS = DAY_MS;
 
 export const PAYMENT_PROVIDERS = Object.freeze(['alipay', 'wechat']);
 
-export class BillingError extends Error {
-  constructor(message, code = 'billing_error', status = 400) {
+export class QuotaError extends Error {
+  constructor(message, code = 'quota_error', status = 400) {
     super(message);
-    this.name = 'BillingError';
+    this.name = 'QuotaError';
     this.code = code;
     this.status = status;
   }
@@ -45,7 +45,7 @@ export class BillingError extends Error {
 function requireEmail(value) {
   const email = String(value ?? '').trim().toLowerCase();
   if (!email || email.length > 254 || !EMAIL_PATTERN.test(email)) {
-    throw new BillingError('A valid email address is required.', 'invalid_email');
+    throw new QuotaError('A valid email address is required.', 'invalid_email');
   }
   return email;
 }
@@ -53,7 +53,7 @@ function requireEmail(value) {
 function requirePurpose(value = 'checkout') {
   const purpose = String(value ?? '').trim();
   if (!['checkout', 'email_change_old', 'email_change_new'].includes(purpose)) {
-    throw new BillingError('Unsupported email verification purpose.', 'invalid_purpose');
+    throw new QuotaError('Unsupported email verification purpose.', 'invalid_purpose');
   }
   return purpose;
 }
@@ -61,7 +61,7 @@ function requirePurpose(value = 'checkout') {
 function requireCode(value) {
   const code = String(value ?? '').trim();
   if (!/^\d{6}$/.test(code)) {
-    throw new BillingError('Verification code is invalid or expired.', 'invalid_code', 401);
+    throw new QuotaError('Verification code is invalid or expired.', 'invalid_code', 401);
   }
   return code;
 }
@@ -69,7 +69,7 @@ function requireCode(value) {
 function requireLocalConnectCode(value) {
   const code = String(value ?? '').trim();
   if (!/^[A-Za-z0-9_-]{16,64}$/.test(code)) {
-    throw new BillingError('Local connection code is invalid or expired.', 'invalid_connect_code', 401);
+    throw new QuotaError('Local connection code is invalid or expired.', 'invalid_connect_code', 401);
   }
   return code;
 }
@@ -78,7 +78,7 @@ function nowIso(now) {
   const date = now();
   const value = date instanceof Date ? date : new Date(date);
   if (!Number.isFinite(value.getTime())) {
-    throw new BillingError('Clock returned an invalid timestamp.', 'invalid_clock', 500);
+    throw new QuotaError('Clock returned an invalid timestamp.', 'invalid_clock', 500);
   }
   return value.toISOString();
 }
@@ -94,7 +94,7 @@ function hashToken(value, secret) {
 function randomBase64url(randomBytes, size) {
   const bytes = randomBytes(size);
   if (!Buffer.isBuffer(bytes) || bytes.length !== size) {
-    throw new BillingError(`Random source must return ${size} bytes.`, 'invalid_random', 500);
+    throw new QuotaError(`Random source must return ${size} bytes.`, 'invalid_random', 500);
   }
   return bytes.toString('base64url');
 }
@@ -105,19 +105,19 @@ function defaultGenerateCode() {
 
 function planSpec(value) {
   const plan = String(value ?? '').trim().toLowerCase();
-  if (!Object.hasOwn(BILLING_PLANS, plan)) {
-    throw new BillingError(
-      'Billing plan must be monthly, annual, or single.',
+  if (!Object.hasOwn(QUOTA_PLANS, plan)) {
+    throw new QuotaError(
+      'Quota plan must be monthly, annual, or single.',
       'invalid_plan',
     );
   }
-  return BILLING_PLANS[plan];
+  return QUOTA_PLANS[plan];
 }
 
 function paymentProvider(value) {
   const provider = String(value ?? '').trim().toLowerCase();
   if (!PAYMENT_PROVIDERS.includes(provider)) {
-    throw new BillingError('Unsupported payment provider.', 'invalid_provider');
+    throw new QuotaError('Unsupported payment provider.', 'invalid_provider');
   }
   return provider;
 }
@@ -128,6 +128,51 @@ function addDays(timestamp, days) {
 
 function codeHash({ email, purpose, code, secret }) {
   return hashToken(`${email}\n${purpose}\n${code}`, secret);
+}
+
+const LEGACY_QUOTA_TABLES = Object.freeze({
+  billing_orders: 'quota_orders',
+  billing_share_reservations: 'quota_share_reservations',
+  billing_reminder_deliveries: 'quota_reminder_deliveries',
+});
+
+export function migrateLegacyQuotaSchema(db) {
+  const tables = new Set(
+    db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((row) => row.name),
+  );
+  const legacyTables = Object.keys(LEGACY_QUOTA_TABLES).filter((name) => tables.has(name));
+  if (!legacyTables.length) return false;
+  const conflicts = Object.values(LEGACY_QUOTA_TABLES).filter((name) => tables.has(name));
+  if (conflicts.length) {
+    throw new QuotaError(
+      `Ambiguous quota schema migration: both legacy and quota tables exist (${conflicts.join(', ')}).`,
+      'ambiguous_schema_migration',
+      500,
+    );
+  }
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    for (const legacyTable of legacyTables) {
+      db.exec(`ALTER TABLE ${legacyTable} RENAME TO ${LEGACY_QUOTA_TABLES[legacyTable]}`);
+    }
+    const legacyIndexes = db.prepare(`
+      SELECT name FROM sqlite_master
+      WHERE type = 'index' AND name LIKE 'idx_billing_%'
+    `).all();
+    for (const index of legacyIndexes) {
+      const name = String(index.name).replaceAll('"', '""');
+      db.exec(`DROP INDEX IF EXISTS "${name}"`);
+    }
+    db.exec('COMMIT');
+    return true;
+  } catch (error) {
+    try { db.exec('ROLLBACK'); } catch { /* transaction already closed */ }
+    throw new QuotaError(
+      `Quota schema migration failed: ${error?.message ?? String(error)}`,
+      'quota_schema_migration_failed',
+      500,
+    );
+  }
 }
 
 function initializeSchema(db) {
@@ -195,7 +240,7 @@ function initializeSchema(db) {
     CREATE INDEX IF NOT EXISTS idx_local_connect_codes_account
       ON local_connect_codes(account_id, created_at DESC);
 
-    CREATE TABLE IF NOT EXISTS billing_orders (
+    CREATE TABLE IF NOT EXISTS quota_orders (
       id TEXT PRIMARY KEY,
       account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
       purchase_email TEXT,
@@ -230,17 +275,17 @@ function initializeSchema(db) {
       UNIQUE(provider, provider_refund_id)
     );
 
-    CREATE TABLE IF NOT EXISTS billing_share_reservations (
+    CREATE TABLE IF NOT EXISTS quota_share_reservations (
       share_id TEXT PRIMARY KEY,
       account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
       created_at TEXT NOT NULL,
       released_at TEXT
     );
 
-    CREATE INDEX IF NOT EXISTS idx_billing_share_reservations_account
-      ON billing_share_reservations(account_id, released_at, created_at);
+    CREATE INDEX IF NOT EXISTS idx_quota_share_reservations_account
+      ON quota_share_reservations(account_id, released_at, created_at);
 
-    CREATE TABLE IF NOT EXISTS billing_reminder_deliveries (
+    CREATE TABLE IF NOT EXISTS quota_reminder_deliveries (
       account_id TEXT NOT NULL,
       reminder_key TEXT NOT NULL,
       claimed_at TEXT NOT NULL,
@@ -249,11 +294,11 @@ function initializeSchema(db) {
   `);
 
   const orderColumns = new Set(
-    db.prepare('PRAGMA table_info(billing_orders)').all().map((row) => row.name),
+    db.prepare('PRAGMA table_info(quota_orders)').all().map((row) => row.name),
   );
   const addOrderColumn = (name, definition) => {
     if (!orderColumns.has(name)) {
-      db.exec(`ALTER TABLE billing_orders ADD COLUMN ${name} ${definition}`);
+      db.exec(`ALTER TABLE quota_orders ADD COLUMN ${name} ${definition}`);
     }
   };
   addOrderColumn('purchase_email', 'TEXT');
@@ -277,18 +322,18 @@ function initializeSchema(db) {
       last_sent_at TEXT NOT NULL,
       last_total_fen INTEGER NOT NULL
     );
-    CREATE UNIQUE INDEX IF NOT EXISTS idx_billing_orders_refund_token
-      ON billing_orders(refund_token_hash)
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_quota_orders_refund_token
+      ON quota_orders(refund_token_hash)
       WHERE refund_token_hash IS NOT NULL;
-    CREATE INDEX IF NOT EXISTS idx_billing_orders_purchase_refunds
-      ON billing_orders(purchase_email, status, refunded_at);
-    CREATE INDEX IF NOT EXISTS idx_billing_orders_refund_retry
-      ON billing_orders(status, refund_manual_review_at, refund_next_attempt_at);
-    CREATE INDEX IF NOT EXISTS idx_billing_orders_account_paid_plan
-      ON billing_orders(account_id, status, paid_at, plan);
-    UPDATE billing_orders
+    CREATE INDEX IF NOT EXISTS idx_quota_orders_purchase_refunds
+      ON quota_orders(purchase_email, status, refunded_at);
+    CREATE INDEX IF NOT EXISTS idx_quota_orders_refund_retry
+      ON quota_orders(status, refund_manual_review_at, refund_next_attempt_at);
+    CREATE INDEX IF NOT EXISTS idx_quota_orders_account_paid_plan
+      ON quota_orders(account_id, status, paid_at, plan);
+    UPDATE quota_orders
       SET purchase_email = (
-        SELECT accounts.email FROM accounts WHERE accounts.id = billing_orders.account_id
+        SELECT accounts.email FROM accounts WHERE accounts.id = quota_orders.account_id
       )
       WHERE purchase_email IS NULL;
     UPDATE accounts
@@ -308,13 +353,13 @@ function prepareDatabasePath(databasePath) {
   return resolved;
 }
 
-export function createBillingService({
+export function createQuotaService({
   databasePath = ':memory:',
   now = () => new Date(),
   deliverEmail = async () => {},
   generateCode = defaultGenerateCode,
   randomBytes = crypto.randomBytes,
-  codeSecret = process.env.GANTT_BILLING_CODE_SECRET || base64url(crypto.randomBytes(32)),
+  codeSecret = process.env.GANTT_QUOTA_CODE_SECRET || base64url(crypto.randomBytes(32)),
   refundLinkBaseUrl = 'https://seekskills.online',
 } = {}) {
   const resolvedDatabasePath = prepareDatabasePath(databasePath);
@@ -322,10 +367,11 @@ export function createBillingService({
   if (resolvedDatabasePath !== ':memory:' && process.platform !== 'win32') {
     fs.chmodSync(resolvedDatabasePath, 0o600);
   }
+  migrateLegacyQuotaSchema(db);
   initializeSchema(db);
   const normalizedRefundBaseUrl = String(refundLinkBaseUrl ?? '').trim().replace(/\/+$/u, '');
   if (!/^https?:\/\//u.test(normalizedRefundBaseUrl)) {
-    throw new BillingError('Refund link base URL must be absolute.', 'invalid_refund_link_base');
+    throw new QuotaError('Refund link base URL must be absolute.', 'invalid_refund_link_base');
   }
 
   const statements = {
@@ -432,7 +478,7 @@ export function createBillingService({
       WHERE expires_at <= ? OR (consumed_at IS NOT NULL AND consumed_at <= ?)
     `),
     insertOrder: db.prepare(`
-      INSERT INTO billing_orders
+      INSERT INTO quota_orders
         (id, account_id, purchase_email, plan, provider, amount_fen, currency, days, credits,
          terms_version, terms_accepted_at, status, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_payment', ?, ?)
@@ -445,8 +491,14 @@ export function createBillingService({
              refund_requested_at, refund_next_attempt_at, refund_attempts,
              refund_last_attempt_at, refund_last_error, refund_manual_review_at,
              created_at, paid_at, refunded_at, updated_at
-      FROM billing_orders
+      FROM quota_orders
       WHERE id = ?
+    `),
+    listOrderIdsByAccount: db.prepare(`
+      SELECT id
+      FROM quota_orders
+      WHERE account_id = ?
+      ORDER BY created_at DESC, id DESC
     `),
     findOrderByRefundToken: db.prepare(`
       SELECT id, account_id, purchase_email, plan, provider, amount_fen, currency, days, credits,
@@ -456,11 +508,11 @@ export function createBillingService({
              refund_requested_at, refund_next_attempt_at, refund_attempts,
              refund_last_attempt_at, refund_last_error, refund_manual_review_at,
              created_at, paid_at, refunded_at, updated_at
-      FROM billing_orders
+      FROM quota_orders
       WHERE refund_token_hash = ?
     `),
     markOrderPaid: db.prepare(`
-      UPDATE billing_orders
+      UPDATE quota_orders
       SET status = 'paid',
           provider_event_id = ?,
           provider_transaction_id = ?,
@@ -472,7 +524,7 @@ export function createBillingService({
       WHERE id = ? AND status IN ('pending_payment', 'expired')
     `),
     expireOrders: db.prepare(`
-      UPDATE billing_orders
+      UPDATE quota_orders
       SET status = 'expired', updated_at = ?
       WHERE status = 'pending_payment' AND created_at <= ?
     `),
@@ -484,7 +536,7 @@ export function createBillingService({
              refund_requested_at, refund_next_attempt_at, refund_attempts,
              refund_last_attempt_at, refund_last_error, refund_manual_review_at,
              created_at, paid_at, refunded_at, updated_at
-      FROM billing_orders
+      FROM quota_orders
       WHERE status IN ('pending_payment', 'expired')
         AND created_at <= ? AND created_at > ?
       ORDER BY created_at ASC
@@ -497,7 +549,7 @@ export function createBillingService({
              refund_requested_at, refund_next_attempt_at, refund_attempts,
              refund_last_attempt_at, refund_last_error, refund_manual_review_at,
              created_at, paid_at, refunded_at, updated_at
-      FROM billing_orders
+      FROM quota_orders
       WHERE status = 'refund_pending'
         AND updated_at <= ? AND updated_at > ?
       ORDER BY updated_at ASC
@@ -546,21 +598,21 @@ export function createBillingService({
     `),
     listPaidOrdersByAccount: db.prepare(`
       SELECT id, plan, paid_at, days, credits
-      FROM billing_orders
+      FROM quota_orders
       WHERE account_id = ? AND status = 'paid'
         AND paid_at IS NOT NULL
       ORDER BY paid_at ASC, id ASC
     `),
     listActiveSubscriptionPlansByAccount: db.prepare(`
       SELECT plan
-      FROM billing_orders
+      FROM quota_orders
       WHERE account_id = ? AND status = 'paid' AND paid_at IS NOT NULL
         AND plan IN (${[...SUBSCRIPTION_PLANS].map(() => '?').join(', ')})
         AND paid_at >= COALESCE(?, '')
       GROUP BY plan
     `),
     markRefundPending: db.prepare(`
-      UPDATE billing_orders
+      UPDATE quota_orders
       SET status = 'refund_pending',
           refund_requested_at = ?,
           refund_next_attempt_at = ?,
@@ -568,7 +620,7 @@ export function createBillingService({
       WHERE id = ? AND status = 'paid'
     `),
     markOrderRefunded: db.prepare(`
-      UPDATE billing_orders
+      UPDATE quota_orders
       SET status = 'refunded',
           provider_refund_event_id = ?,
           provider_refund_id = ?,
@@ -578,13 +630,13 @@ export function createBillingService({
     `),
     countRefundsSince: db.prepare(`
       SELECT COUNT(*) AS count
-      FROM billing_orders
+      FROM quota_orders
       WHERE purchase_email = ? AND status = 'refunded'
         AND refunded_at IS NOT NULL AND refunded_at > ?
     `),
     countOtherRefundPending: db.prepare(`
       SELECT COUNT(*) AS count
-      FROM billing_orders
+      FROM quota_orders
       WHERE purchase_email = ? AND status = 'refund_pending' AND id <> ?
     `),
     listDueRefundRetries: db.prepare(`
@@ -595,7 +647,7 @@ export function createBillingService({
              refund_requested_at, refund_next_attempt_at, refund_attempts,
              refund_last_attempt_at, refund_last_error, refund_manual_review_at,
              created_at, paid_at, refunded_at, updated_at
-      FROM billing_orders
+      FROM quota_orders
       WHERE status = 'refund_pending'
         AND refund_manual_review_at IS NULL
         AND (refund_next_attempt_at IS NULL OR refund_next_attempt_at <= ?)
@@ -604,11 +656,11 @@ export function createBillingService({
     `),
     pendingRefundSummary: db.prepare(`
       SELECT COUNT(*) AS count, COALESCE(SUM(amount_fen), 0) AS total_fen
-      FROM billing_orders
+      FROM quota_orders
       WHERE status = 'refund_pending'
     `),
     recordRefundFailure: db.prepare(`
-      UPDATE billing_orders
+      UPDATE quota_orders
       SET refund_attempts = refund_attempts + 1,
           refund_last_attempt_at = ?,
           refund_last_error = ?,
@@ -631,32 +683,32 @@ export function createBillingService({
       UPDATE refund_alert_state SET last_total_fen = 0 WHERE id = 1
     `),
     insertShareReservation: db.prepare(`
-      INSERT INTO billing_share_reservations
+      INSERT INTO quota_share_reservations
         (share_id, account_id, created_at)
       VALUES (?, ?, ?)
     `),
     findShareReservation: db.prepare(`
       SELECT share_id, account_id, created_at, released_at
-      FROM billing_share_reservations
+      FROM quota_share_reservations
       WHERE share_id = ?
     `),
     countActiveShares: db.prepare(`
       SELECT COUNT(*) AS count
-      FROM billing_share_reservations
+      FROM quota_share_reservations
       WHERE account_id = ? AND released_at IS NULL
     `),
     listActiveShareReservationIds: db.prepare(`
       SELECT share_id
-      FROM billing_share_reservations
+      FROM quota_share_reservations
       WHERE account_id = ? AND released_at IS NULL
     `),
     countReservationsSince: db.prepare(`
       SELECT COUNT(*) AS count
-      FROM billing_share_reservations
+      FROM quota_share_reservations
       WHERE account_id = ? AND created_at >= ?
     `),
     releaseShareReservation: db.prepare(`
-      UPDATE billing_share_reservations
+      UPDATE quota_share_reservations
       SET released_at = ?
       WHERE share_id = ? AND released_at IS NULL
     `),
@@ -679,12 +731,12 @@ export function createBillingService({
       ORDER BY active_until DESC
     `),
     claimReminder: db.prepare(`
-      INSERT OR IGNORE INTO billing_reminder_deliveries
+      INSERT OR IGNORE INTO quota_reminder_deliveries
         (account_id, reminder_key, claimed_at)
       VALUES (?, ?, ?)
     `),
     releaseReminder: db.prepare(`
-      DELETE FROM billing_reminder_deliveries
+      DELETE FROM quota_reminder_deliveries
       WHERE account_id = ? AND reminder_key = ?
     `),
   };
@@ -703,12 +755,12 @@ export function createBillingService({
   function accountFromSession(sessionToken) {
     const token = String(sessionToken ?? '').trim();
     if (!token) {
-      throw new BillingError('A valid sharer session is required.', 'invalid_session', 401);
+      throw new QuotaError('A valid sharer session is required.', 'invalid_session', 401);
     }
     const tokenHash = hashToken(token, codeSecret);
     const row = statements.findSession.get(tokenHash, nowIso(now));
     if (!row) {
-      throw new BillingError('A valid sharer session is required.', 'invalid_session', 401);
+      throw new QuotaError('A valid sharer session is required.', 'invalid_session', 401);
     }
     statements.touchSession.run(nowIso(now), tokenHash);
     return accountFromRow(row);
@@ -740,14 +792,14 @@ export function createBillingService({
           .all(accountId, ...SUBSCRIPTION_PLANS, subscriptionEpoch)
           .map((order) => order.plan),
       );
-      for (const [plan, definition] of Object.entries(BILLING_PLANS)) {
+      for (const [plan, definition] of Object.entries(QUOTA_PLANS)) {
         if (definition.entitlementKind !== 'subscription') continue;
         if (activePlans.has(plan)) labels.push(definition.receiptLabel);
       }
       if (!labels.length) labels.push('订阅');
     }
     if (experience.active) {
-      const label = BILLING_PLANS.single.receiptLabel;
+      const label = QUOTA_PLANS.single.receiptLabel;
       if (!labels.includes(label)) labels.push(label);
     }
     return labels;
@@ -834,7 +886,7 @@ export function createBillingService({
   }
 
   function entitlementKindForPlan(plan) {
-    return BILLING_PLANS[plan]?.entitlementKind ?? 'subscription';
+    return QUOTA_PLANS[plan]?.entitlementKind ?? 'subscription';
   }
 
   function ordersForEntitlementKind(orders, kind) {
@@ -1000,6 +1052,30 @@ export function createBillingService({
     };
   }
 
+  function refundInspectionFor(order, account, current) {
+    const reasons = order.status === 'refund_pending'
+      ? (order.refund_manual_review_at ? ['manual_review'] : ['refund_pending'])
+      : (order.status === 'refunded'
+        ? ['already_refunded']
+        : [...refundEligibility(order, account, current).reasons]);
+    return {
+      orderId: order.id,
+      status: order.status,
+      amountFen: Number(order.amount_fen),
+      plan: order.plan,
+      paidAt: order.paid_at,
+      refundWindowEndsAt: order.paid_at
+        ? new Date(new Date(order.paid_at).getTime() + REFUND_WINDOW_MS).toISOString()
+        : null,
+      canRequest: order.status === 'paid' && reasons.length === 0,
+      reasons: [...new Set(reasons)],
+      requestedAt: order.refund_requested_at ?? null,
+      nextAttemptAt: order.refund_next_attempt_at ?? null,
+      manualReview: Boolean(order.refund_manual_review_at),
+      refundedAt: order.refunded_at ?? null,
+    };
+  }
+
   function normalizeOptionalEmail(value) {
     const text = String(value ?? '').trim().toLowerCase();
     return text && text.length <= 254 && EMAIL_PATTERN.test(text) ? text : null;
@@ -1008,14 +1084,14 @@ export function createBillingService({
   function beginRefundRecord({ orderRow, account, current } = {}) {
     if (orderRow.status === 'refund_pending') return orderFromRow(orderRow);
     if (orderRow.status === 'refunded') {
-      throw new BillingError(
+      throw new QuotaError(
         'This order has already been refunded.',
         'already_refunded',
         409,
       );
     }
     if (orderRow.status !== 'paid' || !orderRow.paid_at) {
-      throw new BillingError(
+      throw new QuotaError(
         'Only a paid order can request a refund.',
         'refund_not_available',
         409,
@@ -1023,35 +1099,35 @@ export function createBillingService({
     }
     const eligibility = refundEligibility(orderRow, account, current);
     if (eligibility.reasons.includes('refund_window_ended')) {
-      throw new BillingError(
+      throw new QuotaError(
         'The seven-day refund window has ended.',
         'refund_window_ended',
         409,
       );
     }
     if (eligibility.reasons.includes('refund_limit_reached')) {
-      throw new BillingError(
+      throw new QuotaError(
         'This email has already used a refund within the last 30 days.',
         'refund_limit_reached',
         409,
       );
     }
     if (eligibility.reasons.includes('refund_already_pending')) {
-      throw new BillingError(
+      throw new QuotaError(
         'Another refund request is already pending for this email.',
         'refund_already_pending',
         409,
       );
     }
     if (eligibility.reasons.includes('active_links') || eligibility.reasons.includes('credits_used')) {
-      throw new BillingError(
+      throw new QuotaError(
         'Refund is unavailable after creating a share link or consuming paid capability.',
         'refund_not_available',
         409,
       );
     }
     if (eligibility.reasons.length > 0) {
-      throw new BillingError(
+      throw new QuotaError(
         'Refund is not available for this order.',
         'refund_not_available',
         409,
@@ -1073,13 +1149,13 @@ export function createBillingService({
           entitlement: accountState(account, nowIso(now)).entitlement,
       };
     }
-    throw new BillingError('Order was already processed by another payment event.', 'order_conflict', 409);
+    throw new QuotaError('Order was already processed by another payment event.', 'order_conflict', 409);
   }
 
   function matchingCodeRow({ email, purpose, code, current }) {
     const row = statements.latestCode.get(email, purpose);
     if (!row || row.expires_at <= current || Number(row.attempts) >= 5) {
-      throw new BillingError('Verification code is invalid or expired.', 'invalid_code', 401);
+      throw new QuotaError('Verification code is invalid or expired.', 'invalid_code', 401);
     }
     const expected = codeHash({ email, purpose, code, secret: codeSecret });
     const actualBuffer = Buffer.from(row.code_hash);
@@ -1088,7 +1164,7 @@ export function createBillingService({
       && crypto.timingSafeEqual(actualBuffer, expectedBuffer);
     if (!matches) {
       statements.failCode.run(row.id);
-      throw new BillingError('Verification code is invalid or expired.', 'invalid_code', 401);
+      throw new QuotaError('Verification code is invalid or expired.', 'invalid_code', 401);
     }
     return row;
   }
@@ -1169,7 +1245,7 @@ export function createBillingService({
       ).toISOString();
       const code = String(generateCode());
       if (!/^\d{6}$/.test(code)) {
-        throw new BillingError('Verification-code generator returned an invalid code.', 'invalid_code_generator', 500);
+        throw new QuotaError('Verification-code generator returned an invalid code.', 'invalid_code_generator', 500);
       }
 
       db.exec('BEGIN IMMEDIATE');
@@ -1215,10 +1291,10 @@ export function createBillingService({
       const row = statements.latestCode.get(normalizedEmail, normalizedPurpose);
       const current = nowIso(now);
       if (!row || row.expires_at <= current) {
-        throw new BillingError('Verification code is invalid or expired.', 'invalid_code', 401);
+        throw new QuotaError('Verification code is invalid or expired.', 'invalid_code', 401);
       }
       if (Number(row.attempts) >= 5) {
-        throw new BillingError('Verification code is invalid or expired.', 'invalid_code', 401);
+        throw new QuotaError('Verification code is invalid or expired.', 'invalid_code', 401);
       }
       const expected = codeHash({
         email: normalizedEmail,
@@ -1232,7 +1308,7 @@ export function createBillingService({
         && crypto.timingSafeEqual(actualBuffer, expectedBuffer);
       if (!matches) {
         statements.failCode.run(row.id);
-        throw new BillingError('Verification code is invalid or expired.', 'invalid_code', 401);
+        throw new QuotaError('Verification code is invalid or expired.', 'invalid_code', 401);
       }
 
       let account = accountFromRow(statements.findAccountByEmail.get(normalizedEmail));
@@ -1280,6 +1356,38 @@ export function createBillingService({
       return accountState(account);
     },
 
+    listAccountOrders({ sessionToken } = {}) {
+      const account = accountFromSession(sessionToken);
+      const current = nowIso(now);
+      const orders = statements.listOrderIdsByAccount.all(account.id)
+        .map((row) => statements.findOrder.get(row.id))
+        .filter(Boolean)
+        .map((order) => ({
+          orderId: order.id,
+          plan: order.plan,
+          provider: order.provider,
+          amountFen: Number(order.amount_fen),
+          currency: order.currency,
+          days: Number(order.days),
+          credits: Number(order.credits),
+          status: order.status,
+          createdAt: order.created_at,
+          paidAt: order.paid_at ?? null,
+          refund: refundInspectionFor(order, account, current),
+        }));
+      return { orders };
+    },
+
+    inspectAccountOrderRefund({ sessionToken, orderId } = {}) {
+      const account = accountFromSession(sessionToken);
+      const normalizedOrderId = String(orderId ?? '').trim();
+      const order = statements.findOrder.get(normalizedOrderId);
+      if (!order || order.account_id !== account.id) {
+        throw new QuotaError('Subscription order was not found.', 'order_not_found', 404);
+      }
+      return refundInspectionFor(order, account, nowIso(now));
+    },
+
     revokeSession({ sessionToken } = {}) {
       const token = String(sessionToken ?? '').trim();
       if (!token) return false;
@@ -1321,7 +1429,7 @@ export function createBillingService({
       const codeHash = hashToken(normalizedCode, codeSecret);
       const row = statements.findConnectCode.get(codeHash);
       if (!row || row.consumed_at || row.expires_at <= current) {
-        throw new BillingError(
+        throw new QuotaError(
           'Local connection code is invalid or expired.',
           'invalid_connect_code',
           401,
@@ -1329,7 +1437,7 @@ export function createBillingService({
       }
       const account = accountFromRow(statements.findAccountById.get(row.account_id));
       if (!account) {
-        throw new BillingError(
+        throw new QuotaError(
           'Local connection code is invalid or expired.',
           'invalid_connect_code',
           401,
@@ -1348,7 +1456,7 @@ export function createBillingService({
           current,
         ).changes);
         if (consumed !== 1) {
-          throw new BillingError(
+          throw new QuotaError(
             'Local connection code is invalid or expired.',
             'invalid_connect_code',
             401,
@@ -1380,14 +1488,14 @@ export function createBillingService({
       acceptedTerms,
     } = {}) {
       if (acceptedTerms !== true) {
-        throw new BillingError(
+        throw new QuotaError(
           'Subscription terms and refund policy must be accepted before payment.',
           'terms_not_accepted',
         );
       }
       const normalizedTermsVersion = String(termsVersion ?? '').trim();
       if (!normalizedTermsVersion || normalizedTermsVersion.length > 64) {
-        throw new BillingError('A valid subscription terms version is required.', 'invalid_terms_version');
+        throw new QuotaError('A valid subscription terms version is required.', 'invalid_terms_version');
       }
       const account = accountFromSession(sessionToken);
       const spec = planSpec(plan);
@@ -1430,13 +1538,13 @@ export function createBillingService({
       const transactionId = String(providerTransactionId ?? '').trim();
       const normalizedOrderId = String(orderId ?? '').trim();
       if (!eventId || eventId.length > 256 || !transactionId || transactionId.length > 256) {
-        throw new BillingError('Verified provider identifiers are required.', 'invalid_payment_event');
+        throw new QuotaError('Verified provider identifiers are required.', 'invalid_payment_event');
       }
       if (String(status ?? '').toLowerCase() !== 'succeeded') {
-        throw new BillingError('Only successful verified payments can grant paid entitlement.', 'payment_not_succeeded');
+        throw new QuotaError('Only successful verified payments can grant paid entitlement.', 'payment_not_succeeded');
       }
       if (!Number.isInteger(amountFen) || amountFen < 0) {
-        throw new BillingError('Payment amount is invalid.', 'invalid_payment_amount');
+        throw new QuotaError('Payment amount is invalid.', 'invalid_payment_amount');
       }
       const normalizedCurrency = String(currency ?? '').trim().toUpperCase();
 
@@ -1444,14 +1552,14 @@ export function createBillingService({
       try {
         const orderRow = statements.findOrder.get(normalizedOrderId);
         if (!orderRow) {
-          throw new BillingError('Billing order was not found.', 'order_not_found', 404);
+          throw new QuotaError('Quota order was not found.', 'order_not_found', 404);
         }
         if (
           orderRow.provider !== normalizedProvider
           || Number(orderRow.amount_fen) !== amountFen
           || orderRow.currency !== normalizedCurrency
         ) {
-          throw new BillingError('Payment does not match the billing order.', 'payment_mismatch');
+          throw new QuotaError('Payment does not match the quota order.', 'payment_mismatch');
         }
         if (!['pending_payment', 'expired'].includes(orderRow.status)) {
           const result = duplicatePaymentResult(orderRow, {
@@ -1503,7 +1611,7 @@ export function createBillingService({
             credits: Number(paidOrder.credits),
             paidAt,
             activeUntil: receiptActiveUntil,
-            refundUrl: `${normalizedRefundBaseUrl}/billing/refund/${refundToken}`,
+            refundUrl: `${normalizedRefundBaseUrl}/quota/refund/${refundToken}`,
             refundExpiresAt: refundTokenExpiresAt,
           });
           if (delivery && typeof delivery.catch === 'function') {
@@ -1529,7 +1637,7 @@ export function createBillingService({
       try {
         const order = statements.findOrder.get(normalizedOrderId);
         if (!order || order.account_id !== account.id) {
-          throw new BillingError('Subscription order was not found.', 'order_not_found', 404);
+          throw new QuotaError('Subscription order was not found.', 'order_not_found', 404);
         }
         const current = nowIso(now);
         const pending = beginRefundRecord({ orderRow: order, account, current });
@@ -1544,58 +1652,38 @@ export function createBillingService({
     inspectRefundByToken({ token } = {}) {
       const normalizedToken = String(token ?? '').trim();
       if (!/^[A-Za-z0-9_-]{32,128}$/u.test(normalizedToken)) {
-        throw new BillingError('Refund link is invalid.', 'invalid_refund_link', 404);
+        throw new QuotaError('Refund link is invalid.', 'invalid_refund_link', 404);
       }
       const tokenHash = hashToken(normalizedToken, codeSecret);
       const order = statements.findOrderByRefundToken.get(tokenHash);
       if (!order) {
-        throw new BillingError('Refund link is invalid or expired.', 'invalid_refund_link', 404);
+        throw new QuotaError('Refund link is invalid or expired.', 'invalid_refund_link', 404);
       }
       const account = accountFromRow(statements.findAccountById.get(order.account_id));
       if (!account) {
-        throw new BillingError('Refund link is invalid or expired.', 'invalid_refund_link', 404);
+        throw new QuotaError('Refund link is invalid or expired.', 'invalid_refund_link', 404);
       }
-      const current = nowIso(now);
-      const reasons = order.status === 'refund_pending'
-        ? (order.refund_manual_review_at ? ['manual_review'] : ['refund_pending'])
-        : (order.status === 'refunded'
-          ? ['already_refunded']
-          : [...refundEligibility(order, account, current).reasons]);
-      return {
-        status: order.status,
-        amountFen: Number(order.amount_fen),
-        plan: order.plan,
-        paidAt: order.paid_at,
-        refundWindowEndsAt: order.paid_at
-          ? new Date(new Date(order.paid_at).getTime() + REFUND_WINDOW_MS).toISOString()
-          : null,
-        canRequest: order.status === 'paid' && reasons.length === 0,
-        reasons: [...new Set(reasons)],
-        requestedAt: order.refund_requested_at ?? null,
-        nextAttemptAt: order.refund_next_attempt_at ?? null,
-        manualReview: Boolean(order.refund_manual_review_at),
-        refundedAt: order.refunded_at ?? null,
-      };
+      return refundInspectionFor(order, account, nowIso(now));
     },
 
     requestRefundByToken({ token } = {}) {
       const normalizedToken = String(token ?? '').trim();
       if (!/^[A-Za-z0-9_-]{32,128}$/u.test(normalizedToken)) {
-        throw new BillingError('Refund link is invalid.', 'invalid_refund_link', 404);
+        throw new QuotaError('Refund link is invalid.', 'invalid_refund_link', 404);
       }
       const tokenHash = hashToken(normalizedToken, codeSecret);
       db.exec('BEGIN IMMEDIATE');
       try {
         const order = statements.findOrderByRefundToken.get(tokenHash);
         if (!order) {
-          throw new BillingError('Refund link is invalid or expired.', 'invalid_refund_link', 404);
+          throw new QuotaError('Refund link is invalid or expired.', 'invalid_refund_link', 404);
         }
         const current = nowIso(now);
         if (
           order.status === 'paid'
           && (!order.refund_token_expires_at || order.refund_token_expires_at < current)
         ) {
-          throw new BillingError(
+          throw new QuotaError(
             'The seven-day refund window has ended.',
             'refund_window_ended',
             409,
@@ -1603,7 +1691,7 @@ export function createBillingService({
         }
         const account = accountFromRow(statements.findAccountById.get(order.account_id));
         if (!account) {
-          throw new BillingError('Refund link is invalid or expired.', 'invalid_refund_link', 404);
+          throw new QuotaError('Refund link is invalid or expired.', 'invalid_refund_link', 404);
         }
         const pending = beginRefundRecord({ orderRow: order, account, current });
         db.exec('COMMIT');
@@ -1635,7 +1723,7 @@ export function createBillingService({
       try {
         const order = statements.findOrder.get(normalizedOrderId);
         if (!order || order.status !== 'refund_pending') {
-          throw new BillingError('Refund is not pending.', 'refund_not_pending', 409);
+          throw new QuotaError('Refund is not pending.', 'refund_not_pending', 409);
         }
         const requestedAt = order.refund_requested_at || current;
         const manualReview = (
@@ -1687,7 +1775,7 @@ export function createBillingService({
     markRefundAlertSent({ totalFen } = {}) {
       const amount = Number(totalFen);
       if (!Number.isInteger(amount) || amount <= 0) {
-        throw new BillingError('Refund alert total is invalid.', 'invalid_refund_alert_total');
+        throw new QuotaError('Refund alert total is invalid.', 'invalid_refund_alert_total');
       }
       statements.upsertRefundAlertState.run(nowIso(now), amount);
     },
@@ -1695,7 +1783,7 @@ export function createBillingService({
     expirePendingOrders({ olderThanMinutes = 30 } = {}) {
       const minutes = Number(olderThanMinutes);
       if (!Number.isFinite(minutes) || minutes < 1) {
-        throw new BillingError('Order expiry must be at least one minute.', 'invalid_expiry_window');
+        throw new QuotaError('Order expiry must be at least one minute.', 'invalid_expiry_window');
       }
       const current = nowIso(now);
       const cutoff = new Date(new Date(current).getTime() - minutes * 60_000).toISOString();
@@ -1743,13 +1831,13 @@ export function createBillingService({
       const refundId = String(providerRefundId ?? '').trim();
       const normalizedOrderId = String(orderId ?? '').trim();
       if (!eventId || eventId.length > 256 || !refundId || refundId.length > 256) {
-        throw new BillingError('Verified refund identifiers are required.', 'invalid_refund_event');
+        throw new QuotaError('Verified refund identifiers are required.', 'invalid_refund_event');
       }
       if (String(status ?? '').toLowerCase() !== 'succeeded') {
-        throw new BillingError('Only successful verified refunds can revoke entitlement.', 'refund_not_succeeded');
+        throw new QuotaError('Only successful verified refunds can revoke entitlement.', 'refund_not_succeeded');
       }
       if (!Number.isInteger(amountFen) || amountFen < 0) {
-        throw new BillingError('Refund amount is invalid.', 'invalid_refund_amount');
+        throw new QuotaError('Refund amount is invalid.', 'invalid_refund_amount');
       }
       const normalizedCurrency = String(currency ?? '').trim().toUpperCase();
 
@@ -1757,14 +1845,14 @@ export function createBillingService({
       try {
         const order = statements.findOrder.get(normalizedOrderId);
         if (!order) {
-          throw new BillingError('Subscription order was not found.', 'order_not_found', 404);
+          throw new QuotaError('Subscription order was not found.', 'order_not_found', 404);
         }
         if (
           order.provider !== normalizedProvider
           || Number(order.amount_fen) !== amountFen
           || order.currency !== normalizedCurrency
         ) {
-          throw new BillingError('Refund does not match the subscription order.', 'refund_mismatch');
+          throw new QuotaError('Refund does not match the subscription order.', 'refund_mismatch');
         }
         if (order.status === 'refunded') {
           if (
@@ -1778,10 +1866,10 @@ export function createBillingService({
               entitlement: accountState(account, nowIso(now)).entitlement,
             };
           }
-          throw new BillingError('Order was already refunded by another event.', 'refund_conflict', 409);
+          throw new QuotaError('Order was already refunded by another event.', 'refund_conflict', 409);
         }
         if (order.status !== 'refund_pending') {
-          throw new BillingError('Refund was not requested for this order.', 'refund_not_pending', 409);
+          throw new QuotaError('Refund was not requested for this order.', 'refund_not_pending', 409);
         }
         const refundedAt = nowIso(now);
         statements.markOrderRefunded.run(eventId, refundId, refundedAt, refundedAt, normalizedOrderId);
@@ -1805,7 +1893,7 @@ export function createBillingService({
     reserveNewShare({ sessionToken, shareId, supersededShareIds = [] } = {}) {
       const normalizedShareId = String(shareId ?? '').trim();
       if (!/^[A-Za-z0-9_-]{8,128}$/.test(normalizedShareId)) {
-        throw new BillingError('A valid share id is required.', 'invalid_share_id');
+        throw new QuotaError('A valid share id is required.', 'invalid_share_id');
       }
       const account = accountFromSession(sessionToken);
       db.exec('BEGIN IMMEDIATE');
@@ -1813,10 +1901,10 @@ export function createBillingService({
         const existing = statements.findShareReservation.get(normalizedShareId);
         if (existing) {
           if (existing.account_id !== account.id) {
-            throw new BillingError('Share id belongs to another sharing email.', 'share_conflict', 409);
+            throw new QuotaError('Share id belongs to another sharing email.', 'share_conflict', 409);
           }
           if (existing.released_at) {
-            throw new BillingError('Released share ids cannot be reserved again.', 'share_released', 409);
+            throw new QuotaError('Released share ids cannot be reserved again.', 'share_released', 409);
           }
           const unchanged = accountFromRow(statements.findAccountById.get(account.id));
           db.exec('COMMIT');
@@ -1829,7 +1917,7 @@ export function createBillingService({
         const refreshed = accountFromRow(statements.findAccountById.get(account.id));
         const entitlement = entitlementFromAccount(refreshed, current);
         if (!entitlement.active) {
-          throw new BillingError(
+          throw new QuotaError(
             'An active subscription or experience pass is required to create a share link.',
             'hosting_entitlement_required',
             402,
@@ -1846,14 +1934,14 @@ export function createBillingService({
           .length;
         const activeLinkLimit = entitlement.activeLinkLimit;
         if (activeLinks >= activeLinkLimit) {
-          throw new BillingError(
+          throw new QuotaError(
             `This sharing email has reached its active share-link limit (${activeLinkLimit}).`,
             'active_link_limit',
             409,
           );
         }
         if (entitlement.newLinkCredits <= 0) {
-          throw new BillingError('No new-link creation credits remain.', 'creation_quota_exhausted', 409);
+          throw new QuotaError('No new-link creation credits remain.', 'creation_quota_exhausted', 409);
         }
         const creditKind = entitlement.experience.active
           && entitlement.experience.newLinkCredits > 0
@@ -1880,14 +1968,14 @@ export function createBillingService({
     releaseShare({ sessionToken, shareId } = {}) {
       const normalizedShareId = String(shareId ?? '').trim();
       if (!/^[A-Za-z0-9_-]{8,128}$/.test(normalizedShareId)) {
-        throw new BillingError('A valid share id is required.', 'invalid_share_id');
+        throw new QuotaError('A valid share id is required.', 'invalid_share_id');
       }
       const account = accountFromSession(sessionToken);
       db.exec('BEGIN IMMEDIATE');
       try {
         const reservation = statements.findShareReservation.get(normalizedShareId);
         if (!reservation || reservation.account_id !== account.id) {
-          throw new BillingError('Share reservation was not found.', 'share_not_found', 404);
+          throw new QuotaError('Share reservation was not found.', 'share_not_found', 404);
         }
         const current = nowIso(now);
         statements.releaseShareReservation.run(current, normalizedShareId);
@@ -1966,11 +2054,11 @@ export function createBillingService({
       const account = accountFromSession(sessionToken);
       const normalizedNewEmail = requireEmail(newEmail);
       if (normalizedNewEmail === account.email) {
-        throw new BillingError('New email must differ from the current email.', 'email_unchanged');
+        throw new QuotaError('New email must differ from the current email.', 'email_unchanged');
       }
       const owner = statements.findAccountByEmail.get(normalizedNewEmail);
       if (owner && owner.id !== account.id) {
-        throw new BillingError('Email is already in use.', 'email_in_use', 409);
+        throw new QuotaError('Email is already in use.', 'email_in_use', 409);
       }
       const createdAt = nowIso(now);
       const expiresAt = new Date(
@@ -1979,7 +2067,7 @@ export function createBillingService({
       const oldCode = String(generateCode());
       const newCode = String(generateCode());
       if (!/^\d{6}$/.test(oldCode) || !/^\d{6}$/.test(newCode)) {
-        throw new BillingError('Verification-code generator returned an invalid code.', 'invalid_code_generator', 500);
+        throw new QuotaError('Verification-code generator returned an invalid code.', 'invalid_code_generator', 500);
       }
       db.exec('BEGIN IMMEDIATE');
       try {
@@ -2053,7 +2141,7 @@ export function createBillingService({
       });
       const owner = statements.findAccountByEmail.get(normalizedNewEmail);
       if (owner && owner.id !== account.id) {
-        throw new BillingError('Email is already in use.', 'email_in_use', 409);
+        throw new QuotaError('Email is already in use.', 'email_in_use', 409);
       }
       db.exec('BEGIN IMMEDIATE');
       try {

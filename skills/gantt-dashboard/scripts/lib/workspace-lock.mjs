@@ -137,3 +137,59 @@ export async function withFileLock(lockPath, scope, fn, {
     }
   }
 }
+
+export function withFileLockSync(lockPath, scope, fn, {
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+  staleMs = DEFAULT_STALE_MS,
+} = {}) {
+  fs.mkdirSync(path.dirname(lockPath), { recursive: true });
+  const token = crypto.randomUUID();
+  const started = Date.now();
+  let acquired = false;
+  const waiter = new Int32Array(new SharedArrayBuffer(4));
+
+  while (!acquired) {
+    try {
+      const fd = fs.openSync(lockPath, 'wx');
+      try {
+        fs.writeFileSync(fd, `${JSON.stringify({
+          schemaVersion: 1,
+          scope: safeScope(scope),
+          pid: process.pid,
+          token,
+          createdAt: new Date().toISOString(),
+        })}\n`, 'utf8');
+      } finally {
+        fs.closeSync(fd);
+      }
+      acquired = true;
+    } catch (error) {
+      if (error?.code !== 'EEXIST') throw error;
+      const observation = observeLock(lockPath);
+      if (!observation) continue;
+      if (lockIsStale(observation, staleMs) && removeObservedStaleLock(lockPath, observation)) {
+        continue;
+      }
+      if (Date.now() - started >= timeoutMs) {
+        throw new ValidationError(
+          `Another workspace write is still running for ${safeScope(scope)}.`,
+          'lock',
+        );
+      }
+      Atomics.wait(waiter, 0, 0, RETRY_MS);
+    }
+  }
+
+  try {
+    return fn();
+  } finally {
+    const current = observeLock(lockPath);
+    if (current?.value?.token === token) {
+      try {
+        fs.unlinkSync(lockPath);
+      } catch {
+        // The lock may have been removed after a stale-process recovery.
+      }
+    }
+  }
+}

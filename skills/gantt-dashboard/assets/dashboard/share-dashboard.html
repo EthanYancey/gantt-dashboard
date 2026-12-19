@@ -81,8 +81,8 @@
         </form>
         <p class="share-login-privacy" id="share-login-privacy"></p>
         <div class="share-login-footer">
-          <span id="share-login-billing"></span>
-          <a class="share-link-button" id="share-portal-link" href="https://seekskills.online/billing/" target="_blank" rel="noopener noreferrer">View plans and quota</a>
+          <span id="share-login-quota"></span>
+          <a class="share-link-button" id="share-portal-link" href="https://seekskills.online/quota/" target="_blank" rel="noopener noreferrer">View plans and quota</a>
         </div>
         <details class="share-expand-details share-manual-details" id="share-manual-details">
           <summary>
@@ -110,8 +110,30 @@
           </div>
         </div>
         <div class="share-connected-actions">
-          <a class="share-link-button" id="share-portal-link-connected" href="https://seekskills.online/billing/" target="_blank" rel="noopener noreferrer">Plans and quota</a>
+          <a class="share-link-button" id="share-portal-link-connected" href="https://seekskills.online/quota/" target="_blank" rel="noopener noreferrer">Plans and quota</a>
           <button class="share-button subtle" id="share-disconnect" type="button">Sign out</button>
+        </div>
+      </section>
+
+      <section class="share-card share-bridge-card" id="share-bridge-section" aria-labelledby="share-bridge-title">
+        <div class="share-section-heading">
+          <div>
+            <p class="share-eyebrow" id="share-bridge-kicker">Subscription quota page</p>
+            <h3 id="share-bridge-title">Show this project on the quota page</h3>
+            <p class="share-help" id="share-bridge-help"></p>
+          </div>
+        </div>
+        <label class="share-bridge-toggle" for="share-bridge-enabled">
+          <input id="share-bridge-enabled" type="checkbox">
+          <span>
+            <strong id="share-bridge-enable-title">Allow local target names</strong>
+            <small id="share-bridge-enable-help"></small>
+          </span>
+        </label>
+        <p class="share-bridge-status" id="share-bridge-status" role="status"></p>
+        <div class="share-bridge-actions">
+          <button class="share-button primary" id="share-bridge-pair" type="button">Connect quota page</button>
+          <button class="share-button subtle" id="share-bridge-disconnect" type="button" hidden>Disconnect</button>
         </div>
       </section>
 

@@ -4,10 +4,11 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-let createBillingService;
+let createQuotaService;
+let migrateLegacyQuotaSchema;
 let sqliteAvailable = true;
 try {
-  ({ createBillingService } = await import('../lib/billing-service.mjs'));
+  ({ createQuotaService, migrateLegacyQuotaSchema } = await import('../lib/quota-service.mjs'));
 } catch (error) {
   if (Number(process.versions.node.split('.')[0]) < 22) {
     sqliteAvailable = false;
@@ -18,17 +19,49 @@ try {
 
 const relayTest = (name, fn) => test(name, { skip: !sqliteAvailable }, fn);
 
+relayTest('legacy billing tables migrate to quota once and ambiguous schemas fail closed', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const db = new DatabaseSync(':memory:');
+  db.exec(`
+    CREATE TABLE billing_orders (id TEXT PRIMARY KEY);
+    CREATE INDEX idx_billing_orders_test ON billing_orders(id);
+    CREATE TABLE billing_share_reservations (share_id TEXT PRIMARY KEY);
+    CREATE TABLE billing_reminder_deliveries (
+      account_id TEXT NOT NULL,
+      reminder_key TEXT NOT NULL,
+      PRIMARY KEY (account_id, reminder_key)
+    );
+  `);
+  assert.equal(migrateLegacyQuotaSchema(db), true);
+  const names = db.prepare(`
+    SELECT name FROM sqlite_master WHERE type IN ('table', 'index')
+  `).all().map((row) => row.name);
+  assert.ok(names.includes('quota_orders'));
+  assert.ok(names.includes('quota_share_reservations'));
+  assert.ok(names.includes('quota_reminder_deliveries'));
+  assert.equal(names.includes('billing_orders'), false);
+  assert.equal(names.some((name) => name.startsWith('idx_billing_')), false);
+  assert.equal(migrateLegacyQuotaSchema(db), false);
+
+  db.exec('CREATE TABLE billing_orders (id TEXT PRIMARY KEY)');
+  assert.throws(
+    () => migrateLegacyQuotaSchema(db),
+    /Ambiguous quota schema migration/,
+  );
+  db.close();
+});
+
 relayTest('verified email creates an Owner account without exposing the code', () => {
   const deliveries = [];
   let now = new Date('2026-12-18T08:00:00.000Z');
-  const billing = createBillingService({
+  const quota = createQuotaService({
     now: () => now,
     deliverEmail: (message) => deliveries.push(message),
     generateCode: () => '123456',
     randomBytes: (size) => Buffer.alloc(size, 7),
   });
 
-  const requested = billing.requestEmailVerification({
+  const requested = quota.requestEmailVerification({
     email: 'Owner@Example.com',
     purpose: 'checkout',
   });
@@ -42,7 +75,7 @@ relayTest('verified email creates an Owner account without exposing the code', (
   assert.equal(deliveries[0].code, '123456');
 
   now = new Date('2026-12-18T08:02:00.000Z');
-  const verified = billing.verifyEmailCode({
+  const verified = quota.verifyEmailCode({
     email: 'owner@example.com',
     code: '123456',
     purpose: 'checkout',
@@ -53,7 +86,7 @@ relayTest('verified email creates an Owner account without exposing the code', (
   assert.match(verified.sessionToken, /^[A-Za-z0-9_-]{43}$/);
   assert.equal(JSON.stringify(verified).includes('123456'), false);
 
-  const subscription = billing.getAccountState({
+  const subscription = quota.getAccountState({
     sessionToken: verified.sessionToken,
   });
   assert.equal(subscription.account.email, 'owner@example.com');
@@ -63,27 +96,27 @@ relayTest('verified email creates an Owner account without exposing the code', (
   assert.equal(subscription.entitlement.newLinkCredits, 0);
   assert.deepEqual(subscription.entitlement.planLabels, []);
 
-  billing.close();
+  quota.close();
 });
 
 relayTest('accepted terms create a pending order and verified payment grants term and credits once', () => {
   const deliveries = [];
   let now = new Date('2026-12-18T08:00:00.000Z');
-  const billing = createBillingService({
+  const quota = createQuotaService({
     now: () => now,
     deliverEmail: (message) => deliveries.push(message),
     generateCode: () => '123456',
     randomBytes: (size) => Buffer.alloc(size, 7),
   });
 
-  billing.requestEmailVerification({ email: 'owner@example.com' });
-  const { sessionToken } = billing.verifyEmailCode({
+  quota.requestEmailVerification({ email: 'owner@example.com' });
+  const { sessionToken } = quota.verifyEmailCode({
     email: 'owner@example.com',
     code: '123456',
   });
 
   assert.throws(
-    () => billing.createSubscriptionOrder({
+    () => quota.createSubscriptionOrder({
       sessionToken,
       plan: 'monthly',
       provider: 'alipay',
@@ -93,7 +126,7 @@ relayTest('accepted terms create a pending order and verified payment grants ter
     /terms/i,
   );
 
-  const order = billing.createSubscriptionOrder({
+  const order = quota.createSubscriptionOrder({
     sessionToken,
     plan: 'monthly',
     provider: 'alipay',
@@ -107,10 +140,10 @@ relayTest('accepted terms create a pending order and verified payment grants ter
   assert.equal(order.days, 30);
   assert.equal(order.credits, 30);
   assert.equal(order.termsVersion, 'v1');
-  assert.equal(billing.getAccountState({ sessionToken }).entitlement.active, false);
+  assert.equal(quota.getAccountState({ sessionToken }).entitlement.active, false);
 
   now = new Date('2026-12-18T08:05:00.000Z');
-  const paid = billing.recordVerifiedPayment({
+  const paid = quota.recordVerifiedPayment({
     provider: 'alipay',
     providerEventId: 'evt_alipay_1',
     orderId: order.orderId,
@@ -135,7 +168,7 @@ relayTest('accepted terms create a pending order and verified payment grants ter
   assert.equal(receiptsAfterFirstPayment[0].credits, 30);
   assert.equal(receiptsAfterFirstPayment[0].activeUntil, '2027-01-17T08:05:00.000Z');
 
-  const duplicate = billing.recordVerifiedPayment({
+  const duplicate = quota.recordVerifiedPayment({
     provider: 'alipay',
     providerEventId: 'evt_alipay_1',
     orderId: order.orderId,
@@ -149,13 +182,13 @@ relayTest('accepted terms create a pending order and verified payment grants ter
   assert.equal(duplicate.entitlement.newLinkCredits, 30);
   assert.equal(deliveries.filter((message) => message.type === 'receipt').length, 1);
 
-  billing.close();
+  quota.close();
 });
 
 relayTest('early renewal and monthly-to-annual purchase stack days and credits', () => {
   let sequence = 0;
   let now = new Date('2026-12-18T08:05:00.000Z');
-  const billing = createBillingService({
+  const quota = createQuotaService({
     now: () => now,
     deliverEmail: () => {},
     generateCode: () => '123456',
@@ -167,19 +200,19 @@ relayTest('early renewal and monthly-to-annual purchase stack days and credits',
     },
   });
 
-  billing.requestEmailVerification({ email: 'owner@example.com' });
-  let { sessionToken } = billing.verifyEmailCode({
+  quota.requestEmailVerification({ email: 'owner@example.com' });
+  let { sessionToken } = quota.verifyEmailCode({
     email: 'owner@example.com',
     code: '123456',
   });
-  const monthly = billing.createSubscriptionOrder({
+  const monthly = quota.createSubscriptionOrder({
     sessionToken,
     plan: 'monthly',
     provider: 'wechat',
     termsVersion: 'v1',
     acceptedTerms: true,
   });
-  billing.recordVerifiedPayment({
+  quota.recordVerifiedPayment({
     provider: 'wechat',
     providerEventId: 'evt_monthly',
     orderId: monthly.orderId,
@@ -190,7 +223,7 @@ relayTest('early renewal and monthly-to-annual purchase stack days and credits',
   });
 
   now = new Date('2026-12-28T08:05:00.000Z');
-  const annual = billing.createSubscriptionOrder({
+  const annual = quota.createSubscriptionOrder({
     sessionToken,
     plan: 'annual',
     provider: 'alipay',
@@ -201,7 +234,7 @@ relayTest('early renewal and monthly-to-annual purchase stack days and credits',
   assert.equal(annual.days, 365);
   assert.equal(annual.credits, 365);
 
-  const paid = billing.recordVerifiedPayment({
+  const paid = quota.recordVerifiedPayment({
     provider: 'alipay',
     providerEventId: 'evt_annual',
     orderId: annual.orderId,
@@ -214,14 +247,14 @@ relayTest('early renewal and monthly-to-annual purchase stack days and credits',
   assert.equal(paid.entitlement.newLinkCredits, 395);
   assert.deepEqual(paid.entitlement.planLabels, ['月付', '年付']);
 
-  billing.close();
+  quota.close();
 });
 
 relayTest('experience pass grants seven days and repeated purchases extend days without adding credit', () => {
   let sequence = 0;
   let now = new Date('2026-12-18T08:05:00.000Z');
   const deliveries = [];
-  const billing = createBillingService({
+  const quota = createQuotaService({
     now: () => now,
     deliverEmail: (message) => deliveries.push(message),
     generateCode: () => '123456',
@@ -233,12 +266,12 @@ relayTest('experience pass grants seven days and repeated purchases extend days 
     },
   });
 
-  billing.requestEmailVerification({ email: 'trial@example.com' });
-  const { sessionToken } = billing.verifyEmailCode({
+  quota.requestEmailVerification({ email: 'trial@example.com' });
+  const { sessionToken } = quota.verifyEmailCode({
     email: 'trial@example.com',
     code: '123456',
   });
-  const order = billing.createSubscriptionOrder({
+  const order = quota.createSubscriptionOrder({
     sessionToken,
     plan: 'single',
     provider: 'alipay',
@@ -250,7 +283,7 @@ relayTest('experience pass grants seven days and repeated purchases extend days 
   assert.equal(order.days, 7);
   assert.equal(order.credits, 1);
 
-  const paid = billing.recordVerifiedPayment({
+  const paid = quota.recordVerifiedPayment({
     provider: 'alipay',
     providerEventId: 'evt_single_1',
     orderId: order.orderId,
@@ -272,37 +305,37 @@ relayTest('experience pass grants seven days and repeated purchases extend days 
   assert.equal(receipt?.days, 7);
   assert.equal(receipt?.credits, 1);
 
-  const first = billing.reserveNewShare({
+  const first = quota.reserveNewShare({
     sessionToken,
     shareId: 'sh_single_000001',
   });
   assert.equal(first.entitlement.activeLinks, 1);
   assert.equal(first.entitlement.newLinkCredits, 0);
   assert.throws(
-    () => billing.reserveNewShare({
+    () => quota.reserveNewShare({
       sessionToken,
       shareId: 'sh_single_000002',
     }),
     /active share-link limit/i,
   );
 
-  billing.releaseShare({ sessionToken, shareId: 'sh_single_000001' });
+  quota.releaseShare({ sessionToken, shareId: 'sh_single_000001' });
   assert.throws(
-    () => billing.reserveNewShare({
+    () => quota.reserveNewShare({
       sessionToken,
       shareId: 'sh_single_000003',
     }),
     /new-link creation credits/i,
   );
 
-  const secondOrder = billing.createSubscriptionOrder({
+  const secondOrder = quota.createSubscriptionOrder({
     sessionToken,
     plan: 'single',
     provider: 'alipay',
     termsVersion: 'v1',
     acceptedTerms: true,
   });
-  const renewed = billing.recordVerifiedPayment({
+  const renewed = quota.recordVerifiedPayment({
     provider: 'alipay',
     providerEventId: 'evt_single_2',
     orderId: secondOrder.orderId,
@@ -315,7 +348,7 @@ relayTest('experience pass grants seven days and repeated purchases extend days 
   assert.equal(renewed.entitlement.activeLinkLimit, 1);
   assert.equal(renewed.entitlement.newLinkCredits, 0);
   assert.throws(
-    () => billing.reserveNewShare({
+    () => quota.reserveNewShare({
       sessionToken,
       shareId: 'sh_single_000004',
     }),
@@ -323,27 +356,27 @@ relayTest('experience pass grants seven days and repeated purchases extend days 
   );
 
   now = new Date('2027-01-02T08:05:00.000Z');
-  const expired = billing.getAccountState({ sessionToken }).entitlement;
+  const expired = quota.getAccountState({ sessionToken }).entitlement;
   assert.equal(expired.active, false);
   assert.equal(expired.kind, 'none');
   assert.equal(expired.newLinkCredits, 0);
   assert.deepEqual(expired.planLabels, []);
   assert.throws(
-    () => billing.reserveNewShare({
+    () => quota.reserveNewShare({
       sessionToken,
       shareId: 'sh_single_000005',
     }),
     /experience pass is required/i,
   );
 
-  const freshOrder = billing.createSubscriptionOrder({
+  const freshOrder = quota.createSubscriptionOrder({
     sessionToken,
     plan: 'single',
     provider: 'alipay',
     termsVersion: 'v1',
     acceptedTerms: true,
   });
-  const fresh = billing.recordVerifiedPayment({
+  const fresh = quota.recordVerifiedPayment({
     provider: 'alipay',
     providerEventId: 'evt_single_3',
     orderId: freshOrder.orderId,
@@ -354,20 +387,20 @@ relayTest('experience pass grants seven days and repeated purchases extend days 
   });
   assert.equal(fresh.entitlement.activeUntil, '2027-01-09T08:05:00.000Z');
   assert.equal(fresh.entitlement.newLinkCredits, 1);
-  const reused = billing.reserveNewShare({
+  const reused = quota.reserveNewShare({
     sessionToken,
     shareId: 'sh_single_000006',
   });
   assert.equal(reused.entitlement.activeLinks, 1);
   assert.equal(reused.entitlement.newLinkCredits, 0);
 
-  billing.close();
+  quota.close();
 });
 
 relayTest('overlapping experience purchases keep the credit cap at one even when unused', () => {
   let sequence = 0;
   const now = new Date('2026-12-18T08:05:00.000Z');
-  const billing = createBillingService({
+  const quota = createQuotaService({
     now: () => now,
     deliverEmail: () => {},
     generateCode: () => '123456',
@@ -379,19 +412,19 @@ relayTest('overlapping experience purchases keep the credit cap at one even when
     },
   });
 
-  billing.requestEmailVerification({ email: 'overlap@example.com' });
-  const { sessionToken } = billing.verifyEmailCode({
+  quota.requestEmailVerification({ email: 'overlap@example.com' });
+  const { sessionToken } = quota.verifyEmailCode({
     email: 'overlap@example.com',
     code: '123456',
   });
-  const first = billing.createSubscriptionOrder({
+  const first = quota.createSubscriptionOrder({
     sessionToken,
     plan: 'single',
     provider: 'alipay',
     termsVersion: 'v1',
     acceptedTerms: true,
   });
-  billing.recordVerifiedPayment({
+  quota.recordVerifiedPayment({
     provider: 'alipay',
     providerEventId: 'evt_overlap_1',
     orderId: first.orderId,
@@ -400,14 +433,14 @@ relayTest('overlapping experience purchases keep the credit cap at one even when
     currency: 'CNY',
     status: 'succeeded',
   });
-  const second = billing.createSubscriptionOrder({
+  const second = quota.createSubscriptionOrder({
     sessionToken,
     plan: 'single',
     provider: 'alipay',
     termsVersion: 'v1',
     acceptedTerms: true,
   });
-  const paid = billing.recordVerifiedPayment({
+  const paid = quota.recordVerifiedPayment({
     provider: 'alipay',
     providerEventId: 'evt_overlap_2',
     orderId: second.orderId,
@@ -422,13 +455,13 @@ relayTest('overlapping experience purchases keep the credit cap at one even when
   assert.equal(paid.entitlement.experience.newLinkCredits, 1);
   assert.equal(paid.entitlement.newLinkCredits, 1);
 
-  billing.close();
+  quota.close();
 });
 
 relayTest('subscription and experience buckets remain independent in either purchase order', () => {
   let sequence = 0;
   let now = new Date('2026-12-18T08:05:00.000Z');
-  const billing = createBillingService({
+  const quota = createQuotaService({
     now: () => now,
     deliverEmail: () => {},
     generateCode: () => '123456',
@@ -440,19 +473,19 @@ relayTest('subscription and experience buckets remain independent in either purc
     },
   });
 
-  billing.requestEmailVerification({ email: 'member@example.com' });
-  const member = billing.verifyEmailCode({
+  quota.requestEmailVerification({ email: 'member@example.com' });
+  const member = quota.verifyEmailCode({
     email: 'member@example.com',
     code: '123456',
   });
-  const monthly = billing.createSubscriptionOrder({
+  const monthly = quota.createSubscriptionOrder({
     sessionToken: member.sessionToken,
     plan: 'monthly',
     provider: 'alipay',
     termsVersion: 'v1',
     acceptedTerms: true,
   });
-  billing.recordVerifiedPayment({
+  quota.recordVerifiedPayment({
     provider: 'alipay',
     providerEventId: 'evt_member_monthly',
     orderId: monthly.orderId,
@@ -462,14 +495,14 @@ relayTest('subscription and experience buckets remain independent in either purc
     status: 'succeeded',
   });
   now = new Date('2026-12-19T08:05:00.000Z');
-  const memberSingleOrder = billing.createSubscriptionOrder({
+  const memberSingleOrder = quota.createSubscriptionOrder({
     sessionToken: member.sessionToken,
     plan: 'single',
     provider: 'alipay',
     termsVersion: 'v1',
     acceptedTerms: true,
   });
-  const both = billing.recordVerifiedPayment({
+  const both = quota.recordVerifiedPayment({
     provider: 'alipay',
     providerEventId: 'evt_member_single',
     orderId: memberSingleOrder.orderId,
@@ -485,7 +518,7 @@ relayTest('subscription and experience buckets remain independent in either purc
   assert.equal(both.entitlement.newLinkCredits, 31);
   assert.deepEqual(both.entitlement.planLabels, ['月付', '7 天体验包']);
 
-  const firstShare = billing.reserveNewShare({
+  const firstShare = quota.reserveNewShare({
     sessionToken: member.sessionToken,
     shareId: 'sh_member_both_0001',
   });
@@ -493,14 +526,14 @@ relayTest('subscription and experience buckets remain independent in either purc
   assert.equal(firstShare.entitlement.subscription.newLinkCredits, 30);
   assert.equal(firstShare.entitlement.newLinkCredits, 30);
 
-  const memberSingleAgain = billing.createSubscriptionOrder({
+  const memberSingleAgain = quota.createSubscriptionOrder({
     sessionToken: member.sessionToken,
     plan: 'single',
     provider: 'alipay',
     termsVersion: 'v1',
     acceptedTerms: true,
   });
-  const extended = billing.recordVerifiedPayment({
+  const extended = quota.recordVerifiedPayment({
     provider: 'alipay',
     providerEventId: 'evt_member_single_2',
     orderId: memberSingleAgain.orderId,
@@ -514,19 +547,19 @@ relayTest('subscription and experience buckets remain independent in either purc
   assert.equal(extended.entitlement.subscription.activeUntil, '2027-01-17T08:05:00.000Z');
   assert.equal(extended.entitlement.newLinkCredits, 30);
 
-  billing.requestEmailVerification({ email: 'upgrade@example.com' });
-  const trial = billing.verifyEmailCode({
+  quota.requestEmailVerification({ email: 'upgrade@example.com' });
+  const trial = quota.verifyEmailCode({
     email: 'upgrade@example.com',
     code: '123456',
   });
-  const single = billing.createSubscriptionOrder({
+  const single = quota.createSubscriptionOrder({
     sessionToken: trial.sessionToken,
     plan: 'single',
     provider: 'alipay',
     termsVersion: 'v1',
     acceptedTerms: true,
   });
-  billing.recordVerifiedPayment({
+  quota.recordVerifiedPayment({
     provider: 'alipay',
     providerEventId: 'evt_trial_single',
     orderId: single.orderId,
@@ -537,14 +570,14 @@ relayTest('subscription and experience buckets remain independent in either purc
   });
 
   now = new Date('2026-12-20T08:05:00.000Z');
-  const upgrade = billing.createSubscriptionOrder({
+  const upgrade = quota.createSubscriptionOrder({
     sessionToken: trial.sessionToken,
     plan: 'monthly',
     provider: 'alipay',
     termsVersion: 'v1',
     acceptedTerms: true,
   });
-  const upgraded = billing.recordVerifiedPayment({
+  const upgraded = quota.recordVerifiedPayment({
     provider: 'alipay',
     providerEventId: 'evt_trial_upgrade',
     orderId: upgrade.orderId,
@@ -560,13 +593,13 @@ relayTest('subscription and experience buckets remain independent in either purc
   assert.equal(upgraded.entitlement.newLinkCredits, 31);
   assert.deepEqual(upgraded.entitlement.planLabels, ['月付', '7 天体验包']);
 
-  billing.close();
+  quota.close();
 });
 
 relayTest('expired subscription falls back to the active experience bucket', () => {
   let sequence = 0;
   let now = new Date('2026-12-18T08:05:00.000Z');
-  const billing = createBillingService({
+  const quota = createQuotaService({
     now: () => now,
     deliverEmail: () => {},
     generateCode: () => '123456',
@@ -578,19 +611,19 @@ relayTest('expired subscription falls back to the active experience bucket', () 
     },
   });
 
-  billing.requestEmailVerification({ email: 'fallback@example.com' });
-  let { sessionToken } = billing.verifyEmailCode({
+  quota.requestEmailVerification({ email: 'fallback@example.com' });
+  let { sessionToken } = quota.verifyEmailCode({
     email: 'fallback@example.com',
     code: '123456',
   });
-  const monthly = billing.createSubscriptionOrder({
+  const monthly = quota.createSubscriptionOrder({
     sessionToken,
     plan: 'monthly',
     provider: 'alipay',
     termsVersion: 'v1',
     acceptedTerms: true,
   });
-  billing.recordVerifiedPayment({
+  quota.recordVerifiedPayment({
     provider: 'alipay',
     providerEventId: 'evt_fallback_monthly',
     orderId: monthly.orderId,
@@ -601,14 +634,14 @@ relayTest('expired subscription falls back to the active experience bucket', () 
   });
 
   now = new Date('2027-01-15T08:05:00.000Z');
-  const single = billing.createSubscriptionOrder({
+  const single = quota.createSubscriptionOrder({
     sessionToken,
     plan: 'single',
     provider: 'alipay',
     termsVersion: 'v1',
     acceptedTerms: true,
   });
-  const overlapping = billing.recordVerifiedPayment({
+  const overlapping = quota.recordVerifiedPayment({
     provider: 'alipay',
     providerEventId: 'evt_fallback_single',
     orderId: single.orderId,
@@ -621,12 +654,12 @@ relayTest('expired subscription falls back to the active experience bucket', () 
   assert.equal(overlapping.entitlement.activeLinkLimit, 5);
 
   now = new Date('2027-01-18T08:05:00.000Z');
-  billing.requestEmailVerification({ email: 'fallback@example.com' });
-  ({ sessionToken } = billing.verifyEmailCode({
+  quota.requestEmailVerification({ email: 'fallback@example.com' });
+  ({ sessionToken } = quota.verifyEmailCode({
     email: 'fallback@example.com',
     code: '123456',
   }));
-  const fallback = billing.getAccountState({ sessionToken }).entitlement;
+  const fallback = quota.getAccountState({ sessionToken }).entitlement;
   assert.equal(fallback.active, true);
   assert.equal(fallback.kind, 'single');
   assert.equal(fallback.subscription.active, false);
@@ -638,20 +671,20 @@ relayTest('expired subscription falls back to the active experience bucket', () 
   assert.equal(fallback.newLinkCredits, 1);
   assert.deepEqual(fallback.planLabels, ['7 天体验包']);
 
-  const reserved = billing.reserveNewShare({
+  const reserved = quota.reserveNewShare({
     sessionToken,
     shareId: 'sh_fallback_000001',
   });
   assert.equal(reserved.entitlement.experience.newLinkCredits, 0);
   assert.equal(reserved.entitlement.subscription.newLinkCredits, 0);
 
-  billing.close();
+  quota.close();
 });
 
 relayTest('an unused single pass can be refunded within seven days', () => {
   let sequence = 0;
   let now = new Date('2026-12-18T08:05:00.000Z');
-  const billing = createBillingService({
+  const quota = createQuotaService({
     now: () => now,
     deliverEmail: () => {},
     generateCode: () => '123456',
@@ -663,19 +696,19 @@ relayTest('an unused single pass can be refunded within seven days', () => {
     },
   });
 
-  billing.requestEmailVerification({ email: 'refund-pass@example.com' });
-  const { sessionToken } = billing.verifyEmailCode({
+  quota.requestEmailVerification({ email: 'refund-pass@example.com' });
+  const { sessionToken } = quota.verifyEmailCode({
     email: 'refund-pass@example.com',
     code: '123456',
   });
-  const order = billing.createSubscriptionOrder({
+  const order = quota.createSubscriptionOrder({
     sessionToken,
     plan: 'single',
     provider: 'alipay',
     termsVersion: 'v1',
     acceptedTerms: true,
   });
-  billing.recordVerifiedPayment({
+  quota.recordVerifiedPayment({
     provider: 'alipay',
     providerEventId: 'evt_single_refund',
     orderId: order.orderId,
@@ -686,10 +719,10 @@ relayTest('an unused single pass can be refunded within seven days', () => {
   });
   now = new Date('2026-12-20T08:05:00.000Z');
   assert.equal(
-    billing.requestSelfServiceRefund({ sessionToken, orderId: order.orderId }).status,
+    quota.requestSelfServiceRefund({ sessionToken, orderId: order.orderId }).status,
     'refund_pending',
   );
-  const refunded = billing.recordVerifiedRefund({
+  const refunded = quota.recordVerifiedRefund({
     provider: 'alipay',
     providerEventId: 'evt_single_refund_done',
     orderId: order.orderId,
@@ -703,13 +736,13 @@ relayTest('an unused single pass can be refunded within seven days', () => {
   assert.equal(refunded.entitlement.activeLinkLimit, 0);
   assert.equal(refunded.entitlement.newLinkCredits, 0);
 
-  billing.close();
+  quota.close();
 });
 
 relayTest('an unused order can self-refund within seven days after verified provider refund', () => {
   let sequence = 0;
   let now = new Date('2026-12-18T08:05:00.000Z');
-  const billing = createBillingService({
+  const quota = createQuotaService({
     now: () => now,
     deliverEmail: () => {},
     generateCode: () => '123456',
@@ -721,19 +754,19 @@ relayTest('an unused order can self-refund within seven days after verified prov
     },
   });
 
-  billing.requestEmailVerification({ email: 'owner@example.com' });
-  const { sessionToken } = billing.verifyEmailCode({
+  quota.requestEmailVerification({ email: 'owner@example.com' });
+  const { sessionToken } = quota.verifyEmailCode({
     email: 'owner@example.com',
     code: '123456',
   });
-  const order = billing.createSubscriptionOrder({
+  const order = quota.createSubscriptionOrder({
     sessionToken,
     plan: 'monthly',
     provider: 'alipay',
     termsVersion: 'v1',
     acceptedTerms: true,
   });
-  billing.recordVerifiedPayment({
+  quota.recordVerifiedPayment({
     provider: 'alipay',
     providerEventId: 'evt_paid',
     orderId: order.orderId,
@@ -744,14 +777,14 @@ relayTest('an unused order can self-refund within seven days after verified prov
   });
 
   now = new Date('2026-12-24T08:05:00.000Z');
-  const refund = billing.requestSelfServiceRefund({
+  const refund = quota.requestSelfServiceRefund({
     sessionToken,
     orderId: order.orderId,
   });
   assert.equal(refund.status, 'refund_pending');
   assert.equal(refund.amountFen, 1900);
 
-  const refunded = billing.recordVerifiedRefund({
+  const refunded = quota.recordVerifiedRefund({
     provider: 'alipay',
     providerEventId: 'evt_refund',
     orderId: order.orderId,
@@ -764,13 +797,13 @@ relayTest('an unused order can self-refund within seven days after verified prov
   assert.equal(refunded.entitlement.active, false);
   assert.equal(refunded.entitlement.newLinkCredits, 0);
 
-  billing.close();
+  quota.close();
 });
 
 relayTest('new shares consume credits, cap five active links, and keep orders non-refundable after use', () => {
   let sequence = 0;
   let now = new Date('2026-12-18T08:05:00.000Z');
-  const billing = createBillingService({
+  const quota = createQuotaService({
     now: () => now,
     deliverEmail: () => {},
     generateCode: () => '123456',
@@ -782,19 +815,19 @@ relayTest('new shares consume credits, cap five active links, and keep orders no
     },
   });
 
-  billing.requestEmailVerification({ email: 'owner@example.com' });
-  const { sessionToken } = billing.verifyEmailCode({
+  quota.requestEmailVerification({ email: 'owner@example.com' });
+  const { sessionToken } = quota.verifyEmailCode({
     email: 'owner@example.com',
     code: '123456',
   });
-  const order = billing.createSubscriptionOrder({
+  const order = quota.createSubscriptionOrder({
     sessionToken,
     plan: 'monthly',
     provider: 'wechat',
     termsVersion: 'v1',
     acceptedTerms: true,
   });
-  billing.recordVerifiedPayment({
+  quota.recordVerifiedPayment({
     provider: 'wechat',
     providerEventId: 'evt_paid',
     orderId: order.orderId,
@@ -806,44 +839,44 @@ relayTest('new shares consume credits, cap five active links, and keep orders no
 
   const shareIds = [1, 2, 3, 4, 5].map((value) => `sh_active_0000000${value}`);
   for (const shareId of shareIds) {
-    billing.reserveNewShare({ sessionToken, shareId });
+    quota.reserveNewShare({ sessionToken, shareId });
   }
-  const duplicate = billing.reserveNewShare({
+  const duplicate = quota.reserveNewShare({
     sessionToken,
     shareId: shareIds[0],
   });
   assert.equal(duplicate.entitlement.activeLinks, 5);
   assert.equal(duplicate.entitlement.newLinkCredits, 25);
   assert.throws(
-    () => billing.reserveNewShare({
+    () => quota.reserveNewShare({
       sessionToken,
       shareId: 'sh_active_00000006',
     }),
     /active share-link limit/i,
   );
 
-  billing.releaseShare({ sessionToken, shareId: shareIds[0] });
+  quota.releaseShare({ sessionToken, shareId: shareIds[0] });
   for (const shareId of shareIds.slice(1)) {
-    billing.releaseShare({ sessionToken, shareId });
+    quota.releaseShare({ sessionToken, shareId });
   }
-  const released = billing.getAccountState({ sessionToken });
+  const released = quota.getAccountState({ sessionToken });
   assert.equal(released.entitlement.activeLinks, 0);
   assert.equal(released.entitlement.newLinkCredits, 25);
   assert.throws(
-    () => billing.requestSelfServiceRefund({
+    () => quota.requestSelfServiceRefund({
       sessionToken,
       orderId: order.orderId,
     }),
     /Refund is unavailable/i,
   );
 
-  billing.close();
+  quota.close();
 });
 
 relayTest('unused credits from a lapsed subscription do not carry into a later renewal', () => {
   let sequence = 0;
   let now = new Date('2026-12-18T08:05:00.000Z');
-  const billing = createBillingService({
+  const quota = createQuotaService({
     now: () => now,
     deliverEmail: () => {},
     generateCode: () => '123456',
@@ -855,19 +888,19 @@ relayTest('unused credits from a lapsed subscription do not carry into a later r
     },
   });
 
-  billing.requestEmailVerification({ email: 'owner@example.com' });
-  let { sessionToken } = billing.verifyEmailCode({
+  quota.requestEmailVerification({ email: 'owner@example.com' });
+  let { sessionToken } = quota.verifyEmailCode({
     email: 'owner@example.com',
     code: '123456',
   });
-  const first = billing.createSubscriptionOrder({
+  const first = quota.createSubscriptionOrder({
     sessionToken,
     plan: 'monthly',
     provider: 'alipay',
     termsVersion: 'v1',
     acceptedTerms: true,
   });
-  billing.recordVerifiedPayment({
+  quota.recordVerifiedPayment({
     provider: 'alipay',
     providerEventId: 'evt_first',
     orderId: first.orderId,
@@ -878,24 +911,24 @@ relayTest('unused credits from a lapsed subscription do not carry into a later r
   });
   for (let index = 0; index < 10; index += 1) {
     const shareId = `sh_lapse_000000${String(index).padStart(2, '0')}`;
-    billing.reserveNewShare({ sessionToken, shareId });
-    billing.releaseShare({ sessionToken, shareId });
+    quota.reserveNewShare({ sessionToken, shareId });
+    quota.releaseShare({ sessionToken, shareId });
   }
 
   now = new Date('2027-02-01T08:05:00.000Z');
-  billing.requestEmailVerification({ email: 'owner@example.com' });
-  ({ sessionToken } = billing.verifyEmailCode({
+  quota.requestEmailVerification({ email: 'owner@example.com' });
+  ({ sessionToken } = quota.verifyEmailCode({
     email: 'owner@example.com',
     code: '123456',
   }));
-  const second = billing.createSubscriptionOrder({
+  const second = quota.createSubscriptionOrder({
     sessionToken,
     plan: 'monthly',
     provider: 'alipay',
     termsVersion: 'v1',
     acceptedTerms: true,
   });
-  const renewed = billing.recordVerifiedPayment({
+  const renewed = quota.recordVerifiedPayment({
     provider: 'alipay',
     providerEventId: 'evt_second',
     orderId: second.orderId,
@@ -906,7 +939,7 @@ relayTest('unused credits from a lapsed subscription do not carry into a later r
   });
   assert.equal(renewed.entitlement.newLinkCredits, 30);
 
-  billing.close();
+  quota.close();
 });
 
 relayTest('email change verifies old and new addresses and preserves entitlement', () => {
@@ -914,7 +947,7 @@ relayTest('email change verifies old and new addresses and preserves entitlement
   let codeSequence = 0;
   const deliveries = [];
   let now = new Date('2026-12-18T08:05:00.000Z');
-  const billing = createBillingService({
+  const quota = createQuotaService({
     now: () => now,
     deliverEmail: (message) => deliveries.push(message),
     generateCode: () => {
@@ -929,19 +962,19 @@ relayTest('email change verifies old and new addresses and preserves entitlement
     },
   });
 
-  billing.requestEmailVerification({ email: 'old@example.com' });
-  const { sessionToken } = billing.verifyEmailCode({
+  quota.requestEmailVerification({ email: 'old@example.com' });
+  const { sessionToken } = quota.verifyEmailCode({
     email: 'old@example.com',
     code: '123456',
   });
-  const order = billing.createSubscriptionOrder({
+  const order = quota.createSubscriptionOrder({
     sessionToken,
     plan: 'monthly',
     provider: 'alipay',
     termsVersion: 'v1',
     acceptedTerms: true,
   });
-  billing.recordVerifiedPayment({
+  quota.recordVerifiedPayment({
     provider: 'alipay',
     providerEventId: 'evt_paid',
     orderId: order.orderId,
@@ -950,11 +983,11 @@ relayTest('email change verifies old and new addresses and preserves entitlement
     currency: 'CNY',
     status: 'succeeded',
   });
-  const before = billing.getAccountState({ sessionToken }).entitlement;
+  const before = quota.getAccountState({ sessionToken }).entitlement;
 
   deliveries.length = 0;
   codeSequence = 0;
-  const request = billing.requestEmailChange({
+  const request = quota.requestEmailChange({
     sessionToken,
     newEmail: 'New@Example.com',
   });
@@ -968,7 +1001,7 @@ relayTest('email change verifies old and new addresses and preserves entitlement
     ],
   );
 
-  const changed = billing.confirmEmailChange({
+  const changed = quota.confirmEmailChange({
     sessionToken,
     newEmail: 'new@example.com',
     oldCode: '123456',
@@ -979,18 +1012,18 @@ relayTest('email change verifies old and new addresses and preserves entitlement
   assert.equal(deliveries.at(-1).type, 'email_changed');
   assert.equal(deliveries.at(-1).to, 'old@example.com');
 
-  billing.close();
+  quota.close();
 });
 
-relayTest('persistent billing storage creates restrictive private files', () => {
-  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gd-billing-'));
-  const databasePath = path.join(tempRoot, 'private', 'billing.sqlite');
-  const billing = createBillingService({
+relayTest('persistent quota storage creates restrictive private files', () => {
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gd-quota-'));
+  const databasePath = path.join(tempRoot, 'private', 'quota.sqlite');
+  const quota = createQuotaService({
     databasePath,
     codeSecret: Buffer.alloc(32, 9).toString('base64url'),
   });
 
-  billing.close();
+  quota.close();
   if (process.platform !== 'win32') {
     assert.equal(fs.statSync(path.dirname(databasePath)).mode & 0o777, 0o700);
     assert.equal(fs.statSync(databasePath).mode & 0o777, 0o600);
@@ -999,8 +1032,8 @@ relayTest('persistent billing storage creates restrictive private files', () => 
 });
 
 relayTest('legacy 30-day experience order migrates into its independent bucket', async () => {
-  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gd-billing-migrate-'));
-  const databasePath = path.join(tempRoot, 'billing.sqlite');
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gd-quota-migrate-'));
+  const databasePath = path.join(tempRoot, 'quota.sqlite');
   const now = new Date('2026-12-18T08:05:00.000Z');
   let sequence = 0;
   const options = {
@@ -1016,7 +1049,7 @@ relayTest('legacy 30-day experience order migrates into its independent bucket',
       return bytes;
     },
   };
-  const first = createBillingService(options);
+  const first = createQuotaService(options);
   first.requestEmailVerification({ email: 'migrate@example.com' });
   const { sessionToken } = first.verifyEmailCode({
     email: 'migrate@example.com',
@@ -1043,7 +1076,7 @@ relayTest('legacy 30-day experience order migrates into its independent bucket',
 
   const { DatabaseSync } = await import('node:sqlite');
   const db = new DatabaseSync(databasePath);
-  db.prepare('UPDATE billing_orders SET days = ? WHERE id = ?').run(30, order.orderId);
+  db.prepare('UPDATE quota_orders SET days = ? WHERE id = ?').run(30, order.orderId);
   db.prepare(`
     UPDATE accounts
     SET active_until = ?, active_link_limit = 1, new_link_credits = 0,
@@ -1057,7 +1090,7 @@ relayTest('legacy 30-day experience order migrates into its independent bucket',
   db.exec('DELETE FROM account_entitlements');
   db.close();
 
-  const reopened = createBillingService(options);
+  const reopened = createQuotaService(options);
   const migrated = reopened.getAccountState({ sessionToken }).entitlement;
   assert.equal(migrated.active, true);
   assert.equal(migrated.kind, 'single');
@@ -1070,8 +1103,8 @@ relayTest('legacy 30-day experience order migrates into its independent bucket',
 });
 
 relayTest('legacy dual-bucket migration assigns consumed credit to experience first', async () => {
-  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gd-billing-dual-'));
-  const databasePath = path.join(tempRoot, 'billing.sqlite');
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gd-quota-dual-'));
+  const databasePath = path.join(tempRoot, 'quota.sqlite');
   let now = new Date('2026-12-18T08:05:00.000Z');
   let sequence = 0;
   const options = {
@@ -1087,7 +1120,7 @@ relayTest('legacy dual-bucket migration assigns consumed credit to experience fi
       return bytes;
     },
   };
-  const first = createBillingService(options);
+  const first = createQuotaService(options);
   first.requestEmailVerification({ email: 'dual-migrate@example.com' });
   const { sessionToken } = first.verifyEmailCode({
     email: 'dual-migrate@example.com',
@@ -1131,11 +1164,11 @@ relayTest('legacy dual-bucket migration assigns consumed credit to experience fi
 
   const { DatabaseSync } = await import('node:sqlite');
   const db = new DatabaseSync(databasePath);
-  db.prepare('UPDATE billing_orders SET days = ? WHERE id = ?').run(30, single.orderId);
+  db.prepare('UPDATE quota_orders SET days = ? WHERE id = ?').run(30, single.orderId);
   db.exec('DELETE FROM account_entitlements');
   db.close();
 
-  const reopened = createBillingService(options);
+  const reopened = createQuotaService(options);
   const migrated = reopened.getAccountState({ sessionToken }).entitlement;
   assert.equal(migrated.kind, 'both');
   assert.equal(migrated.experience.newLinkCredits, 0);
@@ -1148,8 +1181,8 @@ relayTest('legacy dual-bucket migration assigns consumed credit to experience fi
 });
 
 relayTest('reminder lookups read canonical entitlement rows instead of the legacy projection', async () => {
-  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gd-billing-reminder-source-'));
-  const databasePath = path.join(tempRoot, 'billing.sqlite');
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gd-quota-reminder-source-'));
+  const databasePath = path.join(tempRoot, 'quota.sqlite');
   const now = new Date('2026-12-18T08:05:00.000Z');
   let sequence = 0;
   const options = {
@@ -1165,7 +1198,7 @@ relayTest('reminder lookups read canonical entitlement rows instead of the legac
       return bytes;
     },
   };
-  const first = createBillingService(options);
+  const first = createQuotaService(options);
   first.requestEmailVerification({ email: 'reminder-source@example.com' });
   const { sessionToken } = first.verifyEmailCode({
     email: 'reminder-source@example.com',
@@ -1200,7 +1233,7 @@ relayTest('reminder lookups read canonical entitlement rows instead of the legac
   `);
   db.close();
 
-  const reopened = createBillingService(options);
+  const reopened = createQuotaService(options);
   const expiring = reopened.listExpiringAccounts({ withinDays: 40 });
   assert.equal(expiring.length, 1);
   assert.match(expiring[0].accountId, /^acct_[A-Za-z0-9_-]+$/);
@@ -1212,18 +1245,18 @@ relayTest('reminder lookups read canonical entitlement rows instead of the legac
 
 relayTest('stale pending orders expire but a late verified payment still grants entitlement', () => {
   let now = new Date('2026-12-18T08:00:00.000Z');
-  const billing = createBillingService({
+  const quota = createQuotaService({
     now: () => now,
     deliverEmail: () => {},
     generateCode: () => '123456',
     randomBytes: (size) => Buffer.alloc(size, 7),
   });
-  billing.requestEmailVerification({ email: 'owner@example.com' });
-  const { sessionToken } = billing.verifyEmailCode({
+  quota.requestEmailVerification({ email: 'owner@example.com' });
+  const { sessionToken } = quota.verifyEmailCode({
     email: 'owner@example.com',
     code: '123456',
   });
-  const order = billing.createSubscriptionOrder({
+  const order = quota.createSubscriptionOrder({
     sessionToken,
     plan: 'monthly',
     provider: 'alipay',
@@ -1231,10 +1264,10 @@ relayTest('stale pending orders expire but a late verified payment still grants 
     acceptedTerms: true,
   });
   now = new Date('2026-12-18T08:31:00.000Z');
-  assert.deepEqual(billing.expirePendingOrders({ olderThanMinutes: 30 }), { expired: 1 });
-  assert.equal(billing.getOrderStatus(order.orderId), 'expired');
+  assert.deepEqual(quota.expirePendingOrders({ olderThanMinutes: 30 }), { expired: 1 });
+  assert.equal(quota.getOrderStatus(order.orderId), 'expired');
 
-  const paid = billing.recordVerifiedPayment({
+  const paid = quota.recordVerifiedPayment({
     provider: 'alipay',
     providerEventId: 'evt_late_paid',
     orderId: order.orderId,
@@ -1246,76 +1279,76 @@ relayTest('stale pending orders expire but a late verified payment still grants 
   assert.equal(paid.order.status, 'paid');
   assert.equal(paid.entitlement.active, true);
   assert.equal(paid.entitlement.newLinkCredits, 30);
-  billing.close();
+  quota.close();
 });
 
 relayTest('owner session expires after thirty days', () => {
   let now = new Date('2026-12-18T08:00:00.000Z');
-  const billing = createBillingService({
+  const quota = createQuotaService({
     now: () => now,
     deliverEmail: () => {},
     generateCode: () => '123456',
     randomBytes: (size) => Buffer.alloc(size, 7),
   });
-  billing.requestEmailVerification({ email: 'owner@example.com' });
-  const { sessionToken } = billing.verifyEmailCode({
+  quota.requestEmailVerification({ email: 'owner@example.com' });
+  const { sessionToken } = quota.verifyEmailCode({
     email: 'owner@example.com',
     code: '123456',
   });
   now = new Date('2027-01-18T08:00:01.000Z');
   assert.throws(
-    () => billing.getAccountState({ sessionToken }),
+    () => quota.getAccountState({ sessionToken }),
     /session/i,
   );
-  billing.close();
+  quota.close();
 });
 
 relayTest('local connection code exchanges once for a separate thirty-day Owner session', () => {
   let now = new Date('2026-12-18T08:00:00.000Z');
   let randomFill = 0;
-  const billing = createBillingService({
+  const quota = createQuotaService({
     now: () => now,
     deliverEmail: () => {},
     generateCode: () => '123456',
     randomBytes: (size) => Buffer.alloc(size, ++randomFill),
   });
-  billing.requestEmailVerification({ email: 'owner@example.com' });
-  const verified = billing.verifyEmailCode({
+  quota.requestEmailVerification({ email: 'owner@example.com' });
+  const verified = quota.verifyEmailCode({
     email: 'owner@example.com',
     code: '123456',
   });
-  const issued = billing.createLocalConnectCode({
+  const issued = quota.createLocalConnectCode({
     sessionToken: verified.sessionToken,
   });
   assert.match(issued.code, /^[A-Za-z0-9_-]{16}$/);
   assert.equal(issued.expiresAt, '2026-12-18T08:10:00.000Z');
-  const replacement = billing.createLocalConnectCode({
+  const replacement = quota.createLocalConnectCode({
     sessionToken: verified.sessionToken,
   });
   assert.throws(
-    () => billing.exchangeLocalConnectCode({ code: issued.code }),
+    () => quota.exchangeLocalConnectCode({ code: issued.code }),
     /invalid or expired/i,
   );
 
-  const exchanged = billing.exchangeLocalConnectCode({ code: replacement.code });
+  const exchanged = quota.exchangeLocalConnectCode({ code: replacement.code });
   assert.match(exchanged.sessionToken, /^[A-Za-z0-9_-]{43}$/);
   assert.notEqual(exchanged.sessionToken, verified.sessionToken);
   assert.equal(
-    billing.getAccountState({ sessionToken: exchanged.sessionToken }).account.email,
+    quota.getAccountState({ sessionToken: exchanged.sessionToken }).account.email,
     'owner@example.com',
   );
   assert.throws(
-    () => billing.exchangeLocalConnectCode({ code: replacement.code }),
+    () => quota.exchangeLocalConnectCode({ code: replacement.code }),
     /invalid or expired/i,
   );
 
-  const expiring = billing.createLocalConnectCode({
+  const expiring = quota.createLocalConnectCode({
     sessionToken: verified.sessionToken,
   });
   now = new Date('2026-12-18T08:11:00.000Z');
   assert.throws(
-    () => billing.exchangeLocalConnectCode({ code: expiring.code }),
+    () => quota.exchangeLocalConnectCode({ code: expiring.code }),
     /invalid or expired/i,
   );
-  billing.close();
+  quota.close();
 });

@@ -6,40 +6,40 @@ import {
   attemptRefundOrder,
   runRefundRetryBatch,
 } from '../lib/refund-automation.mjs';
-import { createBillingService } from '../lib/billing-service.mjs';
+import { createQuotaService } from '../lib/quota-service.mjs';
 
 function receiptToken(message) {
-  const match = /\/billing\/refund\/([A-Za-z0-9_-]{32,128})$/u.exec(message.refundUrl);
+  const match = /\/quota\/refund\/([A-Za-z0-9_-]{32,128})$/u.exec(message.refundUrl);
   assert.ok(match, 'receipt should contain a refund token');
   return match[1];
 }
 
 function setup(nowRef) {
   const deliveries = [];
-  const billing = createBillingService({
+  const quota = createQuotaService({
     now: () => nowRef.value,
     deliverEmail: (message) => deliveries.push(message),
     generateCode: () => '123456',
     randomBytes: (size) => crypto.randomBytes(size),
     refundLinkBaseUrl: 'https://refund.example.test',
   });
-  billing.requestEmailVerification({ email: 'owner@example.com' });
-  const verified = billing.verifyEmailCode({
+  quota.requestEmailVerification({ email: 'owner@example.com' });
+  const verified = quota.verifyEmailCode({
     email: 'owner@example.com',
     code: '123456',
   });
-  return { billing, deliveries, sessionToken: verified.sessionToken };
+  return { quota, deliveries, sessionToken: verified.sessionToken };
 }
 
-function payMonthly(billing, sessionToken, suffix = 'one') {
-  const order = billing.createSubscriptionOrder({
+function payMonthly(quota, sessionToken, suffix = 'one') {
+  const order = quota.createSubscriptionOrder({
     sessionToken,
     plan: 'monthly',
     provider: 'alipay',
     termsVersion: 'v1',
     acceptedTerms: true,
   });
-  const paid = billing.recordVerifiedPayment({
+  const paid = quota.recordVerifiedPayment({
     provider: 'alipay',
     providerEventId: `evt_paid_${suffix}`,
     orderId: order.orderId,
@@ -53,32 +53,32 @@ function payMonthly(billing, sessionToken, suffix = 'one') {
 
 test('paid receipt contains a scoped refund link and confirmation freezes entitlement', async () => {
   const nowRef = { value: new Date('2026-12-18T08:00:00.000Z') };
-  const { billing, deliveries, sessionToken } = setup(nowRef);
+  const { quota, deliveries, sessionToken } = setup(nowRef);
   try {
-    const order = payMonthly(billing, sessionToken);
+    const order = payMonthly(quota, sessionToken);
     const receipt = deliveries.find((message) => message.type === 'receipt');
     const token = receiptToken(receipt);
-    assert.match(receipt.refundUrl, /^https:\/\/refund\.example\.test\/billing\/refund\//);
+    assert.match(receipt.refundUrl, /^https:\/\/refund\.example\.test\/quota\/refund\//);
     assert.equal(
       receipt.refundExpiresAt,
       '2026-12-25T08:00:00.000Z',
     );
 
-    const inspected = billing.inspectRefundByToken({ token });
+    const inspected = quota.inspectRefundByToken({ token });
     assert.equal(inspected.status, 'paid');
     assert.equal(inspected.canRequest, true);
     assert.deepEqual(inspected.reasons, []);
     assert.equal(inspected.amountFen, 1900);
 
     nowRef.value = new Date('2026-12-19T08:00:00.000Z');
-    const pending = billing.requestRefundByToken({ token });
+    const pending = quota.requestRefundByToken({ token });
     assert.equal(pending.status, 'refund_pending');
-    const frozen = billing.getAccountState({ sessionToken });
+    const frozen = quota.getAccountState({ sessionToken });
     assert.equal(frozen.entitlement.active, false);
     assert.equal(frozen.entitlement.newLinkCredits, 0);
 
     const result = await attemptRefundOrder({
-      billing,
+      quota,
       paymentProviders: {
         alipay: {
           refund: async () => ({
@@ -91,23 +91,23 @@ test('paid receipt contains a scoped refund link and confirmation freezes entitl
       now: () => nowRef.value,
     });
     assert.equal(result.status, 'refunded');
-    assert.equal(billing.getOrder(order.orderId).status, 'refunded');
-    assert.equal(billing.inspectRefundByToken({ token }).status, 'refunded');
+    assert.equal(quota.getOrder(order.orderId).status, 'refunded');
+    assert.equal(quota.inspectRefundByToken({ token }).status, 'refunded');
   } finally {
-    billing.close();
+    quota.close();
   }
 });
 
 test('refund limit is one successful refund per purchase email in a rolling 30 days', () => {
   const nowRef = { value: new Date('2026-12-18T08:00:00.000Z') };
-  const { billing, deliveries, sessionToken } = setup(nowRef);
+  const { quota, deliveries, sessionToken } = setup(nowRef);
   try {
-    const first = payMonthly(billing, sessionToken, 'first');
+    const first = payMonthly(quota, sessionToken, 'first');
     nowRef.value = new Date('2026-12-19T08:00:00.000Z');
-    billing.requestRefundByToken({
+    quota.requestRefundByToken({
       token: receiptToken(deliveries.find((message) => message.orderId === first.orderId)),
     });
-    billing.recordVerifiedRefund({
+    quota.recordVerifiedRefund({
       provider: 'alipay',
       providerEventId: 'evt_refund_first',
       orderId: first.orderId,
@@ -118,33 +118,33 @@ test('refund limit is one successful refund per purchase email in a rolling 30 d
     });
 
     nowRef.value = new Date('2027-01-16T08:00:00.000Z');
-    billing.requestEmailVerification({ email: 'owner@example.com' });
-    const verified = billing.verifyEmailCode({
+    quota.requestEmailVerification({ email: 'owner@example.com' });
+    const verified = quota.verifyEmailCode({
       email: 'owner@example.com',
       code: '123456',
     });
-    const second = payMonthly(billing, verified.sessionToken, 'second');
+    const second = payMonthly(quota, verified.sessionToken, 'second');
     const secondReceipt = deliveries.find((message) => message.orderId === second.orderId);
     const secondToken = receiptToken(secondReceipt);
 
     nowRef.value = new Date('2027-01-17T08:00:00.000Z');
     assert.throws(
-      () => billing.requestRefundByToken({ token: secondToken }),
+      () => quota.requestRefundByToken({ token: secondToken }),
       (error) => error.code === 'refund_limit_reached',
     );
     nowRef.value = new Date('2027-01-18T08:00:00.000Z');
     assert.equal(
-      billing.requestRefundByToken({ token: secondToken }).status,
+      quota.requestRefundByToken({ token: secondToken }).status,
       'refund_pending',
     );
   } finally {
-    billing.close();
+    quota.close();
   }
 });
 
 test('insufficient balance queues retries and alerts with total pending amount', async () => {
   const nowRef = { value: new Date('2026-12-18T08:00:00.000Z') };
-  const { billing, deliveries, sessionToken } = setup(nowRef);
+  const { quota, deliveries, sessionToken } = setup(nowRef);
   const mailQueue = {
     messages: [],
     enqueue(message) {
@@ -164,14 +164,14 @@ test('insufficient balance queues retries and alerts with total pending amount',
     },
   };
   try {
-    const first = payMonthly(billing, sessionToken, 'one');
+    const first = payMonthly(quota, sessionToken, 'one');
     nowRef.value = new Date('2026-12-18T08:10:00.000Z');
     const firstToken = receiptToken(
       deliveries.find((message) => message.orderId === first.orderId),
     );
-    billing.requestRefundByToken({ token: firstToken });
+    quota.requestRefundByToken({ token: firstToken });
     const failed = await attemptRefundOrder({
-      billing,
+      quota,
       paymentProviders: { alipay: provider },
       orderId: first.orderId,
       mailQueue,
@@ -180,22 +180,22 @@ test('insufficient balance queues retries and alerts with total pending amount',
     });
     assert.equal(failed.status, 'refund_pending');
     assert.equal(failed.alertQueued, true);
-    assert.equal(billing.getAccountState({ sessionToken }).entitlement.active, false);
+    assert.equal(quota.getAccountState({ sessionToken }).entitlement.active, false);
     assert.equal(mailQueue.messages[0].to, 'owner-alert@example.com');
     assert.equal(mailQueue.messages[0].type, 'refund_alert');
     assert.equal(mailQueue.messages[0].totalRefundFen, 1900);
     assert.equal(mailQueue.messages[0].pendingCount, 1);
     assert.equal(
-      billing.getOrder(first.orderId).refundNextAttemptAt,
+      quota.getOrder(first.orderId).refundNextAttemptAt,
       '2026-12-18T08:25:00.000Z',
     );
-    assert.deepEqual(billing.listDueRefundRetries(), []);
+    assert.deepEqual(quota.listDueRefundRetries(), []);
 
     nowRef.value = new Date('2026-12-18T08:25:00.000Z');
-    assert.equal(billing.listDueRefundRetries()[0].orderId, first.orderId);
+    assert.equal(quota.listDueRefundRetries()[0].orderId, first.orderId);
     balanceFixed = true;
     const batch = await runRefundRetryBatch({
-      billing,
+      quota,
       paymentProviders: { alipay: provider },
       mailQueue,
       alertEmail: 'owner-alert@example.com',
@@ -203,9 +203,9 @@ test('insufficient balance queues retries and alerts with total pending amount',
     });
     assert.equal(batch.checked, 1);
     assert.equal(batch.refunded, 1);
-    assert.equal(billing.getOrder(first.orderId).status, 'refunded');
+    assert.equal(quota.getOrder(first.orderId).status, 'refunded');
   } finally {
-    billing.close();
+    quota.close();
   }
 });
 
@@ -227,12 +227,12 @@ test('balance alert total rises for additional queued refunds and is rate-limite
     },
   };
   try {
-    const firstOrder = payMonthly(first.billing, first.sessionToken, 'first');
-    first.billing.requestRefundByToken({
+    const firstOrder = payMonthly(first.quota, first.sessionToken, 'first');
+    first.quota.requestRefundByToken({
       token: receiptToken(first.deliveries.find((message) => message.orderId === firstOrder.orderId)),
     });
     await attemptRefundOrder({
-      billing: first.billing,
+      quota: first.quota,
       paymentProviders: { alipay: failingProvider },
       orderId: firstOrder.orderId,
       mailQueue,
@@ -241,17 +241,17 @@ test('balance alert total rises for additional queued refunds and is rate-limite
     });
     assert.equal(mailQueue.messages.length, 1);
 
-    first.billing.requestEmailVerification({ email: 'other@example.com' });
-    const otherVerified = first.billing.verifyEmailCode({
+    first.quota.requestEmailVerification({ email: 'other@example.com' });
+    const otherVerified = first.quota.verifyEmailCode({
       email: 'other@example.com',
       code: '123456',
     });
-    const otherOrder = payMonthly(first.billing, otherVerified.sessionToken, 'second');
-    first.billing.requestRefundByToken({
+    const otherOrder = payMonthly(first.quota, otherVerified.sessionToken, 'second');
+    first.quota.requestRefundByToken({
       token: receiptToken(first.deliveries.find((message) => message.orderId === otherOrder.orderId)),
     });
     await attemptRefundOrder({
-      billing: first.billing,
+      quota: first.quota,
       paymentProviders: { alipay: failingProvider },
       orderId: otherOrder.orderId,
       mailQueue,
@@ -262,30 +262,30 @@ test('balance alert total rises for additional queued refunds and is rate-limite
     assert.equal(mailQueue.messages[1].totalRefundFen, 3800);
     assert.equal(mailQueue.messages[1].pendingCount, 2);
     assert.equal(
-      first.billing.shouldSendRefundAlert({ totalFen: 3800 }),
+      first.quota.shouldSendRefundAlert({ totalFen: 3800 }),
       false,
     );
 
     nowRef.value = new Date('2026-12-19T08:01:00.000Z');
     assert.equal(
-      first.billing.shouldSendRefundAlert({ totalFen: 3800 }),
+      first.quota.shouldSendRefundAlert({ totalFen: 3800 }),
       true,
     );
   } finally {
-    first.billing.close();
+    first.quota.close();
   }
 });
 
 test('refund retries stop after seven days and move to manual review', () => {
   const nowRef = { value: new Date('2026-12-18T08:00:00.000Z') };
-  const { billing, deliveries, sessionToken } = setup(nowRef);
+  const { quota, deliveries, sessionToken } = setup(nowRef);
   try {
-    const order = payMonthly(billing, sessionToken);
-    billing.requestRefundByToken({
+    const order = payMonthly(quota, sessionToken);
+    quota.requestRefundByToken({
       token: receiptToken(deliveries.find((message) => message.orderId === order.orderId)),
     });
     nowRef.value = new Date('2026-12-25T08:00:00.000Z');
-    const failed = billing.recordRefundAttemptFailure({
+    const failed = quota.recordRefundAttemptFailure({
       orderId: order.orderId,
       errorCode: 'ACQ.SELLER_BALANCE_NOT_ENOUGH',
       at: nowRef.value,
@@ -293,11 +293,11 @@ test('refund retries stop after seven days and move to manual review', () => {
     assert.equal(failed.manualReview, true);
     assert.equal(failed.order.refundManualReviewAt, nowRef.value.toISOString());
     assert.equal(failed.order.refundNextAttemptAt, null);
-    assert.deepEqual(billing.listDueRefundRetries(), []);
-    assert.equal(billing.inspectRefundByToken({
+    assert.deepEqual(quota.listDueRefundRetries(), []);
+    assert.equal(quota.inspectRefundByToken({
       token: receiptToken(deliveries.find((message) => message.orderId === order.orderId)),
     }).manualReview, true);
   } finally {
-    billing.close();
+    quota.close();
   }
 });

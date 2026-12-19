@@ -2840,6 +2840,66 @@ h1 {
   box-shadow: 0 0 0 5px color-mix(in srgb, var(--green) 16%, transparent);
 }
 
+.share-bridge-card {
+  background: var(--surface);
+}
+
+.share-bridge-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 13px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+  cursor: pointer;
+}
+
+.share-bridge-toggle input {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  accent-color: var(--blue);
+}
+
+.share-bridge-toggle span {
+  display: grid;
+  gap: 3px;
+}
+
+.share-bridge-toggle strong {
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.share-bridge-toggle small {
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.share-bridge-status {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.share-bridge-status[data-state="paired"] {
+  color: var(--green);
+}
+
+.share-bridge-status[data-state="off"] {
+  color: var(--muted);
+}
+
+.share-bridge-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .share-button {
   display: inline-flex;
   align-items: center;

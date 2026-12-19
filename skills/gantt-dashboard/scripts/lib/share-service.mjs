@@ -32,6 +32,11 @@ import {
   requestShareEmailCode,
   verifyShareEmailCode,
 } from './share-relay-client.mjs';
+import { localBridgeProjectStatus } from './local-bridge-store.mjs';
+import {
+  bridgePairingStatus,
+  LOCAL_QUOTA_BRIDGE_PORT,
+} from './local-quota-bridge.mjs';
 import {
   buildShareSnapshot,
   listShareableGoals,
@@ -598,6 +603,11 @@ export async function shareDashboardOverview({
     entitlement,
     entitlementError,
     relayOrigin: SHARE_RELAY_ORIGIN,
+    localBridge: {
+      ...localBridgeProjectStatus(projectHome),
+      ...bridgePairingStatus({ now: current }),
+      port: LOCAL_QUOTA_BRIDGE_PORT,
+    },
     shareableGoals: listShareableGoals(projectHome, { now: current }),
     shares: listLocalSharesForOwner({ root, now: current }),
     limits: {

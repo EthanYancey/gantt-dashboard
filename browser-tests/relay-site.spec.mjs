@@ -37,7 +37,7 @@ test('public home shows a working evidence fragment without external requests', 
     await expect(page.locator('#features')).toHaveCount(0);
     await expect(page.locator('.cta-band')).toHaveCount(0);
     await expect(page.locator('.price-option .button')).toHaveCount(0);
-    await expect(page.locator('.pricing-actions .button')).toHaveAttribute('href', '/billing/');
+    await expect(page.locator('.pricing-actions .button')).toHaveAttribute('href', '/quota/');
     await expect(page.locator('.pricing-actions .button')).toHaveText('查看订阅额度');
     await expect(page.locator('.product-shell')).toHaveAttribute('data-ui', '');
     await expect(page.locator('#evidence-title')).toHaveText('权限与支付联调');
@@ -63,7 +63,7 @@ test('public home shows a working evidence fragment without external requests', 
 test('public pricing route lands on the sign-in-first subscription quota page', async ({ page }) => {
   await withRelay(async (baseUrl) => {
     await page.goto(`${baseUrl}/pricing/`);
-    await expect(page).toHaveURL(`${baseUrl}/billing/`);
+    await expect(page).toHaveURL(`${baseUrl}/quota/`);
     await expect(page.locator('h1')).toHaveText('订阅额度');
     await expect(page.locator('#account-section')).toBeVisible();
     await expect(page.locator('#local-boards-section')).toBeHidden();
@@ -92,9 +92,9 @@ test('public pricing route lands on the sign-in-first subscription quota page', 
   });
 });
 
-test('annual deep link preselects annual billing', async ({ page }) => {
+test('annual deep link preselects annual quota', async ({ page }) => {
   await withRelay(async (baseUrl) => {
-    await page.goto(`${baseUrl}/billing/?plan=annual`);
+    await page.goto(`${baseUrl}/quota/?plan=annual`);
     await expect(page.locator('#plan-annual')).toHaveAttribute('aria-checked', 'true');
     await expect(page.locator('#plan-monthly')).toHaveAttribute('aria-checked', 'false');
   });
@@ -102,16 +102,22 @@ test('annual deep link preselects annual billing', async ({ page }) => {
 
 test('single deep link preselects the standalone 7-day experience pass', async ({ page }) => {
   await withRelay(async (baseUrl) => {
-    await page.goto(`${baseUrl}/billing/?plan=single`);
+    await page.goto(`${baseUrl}/quota/?plan=single`);
     await expect(page.locator('#plan-single')).toHaveAttribute('aria-checked', 'true');
     await expect(page.locator('#plan-monthly')).toHaveAttribute('aria-checked', 'false');
     await expect(page.locator('#selected-plan-summary')).toContainText('¥0.99');
   });
 });
 
-test('home, billing, and refund pages share the same product header', async ({ page }) => {
+test('home, quota, and refund pages share the same product header', async ({ page }) => {
   await withRelay(async (baseUrl) => {
-    const routes = ['/', '/billing/', `/billing/refund/${'A'.repeat(32)}`];
+    const routes = [
+      '/',
+      '/quota/',
+      '/quota/bills/',
+      '/quota/bills/ord_browser_test/refund/',
+      `/quota/refund/${'A'.repeat(32)}`,
+    ];
     const snapshots = [];
     for (const route of routes) {
       await page.goto(`${baseUrl}${route}`);

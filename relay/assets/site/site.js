@@ -1,7 +1,7 @@
 import { createAccountMenu } from '/shared/account.js';
 
 const accountMenu = createAccountMenu(document.getElementById('account-pill'));
-void fetch('/api/billing/account', { credentials: 'same-origin' })
+void fetch('/api/quota/account', { credentials: 'same-origin' })
   .then(async (response) => {
     if (!response.ok) {
       accountMenu.clear();

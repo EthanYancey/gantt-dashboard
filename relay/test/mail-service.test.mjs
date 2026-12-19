@@ -3,14 +3,14 @@ import test from 'node:test';
 
 import {
   createAliyunDirectMailTransport,
-  createBillingMailer,
+  createQuotaMailer,
   createResendTransport,
   signAliyunRpc,
 } from '../lib/mail-service.mjs';
 
 test('verification email contains the code and expiry through an injected transport', async () => {
   const sent = [];
-  const mailer = createBillingMailer({
+  const mailer = createQuotaMailer({
     fromAddress: 'no-reply@seekskills.online',
     fromName: 'Gantt Dashboard',
     transport: {
@@ -140,7 +140,7 @@ test('Aliyun DirectMail sends a signed form and returns the provider request id'
 
 test('payment receipt includes order, amount, term, credits, and active-until date', async () => {
   const sent = [];
-  const mailer = createBillingMailer({
+  const mailer = createQuotaMailer({
     fromAddress: 'no-reply@seekskills.online',
     transport: {
       async send(message) {
@@ -175,7 +175,7 @@ test('payment receipt includes order, amount, term, credits, and active-until da
 
 test('experience-pass receipt describes the seven-day independent cycle', async () => {
   const sent = [];
-  const mailer = createBillingMailer({
+  const mailer = createQuotaMailer({
     fromAddress: 'no-reply@seekskills.online',
     transport: {
       async send(message) {
@@ -210,7 +210,7 @@ test('experience-pass receipt describes the seven-day independent cycle', async 
 
 test('expiry reminders keep existing-link management free after benefits expire', async () => {
   const sent = [];
-  const mailer = createBillingMailer({
+  const mailer = createQuotaMailer({
     fromAddress: 'no-reply@seekskills.online',
     transport: {
       async send(message) {
@@ -237,7 +237,7 @@ test('expiry reminders keep existing-link management free after benefits expire'
 
 test('payment receipt includes the refund link and rolling 30-day condition', async () => {
   const sent = [];
-  const mailer = createBillingMailer({
+  const mailer = createQuotaMailer({
     fromAddress: 'no-reply@seekskills.online',
     transport: {
       async send(message) {
@@ -258,20 +258,20 @@ test('payment receipt includes the refund link and rolling 30-day condition', as
     credits: 30,
     paidAt: '2026-12-18T08:05:00.000Z',
     activeUntil: '2027-01-17T08:05:00.000Z',
-    refundUrl: 'https://seekskills.online/billing/refund/test-token',
+    refundUrl: 'https://seekskills.online/quota/refund/test-token',
     refundExpiresAt: '2026-12-25T08:05:00.000Z',
   });
 
   assert.match(sent[0].text, /支付后 7 天内/);
   assert.match(sent[0].text, /滚动 30 天/);
-  assert.match(sent[0].text, /https:\/\/seekskills\.online\/billing\/refund\/test-token/);
-  assert.match(sent[0].html, /href="https:\/\/seekskills\.online\/billing\/refund\/test-token"/);
+  assert.match(sent[0].text, /https:\/\/seekskills\.online\/quota\/refund\/test-token/);
+  assert.match(sent[0].html, /href="https:\/\/seekskills\.online\/quota\/refund\/test-token"/);
   assert.match(sent[0].html, /滚动 30 天/);
 });
 
 test('refund balance alert includes total pending amount without customer data', async () => {
   const sent = [];
-  const mailer = createBillingMailer({
+  const mailer = createQuotaMailer({
     fromAddress: 'no-reply@seekskills.online',
     transport: {
       async send(message) {

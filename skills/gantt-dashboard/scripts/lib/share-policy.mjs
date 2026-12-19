@@ -13,7 +13,7 @@ export const DEFAULT_SHARE_EXPIRY_DAYS = 14;
 export const SHARE_LINK_GOAL_LIMIT = 1;
 export const SHARE_PASSCODE_LENGTH = 4;
 export const SHARE_PASSCODE_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-export const SHARE_ELIGIBLE_GOAL_STATUSES = Object.freeze(['active', 'completed']);
+export const SHARE_ELIGIBLE_GOAL_STATUSES = Object.freeze(['active']);
 export const SHARE_REQUEST_ID_PATTERN = /^sr_[A-Za-z0-9_-]{16,}$/;
 export const SHARE_REVOCATION_POLICY = Object.freeze({
   mode: 'owner_manual',

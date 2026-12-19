@@ -136,7 +136,7 @@ export async function requestShareEmailCode({
   fetchImpl = fetch,
 } = {}) {
   const { parsed } = await postEmailVerification({
-    pathname: '/api/billing/email/request',
+    pathname: '/api/quota/email/request',
     email,
     relayOrigin,
     fetchImpl,
@@ -158,7 +158,7 @@ export async function verifyShareEmailCode({
   fetchImpl = fetch,
 } = {}) {
   const { response, parsed } = await postEmailVerification({
-    pathname: '/api/billing/email/verify',
+    pathname: '/api/quota/email/verify',
     email,
     code,
     relayOrigin,
@@ -208,7 +208,7 @@ export function createShareRelayClient({
 
   return {
     getAccount() {
-      return request('GET', '/api/billing/account');
+      return request('GET', '/api/quota/account');
     },
     putShare({
       shareId,
@@ -265,7 +265,7 @@ export async function exchangeLocalConnectCode({
   const { response, parsed } = await requestRelayJson({
     origin,
     method: 'POST',
-    pathname: '/api/billing/connect-session',
+    pathname: '/api/quota/connect-session',
     headers: { 'content-type': 'application/json' },
     body: { code: normalizedCode },
     fetchImpl,

@@ -56,6 +56,10 @@ import {
 } from './goal-trajectory.mjs';
 import { createProjectManifest, sourceDirectories, ValidationError } from './manifest.mjs';
 import {
+  recordLocalTargetTouch,
+  removeLocalTargetForStorage,
+} from './local-bridge-store.mjs';
+import {
   addStageToState,
   addTaskToState,
   concurrencyStatus,
@@ -152,6 +156,7 @@ function nowIso(now) {
 function persistTaskState(home, state, { ts, event = null, history = true }) {
   const nextState = recalculateState({ ...state, updatedAt: ts });
   const savedState = saveState(home, nextState);
+  recordLocalTargetTouch({ storageHome: home, now: ts });
   if (event) appendActivity(home, [event]);
   if (history) appendHistory(home, [progressSnapshot(savedState, ts)]);
   return savedState;
@@ -1206,6 +1211,10 @@ export async function syncWorkspace(home, {
 
   if (stateChanged || supplementaryChanged || newEvents.length) {
     result.state = saveState(home, result.state);
+    recordLocalTargetTouch({
+      storageHome: home,
+      now: result.state.updatedAt ?? nowValue,
+    });
     if (newEvents.length) appendActivity(home, newEvents);
     if (stateChanged || newEvents.length) appendHistory(home, [result.historyEntry]);
   }
@@ -1547,6 +1556,7 @@ export function confirmWorkspaceGoal(home, {
   });
   saveProject(resolvedHome, nextManifest);
   saveState(resolvedHome, nextState);
+  recordLocalTargetTouch({ storageHome: resolvedHome, now: nowValue });
   appendActivity(resolvedHome, [{
     ts: nowValue,
     type: 'activity',
@@ -1629,6 +1639,7 @@ export function closeWorkspaceGoal(home, {
     },
   };
   saveProject(resolvedHome, nextManifest);
+  removeLocalTargetForStorage({ storageHome: resolvedHome, now: nowValue });
   appendActivity(resolvedHome, [{
     ts: nowValue,
     type: 'activity',
@@ -1662,6 +1673,7 @@ export function addWorkspaceItem(home, kind, data, { now = new Date() } = {}) {
   const { state, item } = addSupplementaryItem(existingState, kind, data, { now: ts });
   const nextState = recalculateState({ ...state, updatedAt: ts });
   saveState(home, nextState);
+  recordLocalTargetTouch({ storageHome: home, now: ts });
   const event = {
     ts,
     type: 'activity',
@@ -1828,6 +1840,7 @@ export function setWorkspaceItem(home, kind, id, patch, { now = new Date() } = {
   const { state, item } = updateSupplementaryItem(existingState, kind, id, patch, { now: ts });
   const nextState = recalculateState({ ...state, updatedAt: ts });
   saveState(home, nextState);
+  recordLocalTargetTouch({ storageHome: home, now: ts });
   const event = {
     ts,
     type: 'activity',
@@ -1961,6 +1974,7 @@ export function updateWorkspace(home, {
   const previousActivity = loadActivity(home);
   const newEvents = dedupeNewEvents(previousActivity.entries, events);
   saveState(home, state);
+  recordLocalTargetTouch({ storageHome: home, now: ts });
   if (newEvents.length) appendActivity(home, newEvents);
   appendHistory(home, [progressSnapshot(state, ts)]);
 

@@ -3,10 +3,10 @@ import crypto from 'node:crypto';
 import http from 'node:http';
 
 import {
-  BillingError,
-  createBillingService,
-} from './billing-service.mjs';
-import { ACTIVE_LINK_LIMIT, BILLING_PLANS } from './billing-plans.mjs';
+  QuotaError,
+  createQuotaService,
+} from './quota-service.mjs';
+import { ACTIVE_LINK_LIMIT, QUOTA_PLANS } from './quota-plans.mjs';
 import { attemptRefundOrder } from './refund-automation.mjs';
 import { createShareStore, normalizeShareGoalKeys } from './share-store.mjs';
 
@@ -27,6 +27,10 @@ const UI_SECURITY_HEADERS = Object.freeze({
   ...SECURITY_HEADERS,
   'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
 });
+const QUOTA_SECURITY_HEADERS = Object.freeze({
+  ...UI_SECURITY_HEADERS,
+  'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' http://127.0.0.1:4277; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+});
 const SITE_SECURITY_HEADERS = Object.freeze({
   ...UI_SECURITY_HEADERS,
   'cache-control': 'public, max-age=300',
@@ -40,16 +44,16 @@ function priceLabel(amountFen) {
 
 const PLAN_COPY_TOKENS = Object.freeze({
   ACTIVE_LINK_LIMIT: String(ACTIVE_LINK_LIMIT),
-  MONTHLY_DAYS: String(BILLING_PLANS.monthly.days),
-  MONTHLY_CREDITS: String(BILLING_PLANS.monthly.credits),
-  MONTHLY_PRICE: priceLabel(BILLING_PLANS.monthly.amountFen),
-  ANNUAL_DAYS: String(BILLING_PLANS.annual.days),
-  ANNUAL_CREDITS: String(BILLING_PLANS.annual.credits),
-  ANNUAL_PRICE: priceLabel(BILLING_PLANS.annual.amountFen),
-  SINGLE_DAYS: String(BILLING_PLANS.single.days),
-  SINGLE_CREDITS: String(BILLING_PLANS.single.credits),
-  SINGLE_LINK_LIMIT: String(BILLING_PLANS.single.activeLinkLimit),
-  SINGLE_PRICE: priceLabel(BILLING_PLANS.single.amountFen),
+  MONTHLY_DAYS: String(QUOTA_PLANS.monthly.days),
+  MONTHLY_CREDITS: String(QUOTA_PLANS.monthly.credits),
+  MONTHLY_PRICE: priceLabel(QUOTA_PLANS.monthly.amountFen),
+  ANNUAL_DAYS: String(QUOTA_PLANS.annual.days),
+  ANNUAL_CREDITS: String(QUOTA_PLANS.annual.credits),
+  ANNUAL_PRICE: priceLabel(QUOTA_PLANS.annual.amountFen),
+  SINGLE_DAYS: String(QUOTA_PLANS.single.days),
+  SINGLE_CREDITS: String(QUOTA_PLANS.single.credits),
+  SINGLE_LINK_LIMIT: String(QUOTA_PLANS.single.activeLinkLimit),
+  SINGLE_PRICE: priceLabel(QUOTA_PLANS.single.amountFen),
 });
 
 function renderPlanCopy(html) {
@@ -71,6 +75,10 @@ const ACCOUNT_MENU_ASSET = {
   file: new URL('../assets/shared/account.js', import.meta.url),
   contentType: 'text/javascript; charset=utf-8',
 };
+const FEEDBACK_ASSET = {
+  file: new URL('../assets/shared/feedback.js', import.meta.url),
+  contentType: 'text/javascript; charset=utf-8',
+};
 
 const SITE_ASSETS = new Map([
   ['/', {
@@ -87,31 +95,40 @@ const SITE_ASSETS = new Map([
   }],
   ['/shared/chrome.css', CHROME_ASSET],
   ['/shared/account.js', ACCOUNT_MENU_ASSET],
+  ['/shared/feedback.js', FEEDBACK_ASSET],
 ]);
 
-const BILLING_ASSETS = new Map([
-  ['/billing/', {
-    file: new URL('../assets/billing/index.html', import.meta.url),
+const QUOTA_ASSETS = new Map([
+  ['/quota/', {
+    file: new URL('../assets/quota/index.html', import.meta.url),
     contentType: 'text/html; charset=utf-8',
   }],
-  ['/billing', {
-    file: new URL('../assets/billing/index.html', import.meta.url),
+  ['/quota', {
+    file: new URL('../assets/quota/index.html', import.meta.url),
     contentType: 'text/html; charset=utf-8',
   }],
-  ['/billing/styles.css', {
-    file: new URL('../assets/billing/styles.css', import.meta.url),
+  ['/quota/styles.css', {
+    file: new URL('../assets/quota/styles.css', import.meta.url),
     contentType: 'text/css; charset=utf-8',
   }],
-  ['/billing/app.js', {
-    file: new URL('../assets/billing/app.js', import.meta.url),
+  ['/quota/app.js', {
+    file: new URL('../assets/quota/app.js', import.meta.url),
     contentType: 'text/javascript; charset=utf-8',
   }],
-  ['/billing/refund.css', {
-    file: new URL('../assets/billing/refund.css', import.meta.url),
+  ['/quota/refund.css', {
+    file: new URL('../assets/quota/refund.css', import.meta.url),
     contentType: 'text/css; charset=utf-8',
   }],
-  ['/billing/refund.js', {
-    file: new URL('../assets/billing/refund.js', import.meta.url),
+  ['/quota/refund.js', {
+    file: new URL('../assets/quota/refund.js', import.meta.url),
+    contentType: 'text/javascript; charset=utf-8',
+  }],
+  ['/quota/bills.js', {
+    file: new URL('../assets/quota/bills.js', import.meta.url),
+    contentType: 'text/javascript; charset=utf-8',
+  }],
+  ['/quota/bill-refund.js', {
+    file: new URL('../assets/quota/bill-refund.js', import.meta.url),
     contentType: 'text/javascript; charset=utf-8',
   }],
   ['/viewer/styles.css', {
@@ -126,7 +143,15 @@ const BILLING_ASSETS = new Map([
   ['/shared/account.js', ACCOUNT_MENU_ASSET],
 ]);
 const REFUND_PAGE_ASSET = {
-  file: new URL('../assets/billing/refund.html', import.meta.url),
+  file: new URL('../assets/quota/refund.html', import.meta.url),
+  contentType: 'text/html; charset=utf-8',
+};
+const BILLS_PAGE_ASSET = {
+  file: new URL('../assets/quota/bills.html', import.meta.url),
+  contentType: 'text/html; charset=utf-8',
+};
+const ACCOUNT_REFUND_PAGE_ASSET = {
+  file: new URL('../assets/quota/bill-refund.html', import.meta.url),
   contentType: 'text/html; charset=utf-8',
 };
 
@@ -162,7 +187,7 @@ async function readRawBody(request) {
   for await (const chunk of request) {
     total += chunk.length;
     if (total > MAX_BODY_BYTES) {
-      throw new BillingError('Request body is too large.', 'body_too_large', 413);
+      throw new QuotaError('Request body is too large.', 'body_too_large', 413);
     }
     chunks.push(chunk);
   }
@@ -175,7 +200,7 @@ async function readJsonBody(request) {
   if (total === 0) return {};
   const contentType = String(request.headers['content-type'] ?? '').split(';', 1)[0].trim();
   if (contentType !== 'application/json') {
-    throw new BillingError('Content-Type must be application/json.', 'invalid_content_type', 415);
+    throw new QuotaError('Content-Type must be application/json.', 'invalid_content_type', 415);
   }
   try {
     const parsed = JSON.parse(raw.toString('utf8'));
@@ -184,7 +209,7 @@ async function readJsonBody(request) {
     }
     return parsed;
   } catch {
-    throw new BillingError('Invalid JSON request body.', 'invalid_json', 400);
+    throw new QuotaError('Invalid JSON request body.', 'invalid_json', 400);
   }
 }
 
@@ -228,7 +253,7 @@ export function createRelayServer({
   const clock = typeof now === 'function' ? now : () => new Date();
   const emailDelivery = deliverEmail
     ?? (mailQueue ? (message) => mailQueue.enqueue(message) : undefined);
-  const billing = createBillingService({
+  const quota = createQuotaService({
     databasePath,
     now: clock,
     deliverEmail: emailDelivery,
@@ -243,13 +268,13 @@ export function createRelayServer({
   function purgeExpiredShares() {
     const current = new Date(clock()).toISOString();
     for (const expired of shareStore.listExpired(current)) {
-      billing.releaseShareByIdentity(expired);
+      quota.releaseShareByIdentity(expired);
       shareStore.delete(expired.shareId);
     }
   }
 
   function accountPayload(sessionToken) {
-    const state = billing.getAccountState({ sessionToken });
+    const state = quota.getAccountState({ sessionToken });
     const paymentProviderNames = Object.keys(paymentProviders)
       .filter((provider) => typeof paymentProviders[provider]?.createCheckout === 'function')
       .sort();
@@ -268,7 +293,20 @@ export function createRelayServer({
       ) {
         response.writeHead(301, {
           ...SECURITY_HEADERS,
-          location: '/billing/',
+          location: '/quota/',
+          'cache-control': 'public, max-age=3600',
+        });
+        response.end();
+        return;
+      }
+      if (
+        request.method === 'GET'
+        && (url.pathname === '/billing' || url.pathname.startsWith('/billing/'))
+      ) {
+        const suffix = url.pathname.slice('/billing'.length) || '/';
+        response.writeHead(301, {
+          ...SECURITY_HEADERS,
+          location: `/quota${suffix}${url.search}`,
           'cache-control': 'public, max-age=3600',
         });
         response.end();
@@ -285,20 +323,50 @@ export function createRelayServer({
         );
         return;
       }
-      if (request.method === 'GET' && BILLING_ASSETS.has(url.pathname)) {
-        const asset = BILLING_ASSETS.get(url.pathname);
-        sendText(response, 200, readAssetText(asset), asset.contentType);
+      if (request.method === 'GET' && QUOTA_ASSETS.has(url.pathname)) {
+        const asset = QUOTA_ASSETS.get(url.pathname);
+        sendText(
+          response,
+          200,
+          readAssetText(asset),
+          asset.contentType,
+          QUOTA_SECURITY_HEADERS,
+        );
         return;
       }
       if (
         request.method === 'GET'
-        && /^\/billing\/refund\/[A-Za-z0-9_-]{32,128}$/u.test(url.pathname)
+        && /^\/quota\/refund\/[A-Za-z0-9_-]{32,128}$/u.test(url.pathname)
       ) {
         sendText(
           response,
           200,
           readAssetText(REFUND_PAGE_ASSET),
           REFUND_PAGE_ASSET.contentType,
+        );
+        return;
+      }
+      if (
+        request.method === 'GET'
+        && (url.pathname === '/quota/bills' || url.pathname === '/quota/bills/')
+      ) {
+        sendText(
+          response,
+          200,
+          readAssetText(BILLS_PAGE_ASSET),
+          BILLS_PAGE_ASSET.contentType,
+        );
+        return;
+      }
+      if (
+        request.method === 'GET'
+        && /^\/quota\/bills\/ord_[A-Za-z0-9_-]+\/refund\/?$/u.test(url.pathname)
+      ) {
+        sendText(
+          response,
+          200,
+          readAssetText(ACCOUNT_REFUND_PAGE_ASSET),
+          ACCOUNT_REFUND_PAGE_ASSET.contentType,
         );
         return;
       }
@@ -311,18 +379,18 @@ export function createRelayServer({
         sendJson(response, 200, { ok: true });
         return;
       }
-      if (request.method === 'POST' && url.pathname === '/api/billing/email/request') {
+      if (request.method === 'POST' && url.pathname === '/api/quota/email/request') {
         const body = await readJsonBody(request);
-        const result = billing.requestEmailVerification({
+        const result = quota.requestEmailVerification({
           email: body.email,
           purpose: body.purpose,
         });
         sendJson(response, 200, result);
         return;
       }
-      if (request.method === 'POST' && url.pathname === '/api/billing/email/verify') {
+      if (request.method === 'POST' && url.pathname === '/api/quota/email/verify') {
         const body = await readJsonBody(request);
-        const verified = billing.verifyEmailCode({
+        const verified = quota.verifyEmailCode({
           email: body.email,
           code: body.code,
           purpose: body.purpose,
@@ -333,14 +401,14 @@ export function createRelayServer({
         });
         return;
       }
-      if (request.method === 'POST' && url.pathname === '/api/billing/orders') {
+      if (request.method === 'POST' && url.pathname === '/api/quota/orders') {
         const body = await readJsonBody(request);
         const provider = String(body.provider ?? '').trim().toLowerCase();
         const adapter = paymentProviders[provider];
         if (!adapter || typeof adapter.createCheckout !== 'function') {
-          throw new BillingError('Selected payment provider is unavailable.', 'provider_unavailable');
+          throw new QuotaError('Selected payment provider is unavailable.', 'provider_unavailable');
         }
-        const order = billing.createSubscriptionOrder({
+        const order = quota.createSubscriptionOrder({
           sessionToken: ownerSessionToken(request),
           plan: body.plan,
           provider,
@@ -351,15 +419,15 @@ export function createRelayServer({
         sendJson(response, 201, { order, checkout });
         return;
       }
-      const refundMatch = /^\/api\/billing\/orders\/(ord_[A-Za-z0-9_-]+)\/refund$/.exec(url.pathname);
+      const refundMatch = /^\/api\/quota\/orders\/(ord_[A-Za-z0-9_-]+)\/refund$/.exec(url.pathname);
       if (request.method === 'POST' && refundMatch) {
         const sessionToken = ownerSessionToken(request);
-        const order = billing.requestSelfServiceRefund({
+        const order = quota.requestSelfServiceRefund({
           sessionToken,
           orderId: refundMatch[1],
         });
         const attempt = await attemptRefundOrder({
-          billing,
+          quota,
           paymentProviders,
           orderId: order.orderId,
           mailQueue,
@@ -369,27 +437,37 @@ export function createRelayServer({
         sendJson(response, attempt.status === 'refunded' ? 200 : 202, attempt);
         return;
       }
-      const refundTokenMatch = /^\/api\/billing\/refund\/([A-Za-z0-9_-]{32,128})$/u.exec(url.pathname);
-      if (request.method === 'GET' && refundTokenMatch) {
-        sendJson(
-          response,
-          200,
-          billing.inspectRefundByToken({ token: refundTokenMatch[1] }),
-        );
+      if (request.method === 'GET' && url.pathname === '/api/quota/bills') {
+        const state = quota.listAccountOrders({
+          sessionToken: ownerSessionToken(request),
+        });
+        sendJson(response, 200, state);
         return;
       }
-      if (request.method === 'POST' && refundTokenMatch) {
+      const accountRefundMatch = /^\/api\/quota\/bills\/(ord_[A-Za-z0-9_-]+)\/refund$/.exec(url.pathname);
+      if (request.method === 'GET' && accountRefundMatch) {
+        const refund = quota.inspectAccountOrderRefund({
+          sessionToken: ownerSessionToken(request),
+          orderId: accountRefundMatch[1],
+        });
+        sendJson(response, 200, refund);
+        return;
+      }
+      if (request.method === 'POST' && accountRefundMatch) {
         if (request.headers['x-gd-refund-confirm'] !== '1') {
-          throw new BillingError(
+          throw new QuotaError(
             'Explicit refund confirmation is required.',
             'refund_confirmation_required',
             400,
           );
         }
         await readJsonBody(request);
-        const order = billing.requestRefundByToken({ token: refundTokenMatch[1] });
+        const order = quota.requestSelfServiceRefund({
+          sessionToken: ownerSessionToken(request),
+          orderId: accountRefundMatch[1],
+        });
         const attempt = await attemptRefundOrder({
-          billing,
+          quota,
           paymentProviders,
           orderId: order.orderId,
           mailQueue,
@@ -399,13 +477,43 @@ export function createRelayServer({
         sendJson(response, attempt.status === 'refunded' ? 200 : 202, attempt);
         return;
       }
-      if (request.method === 'GET' && url.pathname === '/api/billing/account') {
+      const refundTokenMatch = /^\/api\/quota\/refund\/([A-Za-z0-9_-]{32,128})$/u.exec(url.pathname);
+      if (request.method === 'GET' && refundTokenMatch) {
+        sendJson(
+          response,
+          200,
+          quota.inspectRefundByToken({ token: refundTokenMatch[1] }),
+        );
+        return;
+      }
+      if (request.method === 'POST' && refundTokenMatch) {
+        if (request.headers['x-gd-refund-confirm'] !== '1') {
+          throw new QuotaError(
+            'Explicit refund confirmation is required.',
+            'refund_confirmation_required',
+            400,
+          );
+        }
+        await readJsonBody(request);
+        const order = quota.requestRefundByToken({ token: refundTokenMatch[1] });
+        const attempt = await attemptRefundOrder({
+          quota,
+          paymentProviders,
+          orderId: order.orderId,
+          mailQueue,
+          alertEmail: refundAlertEmail,
+          now: clock,
+        });
+        sendJson(response, attempt.status === 'refunded' ? 200 : 202, attempt);
+        return;
+      }
+      if (request.method === 'GET' && url.pathname === '/api/quota/account') {
         const state = accountPayload(ownerSessionToken(request));
         sendJson(response, 200, state);
         return;
       }
-      if (request.method === 'POST' && url.pathname === '/api/billing/logout') {
-        billing.revokeSession({ sessionToken: ownerSessionToken(request) });
+      if (request.method === 'POST' && url.pathname === '/api/quota/logout') {
+        quota.revokeSession({ sessionToken: ownerSessionToken(request) });
         response.writeHead(204, {
           ...SECURITY_HEADERS,
           'set-cookie': `${OWNER_SESSION_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict`,
@@ -413,16 +521,16 @@ export function createRelayServer({
         response.end();
         return;
       }
-      if (request.method === 'POST' && url.pathname === '/api/billing/connect-code') {
-        const result = billing.createLocalConnectCode({
+      if (request.method === 'POST' && url.pathname === '/api/quota/connect-code') {
+        const result = quota.createLocalConnectCode({
           sessionToken: ownerSessionToken(request),
         });
         sendJson(response, 201, result);
         return;
       }
-      if (request.method === 'POST' && url.pathname === '/api/billing/connect-session') {
+      if (request.method === 'POST' && url.pathname === '/api/quota/connect-session') {
         const body = await readJsonBody(request);
-        const result = billing.exchangeLocalConnectCode({ code: body.code });
+        const result = quota.exchangeLocalConnectCode({ code: body.code });
         sendJson(response, 200, {
           ok: true,
           sessionToken: result.sessionToken,
@@ -431,7 +539,7 @@ export function createRelayServer({
         return;
       }
       if (request.method === 'GET' && url.pathname === '/api/shares') {
-        const account = billing.getAccountState({
+        const account = quota.getAccountState({
           sessionToken: ownerSessionToken(request),
         }).account;
         sendJson(response, 200, {
@@ -443,18 +551,18 @@ export function createRelayServer({
       if (request.method === 'PUT' && shareMatch) {
         const shareId = shareMatch[1];
         const sessionToken = ownerSessionToken(request);
-        const accountState = billing.getAccountState({ sessionToken });
+        const accountState = quota.getAccountState({ sessionToken });
         const body = await readJsonBody(request);
         const preset = String(body.preset ?? '');
         if (!['standard', 'minimal'].includes(preset)) {
-          throw new BillingError('Share preset must be standard or minimal.', 'invalid_share_preset');
+          throw new QuotaError('Share preset must be standard or minimal.', 'invalid_share_preset');
         }
         const expiresDays = Number(body.expiresDays);
         if (![7, 14, 30].includes(expiresDays)) {
-          throw new BillingError('Share expiry must be 7, 14, or 30 days.', 'invalid_share_expiry');
+          throw new QuotaError('Share expiry must be 7, 14, or 30 days.', 'invalid_share_expiry');
         }
         if (typeof body.passwordProtected !== 'boolean') {
-          throw new BillingError('Share password choice is invalid.', 'invalid_share_password');
+          throw new QuotaError('Share password choice is invalid.', 'invalid_share_password');
         }
         const envelope = body.envelope;
         if (
@@ -463,14 +571,14 @@ export function createRelayServer({
           || typeof envelope.iv !== 'string' || typeof envelope.ciphertext !== 'string'
           || typeof envelope.tag !== 'string'
         ) {
-          throw new BillingError('Encrypted share envelope is invalid.', 'invalid_share_envelope');
+          throw new QuotaError('Encrypted share envelope is invalid.', 'invalid_share_envelope');
         }
         let goalKeys = null;
         if (Object.hasOwn(body, 'goalKeys')) {
           try {
             goalKeys = normalizeShareGoalKeys(body.goalKeys);
           } catch {
-            throw new BillingError('Share goal bindings are invalid.', 'invalid_share_goal_keys');
+            throw new QuotaError('Share goal bindings are invalid.', 'invalid_share_goal_keys');
           }
         }
         const clientSupersededShareIds = body.supersededShareIds == null
@@ -484,14 +592,14 @@ export function createRelayServer({
             || !/^sh_[A-Za-z0-9_-]{16,}$/.test(value)
           ))
         ) {
-          throw new BillingError(
+          throw new QuotaError(
             'Superseded share ids are invalid.',
             'invalid_superseded_share_ids',
           );
         }
         const existing = shareStore.get(shareId);
         if (existing?.accountId && existing.accountId !== accountState.account.id) {
-          throw new BillingError('Share belongs to another sharing email.', 'share_forbidden', 403);
+          throw new QuotaError('Share belongs to another sharing email.', 'share_forbidden', 403);
         }
         let supersededShareIds = [];
         let revokedShareIds = [];
@@ -513,7 +621,7 @@ export function createRelayServer({
           });
           supersededShareIds = [...new Set([...overlapping, ...hinted])];
           revokedShareIds = supersededShareIds;
-          billing.reserveNewShare({
+          quota.reserveNewShare({
             sessionToken,
             shareId,
             supersededShareIds,
@@ -539,7 +647,7 @@ export function createRelayServer({
           supersedeShareIds: existing ? [] : supersededShareIds,
         });
         for (const supersededShareId of revokedShareIds) {
-          billing.releaseShare({
+          quota.releaseShare({
             sessionToken,
             shareId: supersededShareId,
           });
@@ -554,21 +662,21 @@ export function createRelayServer({
       }
       const renewMatch = /^\/api\/shares\/(sh_[A-Za-z0-9_-]{16,})\/renew$/.exec(url.pathname);
       if (request.method === 'POST' && renewMatch) {
-        const accountState = billing.getAccountState({
+        const accountState = quota.getAccountState({
           sessionToken: ownerSessionToken(request),
         });
         const account = accountState.account;
         const body = await readJsonBody(request);
         const expiresDays = Number(body.expiresDays);
         if (![7, 14, 30].includes(expiresDays)) {
-          throw new BillingError('Share expiry must be 7, 14, or 30 days.', 'invalid_share_expiry');
+          throw new QuotaError('Share expiry must be 7, 14, or 30 days.', 'invalid_share_expiry');
         }
         const saved = shareStore.renew({
           shareId: renewMatch[1],
           accountId: account.id,
           expiresDays,
         });
-        if (!saved) throw new BillingError('Active share was not found.', 'share_not_found', 404);
+        if (!saved) throw new QuotaError('Active share was not found.', 'share_not_found', 404);
         sendJson(response, 200, { shareId: saved.shareId, expiresAt: saved.expiresAt });
         return;
       }
@@ -577,7 +685,7 @@ export function createRelayServer({
         const share = shareStore.get(snapshotMatch[1]);
         const current = new Date(clock()).toISOString();
         if (!share || share.revokedAt || share.expiresAt <= current || !share.envelope) {
-          throw new BillingError('Share is unavailable.', 'share_unavailable', 404);
+          throw new QuotaError('Share is unavailable.', 'share_unavailable', 404);
         }
         if (share.passwordProtected) {
           const token = cookieValue(request, shareCookieName(share.shareId));
@@ -587,7 +695,7 @@ export function createRelayServer({
             tokenHash,
             passcodeVersion: share.passcodeVersion,
           })) {
-            throw new BillingError('Share requires a passcode.', 'passcode_required', 401);
+            throw new QuotaError('Share requires a passcode.', 'passcode_required', 401);
           }
         }
         sendJson(response, 200, {
@@ -605,13 +713,13 @@ export function createRelayServer({
         const nowMs = new Date(clock()).getTime();
         const current = new Date(nowMs).toISOString();
         if (!share || share.revokedAt || share.expiresAt <= current || !share.envelope || !share.passwordProtected) {
-          throw new BillingError('Share is unavailable.', 'share_unavailable', 404);
+          throw new QuotaError('Share is unavailable.', 'share_unavailable', 404);
         }
         const attemptKey = `${share.shareId}|${request.socket.remoteAddress ?? 'unknown'}`;
         const attempt = unlockAttempts.get(attemptKey);
         if (attempt?.blockedUntil && attempt.blockedUntil > nowMs) {
           response.setHeader('retry-after', String(Math.ceil((attempt.blockedUntil - nowMs) / 1000)));
-          throw new BillingError('Too many passcode attempts. Try again later.', 'too_many_attempts', 429);
+          throw new QuotaError('Too many passcode attempts. Try again later.', 'too_many_attempts', 429);
         }
         if (attempt && nowMs - attempt.windowStartedAt >= 10 * 60_000) {
           unlockAttempts.delete(attemptKey);
@@ -631,12 +739,12 @@ export function createRelayServer({
             windowStartedAt: existing?.windowStartedAt ?? nowMs,
             blockedUntil: failures >= 5 ? nowMs + 15 * 60_000 : null,
           });
-          throw new BillingError('Passcode is invalid.', 'invalid_passcode', 401);
+          throw new QuotaError('Passcode is invalid.', 'invalid_passcode', 401);
         }
         unlockAttempts.delete(attemptKey);
         const bytes = typeof randomBytes === 'function' ? randomBytes(32) : crypto.randomBytes(32);
         if (!Buffer.isBuffer(bytes) || bytes.length !== 32) {
-          throw new BillingError('Session token generator failed.', 'internal_error', 500);
+          throw new QuotaError('Session token generator failed.', 'internal_error', 500);
         }
         const token = bytes.toString('base64url');
         const tokenHash = crypto.createHash('sha256').update(token).digest('base64url');
@@ -652,24 +760,24 @@ export function createRelayServer({
       }
       const passcodeMatch = /^\/api\/shares\/(sh_[A-Za-z0-9_-]{16,})\/passcode$/.exec(url.pathname);
       if (request.method === 'POST' && passcodeMatch) {
-        const account = billing.getAccountState({ sessionToken: ownerSessionToken(request) }).account;
+        const account = quota.getAccountState({ sessionToken: ownerSessionToken(request) }).account;
         const body = await readJsonBody(request);
         const verifier = String(body.passcodeVerifier ?? '');
-        if (!verifier) throw new BillingError('Passcode verifier is required.', 'invalid_passcode_verifier');
+        if (!verifier) throw new QuotaError('Passcode verifier is required.', 'invalid_passcode_verifier');
         const saved = shareStore.rotatePasscode({
           shareId: passcodeMatch[1],
           accountId: account.id,
           passcodeVerifier: verifier,
         });
-        if (!saved) throw new BillingError('Password-protected share was not found.', 'share_not_found', 404);
+        if (!saved) throw new QuotaError('Password-protected share was not found.', 'share_not_found', 404);
         sendJson(response, 200, { shareId: saved.shareId, updatedAt: saved.updatedAt });
         return;
       }
       if (request.method === 'DELETE' && shareMatch) {
-        const account = billing.getAccountState({ sessionToken: ownerSessionToken(request) }).account;
+        const account = quota.getAccountState({ sessionToken: ownerSessionToken(request) }).account;
         const saved = shareStore.revoke({ shareId: shareMatch[1], accountId: account.id });
-        if (!saved) throw new BillingError('Active share was not found.', 'share_not_found', 404);
-        billing.releaseShare({ sessionToken: ownerSessionToken(request), shareId: shareMatch[1] });
+        if (!saved) throw new QuotaError('Active share was not found.', 'share_not_found', 404);
+        quota.releaseShare({ sessionToken: ownerSessionToken(request), shareId: shareMatch[1] });
         response.writeHead(204, SECURITY_HEADERS);
         response.end();
         return;
@@ -679,7 +787,7 @@ export function createRelayServer({
         const provider = webhookMatch[1];
         const adapter = paymentProviders[provider];
         if (!adapter || typeof adapter.verifyNotification !== 'function') {
-          throw new BillingError('Payment webhook provider is unavailable.', 'provider_unavailable', 404);
+          throw new QuotaError('Payment webhook provider is unavailable.', 'provider_unavailable', 404);
         }
         const rawBody = await readRawBody(request);
         let verified;
@@ -689,9 +797,9 @@ export function createRelayServer({
             headers: request.headers,
           });
         } catch {
-          throw new BillingError('Payment notification verification failed.', 'invalid_webhook', 400);
+          throw new QuotaError('Payment notification verification failed.', 'invalid_webhook', 400);
         }
-        billing.recordVerifiedPayment({
+        quota.recordVerifiedPayment({
           provider,
           providerEventId: verified?.eventId,
           orderId: verified?.orderId,
@@ -705,7 +813,7 @@ export function createRelayServer({
       }
       sendJson(response, 404, { error: 'not_found' });
     } catch (error) {
-      if (error instanceof BillingError) {
+      if (error instanceof QuotaError) {
         sendJson(response, error.status, {
           error: error.code,
           message: error.message,
@@ -718,10 +826,10 @@ export function createRelayServer({
 
   return {
     server,
-    billing,
+    quota,
     shareStore,
     close() {
-      billing.close();
+      quota.close();
       shareStore.close();
     },
   };

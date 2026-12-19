@@ -2850,6 +2850,66 @@ h1 {
   box-shadow: 0 0 0 5px color-mix(in srgb, var(--green) 16%, transparent);
 }
 
+.share-bridge-card {
+  background: var(--surface);
+}
+
+.share-bridge-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 13px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+  cursor: pointer;
+}
+
+.share-bridge-toggle input {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  accent-color: var(--blue);
+}
+
+.share-bridge-toggle span {
+  display: grid;
+  gap: 3px;
+}
+
+.share-bridge-toggle strong {
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.share-bridge-toggle small {
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.share-bridge-status {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.share-bridge-status[data-state="paired"] {
+  color: var(--green);
+}
+
+.share-bridge-status[data-state="off"] {
+  color: var(--muted);
+}
+
+.share-bridge-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .share-button {
   display: inline-flex;
   align-items: center;
@@ -4082,7 +4142,7 @@ h1 {
     share_login_verify: 'Verify and sign in',
     share_login_resend: 'Resend code',
     share_login_resend_wait: 'Resend in {seconds}s',
-    share_login_billing: 'Plans and quota are available in your account at seekskills.online/billing.',
+    share_login_quota: 'Plans and quota are available in your account at seekskills.online/quota.',
     share_login_link: 'View plans and quota',
     share_login_privacy: 'Sign-in sends only your email and verification code. Project content stays on this computer.',
     share_connect_code: 'One-time connection code',
@@ -4094,6 +4154,20 @@ h1 {
     share_connected_help: 'This computer is signed in and can create or manage share links.',
     share_connected_help_email: 'Signed in as {email}. This computer can create and manage share links.',
     share_disconnect: 'Sign out',
+    share_bridge_kicker: 'Subscription quota page',
+    share_bridge_title: 'Show this project on the quota page',
+    share_bridge_help: 'Connect this computer once. The quota page can then load up to five recent active, confirmed target names and open the matching dashboard without receiving progress, tasks, paths, logs, or source.',
+    share_bridge_enable_title: 'Allow local target names for this project',
+    share_bridge_enable_help: 'Only active, confirmed goals are included. This project stays local until you turn it on.',
+    share_bridge_paired: 'This computer is paired with the quota page.',
+    share_bridge_unpaired: 'This computer is not paired with the quota page yet.',
+    share_bridge_disabled: 'Project sharing to the quota page is off.',
+    share_bridge_pair: 'Connect quota page',
+    share_bridge_repair: 'Reconnect quota page',
+    share_bridge_disconnect: 'Disconnect',
+    share_bridge_notice_paired: 'Quota page opened in a new tab. Pairing finishes there automatically.',
+    share_bridge_notice_disconnected: 'Local quota-page pairing removed. The browser token is no longer valid.',
+    share_error_bridge: 'Could not update the local quota-page bridge.',
     share_settings_title: 'Share settings',
     share_settings_summary: '{preset} · {days} days · {password}',
     share_password_disabled: 'No passcode',
@@ -4102,7 +4176,7 @@ h1 {
     share_new_link_kicker: 'New share link',
     share_manage_help: 'Select one goal, then preview the link. One link shares one goal. Preset, lifetime, and passcode stay under Share settings.',
     share_goals_label: 'Goal to share',
-    share_no_goals: 'No confirmed or completed goals are available in this dashboard.',
+    share_no_goals: 'No active, confirmed goals are available in this dashboard.',
     share_goal_meta: '{progress}% · {status}',
     share_preset_label: 'Disclosure preset',
     share_preset_standard: 'Standard',
@@ -4517,7 +4591,7 @@ h1 {
     share_login_verify: '验证并登录',
     share_login_resend: '重新发送',
     share_login_resend_wait: '{seconds} 秒后重发',
-    share_login_billing: '套餐与额度可在登录后的 seekskills.online/billing 个人账户中查看。',
+    share_login_quota: '套餐与额度可在登录后的 seekskills.online/quota 个人账户中查看。',
     share_login_link: '查看套餐与额度',
     share_login_privacy: '登录只发送邮箱和验证码，项目内容始终留在本机。',
     share_connect_code: '一次性连接码',
@@ -4529,6 +4603,20 @@ h1 {
     share_connected_help: '这台电脑已登录分享邮箱，可以直接创建和管理分享链接。',
     share_connected_help_email: '{email} 已在本机登录，可以直接创建和管理分享链接。',
     share_disconnect: '退出登录',
+    share_bridge_kicker: '订阅额度页',
+    share_bridge_title: '在订阅额度页显示此项目',
+    share_bridge_help: '本机只需连接一次。订阅额度页随后可加载最多 5 个最近追踪的进行中且已确认目标名称，并打开对应看板；不会接收进度、任务、路径、日志或源代码。',
+    share_bridge_enable_title: '允许此项目向订阅额度页提供目标名称',
+    share_bridge_enable_help: '只收录进行中且已确认的目标。未开启时，项目内容只保存在本机。',
+    share_bridge_paired: '这台电脑已连接订阅额度页。',
+    share_bridge_unpaired: '这台电脑尚未连接订阅额度页。',
+    share_bridge_disabled: '已关闭本项目的订阅额度页展示。',
+    share_bridge_pair: '连接订阅额度页',
+    share_bridge_repair: '重新连接订阅额度页',
+    share_bridge_disconnect: '断开连接',
+    share_bridge_notice_paired: '已在新标签页打开订阅额度页，并会自动完成本机配对。',
+    share_bridge_notice_disconnected: '已断开本机与订阅额度页的配对，浏览器令牌随即失效。',
+    share_error_bridge: '无法更新本机订阅额度桥接状态。',
     share_settings_title: '分享设置',
     share_settings_summary: '{preset} · {days} 天 · {password}',
     share_password_disabled: '无访问密码',
@@ -4537,7 +4625,7 @@ h1 {
     share_new_link_kicker: '新建分享链接',
     share_manage_help: '选择一个目标后即可预览分享链接。一个链接只分享一个目标。披露范围、有效期和访问密码在“分享设置”中调整。',
     share_goals_label: '选择要分享的目标',
-    share_no_goals: '当前看板没有已确认或已完成的目标可供分享。',
+    share_no_goals: '当前看板没有进行中且已确认的目标可供分享。',
     share_goal_meta: '{progress}% · {status}',
     share_preset_label: '披露范围',
     share_preset_standard: '标准',

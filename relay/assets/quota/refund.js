@@ -139,7 +139,7 @@ async function loadState() {
     showInvalid();
     return;
   }
-  const { response, body } = await api(`/api/billing/refund/${token}`);
+  const { response, body } = await api(`/api/quota/refund/${token}`);
   if (!response.ok || !body) {
     showInvalid(body?.message || '退款链接无效、已过期或不属于当前订单。');
     return;
@@ -154,7 +154,7 @@ byId('refund-confirm').addEventListener('click', async (event) => {
   button.setAttribute('aria-busy', 'true');
   button.textContent = '正在提交退款申请…';
   try {
-    const { response, body } = await api(`/api/billing/refund/${token}`, {
+    const { response, body } = await api(`/api/quota/refund/${token}`, {
       method: 'POST',
       headers: { 'x-gd-refund-confirm': '1' },
       body: '{}',

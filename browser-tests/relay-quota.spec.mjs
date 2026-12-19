@@ -1,8 +1,16 @@
 import { test, expect } from '@playwright/test';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
 
 import { createRelayServer } from '../relay/lib/server.mjs';
+import {
+  createBridgePairingCode,
+  exchangeBridgePairingCode,
+  startLocalQuotaBridge,
+} from '../skills/gantt-dashboard/scripts/lib/local-quota-bridge.mjs';
 
 test('owner verifies email, confirms terms, and starts Alipay checkout', async ({ page }) => {
   const deliveries = [];
@@ -20,7 +28,7 @@ test('owner verifies email, confirms terms, and starts Alipay checkout', async (
         createCheckout(order) {
           createdOrder = order;
           return {
-            checkoutUrl: `${baseUrl}/billing/?payment=return`,
+            checkoutUrl: `${baseUrl}/quota/?payment=return`,
           };
         },
       },
@@ -30,7 +38,7 @@ test('owner verifies email, confirms terms, and starts Alipay checkout', async (
   baseUrl = `http://127.0.0.1:${relay.server.address().port}`;
 
   try {
-    await page.goto(`${baseUrl}/billing/`);
+    await page.goto(`${baseUrl}/quota/`);
     await expect(page.locator('h1')).toHaveText('订阅额度');
     const sectionOrder = await page.locator('main .setting-row').evaluateAll(
       (sections) => sections.map((section) => section.id),
@@ -74,12 +82,19 @@ test('owner verifies email, confirms terms, and starts Alipay checkout', async (
     await expect(page.locator('#account-plan-labels')).toHaveText('未开通');
     await expect(page.locator('#active-links-limit')).toHaveText('0');
     await expect(page.locator('#connect-local-button')).toHaveCount(0);
+    await expect(page.locator('#account-bills-link')).toBeVisible();
+    await expect(page.locator('#account-bills-link')).toHaveAttribute('href', '/quota/bills/');
+    await expect(page.locator('#account-connect-details')).not.toHaveAttribute('open', '');
+    await expect(page.locator('#account-shares-details')).not.toHaveAttribute('open', '');
     await expect(page.locator('#account-generate-connect-code')).toHaveText('生成一次性连接码');
     await expect(page.locator('#local-boards-section')).toBeVisible();
     await expect(page.locator('#local-boards-empty')).toBeVisible();
     await expect(page.locator('#local-boards-credit-note')).toContainText('当前没有可用新建额度');
     await expect(page.locator('#plans-section')).toBeVisible();
     await expect(page.locator('#payment-section')).toBeVisible();
+    await expect(page.locator('#payment-section .payment-meta')).toContainText('手动续费');
+    await expect(page.locator('#payment-section .payment-meta')).toContainText('不自动续费、不自动扣款');
+    await expect(page.locator('.page-title .page-meta')).toHaveCount(0);
     const signedInOrder = await page.locator('#local-boards-section, #plans-section, #payment-section').evaluateAll(
       (sections) => sections.map((section) => section.id),
     );
@@ -106,11 +121,11 @@ test('owner verifies email, confirms terms, and starts Alipay checkout', async (
 
     await page.locator('#terms-accepted').check();
     await page.locator('#pay-alipay').click();
-    await page.waitForURL(`${baseUrl}/billing/?payment=return`);
+    await page.waitForURL(`${baseUrl}/quota/?payment=return`);
     expect(createdOrder?.plan).toBe('annual');
     expect(createdOrder?.amountFen).toBe(12800);
     await expect(page.locator('#payment-return-notice')).toContainText('权益正在确认');
-    relay.billing.recordVerifiedPayment({
+    relay.quota.recordVerifiedPayment({
       provider: 'alipay',
       providerEventId: 'evt_browser_checkout',
       orderId: createdOrder.orderId,
@@ -130,11 +145,12 @@ test('owner verifies email, confirms terms, and starts Alipay checkout', async (
     await expect(page.locator('#creation-credits')).toHaveText('365');
     await expect(page.locator('#plan-single')).toBeEnabled();
     await expect(page.locator('#plan-single')).toContainText('选择体验包');
-    await expect(page.locator('#local-privacy-copy')).toContainText('项目数据只收录看板名称，最多 5 个；另保存本机页面地址用于一键回连');
+    await expect(page.locator('#local-privacy-copy')).toContainText('项目数据只收录看板名称，最多 5 个');
     await expect(page.locator('#local-privacy-copy')).toContainText('不上传云端，也不写入账单服务');
     await expect(page.locator('#local-boards-empty')).toBeVisible();
     await expect(page.locator('#local-boards-credit-note')).toContainText('当前有 365 次新建额度');
     await expect(page.locator('#local-manual-connect')).toHaveCount(0);
+    await page.locator('#account-connect-details > summary').click();
     await page.locator('#account-generate-connect-code').click();
     await expect(page.locator('#account-connect-code-value')).toHaveText(/^[A-Za-z0-9_-]{16}$/);
     await page.locator('#account-trigger').hover();
@@ -169,7 +185,7 @@ test('independent 7-day experience pass creates a CNY 0.99 checkout with one lin
         createCheckout(order) {
           createdOrder = order;
           return {
-            checkoutUrl: `${baseUrl}/billing/?payment=return`,
+            checkoutUrl: `${baseUrl}/quota/?payment=return`,
           };
         },
       },
@@ -179,7 +195,7 @@ test('independent 7-day experience pass creates a CNY 0.99 checkout with one lin
   baseUrl = `http://127.0.0.1:${relay.server.address().port}`;
 
   try {
-    await page.goto(`${baseUrl}/billing/?plan=single`);
+    await page.goto(`${baseUrl}/quota/?plan=single`);
     await expect(page.locator('#plan-single')).toHaveAttribute('aria-checked', 'true');
     await expect(page.locator('#plan-single')).toContainText('¥0.99');
     await page.locator('#email').fill('trial@example.com');
@@ -191,13 +207,13 @@ test('independent 7-day experience pass creates a CNY 0.99 checkout with one lin
     await expect(page.locator('#selected-plan-summary')).toContainText('¥0.99');
     await page.locator('#terms-accepted').check();
     await page.locator('#pay-alipay').click();
-    await page.waitForURL(`${baseUrl}/billing/?payment=return`);
+    await page.waitForURL(`${baseUrl}/quota/?payment=return`);
     expect(createdOrder?.plan).toBe('single');
     expect(createdOrder?.amountFen).toBe(99);
     expect(createdOrder?.days).toBe(7);
     expect(createdOrder?.credits).toBe(1);
 
-    relay.billing.recordVerifiedPayment({
+    relay.quota.recordVerifiedPayment({
       provider: 'alipay',
       providerEventId: 'evt_browser_single',
       orderId: createdOrder.orderId,
@@ -221,7 +237,7 @@ test('independent 7-day experience pass creates a CNY 0.99 checkout with one lin
   expect(pageErrors).toEqual([]);
 });
 
-test('account menu shows entitlement on billing and home with hover, keyboard, and mobile layouts', async ({
+test('account menu shows entitlement on quota and home with hover, keyboard, and mobile layouts', async ({
   page,
   context,
 }) => {
@@ -251,19 +267,19 @@ test('account menu shows entitlement on billing and home with hover, keyboard, a
   });
 
   try {
-    relay.billing.requestEmailVerification({ email: 'owner@example.com' });
-    const verified = relay.billing.verifyEmailCode({
+    relay.quota.requestEmailVerification({ email: 'owner@example.com' });
+    const verified = relay.quota.verifyEmailCode({
       email: 'owner@example.com',
       code: '123456',
     });
-    const order = relay.billing.createSubscriptionOrder({
+    const order = relay.quota.createSubscriptionOrder({
       sessionToken: verified.sessionToken,
       plan: 'monthly',
       provider: 'alipay',
       termsVersion: 'v1',
       acceptedTerms: true,
     });
-    relay.billing.recordVerifiedPayment({
+    relay.quota.recordVerifiedPayment({
       provider: 'alipay',
       providerEventId: 'evt_account_menu',
       orderId: order.orderId,
@@ -278,7 +294,7 @@ test('account menu shows entitlement on billing and home with hover, keyboard, a
       url: baseUrl,
     }]);
 
-    await page.goto(`${baseUrl}/billing/`);
+    await page.goto(`${baseUrl}/quota/`);
     await expect(page.locator('#entitlement-section')).toHaveCount(0);
     await expect(page.locator('#account-pill')).toBeVisible();
     await expect(page.locator('#account-trigger')).toHaveAttribute('aria-expanded', 'false');
@@ -305,6 +321,11 @@ test('account menu shows entitlement on billing and home with hover, keyboard, a
     await expect(page.locator('#account-plan-labels')).toHaveText('月付');
     await expect(page.locator('#active-links-limit')).toHaveText('5');
     await expect(page.locator('#creation-credits')).toHaveText('30');
+    await expect(page.locator('#account-bills-link')).toBeVisible();
+    await expect(page.locator('#account-bills-link')).toHaveAttribute('href', '/quota/bills/');
+    await expect(page.locator('#account-connect-details')).not.toHaveAttribute('open', '');
+    await expect(page.locator('#account-shares-details')).not.toHaveAttribute('open', '');
+    await page.locator('#account-connect-details > summary').click();
     await page.locator('#account-generate-connect-code').click();
     await expect(page.locator('#account-connect-code-value')).toHaveText(
       /^[A-Za-z0-9_-]{16}$/,
@@ -337,11 +358,11 @@ test('account menu shows entitlement on billing and home with hover, keyboard, a
     await expect(page.locator('#account-trigger')).toHaveAttribute('aria-expanded', 'false');
     await expect(page.locator('#account-trigger')).toBeFocused();
 
-    const account = relay.billing.getAccountState({
+    const account = relay.quota.getAccountState({
       sessionToken: verified.sessionToken,
     }).account;
     const shareId = 'sh_browser_share_0001';
-    relay.billing.reserveNewShare({
+    relay.quota.reserveNewShare({
       sessionToken: verified.sessionToken,
       shareId,
     });
@@ -363,6 +384,8 @@ test('account menu shows entitlement on billing and home with hover, keyboard, a
     await page.locator('#account-trigger').hover();
     await expect(page.locator('#account-popover')).toBeVisible();
     await expect(page.locator('#shares-count')).toHaveText('1');
+    await expect(page.locator('#account-shares-details')).not.toHaveAttribute('open', '');
+    await page.locator('#account-shares-details > summary').click();
     await expect(page.locator('.account-share-row')).toContainText(shareId);
     await expect(page.locator('.account-share-row')).toContainText('公开链接');
     const firstExpiry = await page.locator('.account-share-copy small').textContent();
@@ -379,14 +402,14 @@ test('account menu shows entitlement on billing and home with hover, keyboard, a
     await expect(page.locator('.account-share-row')).toHaveCount(0);
     await expect(page.locator('#shares-empty')).toBeVisible();
 
-    const singleOrder = relay.billing.createSubscriptionOrder({
+    const singleOrder = relay.quota.createSubscriptionOrder({
       sessionToken: verified.sessionToken,
       plan: 'single',
       provider: 'alipay',
       termsVersion: 'v1',
       acceptedTerms: true,
     });
-    relay.billing.recordVerifiedPayment({
+    relay.quota.recordVerifiedPayment({
       provider: 'alipay',
       providerEventId: 'evt_account_menu_single',
       orderId: singleOrder.orderId,
@@ -425,6 +448,8 @@ test('account menu shows entitlement on billing and home with hover, keyboard, a
     await expect(page.locator('#account-plan-labels')).toContainText('月付');
     await expect(page.locator('#account-plan-labels')).toContainText('7 天体验包');
     await expect(page.locator('#active-links-limit')).toHaveText('5');
+    await expect(page.locator('#account-generate-connect-code')).toBeHidden();
+    await page.locator('#account-connect-details > summary').click();
     await expect(page.locator('#account-generate-connect-code')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   } finally {
@@ -434,7 +459,7 @@ test('account menu shows entitlement on billing and home with hover, keyboard, a
   expect(pageErrors).toEqual([]);
 });
 
-test('billing session-sync popup hands a one-time code to a loopback opener', async ({
+test('quota session-sync popup hands a one-time code to a loopback opener', async ({
   page,
   context,
 }) => {
@@ -460,7 +485,7 @@ test('billing session-sync popup hands a one-time code to a loopback opener', as
             nonce: overrides.nonce ?? 'sync_nonce_1234567890',
           });
           return window.open(
-            ${JSON.stringify(`${baseUrl}/billing/`)} + '#' + params.toString(),
+            ${JSON.stringify(`${baseUrl}/quota/`)} + '#' + params.toString(),
             'gantt-dashboard-session-sync',
             'popup,width=460,height=640',
           );
@@ -478,8 +503,8 @@ test('billing session-sync popup hands a one-time code to a loopback opener', as
   try {
     await new Promise((resolve) => localServer.listen(0, '127.0.0.1', resolve));
     const localOrigin = `http://127.0.0.1:${localServer.address().port}`;
-    relay.billing.requestEmailVerification({ email: 'owner@example.com' });
-    const verified = relay.billing.verifyEmailCode({
+    relay.quota.requestEmailVerification({ email: 'owner@example.com' });
+    const verified = relay.quota.verifyEmailCode({
       email: 'owner@example.com',
       code: '123456',
     });
@@ -545,8 +570,8 @@ test('in-flight connection code response cannot reappear after sign-out', async 
   await new Promise((resolve) => relay.server.listen(0, '127.0.0.1', resolve));
   const baseUrl = `http://127.0.0.1:${relay.server.address().port}`;
   try {
-    relay.billing.requestEmailVerification({ email: 'owner@example.com' });
-    const verified = relay.billing.verifyEmailCode({
+    relay.quota.requestEmailVerification({ email: 'owner@example.com' });
+    const verified = relay.quota.verifyEmailCode({
       email: 'owner@example.com',
       code: '123456',
     });
@@ -556,13 +581,14 @@ test('in-flight connection code response cannot reappear after sign-out', async 
       url: baseUrl,
     }]);
     page.on('pageerror', (error) => pageErrors.push(error.message));
-    await page.route('**/api/billing/connect-code', async (route) => {
+    await page.route('**/api/quota/connect-code', async (route) => {
       await new Promise((resolve) => setTimeout(resolve, 250));
       await route.continue();
     });
-    await page.goto(`${baseUrl}/billing/`);
+    await page.goto(`${baseUrl}/quota/`);
     await page.locator('#account-trigger').hover();
     await expect(page.locator('#account-popover')).toBeVisible();
+    await page.locator('#account-connect-details > summary').click();
     await page.locator('#account-generate-connect-code').click();
     await page.locator('#logout-button').click();
     await expect(page.locator('#account-pill')).toBeHidden();
@@ -570,133 +596,49 @@ test('in-flight connection code response cannot reappear after sign-out', async 
     await expect(page.locator('#account-connect-code-panel')).toBeHidden();
     expect(await page.locator('#account-connect-code-value').textContent()).toBe('');
   } finally {
-    await page.unroute('**/api/billing/connect-code');
+    await page.unroute('**/api/quota/connect-code');
     await new Promise((resolve) => relay.server.close(resolve));
     relay.close();
   }
   expect(pageErrors).toEqual([]);
 });
 
-test('billing requests local board names only after email sign-in', async ({
-  page,
-  context,
-}) => {
-  const deliveries = [];
-  const pageErrors = [];
-  const relay = createRelayServer({
-    databasePath: ':memory:',
-    deliverEmail: (message) => deliveries.push(message),
-    generateCode: () => '123456',
-    randomBytes: (size) => crypto.randomBytes(size),
-  });
-  await new Promise((resolve) => relay.server.listen(0, '127.0.0.1', resolve));
-  const baseUrl = `http://127.0.0.1:${relay.server.address().port}`;
-  const localServer = http.createServer((request, response) => {
-    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-    response.end(`<!doctype html>
-      <button id="open-billing" type="button">Open billing</button>
-      <script>
-        window.__requests = [];
-        window.addEventListener('message', (event) => {
-          if (!event.data || event.data.type !== 'gantt-dashboard:local-board-request') return;
-          window.__requests.push(event.data);
-        });
-        document.getElementById('open-billing').addEventListener('click', () => {
-          window.__billing = window.open(${JSON.stringify(`${baseUrl}/billing/`)}, 'gantt-dashboard-billing');
-        });
-      </script>`);
-  });
-  try {
-    await new Promise((resolve) => localServer.listen(0, '127.0.0.1', resolve));
-    const localOrigin = `http://127.0.0.1:${localServer.address().port}`;
-    await page.goto(localOrigin);
-    const popupPromise = context.waitForEvent('page');
-    await page.locator('#open-billing').click();
-    const billing = await popupPromise;
-    billing.on('pageerror', (error) => pageErrors.push(error.message));
-    await billing.waitForURL(`${baseUrl}/billing/`);
-
-    await expect(billing.locator('#account-section')).toBeVisible();
-    await expect(billing.locator('#local-boards-section')).toBeHidden();
-    await expect(billing.locator('#plans-section')).toBeHidden();
-    await billing.waitForTimeout(350);
-    expect(await page.evaluate(() => window.__requests.length)).toBe(0);
-
-    await billing.locator('#email').fill('owner@example.com');
-    await billing.locator('#email-form button[type="submit"]').click();
-    await expect(billing.locator('#code-form')).toBeVisible();
-    await billing.locator('#code').fill(deliveries[0].code);
-    await billing.locator('#code-form button[type="submit"]').click();
-    await expect(billing.locator('#local-boards-section')).toBeVisible();
-    await expect(billing.locator('#plans-section')).toBeVisible();
-    await expect.poll(() => page.evaluate(() => window.__requests.length)).toBe(1);
-    const request = await page.evaluate(() => window.__requests[0]);
-    expect(request.type).toBe('gantt-dashboard:local-board-request');
-    expect(request.requestId).toBeTruthy();
-  } finally {
-    await new Promise((resolve) => localServer.close(resolve));
-    await new Promise((resolve) => relay.server.close(resolve));
-    relay.close();
-  }
-  expect(pageErrors).toEqual([]);
-});
-
-test('billing lists only local board names and sends a one-time code back to the local board', async ({
+test('quota pairs with local bridge, auto-loads targets, and handles offline, empty, and rotated pairing', async ({
   page,
   context,
 }) => {
   const pageErrors = [];
-  let baseUrl = '';
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gd-browser-bridge-'));
   const relay = createRelayServer({
     databasePath: ':memory:',
     deliverEmail: () => {},
     generateCode: () => '123456',
     randomBytes: (size) => crypto.randomBytes(size),
-    paymentProviders: {
-      alipay: {
-        createCheckout: () => ({ checkoutUrl: 'https://pay.example.test/local-boards' }),
-      },
-    },
   });
   await new Promise((resolve) => relay.server.listen(0, '127.0.0.1', resolve));
-  baseUrl = `http://127.0.0.1:${relay.server.address().port}`;
-  const localServer = http.createServer((request, response) => {
-    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-    response.end(`<!doctype html>
-      <button id="open-billing" type="button">Open billing</button>
-      <script>
-        window.__boards = ['Alpha Board', 'Beta Board'];
-        window.__autoRespond = false;
-        window.__requestId = null;
-        window.__billingSource = null;
-        window.__sendManifest = (payload) => {
-          window.__billingSource?.postMessage(payload, ${JSON.stringify(baseUrl)});
-        };
-        window.addEventListener('message', (event) => {
-          if (event.origin !== ${JSON.stringify(baseUrl)}) return;
-          if (event.source !== window.__billing) return;
-          if (!event.data || event.data.type !== 'gantt-dashboard:local-board-request') return;
-          window.__requestId = event.data.requestId;
-          window.__billingSource = event.source;
-          if (window.__autoRespond) {
-            window.__sendManifest({
-              type: 'gantt-dashboard:local-board-manifest',
-              requestId: window.__requestId,
-              boards: window.__boards,
-            });
-          }
-        });
-        document.getElementById('open-billing').addEventListener('click', () => {
-          window.__billing = window.open(${JSON.stringify(`${baseUrl}/billing/`)}, 'gantt-dashboard-billing');
-        });
-      </script>`);
-  });
-
+  const baseUrl = `http://127.0.0.1:${relay.server.address().port}`;
+  let targets = [
+    { id: 'A'.repeat(43), name: 'Alpha Board' },
+    { id: 'B'.repeat(43), name: 'Beta Board' },
+  ];
+  const bridgeOptions = {
+    root,
+    port: 4277,
+    allowedOrigin: baseUrl,
+    getTargets: () => targets,
+    resolveTarget: (targetId) => ({
+      targetId,
+      projectHome: '/tmp/example-project',
+      goalId: 'main',
+      name: targets.find((target) => target.id === targetId)?.name ?? 'Unknown',
+    }),
+    openTarget: async (target) => `http://127.0.0.1:4999/?goal=${target.goalId}#gd-share=1`,
+  };
+  let bridge = await startLocalQuotaBridge(bridgeOptions);
   try {
-    await new Promise((resolve) => localServer.listen(0, '127.0.0.1', resolve));
-    const localOrigin = `http://127.0.0.1:${localServer.address().port}`;
-    relay.billing.requestEmailVerification({ email: 'owner@example.com' });
-    const verified = relay.billing.verifyEmailCode({
+    relay.quota.requestEmailVerification({ email: 'owner@example.com' });
+    const verified = relay.quota.verifyEmailCode({
       email: 'owner@example.com',
       code: '123456',
     });
@@ -706,134 +648,165 @@ test('billing lists only local board names and sends a one-time code back to the
       url: baseUrl,
     }]);
 
-    await page.goto(localOrigin);
-    const popupPromise = context.waitForEvent('page');
-    await page.locator('#open-billing').click();
-    const billing = await popupPromise;
-    billing.on('pageerror', (error) => pageErrors.push(error.message));
-    await billing.waitForURL(`${baseUrl}/billing/`);
-    await expect(billing.locator('#local-boards-section')).toBeVisible();
-    await expect.poll(() => page.evaluate(() => window.__requestId)).not.toBeNull();
-    const requestId = await page.evaluate(() => window.__requestId);
-    const invalidMessages = [
-      { origin: 'https://evil.example', data: { type: 'gantt-dashboard:local-board-manifest', requestId, boards: ['Wrong origin'] }, useOpener: true },
-      { origin: localOrigin, data: { type: 'gantt-dashboard:local-board-manifest', requestId, boards: ['Wrong source'] }, useOpener: false },
-      { origin: localOrigin, data: { type: 'gantt-dashboard:local-board-manifest', requestId: 'wrong-request', boards: ['Wrong request'] }, useOpener: true },
-      { origin: localOrigin, data: { type: 'gantt-dashboard:local-board-manifest', requestId, boards: ['Extra field'], progress: 80 }, useOpener: true },
-      { origin: localOrigin, data: { type: 'gantt-dashboard:local-board-manifest', requestId, boards: [42] }, useOpener: true },
-      { origin: localOrigin, data: { type: 'gantt-dashboard:local-board-manifest', requestId, boards: ['1', '2', '3', '4', '5', '6'] }, useOpener: true },
-    ];
-    for (const message of invalidMessages) {
-      await billing.evaluate(({ origin, data, useOpener }) => {
-        window.dispatchEvent(new MessageEvent('message', {
-          data,
-          origin,
-          source: useOpener ? window.opener : window,
-        }));
-      }, message);
-    }
-    await expect(billing.locator('.local-board-card')).toHaveCount(0);
-    expect(await billing.evaluate(() => sessionStorage.getItem('gdt-local-billing-board-names-v1'))).toBeNull();
+    const pairing = createBridgePairingCode({ root });
+    await page.goto(`${baseUrl}/quota/#gd-bridge-pair=${pairing.code}`);
+    await expect(page).toHaveURL(`${baseUrl}/quota/`);
+    await expect(page.locator('.local-board-card')).toHaveCount(2);
+    await expect(page.locator('.local-board-card').first()).toContainText('Alpha Board');
+    await expect(page.locator('#local-privacy-copy')).toContainText('已通过本机桥接接收 2 个看板名称');
+    await expect(page.locator('.local-board-card').first()).not.toContainText(/进度|状态|更新时间|路径|日志|源代码/);
+    const stored = await page.evaluate(() => (
+      JSON.parse(localStorage.getItem('gdt-local-quota-bridge-v1') || 'null')
+    ));
+    expect(Object.keys(stored).sort()).toEqual(['origin', 'token']);
+    expect(stored.origin).toBe('http://127.0.0.1:4277');
+    expect(stored.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(await page.evaluate(() => sessionStorage.getItem('gdt-local-quota-board-names-v1'))).toBeNull();
 
-    await page.evaluate(() => {
-      window.__autoRespond = true;
-      window.__sendManifest({
-        type: 'gantt-dashboard:local-board-manifest',
-        requestId: window.__requestId,
-        boards: window.__boards,
-      });
+    await bridge.close();
+    await page.locator('#local-boards-retry').click();
+    await expect(page.locator('#local-boards-empty')).toContainText('本机桥接暂不可用');
+    expect(await page.evaluate(() => (
+      JSON.parse(localStorage.getItem('gdt-local-quota-bridge-v1') || 'null')?.token
+    ))).toBe(stored.token);
+
+    bridge = await startLocalQuotaBridge(bridgeOptions);
+    await page.locator('#local-boards-retry').click();
+    await expect(page.locator('.local-board-card')).toHaveCount(2);
+    targets = [];
+    await page.locator('#local-boards-retry').click();
+    await expect(page.locator('#local-boards-empty')).toContainText('当前没有可连接的目标看板');
+
+    targets = [{ id: 'C'.repeat(43), name: 'Gamma Board' }];
+    const replacement = createBridgePairingCode({ root });
+    exchangeBridgePairingCode(replacement.code, { root });
+    await page.locator('#local-boards-retry').click();
+    await expect(page.locator('#local-boards-empty')).toContainText('尚未连接本机 Gantt Dashboard');
+    expect(await page.evaluate(() => localStorage.getItem('gdt-local-quota-bridge-v1'))).toBeNull();
+  } finally {
+    await bridge.close();
+    await new Promise((resolve) => relay.server.close(resolve));
+    relay.close();
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+  }
+  expect(pageErrors).toEqual([]);
+});
+
+test('quota direct-create calls authenticated bridge and the one-time-code action returns to the selected local goal', async ({
+  page,
+  context,
+}) => {
+  const pageErrors = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gd-browser-bridge-open-'));
+  const targetServer = http.createServer((request, response) => {
+    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    response.end('<!doctype html><title>Local goal</title>');
+  });
+  await new Promise((resolve) => targetServer.listen(0, '127.0.0.1', resolve));
+  const targetOrigin = `http://127.0.0.1:${targetServer.address().port}`;
+  const openedTargets = [];
+  const relay = createRelayServer({
+    databasePath: ':memory:',
+    deliverEmail: () => {},
+    generateCode: () => '123456',
+    randomBytes: (size) => crypto.randomBytes(size),
+    paymentProviders: {
+      alipay: {
+        createCheckout: () => ({ checkoutUrl: `${targetOrigin}/checkout` }),
+      },
+    },
+  });
+  await new Promise((resolve) => relay.server.listen(0, '127.0.0.1', resolve));
+  const baseUrl = `http://127.0.0.1:${relay.server.address().port}`;
+  const targetId = 'D'.repeat(43);
+  const bridge = await startLocalQuotaBridge({
+    root,
+    port: 4277,
+    allowedOrigin: baseUrl,
+    getTargets: () => [{ id: targetId, name: 'Solo Board' }],
+    resolveTarget: (wanted) => (wanted === targetId ? {
+      targetId,
+      projectHome: '/tmp/solo-project',
+      goalId: 'goal_solo',
+      name: 'Solo Board',
+    } : null),
+    openTarget: async (target) => {
+      openedTargets.push(target);
+      return `${targetOrigin}/?goal=${encodeURIComponent(target.goalId)}#gd-share=1`;
+    },
+  });
+  try {
+    relay.quota.requestEmailVerification({ email: 'owner@example.com' });
+    const verified = relay.quota.verifyEmailCode({
+      email: 'owner@example.com',
+      code: '123456',
     });
-    await expect(billing.locator('.local-board-card')).toHaveCount(2);
-    await expect(billing.locator('.local-board-card').first()).toContainText('Alpha Board');
-    await expect(billing.locator('.local-board-card').nth(1)).toContainText('Beta Board');
-    await expect(billing.locator('#local-boards-summary')).toContainText('只加载了 2 个看板名称');
-    await expect(billing.locator('#local-privacy-copy')).toContainText('已安全接收 2 个看板名称，另保存本机页面地址用于回连');
-    await expect(billing.locator('.local-board-card').first()).not.toContainText(/进度|状态|更新时间|路径|日志|源代码/);
-    await expect(billing.locator('.local-board-card').first().getByRole(
-      'button',
-      { name: '直接创建分享链接' },
-    )).toBeDisabled();
-    await expect(billing.locator('.local-board-card').first().getByRole(
-      'button',
-      { name: '用一次性连接码创建分享链接' },
-    )).toBeEnabled();
-    await expect(billing.locator('#local-boards-credit-note')).toContainText('当前没有可用新建额度');
-    for (const width of [1440, 1120, 390]) {
-      await billing.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-      const overflow = await billing.locator('body').evaluate(
-        (body) => document.documentElement.scrollWidth - window.innerWidth,
-      );
-      expect(overflow, `subscription quota layout at ${width}px`).toBeLessThanOrEqual(1);
-    }
-    await billing.setViewportSize({ width: 1440, height: 900 });
-
-    const stored = await billing.evaluate(() => (
-      JSON.parse(sessionStorage.getItem('gdt-local-billing-board-names-v1') || 'null')
-    ));
-    expect(Object.keys(stored).sort()).toEqual(['boards', 'origin']);
-    expect(stored.boards).toEqual(['Alpha Board', 'Beta Board']);
-
-    await page.evaluate(() => { window.__boards = ['Solo Board']; });
-    await billing.reload();
-    await expect(billing.locator('.local-board-card')).toHaveCount(1);
-    await expect(billing.locator('.local-board-card')).toContainText('Solo Board');
-    await expect(billing.locator('#local-boards-list')).toHaveAttribute('data-count', '1');
-
-    const returnPromise = context.waitForEvent('page');
-    await billing.getByRole('button', { name: '用一次性连接码创建分享链接' }).click();
-    const localReturn = await returnPromise;
-    await localReturn.waitForURL((url) => (
-      url.origin === localOrigin
-      && url.hash.includes('gd-connect=')
-      && url.hash.includes('board=')
-    ));
-    const hash = new URLSearchParams(new URL(localReturn.url()).hash.slice(1));
-    expect(hash.get('gd-connect')).toMatch(/^[A-Za-z0-9_-]{16}$/);
-    expect(hash.get('board')).toBe('Solo Board');
-    await localReturn.close();
-
-    const order = relay.billing.createSubscriptionOrder({
+    await context.addCookies([{
+      name: 'gd_owner_session',
+      value: verified.sessionToken,
+      url: baseUrl,
+    }]);
+    const order = relay.quota.createSubscriptionOrder({
       sessionToken: verified.sessionToken,
       plan: 'monthly',
       provider: 'alipay',
       termsVersion: 'v1',
       acceptedTerms: true,
     });
-    relay.billing.recordVerifiedPayment({
+    relay.quota.recordVerifiedPayment({
       provider: 'alipay',
-      providerEventId: 'evt_local_board_handshake',
+      providerEventId: 'evt_browser_bridge_open',
       orderId: order.orderId,
-      providerTransactionId: 'txn_local_board_handshake',
+      providerTransactionId: 'txn_browser_bridge_open',
       amountFen: order.amountFen,
       currency: 'CNY',
       status: 'succeeded',
     });
-    await billing.reload();
-    await expect(billing.locator('.local-board-card')).toHaveCount(1);
-    await expect(billing.locator('#local-boards-credit-note')).toContainText('当前有 30 次新建额度');
-    const directButton = billing.getByRole('button', { name: '直接创建分享链接' });
-    await expect(directButton).toBeEnabled();
-    const directPromise = context.waitForEvent('page');
-    await directButton.click();
-    const directReturn = await directPromise;
-    await directReturn.waitForURL((url) => (
-      url.origin === localOrigin
-      && url.hash.includes('gd-share=1')
-      && url.hash.includes('board=Solo+Board')
-    ));
-    const directHash = new URLSearchParams(new URL(directReturn.url()).hash.slice(1));
-    expect(directHash.get('gd-share')).toBe('1');
-    expect(directHash.get('board')).toBe('Solo Board');
-    await directReturn.close();
+    const pairing = createBridgePairingCode({ root });
+    await page.goto(`${baseUrl}/quota/#gd-bridge-pair=${pairing.code}`);
+    await expect(page.locator('.local-board-card')).toHaveCount(1);
+    await expect(page.locator('#local-boards-credit-note')).toContainText('当前有 30 次新建额度');
+
+    const directPopupPromise = context.waitForEvent('page');
+    await page.getByRole('button', { name: '直接创建分享链接' }).click();
+    const directPopup = await directPopupPromise;
+    await directPopup.waitForURL((url) => url.origin === targetOrigin);
+    const directUrl = new URL(directPopup.url());
+    expect(directUrl.searchParams.get('goal')).toBe('goal_solo');
+    expect(new URLSearchParams(directUrl.hash.slice(1)).get('gd-share')).toBe('1');
+    expect(openedTargets).toHaveLength(1);
+    expect(openedTargets[0].goalId).toBe('goal_solo');
+    await directPopup.close();
+
+    const codePopupPromise = context.waitForEvent('page');
+    await page.getByRole('button', { name: '用一次性连接码创建分享链接' }).click();
+    const codePopup = await codePopupPromise;
+    await codePopup.waitForURL((url) => url.origin === targetOrigin && url.hash.includes('gd-connect='));
+    const codeHash = new URLSearchParams(new URL(codePopup.url()).hash.slice(1));
+    expect(codeHash.get('gd-connect')).toMatch(/^[A-Za-z0-9_-]{16}$/);
+    expect(codeHash.get('board')).toBe('Solo Board');
+    expect(openedTargets).toHaveLength(2);
+    await codePopup.close();
+
+    for (const width of [1440, 1120, 390]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      const overflow = await page.locator('body').evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      expect(overflow, `quota layout at ${width}px`).toBeLessThanOrEqual(1);
+    }
   } finally {
-    await new Promise((resolve) => localServer.close(resolve));
+    await bridge.close();
+    await new Promise((resolve) => targetServer.close(resolve));
     await new Promise((resolve) => relay.server.close(resolve));
     relay.close();
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   }
   expect(pageErrors).toEqual([]);
 });
 
-test('billing page keeps Alipay disabled until a payment provider is configured', async ({ page }) => {
+test('quota page keeps Alipay disabled until a payment provider is configured', async ({ page }) => {
   const relay = createRelayServer({
     databasePath: ':memory:',
     deliverEmail: () => {},
@@ -843,7 +816,7 @@ test('billing page keeps Alipay disabled until a payment provider is configured'
   await new Promise((resolve) => relay.server.listen(0, '127.0.0.1', resolve));
   const baseUrl = `http://127.0.0.1:${relay.server.address().port}`;
   try {
-    await page.goto(`${baseUrl}/billing/`);
+    await page.goto(`${baseUrl}/quota/`);
     await expect(page.locator('#pay-wechat')).toHaveCount(0);
     await page.locator('#email').fill('owner@example.com');
     await page.locator('#email-form button[type="submit"]').click();
@@ -851,6 +824,115 @@ test('billing page keeps Alipay disabled until a payment provider is configured'
     await page.locator('#code-form button[type="submit"]').click();
     await expect(page.locator('#pay-alipay')).toBeDisabled();
     await expect(page.locator('#payment-lock')).toContainText('支付宝电脑网站支付正在接入');
+  } finally {
+    await new Promise((resolve) => relay.server.close(resolve));
+    relay.close();
+  }
+});
+
+test('account bills list shows refund eligibility and opens the login-protected refund confirmation', async ({
+  page,
+  context,
+}) => {
+  const pageErrors = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  const refunds = [];
+  const relay = createRelayServer({
+    databasePath: ':memory:',
+    deliverEmail: () => {},
+    generateCode: () => '123456',
+    randomBytes: (size) => crypto.randomBytes(size),
+    paymentProviders: {
+      alipay: {
+        createCheckout: (order) => ({ checkoutUrl: `https://pay.example.test/${order.orderId}` }),
+        refund: async ({ order, refundId }) => {
+          refunds.push({ orderId: order.orderId, refundId });
+          return { status: 'succeeded', providerRefundId: refundId };
+        },
+      },
+    },
+  });
+  await new Promise((resolve) => relay.server.listen(0, '127.0.0.1', resolve));
+  const baseUrl = `http://127.0.0.1:${relay.server.address().port}`;
+  try {
+    await page.goto(`${baseUrl}/quota/bills/`);
+    await expect(page.locator('#bills-signed-out')).toBeVisible();
+    await expect(page.locator('#bills-signed-out')).toContainText('先登录分享邮箱');
+
+    relay.quota.requestEmailVerification({ email: 'owner@example.com' });
+    const verified = relay.quota.verifyEmailCode({
+      email: 'owner@example.com',
+      code: '123456',
+    });
+    await context.addCookies([{
+      name: 'gd_owner_session',
+      value: verified.sessionToken,
+      url: baseUrl,
+    }]);
+    const order = relay.quota.createSubscriptionOrder({
+      sessionToken: verified.sessionToken,
+      plan: 'monthly',
+      provider: 'alipay',
+      termsVersion: 'v1',
+      acceptedTerms: true,
+    });
+    relay.quota.recordVerifiedPayment({
+      provider: 'alipay',
+      providerEventId: 'evt_browser_bills',
+      orderId: order.orderId,
+      providerTransactionId: 'txn_browser_bills',
+      amountFen: order.amountFen,
+      currency: 'CNY',
+      status: 'succeeded',
+    });
+    await page.reload();
+    await expect(page.locator('#bills-account-email')).toHaveText('owner@example.com');
+    await expect(page.locator('.bill-order-card')).toContainText('月付 · ¥19.00');
+    const refundLink = page.locator('.bill-order-card').getByRole('link', { name: '查看并申请退款' });
+    await expect(refundLink).toBeVisible();
+    await refundLink.click();
+    await expect(page).toHaveURL(`${baseUrl}/quota/bills/${order.orderId}/refund/`);
+    await expect(page.locator('#refund-status-title')).toHaveText('符合全额退款条件');
+    await expect(page.locator('.refund-conditions')).toContainText('滚动 30 天');
+    await page.locator('#refund-confirm').click();
+    await expect(page.locator('#refund-status-title')).toHaveText('退款已完成');
+    expect(refunds).toHaveLength(1);
+    expect(relay.quota.getAccountState({ sessionToken: verified.sessionToken }).entitlement.active).toBe(false);
+  } finally {
+    await new Promise((resolve) => relay.server.close(resolve));
+    relay.close();
+  }
+  expect(pageErrors).toEqual([]);
+});
+
+test('public footers expose an accessible product-feedback dialog without network requests', async ({
+  page,
+  context,
+}) => {
+  const relay = createRelayServer({
+    databasePath: ':memory:',
+    deliverEmail: () => {},
+    randomBytes: (size) => crypto.randomBytes(size),
+  });
+  await new Promise((resolve) => relay.server.listen(0, '127.0.0.1', resolve));
+  const baseUrl = `http://127.0.0.1:${relay.server.address().port}`;
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: baseUrl });
+  try {
+    for (const route of ['/', '/quota/', '/quota/bills/']) {
+      await page.goto(`${baseUrl}${route}`);
+      const trigger = page.locator('[data-gd-feedback]');
+      await expect(trigger).toHaveText('产品意见');
+      await trigger.click();
+      const dialog = page.locator('#gd-feedback-dialog');
+      await expect(dialog).toBeVisible();
+      await expect(dialog).toContainText('514614690@qq.com');
+      await expect(dialog.locator('a[href^="mailto:514614690@qq.com"]')).toBeVisible();
+      await dialog.getByRole('button', { name: '复制邮箱' }).click();
+      await expect(page.locator('#gd-feedback-status')).toContainText('已复制 514614690@qq.com');
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+      await expect(trigger).toBeFocused();
+    }
   } finally {
     await new Promise((resolve) => relay.server.close(resolve));
     relay.close();
@@ -878,19 +960,19 @@ test('receipt refund page explains conditions and confirms a full refund', async
   await new Promise((resolve) => relay.server.listen(0, '127.0.0.1', resolve));
   const baseUrl = `http://127.0.0.1:${relay.server.address().port}`;
   try {
-    relay.billing.requestEmailVerification({ email: 'owner@example.com' });
-    const verified = relay.billing.verifyEmailCode({
+    relay.quota.requestEmailVerification({ email: 'owner@example.com' });
+    const verified = relay.quota.verifyEmailCode({
       email: 'owner@example.com',
       code: '123456',
     });
-    const order = relay.billing.createSubscriptionOrder({
+    const order = relay.quota.createSubscriptionOrder({
       sessionToken: verified.sessionToken,
       plan: 'monthly',
       provider: 'alipay',
       termsVersion: 'v1',
       acceptedTerms: true,
     });
-    relay.billing.recordVerifiedPayment({
+    relay.quota.recordVerifiedPayment({
       provider: 'alipay',
       providerEventId: 'evt_refund_page',
       orderId: order.orderId,
@@ -902,7 +984,7 @@ test('receipt refund page explains conditions and confirms a full refund', async
     const receipt = deliveries.find((message) => message.type === 'receipt');
     const token = receipt.refundUrl.split('/').at(-1);
 
-    await page.goto(`${baseUrl}/billing/refund/${token}`);
+    await page.goto(`${baseUrl}/quota/refund/${token}`);
     await expect(page.locator('body')).toHaveClass('refund-page');
     await expect(page.locator('body')).toHaveCSS('display', 'flex');
     await expect(page.locator('h1')).toHaveText('申请全额退款');
@@ -937,7 +1019,7 @@ test('receipt refund page explains conditions and confirms a full refund', async
     await expect(page.locator('#refund-status')).toHaveAttribute('data-state', 'refunded');
     await expect(page.locator('#refund-confirm')).toBeHidden();
     await expect(page.locator('#refund-action-panel')).toBeHidden();
-    expect(relay.billing.getAccountState({ sessionToken: verified.sessionToken }).entitlement.active).toBe(false);
+    expect(relay.quota.getAccountState({ sessionToken: verified.sessionToken }).entitlement.active).toBe(false);
   } finally {
     await new Promise((resolve) => relay.server.close(resolve));
     relay.close();
@@ -958,7 +1040,7 @@ test('refund page renders pending, manual-review, and invalid states clearly', a
     refundWindowEndsAt: '2026-12-25T08:00:00.000Z',
     reasons: [],
   };
-  await page.route(`**/api/billing/refund/${token}`, async (route) => {
+  await page.route(`**/api/quota/refund/${token}`, async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 100));
     await route.fulfill({
       status: 200,
@@ -967,7 +1049,7 @@ test('refund page renders pending, manual-review, and invalid states clearly', a
     });
   });
   try {
-    await page.goto(`${baseUrl}/billing/refund/${token}`);
+    await page.goto(`${baseUrl}/quota/refund/${token}`);
     await expect(page.locator('#refund-loading')).toBeVisible();
     await expect(page.locator('#refund-loading')).toHaveAttribute('aria-busy', 'true');
     await expect(page.locator('#refund-status')).toHaveAttribute('data-state', 'pending');
@@ -993,8 +1075,8 @@ test('refund page renders pending, manual-review, and invalid states clearly', a
     await expect(page.locator('#refund-reasons')).toContainText('支付后已经使用过新建额度');
     await expect(page.locator('#refund-confirm')).toBeHidden();
 
-    await page.unroute(`**/api/billing/refund/${token}`);
-    await page.goto(`${baseUrl}/billing/refund/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA`);
+    await page.unroute(`**/api/quota/refund/${token}`);
+    await page.goto(`${baseUrl}/quota/refund/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA`);
     await expect(page.locator('#refund-invalid')).toBeVisible();
     await expect(page.locator('#refund-invalid-title')).toHaveText('无法打开退款申请');
     await expect(page.locator('#refund-content')).toBeHidden();

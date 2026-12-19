@@ -1,4 +1,4 @@
-import { BILLING_PLANS } from './billing-plans.mjs';
+import { QUOTA_PLANS } from './quota-plans.mjs';
 
 function requireString(value, field, max = 10000) {
   const text = String(value ?? '').trim();
@@ -78,7 +78,7 @@ function emailChangedTemplate({ newEmail, changedAt }) {
 function receiptTemplate(message) {
   const orderId = requireString(message.orderId, 'orderId', 128);
   const plan = requireString(message.plan, 'plan', 32);
-  const planDefinition = BILLING_PLANS[plan];
+  const planDefinition = QUOTA_PLANS[plan];
   if (!planDefinition) throw new Error('Invalid receipt plan.');
   if (!Number.isInteger(message.amountFen) || message.amountFen < 0) {
     throw new Error('Invalid receipt amount.');
@@ -255,7 +255,7 @@ function expiryNoticeTemplate({ activeUntil }) {
   };
 }
 
-export function createBillingMailer({
+export function createQuotaMailer({
   transport,
   fromAddress,
   fromName = 'Gantt Dashboard',
@@ -290,7 +290,7 @@ export function createBillingMailer({
       } else if (message.type === 'expiry_notice') {
         template = expiryNoticeTemplate(message);
       } else {
-        throw new Error('Unsupported billing email type.');
+        throw new Error('Unsupported quota email type.');
       }
       return transport.send({
         from,

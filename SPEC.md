@@ -1015,7 +1015,7 @@ Discovery contract:
   tracking, task progress bars, and local/offline export.
 - README and `SKILL.md` state clear fit boundaries. Gantt Dashboard is for
   outcome-scoped, evidence-backed tracking by an AI agent. It is not a team
-  permission system, billing/time-sheet product, capacity planning suite, or
+  permission system, subscription invoicing and time-sheet product, capacity planning suite, or
   static Gantt drawing tool.
 - README opens with a compact recommendation card: confirmed goal and scope,
   evidence-backed progress, explainable ETA range, mid-project adoption,
@@ -1153,8 +1153,9 @@ Scope and non-goals:
   project identity plus goal id. Relay stores at most one key, rejects
   requests with multiple keys, and still accepts legacy clients that omit the
   binding field. It never receives goal names, paths, or content.
-- Only `confirmed` or `completed` goals may be shared. Unconfirmed, draft,
-  pending-confirmation, deleted, archived, or removed goals are rejected.
+- Only active, confirmed goals may be shared. Completed, unconfirmed, draft,
+  pending-confirmation, deleted, archived, or removed goals are rejected for
+  new sharing and sync.
 - Default preset is `standard`; users may choose `minimal`.
   - `minimal`: goal title, current stage, overall progress, ETA/confidence,
     concise evidence summary, last updated time.
@@ -1187,23 +1188,23 @@ Sharer subscription and commercial quotas:
   quota and supports only local tracking, the live dashboard, and
   HTML/PNG/PDF/PPTX exports.
 - The single subscription-quota and sharing-email surface is
-  `https://seekskills.online/billing/`, titled **订阅额度**. Signed-out
+  `https://seekskills.online/quota/`, titled **订阅额度**. Signed-out
   visitors verify the sharing email first; local-board contents, plan cards,
   and payment stay hidden until verification succeeds. A valid session enters
   the signed-in dashboard directly. After sign-in, local task-goal boards are
   rendered above the plan/recharge section. Payment redirects to Alipay
   checkout and returns to the same page. Codes, payment credentials, and
   provider responses never pass through the Agent or CLI.
-- The public homepage and billing page share one top-right account trigger when
+- The public homepage and quota page share one top-right account trigger when
   a sharing-email session is present. Hover, keyboard focus, or click/tap opens
   one compact account popover containing verified email, a one-time connection
   code generator with copy control for non-local boards, current plan
   classification (monthly, annual, experience, or active combinations),
   subscription/experience expiry, active links against the limit, remaining
-  new-link credits, logout, and created-link renew/revoke actions. Billing does
+  new-link credits, logout, and created-link renew/revoke actions. Quota does
   not repeat a standalone entitlement card, verified-account row, or
   created-links section in the main purchase flow.
-- After the sharing email is verified, the billing body renders the
+- After the sharing email is verified, the quota body renders the
   **local task-goal boards** section before the plan/recharge section. It lists
   up to five shareable goal names received from the local dashboard through an
   origin-checked browser handshake. Project data in the handshake is **board
@@ -1211,7 +1212,7 @@ Sharer subscription and commercial quotas:
   log, source, or project content. The browser also retains the loopback origin
   as routing metadata for one-click return.
   The local dashboard serves its HTML/assets with `Referrer-Policy:
-  no-referrer`, so opening billing never leaks the loopback URL through a
+  no-referrer`, so opening quota never leaks the loopback URL through a
   Referer header. Legacy or unnamed goals whose display title falls back to the
   registry ID are omitted from the handshake.
   Each board card exposes two actions. **直接创建分享链接** is enabled only
@@ -1222,7 +1223,7 @@ Sharer subscription and commercial quotas:
   in the URL fragment. The module visibly states the loaded fields and promises
   that names and routing origin
   stay in the current browser tab, are not uploaded to the Relay, and are not
-  written into billing storage.
+  written into subscription-quota storage.
 - Email must be verified before order creation. Receipts, plan/quota details,
   expiry and renewal reminders, and security notices go to the verified
   address. Marketing email is opt-in. Email change requires verifying both old
@@ -1270,7 +1271,7 @@ Sharer subscription and commercial quotas:
   and opens a public confirmation page that displays the refund conditions
   without requiring the sharer session. Refunds remain payable only to the
   original Alipay payer. The public page uses the Gantt Dashboard
-  billing visual language: it leads with the refund amount and order dates,
+  quota visual language: it leads with the refund amount and order dates,
   keeps the four eligibility conditions visible, shows a clear live processing
   state, and uses a distinct destructive confirmation action on desktop and
   mobile layouts.
@@ -1291,8 +1292,8 @@ Sharer subscription and commercial quotas:
   targets with one active link each. An active experience bucket allows one
   active share target and link, and exposes one experience credit per
   continuous experience cycle.
-- Monthly allows up to 30 new share-link creations per billing cycle. Annual
-  allows up to 365 new share-link creations per billing cycle. Experience
+- Monthly allows up to 30 new share-link creations per subscription cycle. Annual
+  allows up to 365 new share-link creations per subscription cycle. Experience
   credit consumption is tracked independently from subscription credits and
   does not accumulate across experience cycles.
 - Updating an existing share through `Sync to share` does not consume the
@@ -1302,24 +1303,24 @@ Sharer subscription and commercial quotas:
   existing active, unrevoked link without an active entitlement and never
   return `402`.
 - Revoking, expiring, or superseding a link releases an active-link slot. It
-  does not refund a creation already consumed in the current billing cycle.
+  does not refund a creation already consumed in the current subscription cycle.
 - Every share retains a 7, 14, or 30-day expiry choice; subscriptions do not
   create permanent links.
 - When every entitlement bucket expires, the sharer cannot create new share
   links. Existing links remain readable until their configured expiry and can
   still be renewed, synced, passcode-rotated, or revoked for free.
-- Billing, provider verification, subscription state, and entitlement
-  enforcement live in the sharing Relay or a separate billing service. The
-  billing page supports Alipay behind one provider-neutral order and
+- Quota, provider verification, subscription state, and entitlement
+  enforcement live in the sharing Relay or a separate quota service. The
+  quota page supports Alipay behind one provider-neutral order and
   entitlement contract in V2.0.0; WeChat Pay is deferred to a later version.
   SkillHub `402` is added
   only if the marketplace explicitly requires it. Provider secrets never
   enter the local Skill, browser client, project state, or Agent output.
   Alipay synchronous query and refund responses are verified against the
   exact response-node bytes in their declared charset, including GBK. A
-  production Relay requires a stable `GANTT_BILLING_CODE_SECRET` so sharer
+  production Relay requires a stable `GANTT_QUOTA_CODE_SECRET` so sharer
   sessions and verification codes survive service restarts.
-  The billing page verifies the subscription email before revealing local
+  The quota page verifies the subscription email before revealing local
   boards, plan selection, or payment; signed-in visitors enter directly. It
   returns to the same page after payment. The verified email receives bills,
   quota updates, expiry, and renewal reminders.
@@ -1428,7 +1429,7 @@ Lifecycle, sync, refresh, and UI:
   browser or Agent/CLI output. A project on another computer may instead use a
   short-lived one-time connection code obtained from the signed-in account.
 - Before presenting OTP fields, opening Share with no local session performs a
-  bounded browser-session sync. The browser opens `/billing/` in a short-lived
+  bounded browser-session sync. The browser opens `/quota/` in a short-lived
   popup with `gd-session-sync=1`, the exact loopback origin, and a random
   nonce in the URL fragment; none of those values enters the HTTP request.
   If the browser already has a Relay login cookie, the popup requests the
@@ -1445,7 +1446,7 @@ Lifecycle, sync, refresh, and UI:
   creation, and existing share-link cards stay on the primary path, with share
   settings collapsed. The manual connection-code path is labelled **Use a
   one-time connection code for another computer**. Plans, quota, and account
-  management stay on `seekskills.online/billing/`; the local dialog contains no
+  management stay on `seekskills.online/quota/`; the local dialog contains no
   plans/quota page. Email sign-in never uploads project data.
 - Sharer cards mask the complete viewer link and passcode by default. Reveal
   and copy are explicit sharer actions; the local card also shows pending-sync
@@ -1467,11 +1468,11 @@ Relay boundary, deployment, and operations:
 - Canonical endpoint: `https://seekskills.online`. DNS A record points to
   `101.201.208.170`. The service is public only through HTTPS; Node binds
   localhost behind Caddy. Security groups restrict SSH.
-- `GET /` serves the public product homepage. `GET /billing/` is the single
+- `GET /` serves the public product homepage. `GET /quota/` is the single
   **订阅额度** page for email sign-in, local-board return actions, quota plans,
   and checkout. Legacy `/pricing/`
-  links redirect permanently to `/billing/`. Marketing pages are indexable;
-  billing and viewer pages remain `noindex`. All public Relay pages display
+  links redirect permanently to `/quota/`. Marketing pages are indexable;
+  quota and viewer pages remain `noindex`. All public Relay pages display
   the approved ICP filing
   `皖ICP备2026041999号-1` with a link to
   `https://beian.miit.gov.cn/`.
@@ -2147,7 +2148,7 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 109. V2.0.0 adds read-only sharing for one project tracking dashboard. Each
      share link contains exactly one goal from that dashboard; the goal may
      contain multiple tasks. Cross-project dashboard merge is rejected.
-110. Only confirmed or completed goals are shareable. Unconfirmed, draft,
+110. Only active, confirmed goals are shareable. Completed, unconfirmed, draft,
      pending-confirmation, deleted, archived, or removed goals are rejected;
      sync removes missing goals and invalidates a share when none remain.
 111. Standard preset is default and exposes goal/scope/acceptance, stage/task
@@ -2236,9 +2237,9 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
      `POST /api/share/email/verify` proxy the existing Relay verification
      routes; verification stores the Relay session locally and returns no
      session token to browser output. The local dialog has no plans/quota page
-     and links to `https://seekskills.online/billing/` for plans, quota, and
+     and links to `https://seekskills.online/quota/` for plans, quota, and
      account management.
-127. `/pricing/` redirects to `/billing/`. The page title and navigation label
+127. `/pricing/` redirects to `/quota/`. The page title and navigation label
      are **订阅额度**. Signed-out visitors see email verification first and no
      local boards, plans, or payment. Signed-in visitors enter directly and see
      local task-goal boards above the plan/recharge and payment sections.
@@ -2253,26 +2254,25 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
      share authorization and active-link limits. The local **Share** dialog
      does not render a separate quota or plan surface; remaining credits,
      active links, expiry, and plan classification remain available in the
-     signed-in account at `https://seekskills.online/billing/`.
-129. The public homepage, billing console, and refund page load the same
+     signed-in account at `https://seekskills.online/quota/`.
+129. The public homepage, subscription-quota page, bills page, and refund pages load the same
      `/shared/chrome.css`, use the same brand/header/navigation/footer markup
      and dimensions, and share one typography, surface, border, and button
-     language. The homepage and billing page also load one shared
+     language. The homepage and quota page also load one shared
      `/shared/account.js` account menu; its account popover opens on hover,
      focus, and click/tap, exposes plan classification, verified email,
-     one-time connection-code generation/copy, logout, entitlement, and
-     created-link management, and fits within a
+     entitlement, linked **账单** navigation, logout, and default-collapsed
+     one-time connection-code and created-link disclosures, and fits within a
      390 px viewport. Mutations force a fresh share-list read so an older
-     in-flight read cannot restore a renewed or revoked row. The billing body
+     in-flight read cannot restore a renewed or revoked row. The quota body
      owns the local-task-goal-board list and its two return actions; local goal
      metadata beyond board names never crosses the browser boundary, and board
-     names never cross into Relay storage. The handshake receiver rejects
-     non-loopback origins, wrong `event.source`, wrong request IDs, extra
-     fields, non-string names, and manifests above five names. The refund page keeps its
-     receipt-specific content while remaining visually part of the same
-     product.
+     names never cross into Relay storage. The quota page receives target names
+     only from the paired loopback bridge; the legacy opener `postMessage`
+     handshake is removed. The refund pages keep their order-specific content
+     while remaining visually part of the same product.
 130. When the local Share panel opens without a local session, it starts a
-     short-lived Relay `/billing/` popup in hash-driven sync mode. The fragment
+     short-lived Relay `/quota/` popup in hash-driven sync mode. The fragment
      carries only a loopback origin and random nonce. A signed-in browser
      yields one one-time connection code posted only to that exact loopback
      origin; the local server exchanges it for the normal local session. A
@@ -2287,9 +2287,184 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
      sharing email are never affected. The local sharer state marks superseded
      records revoked.
 
+### 3.24 V2.7.0 Quota migration and local bridge
+
+Problem:
+
+- The public page formerly named `/billing/` is the subscription-quota
+  surface, not a general billing console. All active routes, APIs, assets,
+  modules, database objects, and environment names use `quota`.
+- Direct visits to the quota page cannot read a local file because of browser
+  origin isolation. The existing opener-only `postMessage` handshake does not
+  populate local targets on a fresh direct visit.
+- Local target selection for the quota page should be automatic and
+  low-friction. It should expose only active, confirmed goals and cap the list
+  at five without padding.
+
+Non-goals:
+
+- No resident daemon, login item, browser extension, native-messaging host, or
+  background scanning of unrelated home directories.
+- No raw project files, paths, task details, progress, status, logs, source,
+  encryption keys, or passcodes are sent to the Relay or persisted by the
+  quota page.
+- No sharing eligibility for completed, archived, deleted, draft, or
+  unconfirmed goals.
+- No automatic production deployment or production write test without the
+  separate three-point approval gate.
+
+User-visible behavior:
+
+- Canonical public routes are `/quota/`, `/quota/bills/`,
+  `/quota/bills/<orderId>/refund/`, and `/quota/refund/<token>`.
+  `/billing/`, `/pricing/`, and `/billing/refund/<token>` return 301 to the
+  matching `/quota/` route. Old `/api/billing/*` routes are removed in favor of
+  `/api/quota/*`.
+- The top-right account popover adds a **账单** link to `/quota/bills/`.
+  The bills page lists the verified email's orders with plan, amount, paid
+  time, status, and refund eligibility. Eligible orders open the
+  login-protected `/quota/bills/<orderId>/refund/` confirmation page;
+  ineligible orders explain why. Email receipts retain the no-login
+  `/quota/refund/<token>` flow. Both refund paths share one rule evaluator.
+- The account popover is reorganized around one primary hierarchy:
+  verified email + entitlement status, current plan + expiry, then two compact
+  quota metrics (active links and remaining credits). **账单** is the primary
+  navigation action. Cross-device one-time connection code and created-link
+  management are default-collapsed secondary disclosures; logout is a quiet
+  footer action. Remove duplicate labels, repeated bordered cards, and
+  always-open secondary panels. The layout stays keyboard-accessible and
+  responsive at 390px.
+- The existing payment section owns the payment-time disclosure **手动续费**
+  and **不自动续费、不自动扣款**. These rules are not repeated in the
+  top-right page title area.
+- Every public page using the shared product footer shows a **产品意见**
+  entry. It opens an accessible lightweight dialog that tells the visitor to
+  email `514614690@qq.com` with product suggestions. The dialog includes a
+  `mailto:` action and a copy-email action with explicit copied/failed states.
+  It closes by button, Escape, or backdrop; focus returns to the trigger.
+  Opening it makes no network request and works on 390px mobile layouts.
+- Only `active + confirmed` goals may be shared. Existing links remain
+  readable, renewable, passcode-rotatable, and revocable; sync removes a goal
+  that has completed or become invalid and revokes the link when nothing
+  remains.
+- The local bridge displays at most five **active, confirmed** goals from
+  projects explicitly enabled for the quota page. It uses LRU ordering:
+  recent real tracking mutations move a goal to the front; a sixth goal
+  evicts the least recently tracked. Fewer than five entries remain fewer;
+  none renders an explicit empty list. Reads, page opens, exports, status
+  checks, and bridge reads never touch LRU order.
+- Project enrollment is a one-time local opt-in, default off. Enabling a
+  project makes its active confirmed goals eligible for LRU; disabling it
+  removes all of that project's goals immediately.
+- Pairing initiation opens `/quota/#gd-bridge-pair=<one-time-code>` from the
+  local Share panel. The quota page reads the fragment, exchanges it at the
+  fixed loopback bridge for a 256-bit device token, clears the fragment, and
+  stores the token in browser `localStorage`. The bridge stores only the
+  token SHA-256 hash. Re-pairing rotates the token and invalidates the old
+  one. The local Share panel exposes paired status, re-pair, and disconnect.
+- On direct quota-page visits, a stored token triggers a bounded fetch to the
+  fixed bridge. While the bridge is running, targets load automatically.
+  If the bridge is offline or times out, only the local-target section
+  degrades to a retry state and the token is retained. Only `401`/`403`
+  clears the token and asks for re-pairing.
+- Clicking **直接创建分享链接** on a target calls the authenticated bridge
+  `POST /api/quota/bridge/open` action. The bridge reuses or starts that
+  project's local dashboard server, then opens the project with the selected
+  goal and share confirmation flow. No project path or target content reaches
+  the Relay.
+
+Architecture and data flow:
+
+- Platform application data holds:
+  - `bridge/local-targets.json`: machine-local, mode `0600`, atomic JSON with
+    fixed format marker `gantt-dashboard-local-targets`, schema version,
+    project enrollment records, and at most five LRU target records
+    (`projectId`, `projectHome`, `goalId`, display name, `lastTrackedAt`).
+  - `bridge/pairing.json`: mode `0600`, atomic JSON holding hashed one-time
+    pairing code plus expiry and hashed active device token metadata.
+- Per-project `.gantt-dashboard/goals.json`, `GOAL.md`, and board state remain
+  authoritative. The machine LRU file is a derived cache and is revalidated
+  before bridge responses. Invalid, completed, archived, deleted, unconfirmed,
+  moved, or disabled-project entries are removed and never displayed.
+- Every successful goal-tracking mutation calls one shared `touch` helper.
+  Reads and exports do not. Goal close/archive/delete immediately removes
+  matching entries. Concurrent updates use a bounded machine-level file lock
+  and atomic replace so projects cannot clobber each other's LRU order.
+- The existing on-demand local dashboard server process also binds
+  `127.0.0.1:4277` for the bridge. It starts and stops with that server's
+  existing idle lifecycle; no second resident process is created. If the
+  fixed port is occupied, the local dashboard still runs and reports the
+  bridge unavailable.
+- Bridge endpoints accept only exact `Origin: https://seekskills.online`
+  (plus the matching CORS preflight) and reject all other origins. Responses
+  use `Access-Control-Allow-Origin` with that exact value, `Vary: Origin`,
+  `Cache-Control: no-store`, and no wildcard. The browser-visible target
+  response is a strict allowlist of opaque target id plus display name.
+- Pairing endpoint: `POST /api/quota/bridge/pair` with single-use code.
+  Authenticated endpoints: `GET /api/quota/bridge/targets` and
+  `POST /api/quota/bridge/open`, both requiring the hashed device token.
+  Preflight is `OPTIONS`; failed auth returns `401`/`403` without target data.
+- Existing opener `postMessage` local-board listing is removed after the bridge
+  path is verified, preventing two competing local-target implementations.
+
+Migration and compatibility:
+
+- Rename active modules: `billing-service` -> `quota-service`,
+  `billing-plans` -> `quota-plans`, `BILLING_PLANS` -> `QUOTA_PLANS`, and
+  matching test files. Rename `relay/assets/billing/` to
+  `relay/assets/quota/`.
+- SQLite startup migration renames `billing_orders` to `quota_orders` and
+  replaces old index names with `idx_quota_orders_*` inside a transaction.
+  It is idempotent. Ambiguous dual-table state fails closed instead of
+  discarding orders. A pre-deploy SQLite backup is required.
+- Runtime configuration uses `GANTT_QUOTA_CODE_SECRET`; production deployment
+  updates `/etc/gantt-relay/relay.env` before restart. Old
+  `GANTT_BILLING_CODE_SECRET` is removed from current deployment docs and code.
+- Historical release notes and closed tickets keep their original names.
+  Current README, SPEC, SKILL, Relay docs, deploy docs, email links, and tests
+  use `quota`.
+- Version is `v2.7.0`. Rollback requires restoring the pre-migration SQLite
+  backup and previous application/environment configuration because a simple
+  code revert would point the old code at the renamed table.
+
+Acceptance criteria:
+
+- `/quota/` renders the subscription-quota and local-target experience;
+  legacy public routes redirect with 301; no active `/api/billing/*` route is
+  registered or called.
+- A fresh browser with a valid paired token loads up to five active confirmed
+  goals from enabled projects without opening the local dashboard first, while
+  the bridge is running. Empty returns `[]`, not placeholders.
+- LRU order changes only after real tracking mutations, never reads/exports;
+  invalid/completed goals disappear; a sixth mutation evicts the least recent;
+  project opt-out removes its entries; concurrency never loses a newer touch.
+- Bridge requests from missing/wrong Origin, invalid/revoked token, malformed
+  payload, or non-loopback host are rejected. No wildcard CORS is emitted.
+  Pairing codes are single-use and expire. Re-pair rotates and invalidates the
+  old token.
+- Pairing fragment is cleared after exchange and never sent in an HTTP
+  request. Quota page localStorage stores only the loopback origin and token.
+- Bridge offline retains the token and shows retry; `401`/`403` clears it and
+  asks for re-pairing. The rest of `/quota/` stays usable.
+- The account popover shows **账单**; `/quota/bills/` lists the verified
+  email's orders and refund status; eligible orders open the protected refund
+  confirmation page; email refund links still work.
+- Account popover presents identity/status, plan/expiry, then quota metrics;
+  **账单** is visually primary; one-time code and created links stay collapsed
+  secondary sections; logout stays quiet; no duplicate summary labels.
+- The shared footer shows **产品意见** on home, quota, bills, and refund pages;
+  clicking it reveals `514614690@qq.com`, a working `mailto:` action, and a
+  copy control with keyboard/focus/mobile coverage.
+- Database upgrade from v2.6.10 preserves every order and entitlement once.
+  Current code, tests, docs, and routes contain no active `billing` namespace.
+- Local, Relay, browser, FluentTalk acceptance, package, performance, and
+  responsive checks pass; GitHub Actions, Release, and npm publish succeed.
+- Production deployment remains blocked until explicit three-point approval
+  names the deployment/verification action and cleanup/rollback evidence.
+
 ## 9. Rollout, Rollback, and Migration
 
-- Existing v2.3 billing orders migrate into independent `subscription` and
+- Existing v2.3 orders migrate into independent `subscription` and
   `experience` entitlement rows. Per-order days and credits remain attached to
   their bucket; v2.3 cross-bucket day stacking is recalculated under the
   independent-bucket rules.

@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { checkoutSubjectForPlan } from './billing-plans.mjs';
+import { checkoutSubjectForPlan } from './quota-plans.mjs';
 
 function requireString(value, field) {
   const text = String(value ?? '').trim();

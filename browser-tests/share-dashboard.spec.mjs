@@ -14,6 +14,7 @@ import {
   initWorkspace,
   updateWorkspace,
 } from '../skills/gantt-dashboard/scripts/lib/workspace.mjs';
+import { exchangeBridgePairingCode } from '../skills/gantt-dashboard/scripts/lib/local-quota-bridge.mjs';
 
 const NOW = new Date('2026-12-18T00:00:00.000Z');
 const PLAN = {
@@ -53,7 +54,7 @@ test('share panel syncs existing browser email sign-in before OTP', async ({
         path: requestUrl.pathname,
         body: init.body ? JSON.parse(init.body) : null,
       });
-      if (requestUrl.pathname === '/api/billing/connect-session') {
+      if (requestUrl.pathname === '/api/quota/connect-session') {
         return new Response(JSON.stringify({
           ok: true,
           sessionToken,
@@ -63,7 +64,7 @@ test('share panel syncs existing browser email sign-in before OTP', async ({
           headers: { 'content-type': 'application/json' },
         });
       }
-      if (requestUrl.pathname === '/api/billing/account') {
+      if (requestUrl.pathname === '/api/quota/account') {
         return new Response(JSON.stringify({
           account: { email: 'owner@example.com' },
           entitlement: {
@@ -81,7 +82,7 @@ test('share panel syncs existing browser email sign-in before OTP', async ({
       }
       throw new Error(`Unexpected Relay call: ${requestUrl.pathname}`);
     };
-    await context.route('https://seekskills.online/billing/**', async (route) => {
+    await context.route('https://seekskills.online/quota/**', async (route) => {
       sessionSyncRequest = {
         referer: route.request().headers().referer ?? null,
         url: route.request().url(),
@@ -132,12 +133,12 @@ test('share panel syncs existing browser email sign-in before OTP', async ({
     expect(sessionSyncRequest?.referer).toBeNull();
     expect(new URL(sessionSyncRequest?.url).search).toBe('');
     expect(relayCalls.some((call) => (
-      call.path === '/api/billing/connect-session'
+      call.path === '/api/quota/connect-session'
       && call.body?.code === 'ABCDEFGHIJKLMNOP'
     ))).toBe(true);
   } finally {
     await context.unroute('**/api/share/overview');
-    await context.unroute('https://seekskills.online/billing/**');
+    await context.unroute('https://seekskills.online/quota/**');
     await server?.close();
     fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
     fs.rmSync(shareRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
@@ -238,7 +239,7 @@ test('sharer panel creates, reveals, syncs, renews, rotates, revokes, and stays 
         path: requestUrl.pathname,
         body,
       });
-      if (requestUrl.pathname === '/api/billing/connect-session') {
+      if (requestUrl.pathname === '/api/quota/connect-session') {
         authExpired = false;
         return new Response(JSON.stringify({
           ok: true,
@@ -249,7 +250,7 @@ test('sharer panel creates, reveals, syncs, renews, rotates, revokes, and stays 
           headers: { 'content-type': 'application/json' },
         });
       }
-      if (requestUrl.pathname === '/api/billing/email/request') {
+      if (requestUrl.pathname === '/api/quota/email/request') {
         return new Response(JSON.stringify({
           accepted: true,
           email: body.email,
@@ -259,7 +260,7 @@ test('sharer panel creates, reveals, syncs, renews, rotates, revokes, and stays 
           headers: { 'content-type': 'application/json' },
         });
       }
-      if (requestUrl.pathname === '/api/billing/email/verify') {
+      if (requestUrl.pathname === '/api/quota/email/verify') {
         if (body.code !== '123456') {
           return new Response(JSON.stringify({
             error: 'Verification code is invalid or expired.',
@@ -280,7 +281,7 @@ test('sharer panel creates, reveals, syncs, renews, rotates, revokes, and stays 
           },
         });
       }
-      if (requestUrl.pathname === '/api/billing/account') {
+      if (requestUrl.pathname === '/api/quota/account') {
         return new Response(JSON.stringify({
           account: { email: 'owner@example.com' },
           entitlement: {
@@ -350,7 +351,7 @@ test('sharer panel creates, reveals, syncs, renews, rotates, revokes, and stays 
       throw new Error(`Unexpected Relay call: ${init.method} ${requestUrl.pathname}`);
     };
 
-    await context.route('https://seekskills.online/billing/**', async (route) => {
+    await context.route('https://seekskills.online/quota/**', async (route) => {
       await route.fulfill({
         status: 200,
         contentType: 'text/html; charset=utf-8',
@@ -382,7 +383,7 @@ test('sharer panel creates, reveals, syncs, renews, rotates, revokes, and stays 
     page.on('request', (request) => {
       const requestUrl = new URL(request.url());
       const sessionSyncCheck = requestUrl.origin === 'https://seekskills.online'
-        && requestUrl.pathname === '/billing/';
+        && requestUrl.pathname === '/quota/';
       if (
         requestUrl.origin !== origin
         && requestUrl.protocol !== 'data:'
@@ -413,7 +414,7 @@ test('sharer panel creates, reveals, syncs, renews, rotates, revokes, and stays 
     await expect(page.locator('#share-portal-link')).toHaveText('View plans and quota');
     await expect(page.locator('#share-portal-link')).toHaveAttribute(
       'href',
-      'https://seekskills.online/billing/',
+      'https://seekskills.online/quota/',
     );
     await expect(page.locator('#share-connect-manual')).toHaveText(
       'Use a one-time connection code for another computer',
@@ -535,7 +536,7 @@ test('sharer panel creates, reveals, syncs, renews, rotates, revokes, and stays 
       'Verification code sent to owner@example.com',
     );
     expect(relayCalls.some((call) => (
-      call.path === '/api/billing/email/request'
+      call.path === '/api/quota/email/request'
       && call.body?.email === 'owner@example.com'
       && call.body?.purpose === 'checkout'
     ))).toBe(true);
@@ -629,84 +630,51 @@ test('sharer panel creates, reveals, syncs, renews, rotates, revokes, and stays 
     expect(externalRequests).toEqual([]);
     expect(pageErrors).toEqual([]);
   } finally {
-    await context.unroute('https://seekskills.online/billing/**');
+    await context.unroute('https://seekskills.online/quota/**');
     await server?.close();
     fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
     fs.rmSync(shareRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   }
 });
 
-test('local dashboard sends only board names to the billing opener', async ({
+test('local share panel manages quota-page opt-in, pairing, re-pair, disconnect, and rejects legacy handshakes', async ({
   page,
   context,
 }) => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gtd-share-handshake-browser-'));
-  const shareRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gtd-share-handshake-data-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gtd-share-bridge-browser-'));
+  const shareRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gtd-share-bridge-data-'));
+  const bridgeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gtd-share-bridge-state-'));
+  const previousBridgeRoot = process.env.GANTT_DASHBOARD_BRIDGE_ROOT;
+  process.env.GANTT_DASHBOARD_BRIDGE_ROOT = bridgeRoot;
   let server;
-  let billingReferer = null;
   try {
     await initWorkspace(root, {
-      name: 'First local board',
-      goal: 'Expose only the board name to billing',
+      name: 'Bridge target board',
+      goal: 'Expose only active confirmed target names through the paired local bridge',
       inScope: ['Private local progress'],
-      definitionOfDone: ['Billing receives names only'],
+      definitionOfDone: ['Quota loads names through authenticated localhost bridge'],
       plan: PLAN,
       collectEvidence: false,
       now: NOW,
     });
-    const secondHome = path.join(root, '.gantt-dashboard', 'boards', 'second');
-    await initWorkspace(secondHome, {
-      projectHome: root,
-      name: 'Second local board',
-      goal: 'Keep all task metadata local',
-      inScope: ['Local-only metadata'],
-      definitionOfDone: ['No metadata leaves the local page'],
-      plan: PLAN,
-      collectEvidence: false,
-      now: NOW,
-    });
-    writeGoalRegistry(root, addGoalToRegistry(readGoalRegistry(root), {
-      id: 'second',
-      now: NOW,
-    }));
-    const secondProjectFile = path.join(secondHome, 'project.json');
-    const secondProject = JSON.parse(fs.readFileSync(secondProjectFile, 'utf8'));
-    secondProject.name = '';
-    fs.writeFileSync(secondProjectFile, `${JSON.stringify(secondProject, null, 2)}\n`);
-
-    await context.route('https://seekskills.online/billing/**', async (route) => {
-      billingReferer = route.request().headers().referer ?? null;
+    await context.route('https://seekskills.online/quota/**', async (route) => {
       await route.fulfill({
         status: 200,
         contentType: 'text/html; charset=utf-8',
-        body: `<!doctype html>
-          <script>
-            const sync = new URLSearchParams(location.hash.slice(1));
-            if (sync.get('gd-session-sync') === '1') {
-              if (window.opener) {
-                window.opener.postMessage({
-                  type: 'gantt-dashboard:browser-session',
-                  nonce: sync.get('nonce'),
-                  status: 'signed_out',
-                }, sync.get('origin'));
-              }
-              setTimeout(() => window.close(), 50);
-            } else {
-            window.__received = null;
-            window.addEventListener('message', (event) => {
-              window.__received = event.data;
-            });
-            if (window.opener) {
-              window.opener.postMessage({
-                type: 'gantt-dashboard:local-board-request',
-                requestId: 'board-name-request-1',
-              }, '*');
-            }
-            }
-          </script>`,
+        body: `<!doctype html><script>
+          window.__received = null;
+          window.addEventListener('message', (event) => {
+            window.__received = event.data;
+          });
+          if (window.opener) {
+            window.opener.postMessage({
+              type: 'gantt-dashboard:local-board-request',
+              requestId: 'legacy-request-1',
+            }, '*');
+          }
+        </script>`,
       });
     });
-
     server = await startServer({
       home: root,
       port: 0,
@@ -716,30 +684,56 @@ test('local dashboard sends only board names to the billing opener', async ({
       now: () => NOW,
     });
     await page.goto(`${server.url}?lang=en`);
-    const syncPopupPromise = context.waitForEvent('page');
     await page.locator('#share-open').click();
-    const syncPopup = await syncPopupPromise;
-    await expect.poll(() => syncPopup.isClosed()).toBe(true);
-    await expect(page.locator('#share-dialog')).toBeVisible();
+    await expect(page.locator('#share-bridge-section')).toBeVisible();
+    await expect(page.locator('#share-bridge-enabled')).not.toBeChecked();
+    await expect(page.locator('#share-bridge-status')).toHaveText('Project sharing to the quota page is off.');
+    await expect(page.locator('#share-bridge-pair')).toHaveText('Connect quota page');
+
+    await page.locator('#share-bridge-enabled').check();
+    await expect(page.locator('#share-bridge-status')).toHaveText(
+      'This computer is not paired with the quota page yet.',
+    );
+    await expect(page.locator('#share-bridge-disconnect')).toBeHidden();
+
     const popupPromise = context.waitForEvent('page');
-    await page.locator('#share-portal-link').click();
-    const billingPopup = await popupPromise;
-    await expect.poll(async () => billingPopup.evaluate(() => window.__received)).not.toBeNull();
-    expect(billingReferer).toBeNull();
-    const received = await billingPopup.evaluate(() => window.__received);
-    expect(Object.keys(received).sort()).toEqual(['boards', 'requestId', 'type']);
-    expect(received.type).toBe('gantt-dashboard:local-board-manifest');
-    expect(received.requestId).toBe('board-name-request-1');
-    expect(received.boards).toEqual(['First local board']);
-    expect(JSON.stringify(received)).not.toContain('progress');
-    expect(JSON.stringify(received)).not.toContain('status');
-    expect(JSON.stringify(received)).not.toContain('updatedAt');
-    expect(JSON.stringify(received)).not.toContain('path');
-    await billingPopup.close();
+    await page.locator('#share-bridge-pair').click();
+    const quotaPopup = await popupPromise;
+    await quotaPopup.waitForURL(/https:\/\/seekskills\.online\/quota\/#gd-bridge-pair=/);
+    const pairingCode = new URLSearchParams(new URL(quotaPopup.url()).hash.slice(1))
+      .get('gd-bridge-pair');
+    expect(pairingCode).toMatch(/^[A-Za-z0-9_-]{16,128}$/);
+    await page.waitForTimeout(250);
+    expect(await quotaPopup.evaluate(() => window.__received)).toBeNull();
+    exchangeBridgePairingCode(pairingCode, { root: bridgeRoot, now: NOW });
+    await quotaPopup.close();
+
+    await page.locator('#share-close').click();
+    await page.locator('#share-open').click();
+    await expect(page.locator('#share-bridge-status')).toHaveText(
+      'This computer is paired with the quota page.',
+    );
+    await expect(page.locator('#share-bridge-pair')).toHaveText('Reconnect quota page');
+    await expect(page.locator('#share-bridge-disconnect')).toBeVisible();
+
+    await page.locator('#share-bridge-disconnect').click();
+    await expect(page.locator('#share-bridge-status')).toHaveText(
+      'This computer is not paired with the quota page yet.',
+    );
+    await expect(page.locator('#share-bridge-disconnect')).toBeHidden();
+    await expect(page.locator('#share-bridge-pair')).toHaveText('Connect quota page');
+
+    await page.locator('#share-bridge-enabled').uncheck();
+    await expect(page.locator('#share-bridge-status')).toHaveText(
+      'Project sharing to the quota page is off.',
+    );
   } finally {
-    await context.unroute('https://seekskills.online/billing/**');
+    await context.unroute('https://seekskills.online/quota/**');
     await server?.close();
+    if (previousBridgeRoot == null) delete process.env.GANTT_DASHBOARD_BRIDGE_ROOT;
+    else process.env.GANTT_DASHBOARD_BRIDGE_ROOT = previousBridgeRoot;
     fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
     fs.rmSync(shareRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+    fs.rmSync(bridgeRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   }
 });

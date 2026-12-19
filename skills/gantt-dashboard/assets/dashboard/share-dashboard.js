@@ -13,7 +13,6 @@ let pendingPreview = null;
 let actionHandler = null;
 let noticeTimer = null;
 let forceConnect = false;
-let billingWindow = null;
 let requestedBoardName = null;
 let requestedLoginEmail = '';
 let emailLoginRequested = false;
@@ -185,7 +184,7 @@ function renderStaticText() {
   setText('share-login-code-label', t('share_login_code_label'));
   byId('share-login-code')?.setAttribute('placeholder', t('share_login_code_placeholder'));
   setText('share-login-verify', t('share_login_verify'));
-  setText('share-login-billing', t('share_login_billing'));
+  setText('share-login-quota', t('share_login_quota'));
   setText('share-login-privacy', t('share_login_privacy'));
   setText('share-connect-label', t('share_connect_code'));
   byId('share-connect-code')?.setAttribute('placeholder', t('share_connect_placeholder'));
@@ -197,6 +196,11 @@ function renderStaticText() {
   setText('share-connected-title', t('share_connected'));
   setText('share-connected-help', t('share_connected_help'));
   setText('share-disconnect', t('share_disconnect'));
+  setText('share-bridge-kicker', t('share_bridge_kicker'));
+  setText('share-bridge-title', t('share_bridge_title'));
+  setText('share-bridge-help', t('share_bridge_help'));
+  setText('share-bridge-enable-title', t('share_bridge_enable_title'));
+  setText('share-bridge-enable-help', t('share_bridge_enable_help'));
 
   setText('share-settings-title', t('share_settings_title'));
   setText('share-manage-kicker', t('share_new_link_kicker'));
@@ -418,7 +422,7 @@ function syncBrowserSessionFromRelay(popup = null) {
   }
   const nonce = globalThis.crypto?.randomUUID?.()
     ?? `sync-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  const url = new URL('/billing/', relayOrigin);
+  const url = new URL('/quota/', relayOrigin);
   url.hash = new URLSearchParams({
     'gd-session-sync': '1',
     origin: window.location.origin,
@@ -494,6 +498,26 @@ function renderStatusTree() {
     'share-connected-help',
     email ? t('share_connected_help_email', { email }) : t('share_connected_help'),
   );
+  renderBridge();
+}
+
+function renderBridge() {
+  const bridge = overview?.localBridge ?? {};
+  const checkbox = byId('share-bridge-enabled');
+  const status = byId('share-bridge-status');
+  const pair = byId('share-bridge-pair');
+  const disconnect = byId('share-bridge-disconnect');
+  if (!checkbox || !status || !pair || !disconnect) return;
+  const enabled = Boolean(bridge.enabled);
+  const paired = Boolean(bridge.paired);
+  checkbox.checked = enabled;
+  pair.textContent = t(paired ? 'share_bridge_repair' : 'share_bridge_pair');
+  pair.disabled = !bridge.port;
+  disconnect.hidden = !paired;
+  status.textContent = !enabled
+    ? t('share_bridge_disabled')
+    : t(paired ? 'share_bridge_paired' : 'share_bridge_unpaired');
+  status.dataset.state = !enabled ? 'off' : paired ? 'paired' : 'unpaired';
 }
 
 function renderConfirmView() {
@@ -827,10 +851,10 @@ async function refreshOverview() {
   const portal = byId('share-portal-link');
   const connectedPortal = byId('share-portal-link-connected');
   if (portal && overview.relayOrigin) {
-    portal.href = `${overview.relayOrigin}/billing/`;
+    portal.href = `${overview.relayOrigin}/quota/`;
   }
   if (connectedPortal && overview.relayOrigin) {
-    connectedPortal.href = `${overview.relayOrigin}/billing/`;
+    connectedPortal.href = `${overview.relayOrigin}/quota/`;
   }
   const shareable = new Set((overview.shareableGoals ?? []).map((goal) => goal.id));
   for (const id of [...selectedGoalIds]) {
@@ -849,29 +873,7 @@ async function refreshOverview() {
   render();
 }
 
-function localBoardNames() {
-  const names = [];
-  const seen = new Set();
-  for (const goal of overview?.shareableGoals ?? []) {
-    const title = String(goal?.title ?? '').trim();
-    if (
-      !title
-      || goal?.titleIsFallback === true
-      || title === String(goal?.id ?? '')
-      || title.length > 200
-      || /[\u0000-\u001f\u007f]/.test(title)
-      || seen.has(title)
-    ) {
-      continue;
-    }
-    seen.add(title);
-    names.push(title);
-    if (names.length === 5) break;
-  }
-  return names;
-}
-
-async function openBillingPortal(event) {
+async function openQuotaPortal(event) {
   event?.preventDefault();
   if (!overview) {
     try {
@@ -888,35 +890,63 @@ async function openBillingPortal(event) {
     showError(t('share_error_unavailable'));
     return;
   }
-  billingWindow = window.open(`${relayOrigin}/billing/`, 'gantt-dashboard-billing');
-  if (!billingWindow) {
+  const quotaWindow = window.open(`${relayOrigin}/quota/`, '_blank');
+  if (!quotaWindow) {
     showError(t('share_error_unavailable'));
     return;
   }
-  billingWindow.focus();
+  quotaWindow.focus();
 }
 
-function handleLocalBoardMessage(event) {
-  if (!billingWindow || event.source !== billingWindow) return;
-  if (!overview?.relayOrigin) return;
-  let relayOrigin;
+async function updateBridgeEnabled(enabled, checkbox) {
+  clearMessages();
+  checkbox.disabled = true;
   try {
-    relayOrigin = new URL(overview.relayOrigin).origin;
-  } catch {
-    return;
+    await api('/api/share/bridge', {
+      method: 'POST',
+      body: { enabled: Boolean(enabled) },
+    });
+    await refreshOverview();
+  } catch (error) {
+    checkbox.checked = !enabled;
+    handleFailure(error, 'share_error_bridge');
+  } finally {
+    checkbox.disabled = false;
   }
-  if (event.origin !== relayOrigin) return;
-  const payload = event.data;
-  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return;
-  if (Object.keys(payload).some((key) => !['type', 'requestId'].includes(key))) return;
-  if (payload.type !== 'gantt-dashboard:local-board-request') return;
-  const requestId = String(payload.requestId ?? '');
-  if (!requestId || requestId.length > 128) return;
-  billingWindow.postMessage({
-    type: 'gantt-dashboard:local-board-manifest',
-    requestId,
-    boards: localBoardNames(),
-  }, relayOrigin);
+}
+
+async function pairQuotaBridge(button) {
+  clearMessages();
+  try {
+    const result = await withBusy(button, () => api('/api/share/bridge/pair', {
+      method: 'POST',
+      body: {},
+    }));
+    const popup = window.open(result.url, '_blank');
+    if (!popup) {
+      showError(t('share_error_unavailable'));
+      return;
+    }
+    popup.opener = null;
+    popup.focus();
+    showNotice(t('share_bridge_notice_paired'));
+  } catch (error) {
+    handleFailure(error, 'share_error_bridge');
+  }
+}
+
+async function disconnectQuotaBridge(button) {
+  clearMessages();
+  try {
+    await withBusy(button, () => api('/api/share/bridge/disconnect', {
+      method: 'POST',
+      body: {},
+    }));
+    await refreshOverview();
+    showNotice(t('share_bridge_notice_disconnected'));
+  } catch (error) {
+    handleFailure(error, 'share_error_bridge');
+  }
 }
 
 function incomingLocalAction() {
@@ -1186,9 +1216,8 @@ async function initShareDashboard() {
     void openShareDialog({ syncBrowserSession: true });
   });
   for (const id of ['share-portal-link', 'share-portal-link-connected']) {
-    byId(id)?.addEventListener('click', openBillingPortal);
+    byId(id)?.addEventListener('click', openQuotaPortal);
   }
-  window.addEventListener('message', handleLocalBoardMessage);
   window.addEventListener('message', handleBrowserSessionMessage);
   byId('share-close')?.addEventListener('click', () => dialog.close());
   dialog.addEventListener('click', (event) => {
@@ -1261,6 +1290,15 @@ async function initShareDashboard() {
   byId('share-password-toggle')?.addEventListener('change', (event) => {
     passwordProtected = Boolean(event.target.checked);
     renderCreateForm();
+  });
+  byId('share-bridge-enabled')?.addEventListener('change', (event) => {
+    void updateBridgeEnabled(event.target.checked, event.target);
+  });
+  byId('share-bridge-pair')?.addEventListener('click', (event) => {
+    void pairQuotaBridge(event.currentTarget);
+  });
+  byId('share-bridge-disconnect')?.addEventListener('click', (event) => {
+    void disconnectQuotaBridge(event.currentTarget);
   });
   byId('share-confirm-back')?.addEventListener('click', () => {
     pendingPreview = null;

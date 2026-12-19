@@ -27,9 +27,9 @@ export function loadRelayRuntimeConfig(env = process.env) {
   }
   const databasePath = text(env, 'GANTT_RELAY_DB', '/var/lib/gantt-relay/relay.sqlite');
   const nodeEnv = text(env, 'NODE_ENV', 'development').toLowerCase();
-  const billingCodeSecret = text(env, 'GANTT_BILLING_CODE_SECRET');
-  if (nodeEnv === 'production' && !billingCodeSecret) {
-    throw new Error('GANTT_BILLING_CODE_SECRET is required in production.');
+  const quotaCodeSecret = text(env, 'GANTT_QUOTA_CODE_SECRET');
+  if (nodeEnv === 'production' && !quotaCodeSecret) {
+    throw new Error('GANTT_QUOTA_CODE_SECRET is required in production.');
   }
   const refundAlertEmail = text(env, 'GANTT_REFUND_ALERT_EMAIL');
   if (refundAlertEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(refundAlertEmail)) {
@@ -82,7 +82,7 @@ export function loadRelayRuntimeConfig(env = process.env) {
       alipayPublicKeyFile: text(env, 'GANTT_ALIPAY_PUBLIC_KEY_FILE'),
       gateway: text(env, 'GANTT_ALIPAY_GATEWAY', 'https://openapi.alipay.com/gateway.do'),
       notifyUrl: text(env, 'GANTT_ALIPAY_NOTIFY_URL', 'https://seekskills.online/api/webhooks/alipay'),
-      returnUrl: text(env, 'GANTT_ALIPAY_RETURN_URL', 'https://seekskills.online/billing/?payment=return'),
+      returnUrl: text(env, 'GANTT_ALIPAY_RETURN_URL', 'https://seekskills.online/quota/?payment=return'),
     };
   }
   const wechatKeys = [
@@ -110,7 +110,7 @@ export function loadRelayRuntimeConfig(env = process.env) {
     host,
     port,
     databasePath,
-    billingCodeSecret: billingCodeSecret || undefined,
+    quotaCodeSecret: quotaCodeSecret || undefined,
     refundAlertEmail: refundAlertEmail || undefined,
     publicBaseUrl: normalizedPublicBaseUrl,
     mail,

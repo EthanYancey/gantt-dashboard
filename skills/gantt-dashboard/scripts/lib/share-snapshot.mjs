@@ -142,11 +142,7 @@ function sanitizeStage(stage) {
 function isGoalShareEligible(registryGoal, snapshot) {
   if (!SHARE_ELIGIBLE_GOAL_STATUSES.includes(registryGoal?.status)) return false;
   if (!snapshot?.goalState) return false;
-  if (registryGoal.status === 'active') {
-    return snapshot.goalState.status === 'confirmed';
-  }
-  return snapshot.goalState.status === 'confirmed'
-    || (snapshot.goalState.status === 'closed' && snapshot.goalState.closeReason === 'completed');
+  return snapshot.goalState.status === 'confirmed';
 }
 
 function buildGoalProjection(registryGoal, snapshot, preset) {
@@ -214,7 +210,7 @@ export function buildShareSnapshot(projectHome, {
     const snapshot = readSnapshot(goalStorageHome(projectHome, registryGoal), { now: nowValue });
     if (!isGoalShareEligible(registryGoal, snapshot)) {
       throw new ValidationError(
-        `Goal ${goalId} must be confirmed or completed before sharing.`,
+        `Goal ${goalId} must be active and confirmed before sharing.`,
         `goalIds.${index}`,
       );
     }

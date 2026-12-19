@@ -1,13 +1,13 @@
 export async function runPaymentReconciliation({
-  billing,
+  quota,
   paymentProviders = {},
   olderThanMinutes = 1,
   lookbackHours = 24,
 } = {}) {
-  if (!billing || typeof billing.listReconcilableOrders !== 'function') {
-    throw new Error('Billing service with reconcilable-order lookup is required.');
+  if (!quota || typeof quota.listReconcilableOrders !== 'function') {
+    throw new Error('Quota service with reconcilable-order lookup is required.');
   }
-  const orders = billing.listReconcilableOrders({ olderThanMinutes, lookbackHours });
+  const orders = quota.listReconcilableOrders({ olderThanMinutes, lookbackHours });
   let paid = 0;
   let failed = 0;
   for (const order of orders) {
@@ -19,7 +19,7 @@ export async function runPaymentReconciliation({
     try {
       const result = await adapter.queryPayment({ order });
       if (String(result?.status ?? '').toLowerCase() !== 'succeeded') continue;
-      billing.recordVerifiedPayment({
+      quota.recordVerifiedPayment({
         provider: order.provider,
         providerEventId: result.eventId,
         orderId: order.orderId,
@@ -37,15 +37,15 @@ export async function runPaymentReconciliation({
 }
 
 export async function runRefundReconciliation({
-  billing,
+  quota,
   paymentProviders = {},
   olderThanMinutes = 1,
   lookbackHours = 24,
 } = {}) {
-  if (!billing || typeof billing.listRefundPendingOrders !== 'function') {
-    throw new Error('Billing service with refund-pending lookup is required.');
+  if (!quota || typeof quota.listRefundPendingOrders !== 'function') {
+    throw new Error('Quota service with refund-pending lookup is required.');
   }
-  const orders = billing.listRefundPendingOrders({ olderThanMinutes, lookbackHours });
+  const orders = quota.listRefundPendingOrders({ olderThanMinutes, lookbackHours });
   let refunded = 0;
   let failed = 0;
   for (const order of orders) {
@@ -57,7 +57,7 @@ export async function runRefundReconciliation({
         refundId: `refund_${order.orderId}`,
       });
       if (String(result?.status ?? '').toLowerCase() !== 'succeeded') continue;
-      billing.recordVerifiedRefund({
+      quota.recordVerifiedRefund({
         provider: order.provider,
         providerEventId: result.eventId,
         orderId: order.orderId,

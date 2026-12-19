@@ -9,7 +9,7 @@ This directory contains the server-side deployment shape for
 3. Install the application checkout at `/opt/gantt-dashboard`.
 4. Copy `relay.env.example` to `/etc/gantt-relay/relay.env`, replace values,
    and keep the file readable only by the service account.
-   Generate `GANTT_BILLING_CODE_SECRET` once with 32 random bytes encoded as
+   Generate `GANTT_QUOTA_CODE_SECRET` once with 32 random bytes encoded as
    base64url and keep it stable; changing it invalidates pending verification
    codes, sharer sessions, and local connection codes.
    Set `GANTT_REFUND_ALERT_EMAIL` to the operator address that should receive
@@ -22,14 +22,19 @@ This directory contains the server-side deployment shape for
 7. Install `Caddyfile` and reload Caddy after DNS points
    `seekskills.online` to the ECS address.
 8. Verify `GET /api/health` returns `{"ok":true}`, unauthenticated
-   `/api/billing/account` returns `401`, and viewer responses include strict
+   `/api/quota/account` returns `401`, and viewer responses include strict
    security headers.
-   `GET /` serves the product homepage. `/billing/` is the **订阅额度** page:
-   email sign-in comes first; a signed-in session shows up to five local board
-   names above the plan/recharge section; each board has direct-create and
-   one-time-code actions; the shared account popover generates/copies
-   connection codes. `/pricing/` redirects to `/billing/`. Every public page
-   displays the approved ICP filing link for `seekskills.online`.
+   `GET /` serves the product homepage. `/quota/` is the **订阅额度** page:
+   email sign-in comes first; a signed-in session reads up to five active,
+   confirmed local target names through the paired `127.0.0.1:4277` bridge
+   above the plan/recharge section; the shared account popover links to
+   `/quota/bills/` and keeps connection-code and created-link actions
+   collapsed. `/quota/bills/` and the login-protected per-order refund route
+   use the same verified email; email receipt refund links remain no-login.
+   `/pricing/`, `/billing/`, and `/billing/refund/<token>` redirect to their
+   `/quota/` equivalents. Every public footer exposes **产品意见** with
+   `514614690@qq.com`. Every public page displays the approved ICP filing link
+   for `seekskills.online`.
 9. Do not write production test data yet. A production-chain test requires
    explicit human approval naming the target, exact synthetic payload, and
    cleanup verification.
@@ -38,6 +43,14 @@ Back up `/var/lib/gantt-relay/relay.sqlite` using SQLite online backup or a
 quiesced copy. Test restore before relying on it. Rollback: stop Caddy/service,
 remove the domain route, and keep local tracking and exports on the installed
 local release usable.
+
+Before the v2.7.0 production restart, verify `/etc/gantt-relay/relay.env`
+uses `GANTT_QUOTA_CODE_SECRET` and keep the backed-up database. SQLite startup
+renames `billing_orders`, `billing_share_reservations`, and
+`billing_reminder_deliveries` to their `quota_*` names inside a transaction;
+dual old/new schemas fail closed. After restart, confirm `/quota/`,
+`/quota/bills/`, `/quota/refund/<token>`, and `/api/quota/account` behave as
+expected before handing the site to a human.
 
 Operational checks:
 

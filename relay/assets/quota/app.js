@@ -56,7 +56,7 @@ async function runBrowserSessionSync(params) {
     return;
   }
   try {
-    const accountResponse = await fetch('/api/billing/account', {
+    const accountResponse = await fetch('/api/quota/account', {
       credentials: 'same-origin',
       cache: 'no-store',
     });
@@ -65,7 +65,7 @@ async function runBrowserSessionSync(params) {
       return;
     }
     if (!accountResponse.ok) throw new Error('无法读取浏览器登录状态。');
-    const codeResponse = await fetch('/api/billing/connect-code', {
+    const codeResponse = await fetch('/api/quota/connect-code', {
       method: 'POST',
       credentials: 'same-origin',
       cache: 'no-store',
@@ -89,27 +89,22 @@ if (sessionSyncParams.get('gd-session-sync') === '1') {
   void runBrowserSessionSync(sessionSyncParams);
 } else {
 const TERMS_VERSION = 'v1';
-const LOCAL_BOARDS_STORAGE_KEY = 'gdt-local-billing-board-names-v1';
-const LOCAL_BOARD_MESSAGE_TYPES = Object.freeze({
-  request: 'gantt-dashboard:local-board-request',
-  manifest: 'gantt-dashboard:local-board-manifest',
-});
+const BRIDGE_STORAGE_KEY = 'gdt-local-quota-bridge-v1';
+const BRIDGE_ORIGIN = 'http://127.0.0.1:4277';
+const BRIDGE_TIMEOUT_MS = 2500;
 
 const state = {
   account: null,
   plan: 'monthly',
   email: '',
   localBoards: [],
-  localBoardsOrigin: '',
-  localBoardsReceived: false,
-  localBoardsPending: false,
-  localBoardsRequested: false,
+  localBoardsStatus: 'idle',
+  localBoardsMessage: '',
+  bridgeOrigin: BRIDGE_ORIGIN,
+  bridgeToken: null,
 };
 
 const byId = (id) => document.getElementById(id);
-let localBoardRequestId = null;
-let localBoardRequestTimer = null;
-const billingOpener = window.opener;
 const accountMenu = createAccountMenu(byId('account-pill'), {
   onLogout: () => resetSignedOutView(),
   onAccountUpdated: (next) => {
@@ -145,91 +140,150 @@ function setBusy(button, busy) {
   button.setAttribute('aria-busy', String(busy));
 }
 
-function normalizeBoardNames(value) {
+function validBridgeTargets(value) {
   if (!Array.isArray(value) || value.length > 5) return null;
-  const names = [];
-  const seen = new Set();
+  const targets = [];
+  const seenIds = new Set();
   for (const item of value) {
-    if (typeof item !== 'string') return null;
-    const name = item.trim();
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
+    if (Object.keys(item).some((key) => !['id', 'name'].includes(key))) return null;
+    const id = String(item.id ?? '').trim();
+    const name = String(item.name ?? '').trim();
     if (
-      !name
+      !/^[A-Za-z0-9_-]{43}$/.test(id)
+      || !name
       || name.length > 200
       || /[\u0000-\u001f\u007f]/.test(name)
+      || seenIds.has(id)
     ) {
       return null;
     }
-    if (!seen.has(name)) {
-      seen.add(name);
-      names.push(name);
-    }
+    seenIds.add(id);
+    targets.push({ id, name });
   }
-  return names;
+  return targets;
 }
 
-function persistLocalBoardHandshake() {
+function readStoredBridgePairing() {
   try {
-    if (!state.localBoardsReceived) {
-      sessionStorage.removeItem(LOCAL_BOARDS_STORAGE_KEY);
+    const stored = JSON.parse(localStorage.getItem(BRIDGE_STORAGE_KEY) || 'null');
+    const origin = loopbackOrigin(stored?.origin);
+    const token = String(stored?.token ?? '');
+    if (!origin || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
+    return { origin, token };
+  } catch {
+    return null;
+  }
+}
+
+function storeBridgePairing(origin, token) {
+  try {
+    localStorage.setItem(BRIDGE_STORAGE_KEY, JSON.stringify({ origin, token }));
+  } catch {
+    // Storage can be unavailable in private browsing; pairing remains memory-only.
+  }
+  state.bridgeOrigin = origin;
+  state.bridgeToken = token;
+}
+
+function clearStoredBridgePairing() {
+  try {
+    localStorage.removeItem(BRIDGE_STORAGE_KEY);
+  } catch {
+    // Ignore unavailable storage.
+  }
+  state.bridgeToken = null;
+  state.bridgeOrigin = BRIDGE_ORIGIN;
+  state.localBoards = [];
+  state.localBoardsStatus = 'unpaired';
+}
+
+function restoreStoredBridgePairing() {
+  const stored = readStoredBridgePairing();
+  if (!stored) return false;
+  state.bridgeOrigin = stored.origin;
+  state.bridgeToken = stored.token;
+  return true;
+}
+
+async function pairBridgeFromFragment() {
+  const params = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+  const code = String(params.get('gd-bridge-pair') ?? '').trim();
+  if (!code) return false;
+  window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+  if (!/^[A-Za-z0-9_-]{16,128}$/.test(code)) {
+    state.localBoardsStatus = 'unpaired';
+    state.localBoardsMessage = '配对码无效，请回到本机分享面板重新连接。';
+    return false;
+  }
+  try {
+    const response = await fetch(`${BRIDGE_ORIGIN}/api/quota/bridge/pair`, {
+      method: 'POST',
+      mode: 'cors',
+      cache: 'no-store',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ code }),
+    });
+    const body = await response.json().catch(() => null);
+    const token = String(body?.token ?? '');
+    const origin = loopbackOrigin(body?.bridgeOrigin) ?? BRIDGE_ORIGIN;
+    if (!response.ok || !/^[A-Za-z0-9_-]{43}$/.test(token)) {
+      throw new Error(body?.error || 'Pairing failed.');
+    }
+    storeBridgePairing(origin, token);
+    state.localBoardsStatus = 'idle';
+    state.localBoardsMessage = '';
+    return true;
+  } catch {
+    clearStoredBridgePairing();
+    state.localBoardsMessage = '无法连接本机分享桥接。请确认本机 Gantt Dashboard 已启动并重试。';
+    return false;
+  }
+}
+
+async function loadLocalBridgeTargets() {
+  if (!state.bridgeToken && !restoreStoredBridgePairing()) {
+    state.localBoards = [];
+    state.localBoardsStatus = 'unpaired';
+    renderLocalBoards();
+    return;
+  }
+  state.localBoardsStatus = 'loading';
+  state.localBoardsMessage = '';
+  renderLocalBoards();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), BRIDGE_TIMEOUT_MS);
+  try {
+    const response = await fetch(`${state.bridgeOrigin}/api/quota/bridge/targets`, {
+      mode: 'cors',
+      cache: 'no-store',
+      signal: controller.signal,
+      headers: { 'x-gd-bridge-token': state.bridgeToken },
+    });
+    const body = await response.json().catch(() => null);
+    if (response.status === 401 || response.status === 403) {
+      clearStoredBridgePairing();
+      state.localBoardsMessage = '本机配对已失效，请在本机分享面板重新连接订阅额度页。';
       return;
     }
-    sessionStorage.setItem(LOCAL_BOARDS_STORAGE_KEY, JSON.stringify({
-      origin: state.localBoardsOrigin,
-      boards: state.localBoards,
-    }));
+    if (!response.ok) throw new Error(body?.error || 'Bridge unavailable.');
+    const targets = validBridgeTargets(body?.targets);
+    if (!targets) throw new Error('Bridge returned invalid targets.');
+    state.localBoards = targets;
+    state.localBoardsStatus = targets.length ? 'ready' : 'empty';
   } catch {
-    // Tab-scoped storage is optional; the in-memory handshake still works.
-  }
-}
-
-function restoreLocalBoardHandshake() {
-  try {
-    const parsed = JSON.parse(sessionStorage.getItem(LOCAL_BOARDS_STORAGE_KEY) || 'null');
-    const origin = loopbackOrigin(parsed?.origin);
-    const boards = normalizeBoardNames(parsed?.boards);
-    if (!origin || !boards) return;
-    state.localBoardsOrigin = origin;
-    state.localBoards = boards;
-    state.localBoardsReceived = true;
-  } catch {
-    // Ignore malformed or unavailable tab-scoped storage.
+    state.localBoards = [];
+    state.localBoardsStatus = 'offline';
+    state.localBoardsMessage = '本机桥接暂不可用。请确认 Gantt Dashboard 已启动，然后重试。';
+  } finally {
+    clearTimeout(timer);
+    renderLocalBoards();
   }
 }
 
 function ensureLocalBoardsLoaded() {
-  if (state.localBoardsPending) {
-    renderLocalBoards();
-    return;
-  }
-  if (!state.localBoardsRequested && billingOpener && !billingOpener.closed) {
-    requestLocalBoardNames();
-    return;
-  }
-  if (state.localBoardsReceived) {
-    renderLocalBoards();
-    return;
-  }
-  if (state.localBoardsRequested) {
-    renderLocalBoards();
-    return;
-  }
-  restoreLocalBoardHandshake();
-  if (state.localBoardsReceived) {
-    renderLocalBoards();
-    return;
-  }
-  requestLocalBoardNames();
-}
-
-function clearLocalBoardHandshake() {
-  clearTimeout(localBoardRequestTimer);
-  localBoardRequestId = null;
-  state.localBoards = [];
-  state.localBoardsOrigin = '';
-  state.localBoardsReceived = false;
-  state.localBoardsPending = false;
-  state.localBoardsRequested = false;
-  persistLocalBoardHandshake();
+  if (state.localBoardsStatus === 'loading') return;
+  void loadLocalBridgeTargets();
 }
 
 function setPaymentEnabled(enabled) {
@@ -249,7 +303,7 @@ function updateSteps() {
   const entitlement = state.account?.entitlement ?? {};
   const active = Boolean(entitlement.active);
   const hasCredits = active && Number(entitlement.newLinkCredits) > 0;
-  const received = state.localBoardsReceived;
+  const received = ['ready', 'empty'].includes(state.localBoardsStatus);
   const states = {
     'step-email': verified ? 'done' : 'active',
     'step-local': !verified ? 'pending' : (received ? 'done' : 'active'),
@@ -273,13 +327,16 @@ function renderLocalBoards() {
   const entitlement = state.account.entitlement ?? {};
   const credits = Math.max(0, Number(entitlement.newLinkCredits) || 0);
   const canCreateDirectly = Boolean(entitlement.active) && credits > 0;
-  const received = state.localBoardsReceived;
-  const pending = !received && state.localBoardsPending;
+  const status = state.localBoardsStatus;
+  const pending = status === 'loading' || status === 'idle';
+  const loaded = status === 'ready' || status === 'empty';
   byId('local-boards-pending').hidden = !pending;
-  byId('local-boards-empty').hidden = received || pending;
+  byId('local-boards-empty').hidden = loaded || pending;
   const summary = byId('local-boards-summary');
   const creditNote = byId('local-boards-credit-note');
   const list = byId('local-boards-list');
+  const retry = byId('local-boards-retry');
+  const empty = byId('local-boards-empty');
   list.replaceChildren();
   list.dataset.count = String(state.localBoards.length);
   creditNote.hidden = false;
@@ -288,19 +345,38 @@ function renderLocalBoards() {
     ? `当前有 ${credits} 次新建额度，可直接回到本机看板确认并创建分享链接。`
     : '当前没有可用新建额度。请先在下方选择套餐充值，再使用“直接创建分享链接”。';
 
-  if (received) {
+  if (status === 'unpaired') {
+    empty.querySelector('strong').textContent = '尚未连接本机 Gantt Dashboard';
+    empty.querySelector('p').textContent = state.localBoardsMessage
+      || '请在本机看板的分享面板中连接订阅额度页，然后返回这里重试。';
+  } else if (status === 'offline') {
+    empty.querySelector('strong').textContent = '本机桥接暂不可用';
+    empty.querySelector('p').textContent = state.localBoardsMessage;
+  } else if (status === 'empty') {
+    empty.querySelector('strong').textContent = '当前没有可连接的目标看板';
+    empty.querySelector('p').textContent = '只收录进行中且已确认的目标；最多显示最近追踪的 5 个。';
+  } else {
+    empty.querySelector('strong').textContent = '尚未收到本机看板名称';
+    empty.querySelector('p').textContent = '请在本机看板的分享面板中连接订阅额度页。';
+  }
+  if (retry) {
+    retry.hidden = pending;
+    retry.disabled = pending;
+  }
+
+  if (status === 'ready') {
     byId('local-privacy-copy').textContent = state.localBoards.length
-      ? `已安全接收 ${state.localBoards.length} 个看板名称，另保存本机页面地址用于回连。除此之外未读取进度、状态、更新时间、内部编号、文件路径、任务、日志或源代码；这些信息仅保存在当前浏览器标签页，不上传云端，也不写入账单服务。`
+      ? `已通过本机桥接接收 ${state.localBoards.length} 个看板名称。除此之外未读取进度、状态、更新时间、内部编号、文件路径、任务、日志或源代码；这些信息不上传云端，也不写入账单服务。`
       : '已确认本机看板没有可分享名称。本页未读取进度、状态、更新时间、内部编号、文件路径、任务、日志或源代码。';
     summary.hidden = false;
     summary.textContent = state.localBoards.length
       ? `当前只加载了 ${state.localBoards.length} 个看板名称（最多 5 个）`
       : '当前没有可连接的看板名称';
-    for (const name of state.localBoards) {
+    for (const board of state.localBoards) {
       const card = document.createElement('article');
       card.className = 'local-board-card';
       const title = document.createElement('strong');
-      title.textContent = name;
+      title.textContent = board.name;
       const actions = document.createElement('div');
       actions.className = 'local-board-actions';
       const direct = document.createElement('button');
@@ -312,53 +388,22 @@ function renderLocalBoards() {
       if (!canCreateDirectly) {
         direct.title = '当前没有可用新建额度，请先选择下方套餐。';
       }
-      direct.addEventListener('click', () => openLocalBoardForCreate(name));
+      direct.addEventListener('click', () => openLocalBoard(board, 'share', direct));
       const codeButton = document.createElement('button');
       codeButton.type = 'button';
       codeButton.className = 'button subtle';
       codeButton.textContent = '用一次性连接码创建分享链接';
-      codeButton.addEventListener('click', () => connectLocalBoard(name, codeButton));
+      codeButton.addEventListener('click', () => openLocalBoard(board, 'connect', codeButton));
       actions.append(direct, codeButton);
       card.append(title, actions);
       list.append(card);
     }
   } else {
-    byId('local-privacy-copy').textContent = '项目数据只收录看板名称，最多 5 个；另保存本机页面地址用于一键回连。不会读取或接收进度、状态、更新时间、内部编号、文件路径、任务、日志或源代码；这些信息仅保存在当前浏览器标签页，不上传云端，也不写入账单服务。';
+    byId('local-privacy-copy').textContent = '项目数据只收录看板名称，最多 5 个。不会读取或接收进度、状态、更新时间、内部编号、文件路径、任务、日志或源代码；这些信息不上传云端，也不写入账单服务。';
     summary.hidden = true;
     summary.textContent = '';
   }
   updateSteps();
-}
-
-function requestLocalBoardNames() {
-  state.localBoardsRequested = true;
-  if (!billingOpener || billingOpener.closed) {
-    state.localBoardsPending = false;
-    renderLocalBoards();
-    return;
-  }
-  const requestId = globalThis.crypto?.randomUUID?.()
-    ?? `local-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  localBoardRequestId = requestId;
-  state.localBoardsPending = true;
-  const targetOrigin = loopbackOrigin(document.referrer) || '*';
-  try {
-    billingOpener.postMessage({
-      type: LOCAL_BOARD_MESSAGE_TYPES.request,
-      requestId,
-    }, targetOrigin);
-  } catch {
-    state.localBoardsPending = false;
-    renderLocalBoards();
-    return;
-  }
-  clearTimeout(localBoardRequestTimer);
-  localBoardRequestTimer = setTimeout(() => {
-    if (localBoardRequestId !== requestId || state.localBoardsReceived) return;
-    state.localBoardsPending = false;
-    renderLocalBoards();
-  }, 1800);
-  renderLocalBoards();
 }
 
 function openLoopbackWindow() {
@@ -373,80 +418,76 @@ function openLoopbackWindow() {
   return target;
 }
 
-function returnToLocalBoard(target, boardName, fragment, successMessage) {
-  const targetUrl = new URL(state.localBoardsOrigin);
-  targetUrl.hash = new URLSearchParams({ ...fragment, board: boardName }).toString();
+async function openBridgeTargetUrl(targetId) {
+  const response = await fetch(`${state.bridgeOrigin}/api/quota/bridge/open`, {
+    method: 'POST',
+    mode: 'cors',
+    cache: 'no-store',
+    headers: {
+      'content-type': 'application/json',
+      'x-gd-bridge-token': state.bridgeToken,
+    },
+    body: JSON.stringify({ targetId }),
+  });
+  const body = await response.json().catch(() => null);
+  if (response.status === 401 || response.status === 403) {
+    clearStoredBridgePairing();
+    renderLocalBoards();
+    throw new Error('本机配对已失效，请在本机分享面板重新连接订阅额度页。');
+  }
+  if (!response.ok || !body?.url) {
+    throw new Error(body?.error || '无法打开本机看板，请稍后重试。');
+  }
+  return body.url;
+}
+
+function navigateReservedWindow(target, url) {
   target.opener = null;
-  target.location.replace(targetUrl.href);
-  byId('local-boards-message').hidden = false;
-  byId('local-boards-message').dataset.state = 'success';
-  byId('local-boards-message').textContent = successMessage;
+  target.location.replace(url);
 }
 
-function openLocalBoardForCreate(boardName) {
-  const target = openLoopbackWindow();
-  if (!target) return;
-  returnToLocalBoard(
-    target,
-    boardName,
-    { 'gd-share': '1' },
-    `已打开本机看板“${boardName}”，请确认披露后创建分享链接。`,
-  );
-}
-
-async function connectLocalBoard(boardName, button) {
+async function openLocalBoard(board, mode, button) {
   const target = openLoopbackWindow();
   if (!target) return;
   setBusy(button, true);
   try {
-    const { response, body } = await api('/api/billing/connect-code', {
-      method: 'POST',
-      body: JSON.stringify({}),
-    });
-    if (!response.ok || !body?.code) {
-      throw new Error('无法生成本地连接码，请稍后重试。');
+    let url = await openBridgeTargetUrl(board.id);
+    if (mode === 'connect') {
+      const { response, body } = await api('/api/quota/connect-code', {
+        method: 'POST',
+        body: JSON.stringify({}),
+      });
+      if (!response.ok || !body?.code) {
+        throw new Error('无法生成本地连接码，请稍后重试。');
+      }
+      const targetUrl = new URL(url);
+      targetUrl.hash = new URLSearchParams({
+        'gd-connect': body.code,
+        board: board.name,
+      }).toString();
+      url = targetUrl.href;
     }
-    returnToLocalBoard(
-      target,
-      boardName,
-      { 'gd-connect': body.code },
-      `已打开本机看板，正在登录并定位“${boardName}”。`,
-    );
+    navigateReservedWindow(target, url);
+    byId('local-boards-message').hidden = false;
+    byId('local-boards-message').dataset.state = 'success';
+    byId('local-boards-message').textContent = mode === 'connect'
+      ? `已打开本机看板，正在登录并定位“${board.name}”。`
+      : `已打开本机看板“${board.name}”，请确认披露后创建分享链接。`;
   } catch (error) {
     try { target.close(); } catch { /* blank tab already closed */ }
-    setMessage('local-boards-message', error.message || '连接失败，请稍后重试。');
+    setMessage('local-boards-message', error.message || '无法打开本机看板，请稍后重试。');
     byId('local-boards-message').dataset.state = 'error';
   } finally {
     setBusy(button, false);
   }
 }
 
-window.addEventListener('message', (event) => {
-  if (!billingOpener || event.source !== billingOpener) return;
-  const origin = loopbackOrigin(event.origin);
-  if (!origin) return;
-  const payload = event.data;
-  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return;
-  if (Object.keys(payload).some((key) => !['type', 'requestId', 'boards'].includes(key))) {
-    return;
-  }
-  if (
-    payload.type !== LOCAL_BOARD_MESSAGE_TYPES.manifest
-    || payload.requestId !== localBoardRequestId
-  ) {
-    return;
-  }
-  const boards = normalizeBoardNames(payload.boards);
-  if (!boards) return;
-  clearTimeout(localBoardRequestTimer);
-  localBoardRequestId = null;
-  state.localBoardsOrigin = origin;
-  state.localBoards = boards;
-  state.localBoardsReceived = true;
-  state.localBoardsPending = false;
-  persistLocalBoardHandshake();
-  renderLocalBoards();
-});
+function refreshLocalBoardsFromUser() {
+  setMessage('local-boards-message', '');
+  void loadLocalBridgeTargets();
+}
+
+byId('local-boards-retry')?.addEventListener('click', refreshLocalBoardsFromUser);
 
 function renderSelectedPlan() {
   const button = byId(`plan-${state.plan}`);
@@ -515,7 +556,9 @@ function clearAccount({ syncMenu = true } = {}) {
   state.account = null;
   state.email = '';
   if (syncMenu) accountMenu.clear();
-  clearLocalBoardHandshake();
+  state.localBoards = [];
+  state.localBoardsStatus = 'idle';
+  state.localBoardsMessage = '';
   byId('account-section').hidden = false;
   byId('auth-form-area').hidden = false;
   byId('code-form').hidden = true;
@@ -540,7 +583,9 @@ function resetSignedOutView() {
   const notice = byId('payment-return-notice');
   notice.hidden = true;
   notice.textContent = '';
-  clearLocalBoardHandshake();
+  state.localBoards = [];
+  state.localBoardsStatus = 'idle';
+  state.localBoardsMessage = '';
   clearAccount({ syncMenu: false });
 }
 
@@ -554,7 +599,7 @@ function showPaymentReturnNotice(active) {
 }
 
 async function loadAccount() {
-  const { response, body } = await api('/api/billing/account');
+  const { response, body } = await api('/api/quota/account');
   if (response.ok) {
     applyAccount(body);
     return true;
@@ -571,7 +616,7 @@ byId('email-form').addEventListener('submit', async (event) => {
   if (!email) return;
   setBusy(button, true);
   try {
-    const { response, body } = await api('/api/billing/email/request', {
+    const { response, body } = await api('/api/quota/email/request', {
       method: 'POST',
       body: JSON.stringify({ email, purpose: 'checkout' }),
     });
@@ -597,7 +642,7 @@ byId('code-form').addEventListener('submit', async (event) => {
   const button = event.submitter;
   setBusy(button, true);
   try {
-    const { response, body } = await api('/api/billing/email/verify', {
+    const { response, body } = await api('/api/quota/email/verify', {
       method: 'POST',
       body: JSON.stringify({
         email: state.email || byId('email').value.trim().toLowerCase(),
@@ -631,7 +676,7 @@ async function createCheckout(provider, button) {
   setBusy(button, true);
   byId('checkout-result').hidden = true;
   try {
-    const { response, body } = await api('/api/billing/orders', {
+    const { response, body } = await api('/api/quota/orders', {
       method: 'POST',
       body: JSON.stringify({
         plan: state.plan,
@@ -675,6 +720,7 @@ if (requestedPlanIsValid) {
 setPaymentEnabled(false);
 
 (async () => {
+  await pairBridgeFromFragment();
   const verified = await loadAccount().catch(() => {
     clearAccount();
     return false;

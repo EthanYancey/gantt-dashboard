@@ -4,7 +4,7 @@ import {
 } from './reconciliation-scheduler.mjs';
 
 export function createPaymentReconciliationWorker({
-  billing,
+  quota,
   paymentProviders = {},
   intervalMs = 5 * 60_000,
   olderThanMinutes = 1,
@@ -23,7 +23,7 @@ export function createPaymentReconciliationWorker({
     running = true;
     try {
       return await runPaymentReconciliation({
-        billing,
+        quota,
         paymentProviders,
         olderThanMinutes,
         lookbackHours,
@@ -55,7 +55,7 @@ export function createPaymentReconciliationWorker({
 }
 
 export function createRefundReconciliationWorker({
-  billing,
+  quota,
   paymentProviders = {},
   intervalMs = 5 * 60_000,
   olderThanMinutes = 1,
@@ -74,7 +74,7 @@ export function createRefundReconciliationWorker({
     running = true;
     try {
       return await runRefundReconciliation({
-        billing,
+        quota,
         paymentProviders,
         olderThanMinutes,
         lookbackHours,

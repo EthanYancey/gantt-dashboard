@@ -39,33 +39,42 @@ const MENU_TEMPLATE = `
         </div>
       </div>
 
-      <div class="account-popover-actions">
+      <a id="account-bills-link" class="account-bills-link" href="/quota/bills/">
+        <span>账单与退款</span>
+        <span aria-hidden="true">查看订单与退款资格 →</span>
+      </a>
+
+      <details class="account-disclosure" id="account-connect-details">
+        <summary>
+          <span>一次性连接码</span>
+          <span class="account-summary-hint">跨设备</span>
+        </summary>
+        <div class="account-disclosure-body account-connect-code">
+          <p class="account-connect-copy">用于非本机目标任务看板。生成后复制到本机分享面板粘贴；10 分钟内有效，只能使用一次。</p>
+          <button id="account-generate-connect-code" class="account-action account-action-primary" type="button">生成一次性连接码</button>
+          <div id="account-connect-code-panel" class="account-connect-code-panel" hidden>
+            <code id="account-connect-code-value"></code>
+            <button id="account-copy-connect-code" class="account-link-action" type="button">复制</button>
+          </div>
+          <p id="account-connect-code-note" class="account-empty" hidden></p>
+          <p id="account-connect-code-error" class="account-error" role="alert" hidden></p>
+        </div>
+      </details>
+
+      <details class="account-disclosure" id="account-shares-details">
+        <summary>
+          <span>已创建链接</span>
+          <span id="shares-count" class="account-summary-count">0</span>
+        </summary>
+        <div class="account-disclosure-body account-shares">
+          <p id="shares-empty" class="account-empty">还没有活跃的分享链接。</p>
+          <div id="shares-list" class="account-shares-list"></div>
+          <p id="shares-message" class="account-error" role="alert" hidden></p>
+        </div>
+      </details>
+
+      <div class="account-popover-footer">
         <button id="logout-button" class="account-action account-action-quiet" type="button">退出登录</button>
-      </div>
-
-      <div class="account-connect-code">
-        <div class="account-section-head">
-          <strong>一次性连接码</strong>
-          <span>跨设备</span>
-        </div>
-        <p class="account-connect-copy">用于非本机目标任务看板。生成后复制到本机分享面板粘贴；10 分钟内有效，只能使用一次。</p>
-        <button id="account-generate-connect-code" class="account-action account-action-primary" type="button">生成一次性连接码</button>
-        <div id="account-connect-code-panel" class="account-connect-code-panel" hidden>
-          <code id="account-connect-code-value"></code>
-          <button id="account-copy-connect-code" class="account-link-action" type="button">复制</button>
-        </div>
-        <p id="account-connect-code-note" class="account-empty" hidden></p>
-        <p id="account-connect-code-error" class="account-error" role="alert" hidden></p>
-      </div>
-
-      <div class="account-shares">
-        <div class="account-section-head">
-          <strong>已创建链接</strong>
-          <span id="shares-count">0</span>
-        </div>
-        <p id="shares-empty" class="account-empty">还没有活跃的分享链接。</p>
-        <div id="shares-list" class="account-shares-list"></div>
-        <p id="shares-message" class="account-error" role="alert" hidden></p>
       </div>
     </div>
   </div>
@@ -235,7 +244,7 @@ export function createAccountMenu(root, options = {}) {
   }
 
   async function refreshAccount() {
-    const { response, body } = await requestJson('/api/billing/account');
+    const { response, body } = await requestJson('/api/quota/account');
     if (!response.ok) {
       clear();
       options.onAccountUpdated?.(null);
@@ -269,7 +278,7 @@ export function createAccountMenu(root, options = {}) {
     setMessage(connectCodeError, '');
     setBusy(generateConnectCodeButton, true);
     try {
-      const { response, body } = await requestJson('/api/billing/connect-code', {
+      const { response, body } = await requestJson('/api/quota/connect-code', {
         method: 'POST',
         body: JSON.stringify({}),
       });
@@ -445,7 +454,7 @@ export function createAccountMenu(root, options = {}) {
   logoutButton.addEventListener('click', async () => {
     setBusy(logoutButton, true);
     try {
-      await requestJson('/api/billing/logout', { method: 'POST' });
+      await requestJson('/api/quota/logout', { method: 'POST' });
       clear();
       options.onLogout?.();
     } finally {

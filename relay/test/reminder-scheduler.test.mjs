@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { createBillingService } from '../lib/billing-service.mjs';
+import { createQuotaService } from '../lib/quota-service.mjs';
 import { createDurableMailQueue } from '../lib/mail-queue.mjs';
 import { runExpiryNotices, runRenewalReminders } from '../lib/reminder-scheduler.mjs';
 
 test('renewal reminder is queued once inside the seven-day window', async () => {
   let now = new Date('2026-12-18T08:05:00.000Z');
   let sequence = 0;
-  const billing = createBillingService({
+  const quota = createQuotaService({
     databasePath: ':memory:',
     now: () => now,
     deliverEmail: () => {},
@@ -20,19 +20,19 @@ test('renewal reminder is queued once inside the seven-day window', async () => 
       return bytes;
     },
   });
-  billing.requestEmailVerification({ email: 'owner@example.com' });
-  const { sessionToken } = billing.verifyEmailCode({
+  quota.requestEmailVerification({ email: 'owner@example.com' });
+  const { sessionToken } = quota.verifyEmailCode({
     email: 'owner@example.com',
     code: '123456',
   });
-  const order = billing.createSubscriptionOrder({
+  const order = quota.createSubscriptionOrder({
     sessionToken,
     plan: 'monthly',
     provider: 'alipay',
     termsVersion: 'v1',
     acceptedTerms: true,
   });
-  billing.recordVerifiedPayment({
+  quota.recordVerifiedPayment({
     provider: 'alipay',
     providerEventId: 'evt_paid',
     orderId: order.orderId,
@@ -47,9 +47,9 @@ test('renewal reminder is queued once inside the seven-day window', async () => 
   });
   now = new Date('2027-01-12T08:05:00.000Z');
 
-  const first = await runRenewalReminders({ billing, mailQueue });
+  const first = await runRenewalReminders({ quota, mailQueue });
   assert.equal(first.queued, 1);
-  const second = await runRenewalReminders({ billing, mailQueue });
+  const second = await runRenewalReminders({ quota, mailQueue });
   assert.equal(second.queued, 0);
   assert.equal(mailQueue.stats().pending, 1);
   const due = await mailQueue.drain({
@@ -58,11 +58,11 @@ test('renewal reminder is queued once inside the seven-day window', async () => 
   assert.equal(due.sent, 1);
 
   now = new Date('2027-01-18T08:05:00.000Z');
-  const expiredFirst = await runExpiryNotices({ billing, mailQueue });
+  const expiredFirst = await runExpiryNotices({ quota, mailQueue });
   assert.equal(expiredFirst.queued, 1);
-  const expiredSecond = await runExpiryNotices({ billing, mailQueue });
+  const expiredSecond = await runExpiryNotices({ quota, mailQueue });
   assert.equal(expiredSecond.queued, 0);
   assert.equal(mailQueue.stats().pending, 1);
-  billing.close();
+  quota.close();
   mailQueue.close();
 });

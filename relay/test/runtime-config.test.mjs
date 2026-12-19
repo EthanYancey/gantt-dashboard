@@ -9,7 +9,7 @@ test('runtime config parses loopback bind, database path, email, and payment pro
     GANTT_RELAY_PORT: '8787',
     GANTT_RELAY_DB: '/var/lib/gantt-relay/relay.sqlite',
     NODE_ENV: 'production',
-    GANTT_BILLING_CODE_SECRET: '0123456789abcdef0123456789abcdef0123456789a',
+    GANTT_QUOTA_CODE_SECRET: '0123456789abcdef0123456789abcdef0123456789a',
     GANTT_PUBLIC_URL: 'https://seekskills.online',
     GANTT_REFUND_ALERT_EMAIL: 'alerts@example.com',
     GANTT_MAIL_PROVIDER: 'resend',
@@ -30,14 +30,14 @@ test('runtime config parses loopback bind, database path, email, and payment pro
   assert.equal(config.host, '127.0.0.1');
   assert.equal(config.port, 8787);
   assert.equal(config.databasePath, '/var/lib/gantt-relay/relay.sqlite');
-  assert.equal(config.billingCodeSecret, '0123456789abcdef0123456789abcdef0123456789a');
+  assert.equal(config.quotaCodeSecret, '0123456789abcdef0123456789abcdef0123456789a');
   assert.equal(config.publicBaseUrl, 'https://seekskills.online');
   assert.equal(config.refundAlertEmail, 'alerts@example.com');
   assert.equal(config.mail.provider, 'resend');
   assert.equal(config.paymentProviders.alipay.appId, 'app');
   assert.equal(
     config.paymentProviders.alipay.returnUrl,
-    'https://seekskills.online/billing/?payment=return',
+    'https://seekskills.online/quota/?payment=return',
   );
   assert.equal(config.paymentProviders.wechat.mchId, '1900000109');
 });
@@ -53,7 +53,7 @@ test('runtime config rejects public bind and incomplete email credentials', () =
   );
   assert.throws(
     () => loadRelayRuntimeConfig({ NODE_ENV: 'production' }),
-    /GANTT_BILLING_CODE_SECRET/,
+    /GANTT_QUOTA_CODE_SECRET/,
   );
   assert.throws(
     () => loadRelayRuntimeConfig({ GANTT_REFUND_ALERT_EMAIL: 'not-an-email' }),

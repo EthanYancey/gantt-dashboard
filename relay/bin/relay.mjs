@@ -10,7 +10,7 @@ import { createDurableMailQueue } from '../lib/mail-queue.mjs';
 import { createMailWorker } from '../lib/mail-worker.mjs';
 import {
   createAliyunDirectMailTransport,
-  createBillingMailer,
+  createQuotaMailer,
   createResendTransport,
 } from '../lib/mail-service.mjs';
 import { createAlipayAdapter } from '../lib/payment-alipay.mjs';
@@ -82,7 +82,7 @@ export async function startRelayFromEnv(env = process.env) {
   let mailWorker = null;
   if (config.mail) {
     mailQueue = createDurableMailQueue({ databasePath: config.databasePath });
-    const mailer = createBillingMailer({
+    const mailer = createQuotaMailer({
       transport: mailTransportFromConfig(config.mail),
       fromAddress: config.mail.fromAddress,
       fromName: config.mail.fromName,
@@ -92,7 +92,7 @@ export async function startRelayFromEnv(env = process.env) {
   }
   const relay = createRelayServer({
     databasePath: config.databasePath,
-    codeSecret: config.billingCodeSecret,
+    codeSecret: config.quotaCodeSecret,
     mailQueue,
     paymentProviders,
     refundLinkBaseUrl: config.publicBaseUrl,
@@ -100,19 +100,19 @@ export async function startRelayFromEnv(env = process.env) {
   });
   const reconciliationWorker = Object.keys(paymentProviders).length
     ? createPaymentReconciliationWorker({
-      billing: relay.billing,
+      quota: relay.quota,
       paymentProviders,
     })
     : null;
   const refundReconciliationWorker = Object.keys(paymentProviders).length
     ? createRefundReconciliationWorker({
-      billing: relay.billing,
+      quota: relay.quota,
       paymentProviders,
     })
     : null;
   const autoRefundWorker = Object.keys(paymentProviders).length
     ? createAutoRefundWorker({
-      billing: relay.billing,
+      quota: relay.quota,
       paymentProviders,
       mailQueue,
       alertEmail: config.refundAlertEmail,

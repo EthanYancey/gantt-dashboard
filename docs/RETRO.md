@@ -1606,3 +1606,45 @@ and PPTX.
 - Verification: 232 local tests (231 passed, 1 guarded skip), guarded
   FluentTalk acceptance passed, 73 Relay tests, 31 browser tests, 61.0 MB idle
   RSS, 120.5 ms median `workflow inspect`, and a 73-file 0.77 MB npm package.
+
+## 2026-12-20 — v2.7.0 Quota Namespace and Local Bridge
+
+### Durable lessons
+
+1. **Strict CSP must name the loopback bridge explicitly.** The quota page's
+   `connect-src 'self'` blocked the paired `http://127.0.0.1:4277` bridge even
+   though CORS and Origin checks passed. Browser tests caught the gap only when
+   the real page loaded; add the exact loopback origin and keep it narrow.
+2. **An empty target list still needs a retry control.** Hiding refresh after a
+   legitimate empty response traps a user after token rotation or later target
+   changes. Keep retry visible for offline, unpaired, and empty states.
+3. **Pairing state is independent from Relay sign-in.** A successful local
+   pairing token should remain stored while the user signs out of the Relay;
+   only `401`/`403` from the bridge clears it. Clearing on sign-out would force
+   unnecessary re-pairing.
+4. **Migration docs must distinguish current names from historical names.**
+   Describe old `/billing/` paths as redirects or migration inputs, never as
+   active surfaces; keep old database table names only in the migration
+   adapter and migration tests.
+5. **Account controls need a visual hierarchy, not more cards.** Put identity
+   and quota first, make **Bills** the primary navigation, and collapse
+   secondary one-time-code and created-link management by default.
+
+### Where lessons live
+
+- Quota namespace and redirects: `relay/lib/server.mjs`,
+  `relay/lib/quota-service.mjs`, `relay/lib/quota-plans.mjs`.
+- Local bridge and LRU: `skills/gantt-dashboard/scripts/lib/local-quota-bridge.mjs`,
+  `skills/gantt-dashboard/scripts/lib/local-bridge-store.mjs`.
+- Quota page and account UI: `relay/assets/quota/app.js`,
+  `relay/assets/shared/account.js`, `relay/assets/shared/chrome.css`.
+- Bills, refunds, and feedback: `relay/assets/quota/bills.*`,
+  `relay/assets/quota/bill-refund.*`, `relay/assets/shared/feedback.js`.
+- Regression and acceptance: `test/local-quota-bridge.test.mjs`,
+  `browser-tests/relay-quota.spec.mjs`,
+  `browser-tests/share-dashboard.spec.mjs`.
+- Specification and tickets: `SPEC.md`, `docs/tickets/T66-*` through `T70-*`.
+- Release: `docs/releases/v2.7.0.md`.
+- Verification: 235 local tests (234 passed, 1 guarded skip), guarded
+  FluentTalk acceptance passed, 76 Relay tests, 33 browser tests, 61.3 MB idle
+  RSS, 119.6 ms median `workflow inspect`, and a 75-file 0.78 MB npm package.

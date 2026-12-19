@@ -217,7 +217,7 @@ test('base64url values must use the unique canonical encoding', () => {
   assert.throws(() => normalizeBase64Url('AA', 'value', 2), /byte length/i);
 });
 
-test('share snapshot builder accepts confirmed and completed goals and enforces eligibility', async () => {
+test('share snapshot builder accepts active confirmed goals and rejects completed or invalid goals', async () => {
   const root = tempDir();
   try {
     await buildMultiGoalProject(root);
@@ -246,13 +246,10 @@ test('share snapshot builder accepts confirmed and completed goals and enforces 
     assert.equal(main.stages[0].tasks[0].startDate, '2026-12-10');
     assert.equal(main.stages[0].tasks[0].dueDate, '2026-12-20');
 
-    const second = buildShareSnapshot(root, {
-      goalIds: ['second'],
-      preset: 'standard',
-      now: NOW,
-    });
-    assert.deepEqual(second.goals.map((goal) => goal.id), ['second']);
-    assert.equal(second.goals[0].status, 'completed');
+    assert.throws(
+      () => buildShareSnapshot(root, { goalIds: ['second'], now: NOW }),
+      /status.*cannot be shared|only/i,
+    );
 
     const minimal = buildShareSnapshot(root, {
       goalIds: ['main'],
@@ -268,20 +265,14 @@ test('share snapshot builder accepts confirmed and completed goals and enforces 
     assert.ok(minimal.goals[0].evidenceSummary);
 
     const shareable = listShareableGoals(root, { now: NOW });
-    assert.deepEqual(shareable.map((goal) => goal.id), ['main', 'second']);
+    assert.deepEqual(shareable.map((goal) => goal.id), ['main']);
     assert.ok(shareable.every((goal) => goal.titleIsFallback === false));
-    const secondProjectFile = path.join(
-      root,
-      '.gantt-dashboard',
-      'boards',
-      'second',
-      'project.json',
-    );
-    const secondProject = JSON.parse(fs.readFileSync(secondProjectFile, 'utf8'));
-    secondProject.name = '';
-    fs.writeFileSync(secondProjectFile, `${JSON.stringify(secondProject, null, 2)}\n`);
+    const mainProjectFile = path.join(root, '.gantt-dashboard', 'project.json');
+    const mainProject = JSON.parse(fs.readFileSync(mainProjectFile, 'utf8'));
+    mainProject.name = '';
+    fs.writeFileSync(mainProjectFile, `${JSON.stringify(mainProject, null, 2)}\n`);
     const unnamed = listShareableGoals(root, { now: NOW });
-    assert.equal(unnamed.find((goal) => goal.id === 'second')?.titleIsFallback, true);
+    assert.equal(unnamed.find((goal) => goal.id === 'main')?.titleIsFallback, true);
     assert.throws(
       () => buildShareSnapshot(root, { goalIds: ['archived'], now: NOW }),
       /cannot be shared|status/i,
@@ -353,7 +344,7 @@ test('unconfirmed and archived goals are rejected while confirmed active remains
     fs.rmSync(path.join(root, '.gantt-dashboard', 'GOAL.md'), { force: true });
     assert.throws(
       () => buildShareSnapshot(root, { goalIds: ['main'], now: NOW }),
-      /must be confirmed or completed/i,
+      /must be active and confirmed/i,
     );
   } finally {
     fs.rmSync(root, { recursive: true, force: true });

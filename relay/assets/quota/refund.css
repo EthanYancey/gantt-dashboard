@@ -749,3 +749,203 @@
     animation-duration: 1.8s;
   }
 }
+
+.bills-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  color: var(--text);
+  background: var(--ground);
+  -webkit-font-smoothing: antialiased;
+}
+
+.bills-page .refund-shell {
+  flex: 1;
+}
+
+.bills-page .text-link {
+  color: #3157ff;
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.bills-page .text-link:hover {
+  text-decoration: underline;
+}
+
+.bills-page button:focus-visible,
+.bills-page a:focus-visible {
+  outline: 3px solid rgba(49, 87, 255, 0.32);
+  outline-offset: 3px;
+}
+
+.bills-account-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 18px;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.bills-account-row > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.bills-account-row strong {
+  overflow-wrap: anywhere;
+  font-size: 15px;
+}
+
+.bill-card-label {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.bills-list {
+  display: grid;
+  gap: 14px;
+}
+
+.bills-empty {
+  margin: 0;
+  padding: 28px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--muted);
+  text-align: center;
+}
+
+.bill-order-card {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+
+.bill-order-head,
+.bill-order-footer {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.bill-order-head h2 {
+  margin: 5px 0 0;
+  font-size: 19px;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+
+.bill-status {
+  flex: none;
+  padding: 5px 10px;
+  border-radius: 999px;
+  color: #17623d;
+  background: #e7f7ee;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.bill-status-pending,
+.bill-status-expired,
+.bill-status-failed {
+  color: #5f6368;
+  background: #f1f3f5;
+}
+
+.bill-status-refund_pending {
+  color: #7a4a00;
+  background: #fff4dc;
+}
+
+.bill-status-refunded {
+  color: #2444b8;
+  background: #edf2ff;
+}
+
+.bill-facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.bill-facts > div {
+  padding: 11px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 11px;
+  background: var(--panel);
+}
+
+.bill-facts dt {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.bill-facts dd {
+  margin: 4px 0 0;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.bill-order-footer {
+  align-items: center;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+}
+
+.bill-order-footer p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.bill-order-footer .refund-secondary-button {
+  flex: none;
+  min-height: 38px;
+}
+
+.bill-refund-reasons {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+@media (max-width: 760px) {
+  .bill-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .bill-order-head,
+  .bill-order-footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .bill-status {
+    width: fit-content;
+  }
+
+  .bill-order-footer .refund-secondary-button {
+    width: 100%;
+  }
+}

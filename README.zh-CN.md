@@ -41,7 +41,7 @@
 | 需要规划下一步，或向别人说明项目进展。 | 当前阶段、彩色任务条、计时、风险和预计完成日期。 |
 | 项目已经做到一半，想中途接入追踪。 | 只读盘点加分阶段确认，不重置已有进度。 |
 | 目标变了，或范围、计划发生调整。 | 可追溯的目标修订、计划合并、移出范围原因和 Git 风格时间线。 |
-| 一个项目里有多个目标。 | 一个文件夹、一个服务、一个切换器中的独立看板；每个目标最多 5 个进行中任务。 |
+| 一个项目里有多个目标。 | 一个文件夹、一个服务、一个切换器中的独立看板；每个目标最多 50 个进行中任务。 |
 | 想把进展分享给别人，又不想泄露项目。 | 只读链接端到端加密；查看者不需要邮箱，也不需要安装 Skill。 |
 
 **不适用：** 团队权限管理、工时表、资源排期，或静态甘特图画图工具。
@@ -83,17 +83,17 @@
 - [多文件夹项目](recipes/multi-folder-project.md)
 - [中途接入追踪](recipes/mid-project-adoption.md)
 - [目标变更](recipes/goal-change.md)
-- [五个并行任务](recipes/five-parallel-tasks.md)
+- [50 个并行任务](recipes/fifty-parallel-tasks.md)
 
 ### 已验证证据
 
-已在 **v2.6.7** 上验证：macOS arm64 + Node.js 26，以及 GitHub Actions 的 Node.js 20、22、24。
+已在 **v2.6.8** 上验证：macOS arm64 + Node.js 26，以及 GitHub Actions 的 Node.js 20、22、24。
 
 | 领域 | 已验证证据 | 范围 |
 |---|---|---|
 | 自动化测试 | `npm test`：本地 229 项，228 项通过，1 项受保护的本地验收测试跳过；`npm run test:relay`：72 项通过 | Node.js 20/22/24 本地 CI + Node.js 24 Relay CI |
 | 浏览器回归 | `npm run test:browser`：31 项通过；覆盖看板、本地看板握手、分享、浏览器登录同步与回退、账号浮窗、订阅额度、退款确认页、查看页、响应式布局、导出和离线 Demo | Playwright Chromium + CI |
-| 性能 | 空闲看板服务：**61.0 MB RSS**（预算 ≤80 MB）；真实项目 `workflow inspect`：中位数 **117.1 ms** | macOS arm64 + Node.js 26 本地观测 |
+| 性能 | 空闲看板服务：**60.9 MB RSS**（预算 ≤80 MB）；真实项目 `workflow inspect`：中位数 **126.0 ms** | macOS arm64 + Node.js 26 本地观测 |
 | 包体积 | npm 包：**0.76 MB**，解压 **~1.96 MB**；共 **73 个文件** | macOS arm64 + Node.js 26 运行 `npm pack` |
 | 响应式布局 | 1440 / 1120 / 390 px：看板、分享、订阅额度、公开退款页、工作流和查看页均无横向溢出 | Playwright Chromium + CI |
 | 离线导出 | 交互式 HTML、PNG、PDF 和可编辑 PPTX；PNG 超过 40 个任务时扩展并明确报告溢出 | 自动化 + 浏览器测试 |
@@ -337,7 +337,7 @@ Gantt Dashboard 是一个可移植的 Agent Skill 和本地 CLI。支持 Codex�
 4. **审查。** 模糊证据进入建议；空任务等待用户确认。
 5. **可视化。** 打开本地看板或导出离线文件。
 
-每个目标最多允许 5 个 `in_progress` 任务。第六个任务返回退出码 `2 (invalid usage / 参数错误)`，状态不变。
+每个目标最多允许 50 个 `in_progress` 任务。第 51 个任务返回退出码 `2 (invalid usage / 参数错误)`，状态不变。
 
 ## 隐私与权限
 

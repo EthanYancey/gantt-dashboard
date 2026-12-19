@@ -454,9 +454,9 @@ Existing tasks match by explicit ID first and normalized title within a stage
 second. Matching preserves status, progress, evidence, and timestamps, and only
 fills missing metadata.
 
-At most five tasks may be `in_progress` at once. Any CLI mutation or plan
-import that would start a sixth active task exits with code 2 and leaves state
-unchanged. Existing state files with more than five active tasks remain
+At most 50 tasks may be `in_progress` at once. Any CLI mutation or plan
+import that would start a 51st active task exits with code 2 and leaves state
+unchanged. Existing state files with more than 50 active tasks remain
 readable and show a warning, but are not mutated automatically. Sync from
 untrusted logs, including generic JSONL `task.started`/`task.progress` events,
 stores an over-limit start as a suggestion rather than applying it.
@@ -583,7 +583,7 @@ starting background work before consent:
 
 - When the user starts a multi-step or outcome-based goal and the current
   project has no `.gantt-dashboard/project.json`, the agent asks once, in the
-  user's language, whether to track it and states that at most five tasks can
+  user's language, whether to track it and states that at most 50 tasks can
   run in parallel. It must not create state or start a server before the user
   confirms. If the user declines, it does not ask again for the same goal in
   the current session.
@@ -816,7 +816,7 @@ expanding the runtime package.
 - Recipe library:
   - `recipes/README.md` links six independently readable recipes: coding
     project, non-code goal, multi-folder project, mid-project adoption, goal
-    change, and five parallel tasks.
+    change, and 50 parallel tasks.
   - Every recipe contains input context, a copyable prompt, the Agent's
     confirmation/workflow behavior, expected output, a dedicated screenshot,
     and verification/cleanup commands.
@@ -1019,7 +1019,7 @@ Discovery contract:
   static Gantt drawing tool.
 - README opens with a compact recommendation card: confirmed goal and scope,
   evidence-backed progress, explainable ETA range, mid-project adoption,
-  multi-goal plus five active tasks, and local/zero-dependency operation.
+  multi-goal plus 50 active tasks, and local/zero-dependency operation.
 - A support matrix distinguishes:
   - native managed Skill links plus proactive hook adapter (Codex, Claude
     Code);
@@ -1859,7 +1859,7 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
     placeholder task.
 20. `add stage`, `add task`, and `plan merge` extend scope idempotently; matching
     tasks preserve status, progress, evidence, and timestamps.
-21. At most five tasks are `in_progress`; a sixth start returns exit code 2
+21. At most 50 tasks are `in_progress`; a 51st start returns exit code 2
     without partial mutation. Legacy over-limit states only warn.
 22. Empty tasks are detected conservatively, reported for confirmation, never
     auto-deleted, and removable only through `remove task ID --confirm`;
@@ -1873,7 +1873,7 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
     dashboard capabilities, agent compatibility, privacy, and exports, with
     current visual examples and MIT license.
 26. A multi-step goal in an untracked project prompts once to track it and
-    mentions the five-task parallel limit; no state or server is created before
+    mentions the 50-task parallel limit; no state or server is created before
     confirmation, and a declined goal is not re-prompted in that session.
 27. A tracked project does not re-ask; `ensure` reuses the same server and URL
     and `stop` terminates it and cleans the runtime registry.

@@ -389,16 +389,16 @@ const scenarios = [
     },
   },
   {
-    slug: 'five-parallel-tasks',
+    slug: 'fifty-parallel-tasks',
     name: 'Release Readiness Sprint',
     async build(home) {
       await initSyntheticProject(home, {
         name: 'Release Readiness Sprint',
-        goal: 'Close five independent release-readiness tracks in parallel without exceeding five active tasks.',
-        inScope: ['Security review', 'Installer validation', 'Upgrade guide', 'Network audit', 'Rollback drill'],
+        goal: 'Close 50 independent release-readiness tracks in parallel without exceeding 50 active tasks.',
+        inScope: ['50 independent release-readiness tracks'],
         outOfScope: ['New feature development', 'Marketing launch', 'Pricing changes'],
-        definitionOfDone: ['All five readiness tracks pass', 'A sixth task is not started until one active task pauses or completes'],
-        keyDecisions: ['At most five tasks may be in progress at once'],
+        definitionOfDone: ['All 50 readiness tracks pass', 'A 51st task is not started until one active task pauses or completes'],
+        keyDecisions: ['At most 50 tasks may be in progress at once'],
         preservedBehavior: ['Release artifacts remain unchanged during readiness checks'],
         plan: {
           stages: [
@@ -414,13 +414,12 @@ const scenarios = [
             {
               id: 'readiness',
               title: 'Parallel readiness',
-              tasks: [
-                { id: 'R01', title: 'Complete threat-model review', effort: 3, status: 'not_started' },
-                { id: 'R02', title: 'Validate Windows installer', effort: 3, status: 'not_started' },
-                { id: 'R03', title: 'Finish upgrade guide', effort: 2, status: 'not_started' },
-                { id: 'R04', title: 'Audit runtime network calls', effort: 2, status: 'not_started' },
-                { id: 'R05', title: 'Run rollback drill', effort: 3, status: 'not_started' },
-              ],
+              tasks: Array.from({ length: 50 }, (_, index) => ({
+                id: `R${String(index + 1).padStart(2, '0')}`,
+                title: `Readiness track ${String(index + 1).padStart(2, '0')}`,
+                effort: 2,
+                status: 'not_started',
+              })),
             },
             {
               id: 'gate',
@@ -436,20 +435,24 @@ const scenarios = [
       updateTask(home, 'P01', { status: 'done', note: 'Release owner confirmed' }, '2026-12-10T12:00:00.000Z');
       updateTask(home, 'P02', { status: 'done', note: 'Release branch frozen' }, '2026-12-11T11:00:00.000Z');
       updateTask(home, 'P03', { status: 'done', note: 'Baseline checklist exported' }, '2026-12-12T13:00:00.000Z');
-      updateTask(home, 'R01', { status: 'in_progress', progress: 70, note: 'Threat model review in progress' }, '2026-12-15T10:00:00.000Z');
-      updateTask(home, 'R02', { status: 'in_progress', progress: 55, note: 'Installer checks on two Windows builds' }, '2026-12-15T11:00:00.000Z');
-      updateTask(home, 'R03', { status: 'in_progress', progress: 80, note: 'Upgrade guide near complete' }, '2026-12-15T12:00:00.000Z');
-      updateTask(home, 'R04', { status: 'in_progress', progress: 65, note: 'Network audit in progress' }, '2026-12-15T13:00:00.000Z');
-      updateTask(home, 'R05', { status: 'in_progress', progress: 40, note: 'Rollback drill started' }, '2026-12-16T09:00:00.000Z');
+      for (let index = 0; index < 50; index += 1) {
+        const id = `R${String(index + 1).padStart(2, '0')}`;
+        const timestamp = new Date(Date.UTC(2026, 11, 15, 10, index)).toISOString();
+        updateTask(home, id, {
+          status: 'in_progress',
+          progress: 20 + ((index * 7) % 70),
+          note: `Readiness track ${String(index + 1).padStart(2, '0')} executing`,
+        }, timestamp);
+      }
 
       configureWorkspaceWorkflowProfile(home, {
         profile: 'generic',
         confirm: true,
         now: new Date('2026-12-10T09:05:00.000Z'),
       });
-      addItem(home, 'requirement', { text: 'Never start a sixth in-progress task', taskId: 'G01', status: 'open' }, '2026-12-10T09:10:00.000Z');
+      addItem(home, 'requirement', { text: 'Never start a 51st in-progress task', taskId: 'G01', status: 'open' }, '2026-12-10T09:10:00.000Z');
       addItem(home, 'test', { name: 'release readiness checks', command: 'npm run release:check', status: 'running', passedCount: 3, failedCount: 0 }, '2026-12-16T09:30:00.000Z');
-      addItem(home, 'decision', { text: 'Run exactly five readiness tracks concurrently', status: 'made' }, '2026-12-10T09:20:00.000Z');
+      addItem(home, 'decision', { text: 'Run up to 50 readiness tracks concurrently', status: 'made' }, '2026-12-10T09:20:00.000Z');
     },
   },
 ];

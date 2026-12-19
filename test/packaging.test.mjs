@@ -268,7 +268,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(readme, /goal inspect/);
   assert.match(readme, /goal confirm/);
   assert.match(skill, /Proactive tracking offer/);
-  assert.match(skill, /最多可并行追踪 5 个任务/);
+  assert.match(skill, /最多可并行追踪 50 个任务/);
   assert.match(skill, /built-in browser/);
   assert.match(skill, /ensure --home/);
   assert.match(skill, /GOAL\.md/);
@@ -287,7 +287,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(readme, /WorkBuddy-style/);
   assert.match(readme, /## Scenario recipes/);
   assert.match(readme, /recipes\/coding-project\.md/);
-  assert.match(readme, /recipes\/five-parallel-tasks\.md/);
+  assert.match(readme, /recipes\/fifty-parallel-tasks\.md/);
   assert.match(readme, /## Privacy & permissions/);
   assert.match(readme, /What does it read\?/);
   assert.match(readme, /What does it write\?/);
@@ -485,7 +485,7 @@ test('README language tabs switch between complete English and Chinese versions'
     'recipes/multi-folder-project.md',
     'recipes/mid-project-adoption.md',
     'recipes/goal-change.md',
-    'recipes/five-parallel-tasks.md',
+    'recipes/fifty-parallel-tasks.md',
     'skills/gantt-dashboard/adapters/README.md',
   ];
   for (const relativePath of sharedPaths) {

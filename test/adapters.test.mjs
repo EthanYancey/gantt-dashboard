@@ -62,7 +62,7 @@ test('adapter context reports an untracked goal without creating files', async (
     ], { cwd: root, ...textIo.io, now: () => NOW }), 0, textIo.err());
     assert.match(textIo.out(), /NOT TRACKED/);
     assert.match(textIo.out(), /multi-step or outcome-based goal/i);
-    assert.match(textIo.out(), /at most 5 tasks/i);
+    assert.match(textIo.out(), /at most 50 tasks/i);
     assert.match(textIo.out(), /要我用 Gantt Dashboard 追踪这个目标吗/);
     assert.match(textIo.out(), /Do not create \.gantt-dashboard/);
     assert.match(textIo.out(), /built-in browser/);
@@ -83,7 +83,7 @@ test('adapter context reports an untracked goal without creating files', async (
     assert.equal(context.tracked, false);
     assert.equal(context.home, path.resolve(root));
     assert.match(context.cliPath, /scripts[\\/]gantt-dashboard\.mjs$/);
-    assert.match(context.instruction, /at most 5 tasks/i);
+    assert.match(context.instruction, /at most 50 tasks/i);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -115,7 +115,7 @@ test('adapter context detects tracked projects from a nested folder without muta
     assert.match(context.instruction, /Do not ask again/);
     assert.match(context.instruction, /ensure --home/);
     assert.match(context.instruction, /built-in browser/);
-    assert.match(context.instruction, /at most 5 tasks/i);
+    assert.match(context.instruction, /at most 50 tasks/i);
     assert.match(context.instruction, /refresh automatically/i);
     assert.match(context.instruction, /one stage per turn/i);
     assert.match(context.instruction, /goal first/i);
@@ -154,7 +154,7 @@ test('managed instruction blocks preserve existing text and are idempotent', () 
   const block = buildInstructionBlock({ cliPath });
   assert.match(block, new RegExp(INSTRUCTION_START));
   assert.match(block, new RegExp(INSTRUCTION_END));
-  assert.match(block, /at most 5 tasks/i);
+  assert.match(block, /at most 50 tasks/i);
 
   const original = '# Existing rules\n\nKeep this line.\n';
   const once = mergeInstructionBlock(original, block);
@@ -274,7 +274,7 @@ test('global installer adds and removes managed Codex/Claude hooks without touch
         encoding: 'utf8',
       });
       assert.match(hookOutput, /GANTT DASHBOARD — NOT TRACKED/);
-      assert.match(hookOutput, /at most 5 tasks/i);
+      assert.match(hookOutput, /at most 50 tasks/i);
     } finally {
       fs.rmSync(hookProject, { recursive: true, force: true });
     }

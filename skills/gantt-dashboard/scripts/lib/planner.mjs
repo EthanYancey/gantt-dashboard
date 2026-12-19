@@ -9,7 +9,7 @@ import {
   TASK_STATUSES,
 } from './progress.mjs';
 
-export const MAX_ACTIVE_TASKS = 5;
+export const MAX_ACTIVE_TASKS = 50;
 export const EMPTY_PLACEHOLDER_ID = 'define-goal';
 export const EMPTY_PLACEHOLDER_TITLE = 'Define goal, scope, and work breakdown';
 export const WORKSPACE_EVENT_TYPES = ['activity', 'waiting', 'test.result'];

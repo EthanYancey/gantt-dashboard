@@ -13,7 +13,7 @@ const RECIPE_SLUGS = [
   'multi-folder-project',
   'mid-project-adoption',
   'goal-change',
-  'five-parallel-tasks',
+  'fifty-parallel-tasks',
 ];
 const REQUIRED_HEADINGS = [
   '## Input',

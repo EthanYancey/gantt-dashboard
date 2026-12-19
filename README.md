@@ -41,7 +41,7 @@
 | You need to plan your next step or explain progress to someone else. | Current stage, colored task bars, timers, risks, and expected completion date. |
 | Work is already underway and you want to add tracking midway. | Read-only inspection and staged confirmation without resetting existing progress. |
 | The goal, scope, or plan changed. | Traceable goal revisions, plan merges, out-of-scope reasons, and a Git-style timeline. |
-| Several goals run in one project. | Isolated boards in one folder, one server, one selector, and up to five active tasks per goal. |
+| Several goals run in one project. | Isolated boards in one folder, one server, one selector, and up to 50 active tasks per goal. |
 | You want to share progress without exposing your project. | A read-only link encrypted end to end; viewers never need an email or the Skill. |
 
 **Not a fit:** team permission management, timesheets, capacity planning, or a static Gantt drawing tool.
@@ -83,17 +83,17 @@ Six copyable walkthroughs live in [recipes/README.md](recipes/README.md), each w
 - [Multi-folder project](recipes/multi-folder-project.md)
 - [Mid-project adoption](recipes/mid-project-adoption.md)
 - [Goal change](recipes/goal-change.md)
-- [Five parallel tasks](recipes/five-parallel-tasks.md)
+- [50 parallel tasks](recipes/fifty-parallel-tasks.md)
 
 ### Verified evidence
 
-Verified in **v2.6.7** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
+Verified in **v2.6.8** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
 
 | Area | Verified evidence | Scope |
 |---|---|---|
 | Automated tests | `npm test`: 229 local tests, 228 passed, 1 guarded local acceptance test skipped; `npm run test:relay`: 72 passed | Node.js 20/22/24 local CI + Node.js 24 Relay CI |
 | Browser regressions | `npm run test:browser`: 31 passed; dashboard, local-board handshake, sharing, browser-session sync and fallback, account menu, subscription quota, refund confirmation, viewer, responsive layout, exports, and offline demo | Playwright Chromium + CI |
-| Performance | Idle dashboard server: **61.0 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **117.1 ms** median | macOS arm64 + Node.js 26, local observation |
+| Performance | Idle dashboard server: **60.9 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **126.0 ms** median | macOS arm64 + Node.js 26, local observation |
 | Package size | npm tarball: **0.76 MB**, **~1.96 MB** unpacked; **73 files** | `npm pack` on macOS arm64 + Node.js 26 |
 | Responsive layout | 1440 / 1120 / 390 px: no horizontal overflow in dashboard, sharing, subscription quota, public refund, workflow, and viewer surfaces | Playwright Chromium + CI |
 | Offline exports | Interactive HTML, PNG, PDF, and editable PPTX; PNG grows beyond 40 tasks and reports overflow explicitly | Automated + browser tests |
@@ -337,7 +337,7 @@ Gantt Dashboard is a portable Agent Skill and local CLI. It works with Codex, Cl
 4. **Review.** Ambiguous evidence becomes a suggestion; empty tasks wait for confirmation.
 5. **Visualize.** Open the local board or export an offline artifact.
 
-At most five tasks can be `in_progress` per goal. A sixth returns exit code `2 (invalid usage)` without changing state.
+At most 50 tasks can be `in_progress` per goal. A 51st returns exit code `2 (invalid usage)` without changing state.
 
 ## Privacy & permissions
 

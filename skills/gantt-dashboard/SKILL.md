@@ -54,7 +54,7 @@ list:
   is measurable.
 - Show evidence-backed progress, remaining work, and explainable ETA ranges.
 - Adopt a project mid-way without resetting existing work.
-- Keep multiple outcome boards in one folder and at most five active tasks per
+- Keep multiple outcome boards in one folder and at most 50 active tasks per
   goal.
 - Stay local, low-memory, zero-dependency, and exportable as HTML/PNG/PDF/PPTX.
 
@@ -395,7 +395,7 @@ consent:
 1. Check whether the current project already has
    `.gantt-dashboard/project.json`.
 2. If it is not tracked, ask once in the user's language, for example:
-   “要我用 Gantt Dashboard 追踪这个目标吗？最多可并行追踪 5 个任务。”
+   “要我用 Gantt Dashboard 追踪这个目标吗？最多可并行追踪 50 个任务。”
    Do not create `.gantt-dashboard/`, call `init`, or start a server before the
    user confirms. If the user declines, do not ask again for the same goal in
    this session.
@@ -422,7 +422,7 @@ consent:
    URL. Do not start a second server. Updates refresh automatically through
    SSE/polling; do not manually refresh or restart after each update. Use
    `$GD stop --home "$PWD"` only when the user wants to stop the server early.
-7. At most five tasks can be `in_progress`; include that limit in the offer.
+7. At most 50 tasks can be `in_progress`; include that limit in the offer.
 
 `gantt-dashboard adapter context` emits the same short reminder from host
 hooks. Codex/Claude hooks and project instruction blocks are opt-in through
@@ -470,8 +470,8 @@ goal, or when a host adapter has activated this skill for a multi-step goal:
    to stop tracking and remove them. Never remove an empty task automatically.
 6. After any plan confirmation, run `ensure` and open the returned dashboard URL
    when the user agreed to tracking.
-7. During execution, suggest which at most five tasks are active. Never start a
-   sixth `in_progress` task; ask the user which task to pause or finish first.
+7. During execution, suggest which at most 50 tasks are active. Never start a
+   51st `in_progress` task; ask the user which task to pause or finish first.
 8. When all tasks are complete, ask whether to close tracking and remove
    `GOAL.md`. Only after confirmation run
    `$GD goal close --reason completed --home "$PWD" --confirm`. Before deleting
@@ -757,11 +757,11 @@ $GD remove task define-goal --home "$PWD" --confirm
 `remove task` requires `--confirm` and refuses non-empty tasks unless `--force`
 is also supplied. The agent must obtain user confirmation before using either.
 
-At most five tasks may be `in_progress` in each active goal. A sixth start through `update`,
+At most 50 tasks may be `in_progress` in each active goal. A 51st start through `update`,
 `add task`, `plan merge`, or `init --plan` returns exit code 2 and does not
 mutate state. External logs never bypass the limit; `sync` records an
 over-limit start as a `concurrency_limit_exceeded` suggestion. If an old
-project already has more than five active tasks, report the warning and ask
+project already has more than 50 active tasks, report the warning and ask
 the user which tasks to pause; do not change them automatically.
 
 ### 3. Review the draft state
@@ -1020,7 +1020,7 @@ Goal trajectory (goal-history.jsonl)
 
 Tasks contain id, title, status, progress, effort, optional dates, dependencies,
 and evidence. Effort is hours or points; missing effort falls back to weight 1.
-At most five tasks can be `in_progress` at once in each active goal. Empty-task detection is
+At most 50 tasks can be `in_progress` at once in each active goal. Empty-task detection is
 conservative: `define-goal`, or a task whose title is empty/equal to its ID
 with no dates, dependencies, effort, evidence, blocker, or requirement/test
 links while `not_started`.

@@ -16,7 +16,7 @@ dashboard, and a verification path. All screenshots use synthetic data.
 | **Multi-folder project** | The outcome spans several folders or repositories | [Multi-folder project](multi-folder-project.md) |
 | **Mid-project adoption** | Work is already underway and you want to start tracking now | [Mid-project adoption](mid-project-adoption.md) |
 | **Goal change** | The confirmed outcome or scope must change during delivery | [Goal change](goal-change.md) |
-| **Five parallel tasks** | Several independent tracks need to run at once | [Five parallel tasks](five-parallel-tasks.md) |
+| **50 parallel tasks** | Many independent tracks need to run at once | [50 parallel tasks](fifty-parallel-tasks.md) |
 
 ## Regenerate the screenshots
 

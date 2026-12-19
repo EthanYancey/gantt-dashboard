@@ -43,17 +43,18 @@ function parseJsonOutput(io) {
   return JSON.parse(io.out());
 }
 
-const fiveActivePlan = {
+const fiftyActivePlan = {
   stages: [{
     id: 'delivery',
     title: 'Delivery',
     tasks: [
-      { id: 'T01', title: 'Plan scope', status: 'in_progress', effort: 2 },
-      { id: 'T02', title: 'Build core', status: 'in_progress', effort: 3 },
-      { id: 'T03', title: 'Verify flow', status: 'in_progress', effort: 2 },
-      { id: 'T04', title: 'Write docs', status: 'in_progress', effort: 1 },
-      { id: 'T05', title: 'Prepare release', status: 'in_progress', effort: 2 },
-      { id: 'T06', title: 'Deploy', status: 'not_started', effort: 2 },
+      ...Array.from({ length: 50 }, (_, index) => ({
+        id: `T${String(index + 1).padStart(2, '0')}`,
+        title: `Active ${index + 1}`,
+        status: 'in_progress',
+        effort: 1,
+      })),
+      { id: 'T51', title: 'Deploy', status: 'not_started', effort: 2 },
     ],
   }],
 };
@@ -97,7 +98,7 @@ test('init --plan creates an atomic tree without the generated placeholder', asy
       updatedTasks: 0,
       changed: true,
       emptyTasks: [],
-      concurrency: { limit: 5, active: 0, overLimit: 0, activeTaskIds: [] },
+      concurrency: { limit: 50, active: 0, overLimit: 0, activeTaskIds: [] },
     });
     assert.equal(JSON.stringify(payload.snapshot.state).includes('define-goal'), false);
 
@@ -387,44 +388,44 @@ test('add stage/task extends a project and plan merge works through the CLI', as
   }
 });
 
-test('concurrency is capped at five and legacy over-limit state only warns', async () => {
+test('concurrency is capped at 50 and legacy over-limit state only warns', async () => {
   const root = tempDir('gtd-concurrency-');
   const logRoot = tempDir('gtd-concurrency-log-');
   const tooManyRoot = tempDir('gtd-concurrency-plan-');
   try {
     await assert.rejects(() => initWorkspace(tooManyRoot, {
       name: 'Too Many',
-      goal: 'Reject six active imports',
+      goal: 'Reject 51 active imports',
       collectEvidence: false,
       now: NOW,
       plan: {
         stages: [{
           title: 'Too Many',
-          tasks: Array.from({ length: 6 }, (_, index) => ({
+          tasks: Array.from({ length: 51 }, (_, index) => ({
             id: `T0${index + 1}`,
             title: `Active ${index + 1}`,
             status: 'in_progress',
           })),
         }],
       },
-    }), /At most 5 tasks can be in progress/);
+    }), /At most 50 tasks can be in progress/);
     assert.equal(fs.existsSync(path.join(tooManyRoot, '.gantt-dashboard', 'project.json')), false);
 
     await initWorkspace(root, {
       name: 'Concurrency',
       goal: 'Keep concurrency safe',
       collectEvidence: false,
-      plan: fiveActivePlan,
+      plan: fiftyActivePlan,
       now: NOW,
     });
-    assert.equal(readSnapshot(root, { now: NOW }).concurrency.active, 5);
+    assert.equal(readSnapshot(root, { now: NOW }).concurrency.active, 50);
     const statePath = path.join(root, '.gantt-dashboard', 'state.json');
     const before = fs.readFileSync(statePath, 'utf8');
     const updateIo = memoryIo();
     assert.equal(await runCli([
-      'update', '--home', root, '--task', 'T06', '--status', 'in_progress', '--json',
+      'update', '--home', root, '--task', 'T51', '--status', 'in_progress', '--json',
     ], { cwd: root, ...updateIo, now: () => NOW }), 2);
-    assert.match(updateIo.err(), /At most 5 tasks can be in progress/);
+    assert.match(updateIo.err(), /At most 50 tasks can be in progress/);
     assert.equal(fs.readFileSync(statePath, 'utf8'), before);
 
     const addIo = memoryIo();
@@ -432,21 +433,21 @@ test('concurrency is capped at five and legacy over-limit state only warns', asy
       'add', 'task', '--home', root, '--title', 'Extra active task',
       '--status', 'in_progress', '--json',
     ], { cwd: root, ...addIo, now: () => NOW }), 2);
-    assert.match(addIo.err(), /At most 5 tasks can be in progress/);
+    assert.match(addIo.err(), /At most 50 tasks can be in progress/);
     assert.equal(fs.readFileSync(statePath, 'utf8'), before);
 
-    const sixthPlanIo = memoryIo();
-    const sixthPlan = path.join(root, 'sixth.json');
-    write(sixthPlan, JSON.stringify({
+    const overflowPlanIo = memoryIo();
+    const overflowPlan = path.join(root, 'overflow.json');
+    write(overflowPlan, JSON.stringify({
       stages: [{
         id: 'delivery',
         title: 'Delivery',
-        tasks: [{ id: 'T07', title: 'Seventh', status: 'in_progress' }],
+        tasks: [{ id: 'T52', title: 'Overflow', status: 'in_progress' }],
       }],
     }));
     assert.equal(await runCli([
-      'plan', 'merge', '--home', root, '--file', sixthPlan, '--json',
-    ], { cwd: root, ...sixthPlanIo, now: () => NOW }), 2);
+      'plan', 'merge', '--home', root, '--file', overflowPlan, '--json',
+    ], { cwd: root, ...overflowPlanIo, now: () => NOW }), 2);
     assert.equal(fs.readFileSync(statePath, 'utf8'), before);
 
     const logFile = path.join(logRoot, 'agent.jsonl');
@@ -454,8 +455,8 @@ test('concurrency is capped at five and legacy over-limit state only warns', asy
       ts: '2026-12-15T04:00:00Z',
       type: 'task.started',
       source: 'custom-agent',
-      taskId: 'T06',
-      summary: 'Try sixth task',
+      taskId: 'T51',
+      summary: 'Try 51st task',
     })}\n`);
     const syncIo = memoryIo();
     assert.equal(await runCli([
@@ -463,11 +464,11 @@ test('concurrency is capped at five and legacy over-limit state only warns', asy
     ], { cwd: root, ...syncIo, now: () => NOW }), 0, syncIo.err());
     const synced = parseJsonOutput(syncIo);
     assert.ok(synced.suggestions.some((item) => item.reason === 'concurrency_limit_exceeded'));
-    assert.equal(synced.snapshot.concurrency.active, 5);
-    assert.equal(synced.snapshot.state.stages[0].tasks.find((task) => task.id === 'T06').status, 'not_started');
+    assert.equal(synced.snapshot.concurrency.active, 50);
+    assert.equal(synced.snapshot.state.stages[0].tasks.find((task) => task.id === 'T51').status, 'not_started');
 
     const legacy = JSON.parse(before);
-    legacy.stages[0].tasks.find((task) => task.id === 'T06').status = 'in_progress';
+    legacy.stages[0].tasks.find((task) => task.id === 'T51').status = 'in_progress';
     fs.writeFileSync(statePath, `${JSON.stringify(legacy, null, 2)}\n`, 'utf8');
     const legacyIo = memoryIo();
     assert.equal(await runCli(['status', '--home', root, '--json'], { cwd: root, ...legacyIo, now: () => NOW }), 0);
@@ -475,8 +476,8 @@ test('concurrency is capped at five and legacy over-limit state only warns', asy
     assert.equal(legacySnapshot.concurrency.overLimit, 1);
     const statusIo = memoryIo();
     assert.equal(await runCli(['status', '--home', root], { cwd: root, ...statusIo, now: () => NOW }), 0);
-    assert.match(statusIo.out(), /Warning: 6 tasks are in progress \(limit 5\)/);
-    assert.equal(JSON.parse(fs.readFileSync(statePath, 'utf8')).stages[0].tasks.find((task) => task.id === 'T06').status, 'in_progress');
+    assert.match(statusIo.out(), /Warning: 51 tasks are in progress \(limit 50\)/);
+    assert.equal(JSON.parse(fs.readFileSync(statePath, 'utf8')).stages[0].tasks.find((task) => task.id === 'T51').status, 'in_progress');
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
     fs.rmSync(logRoot, { recursive: true, force: true });
@@ -660,9 +661,9 @@ test('SKILL.md documents local natural-language onboarding without MCP', () => {
   assert.match(skill, /init --plan/);
   assert.match(skill, /plan merge/);
   assert.match(skill, /define-goal/);
-  assert.match(skill, /five tasks/i);
+  assert.match(skill, /50 tasks/i);
   assert.match(skill, /Proactive tracking offer/);
-  assert.match(skill, /最多可并行追踪 5 个任务/);
+  assert.match(skill, /最多可并行追踪 50 个任务/);
   assert.match(skill, /built-in browser/);
   assert.match(skill, /ensure --home/);
   assert.match(skill, /adapter context/);

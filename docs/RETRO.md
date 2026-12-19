@@ -1498,3 +1498,35 @@ and PPTX.
   FluentTalk acceptance passed, 72 Relay tests, 31 browser tests, 61.0 MB idle
   RSS, 117.1 ms median `workflow inspect`, a 73-file 0.76 MB npm package, and
   production static-asset smoke verification.
+
+## 2026-12-20 — v2.6.8 Fifty Active Tasks
+
+### Durable lessons
+
+1. **Keep the concurrency limit in one domain constant.** `MAX_ACTIVE_TASKS`
+   drives CLI validation, command mutations, plan merges, external-log
+   rejection, snapshot status, and legacy warnings. Raise that constant once;
+   never duplicate a new numeric limit into individual call sites.
+2. **Separate task concurrency from unrelated fives.** The subscription still
+   allows five active share links, and the billing handshake still displays at
+   most five local board names. Only per-goal `in_progress` task concurrency
+   changed to 50.
+3. **Update tests at the boundary, not merely the happy path.** The suite now
+   proves 50 active tasks succeed and that the 51st is rejected by
+   `init --plan`, `update`, `add task`, `plan merge`, and log sync.
+
+### Where lessons live
+
+- Domain rule: `skills/gantt-dashboard/scripts/lib/planner.mjs`.
+- Agent and user guidance: `skills/gantt-dashboard/scripts/lib/adapter.mjs`,
+  `skills/gantt-dashboard/SKILL.md`, `README.md`, `README.zh-CN.md`.
+- Specification: `SPEC.md`, `docs/tickets/T63-fifty-active-tasks.md`.
+- Regression: `test/agent-onboarding.test.mjs`,
+  `test/adapters.test.mjs`, `test/packaging.test.mjs`,
+  `test/recipes-privacy.test.mjs`.
+- Recipe: `recipes/fifty-parallel-tasks.md`,
+  `recipes/assets/fifty-parallel-tasks.png`.
+- Release: `docs/releases/v2.6.8.md`.
+- Verification: 229 local tests (228 passed, 1 guarded skip), guarded
+  FluentTalk acceptance passed, 72 Relay tests, 31 browser tests, 60.9 MB idle
+  RSS, 126.0 ms median `workflow inspect`, and a 73-file 0.76 MB npm package.

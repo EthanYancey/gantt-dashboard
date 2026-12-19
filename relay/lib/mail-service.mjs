@@ -1,3 +1,5 @@
+import { BILLING_PLANS } from './billing-plans.mjs';
+
 function requireString(value, field, max = 10000) {
   const text = String(value ?? '').trim();
   if (!text) throw new Error(`${field} is required.`);
@@ -76,12 +78,8 @@ function emailChangedTemplate({ newEmail, changedAt }) {
 function receiptTemplate(message) {
   const orderId = requireString(message.orderId, 'orderId', 128);
   const plan = requireString(message.plan, 'plan', 32);
-  const planLabels = {
-    monthly: '月付',
-    annual: '年付',
-    single: '30 天单次体验包',
-  };
-  if (!Object.hasOwn(planLabels, plan)) throw new Error('Invalid receipt plan.');
+  const planDefinition = BILLING_PLANS[plan];
+  if (!planDefinition) throw new Error('Invalid receipt plan.');
   if (!Number.isInteger(message.amountFen) || message.amountFen < 0) {
     throw new Error('Invalid receipt amount.');
   }
@@ -106,7 +104,22 @@ function receiptTemplate(message) {
     throw new Error('Invalid refund link expiry.');
   }
   const amount = `¥${Math.floor(message.amountFen / 100)}.${String(message.amountFen % 100).padStart(2, '0')}`;
-  const planLabel = planLabels[plan];
+  const planLabel = planDefinition.receiptLabel;
+  const isExperiencePlan = planDefinition.entitlementKind === 'experience';
+  const benefitLines = isExperiencePlan
+    ? [
+      `体验时长：+${message.days} 天`,
+      `连续体验周期额度上限：${message.credits} 次（同周期多次购买不累加）`,
+      `体验活跃链接上限：${planDefinition.activeLinkLimit} 个`,
+    ]
+    : [`新增权益：${message.days} 天，${message.credits} 次新建额度`];
+  const benefitHtml = isExperiencePlan
+    ? [
+      `<p>体验时长：<strong>+${message.days} 天</strong></p>`,
+      `<p>连续体验周期额度上限：<strong>${message.credits} 次</strong>（同周期多次购买不累加）</p>`,
+      `<p>体验活跃链接上限：<strong>${planDefinition.activeLinkLimit} 个</strong></p>`,
+    ].join('')
+    : `<p>新增权益：${message.days} 天，${message.credits} 次新建额度</p>`;
   const refundLines = refundUrl ? [
     '',
     '退款申请：',
@@ -135,7 +148,7 @@ function receiptTemplate(message) {
       `订单号：${orderId}`,
       `套餐：${planLabel}`,
       `支付金额：${amount}`,
-      `新增权益：${message.days} 天，${message.credits} 次新建额度`,
+      ...benefitLines,
       `支付时间：${paidAt.toISOString()}`,
       `托管权益有效期至：${activeUntil.toISOString()}`,
       ...refundLines,
@@ -148,7 +161,7 @@ function receiptTemplate(message) {
       `<p>订单号：<strong>${escapeHtml(orderId)}</strong></p>`,
       `<p>套餐：${escapeHtml(planLabel)}</p>`,
       `<p>支付金额：<strong>${escapeHtml(amount)}</strong></p>`,
-      `<p>新增权益：${message.days} 天，${message.credits} 次新建额度</p>`,
+      benefitHtml,
       `<p>支付时间：${escapeHtml(paidAt.toISOString())}</p>`,
       `<p>托管权益有效期至：<strong>${escapeHtml(activeUntil.toISOString())}</strong></p>`,
       refundHtml,
@@ -206,14 +219,14 @@ function renewalReminderTemplate({ activeUntil }) {
       '你的 Gantt Dashboard 托管权益即将到期。',
       `当前有效期至：${expiry.toISOString()}`,
       '',
-      '不会自动续费或自动扣款。请在需要时重新订阅或购买 30 天单次体验包；权益到期后无法新建或续期托管链接，已有链接仍可使用到各自到期日。',
+      '不会自动续费或自动扣款。请在需要时重新订阅或购买 7 天体验包；权益到期后无法新建托管链接，已有链接仍可使用、续期、同步、改密或撤销。',
     ].join('\n'),
     html: [
       '<div style="font-family:Arial,sans-serif;color:#111827;line-height:1.6">',
       '<h2 style="font-size:20px">托管权益即将到期</h2>',
       `<p>当前有效期至：<strong>${escapeHtml(expiry.toISOString())}</strong></p>`,
-      '<p>不会自动续费或自动扣款。请在需要时重新订阅或购买 30 天单次体验包。</p>',
-      '<p style="color:#6b7280">权益到期后无法新建或续期托管链接，已有链接仍可使用到各自到期日。</p>',
+      '<p>不会自动续费或自动扣款。请在需要时重新订阅或购买 7 天体验包。</p>',
+      '<p style="color:#6b7280">权益到期后无法新建托管链接，已有链接仍可使用、续期、同步、改密或撤销。</p>',
       '</div>',
     ].join(''),
   };
@@ -228,15 +241,15 @@ function expiryNoticeTemplate({ activeUntil }) {
       '你的 Gantt Dashboard 托管权益已到期。',
       `原有效期至：${expiry.toISOString()}`,
       '',
-      '现在无法新建或续期托管链接。已有链接仍可在各自到期日前只读访问。',
-      '如需继续发布或续期，请重新订阅或购买 30 天单次体验包。',
+      '现在无法新建托管链接。已有链接仍可在各自到期日前只读访问，并可免费续期、同步、改密或撤销。',
+      '如需继续新建，请重新订阅或购买 7 天体验包。',
     ].join('\n'),
     html: [
       '<div style="font-family:Arial,sans-serif;color:#111827;line-height:1.6">',
       '<h2 style="font-size:20px">托管权益已到期</h2>',
       `<p>原有效期至：<strong>${escapeHtml(expiry.toISOString())}</strong></p>`,
-      '<p>现在无法新建或续期托管链接，已有链接仍可在各自到期日前只读访问。</p>',
-      '<p style="color:#6b7280">如需继续发布或续期，请重新订阅或购买 30 天单次体验包。</p>',
+      '<p>现在无法新建托管链接。已有链接仍可在各自到期日前只读访问，并可免费续期、同步、改密或撤销。</p>',
+      '<p style="color:#6b7280">如需继续新建，请重新订阅或购买 7 天体验包。</p>',
       '</div>',
     ].join(''),
   };

@@ -97,8 +97,10 @@ read-only link”, “external view”, and equivalent Chinese phrases such as
   local app data and never passes through Agent output.
 - Only confirmed or completed goals are shareable. Unconfirmed, draft,
   archived, deleted, and out-of-dashboard goals are rejected. Hosted Relay
-  storage is ciphertext-only; third-party viewing is free, while creating or
-  renewing a hosted link may require an active Owner subscription.
+  storage is ciphertext-only; third-party viewing is free, while creating a new
+  hosted link may require an active Owner subscription or experience pass.
+  Existing active, unrevoked links can still be renewed, synced,
+  passcode-rotated, or revoked for free.
 
 Use `./install.sh --uninstall --with-adapters` to remove only entries/blocks
 marked by this project. Unrelated hooks, settings, and instructions are

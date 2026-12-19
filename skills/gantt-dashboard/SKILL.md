@@ -164,9 +164,10 @@ creates one hosted link, snapshots are end-to-end encrypted, the Owner pays
 while viewers are free, and account setup uses one verified billing email.
 The three ordered steps and a collapsed plan/quota disclosure stay visible
 without changing the email-verification or one-time connection-code contract.
-The disclosure includes monthly, annual, and the standalone 30-day single pass
-(CNY 0.99, one credit, one active link); the single pass is not a subscription
-add-on.
+The disclosure includes monthly, annual, and the independent seven-day
+experience pass (CNY 0.99, one credit per continuous experience cycle, one
+active experience link). Subscription and experience time remain independent
+and can coexist; any verified account can buy either.
 Once connected, the local Share dialog refreshes the Owner entitlement from
 the verified hosted session and shows remaining new-link credits, active
 links against the active limit, and hosting-entitlement expiry. If the session is missing or expired, the
@@ -202,9 +203,11 @@ Agent-facing output must never contain the passcode, encryption key,
 management token, or a complete `#k=` viewer link. Those secrets stay only
 in the local Owner dashboard under platform app data. The hosted Relay
 receives ciphertext, never snapshot plaintext. Third-party viewing is free;
-creating or renewing a hosted link requires an active Owner subscription or
-active 30-day single pass. Active subscribers cannot buy the single pass as an
-add-on.
+creating a new hosted link requires an active subscription or experience
+entitlement. Renewing, syncing, rotating the passcode, and revoking an existing
+active, unrevoked link remain free and never trigger `402`. Any verified account can buy the seven-day experience
+pass; repeat purchases add seven days only and do not add credits or active
+link slots while the experience cycle remains active.
 Paid receipts can include a scoped refund link that opens a responsive,
 no-login confirmation page showing the order amount, dates, eligibility
 conditions, and live processing state. Eligible self-service refunds are

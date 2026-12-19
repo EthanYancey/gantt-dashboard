@@ -76,7 +76,7 @@ relayTest('accepted terms create a pending order and verified payment grants ter
   });
 
   billing.requestEmailVerification({ email: 'owner@example.com' });
-  let { sessionToken } = billing.verifyEmailCode({
+  const { sessionToken } = billing.verifyEmailCode({
     email: 'owner@example.com',
     code: '123456',
   });
@@ -166,7 +166,7 @@ relayTest('early renewal and monthly-to-annual purchase stack days and credits',
   });
 
   billing.requestEmailVerification({ email: 'owner@example.com' });
-  const { sessionToken } = billing.verifyEmailCode({
+  let { sessionToken } = billing.verifyEmailCode({
     email: 'owner@example.com',
     code: '123456',
   });
@@ -214,7 +214,7 @@ relayTest('early renewal and monthly-to-annual purchase stack days and credits',
   billing.close();
 });
 
-relayTest('single experience pass grants thirty days, one credit, and one active link', () => {
+relayTest('experience pass grants seven days and repeated purchases extend days without adding credit', () => {
   let sequence = 0;
   let now = new Date('2026-12-18T08:05:00.000Z');
   const deliveries = [];
@@ -244,7 +244,7 @@ relayTest('single experience pass grants thirty days, one credit, and one active
   });
   assert.equal(order.plan, 'single');
   assert.equal(order.amountFen, 99);
-  assert.equal(order.days, 30);
+  assert.equal(order.days, 7);
   assert.equal(order.credits, 1);
 
   const paid = billing.recordVerifiedPayment({
@@ -258,12 +258,14 @@ relayTest('single experience pass grants thirty days, one credit, and one active
   });
   assert.equal(paid.entitlement.active, true);
   assert.equal(paid.entitlement.kind, 'single');
-  assert.equal(paid.entitlement.activeUntil, '2027-01-17T08:05:00.000Z');
+  assert.equal(paid.entitlement.activeUntil, '2026-12-25T08:05:00.000Z');
   assert.equal(paid.entitlement.activeLinkLimit, 1);
   assert.equal(paid.entitlement.newLinkCredits, 1);
+  assert.equal(paid.entitlement.subscription.active, false);
+  assert.equal(paid.entitlement.experience.activeUntil, '2026-12-25T08:05:00.000Z');
   const receipt = deliveries.find((message) => message.type === 'receipt');
   assert.equal(receipt?.plan, 'single');
-  assert.equal(receipt?.days, 30);
+  assert.equal(receipt?.days, 7);
   assert.equal(receipt?.credits, 1);
 
   const first = billing.reserveNewShare({
@@ -305,12 +307,51 @@ relayTest('single experience pass grants thirty days, one credit, and one active
     currency: 'CNY',
     status: 'succeeded',
   });
-  assert.equal(renewed.entitlement.activeUntil, '2027-02-16T08:05:00.000Z');
+  assert.equal(renewed.entitlement.activeUntil, '2027-01-01T08:05:00.000Z');
   assert.equal(renewed.entitlement.activeLinkLimit, 1);
-  assert.equal(renewed.entitlement.newLinkCredits, 1);
+  assert.equal(renewed.entitlement.newLinkCredits, 0);
+  assert.throws(
+    () => billing.reserveNewShare({
+      sessionToken,
+      shareId: 'sh_single_000004',
+    }),
+    /new-link creation credits/i,
+  );
+
+  now = new Date('2027-01-02T08:05:00.000Z');
+  const expired = billing.getAccountState({ sessionToken }).entitlement;
+  assert.equal(expired.active, false);
+  assert.equal(expired.kind, 'none');
+  assert.equal(expired.newLinkCredits, 0);
+  assert.throws(
+    () => billing.reserveNewShare({
+      sessionToken,
+      shareId: 'sh_single_000005',
+    }),
+    /experience pass is required/i,
+  );
+
+  const freshOrder = billing.createSubscriptionOrder({
+    sessionToken,
+    plan: 'single',
+    provider: 'alipay',
+    termsVersion: 'v1',
+    acceptedTerms: true,
+  });
+  const fresh = billing.recordVerifiedPayment({
+    provider: 'alipay',
+    providerEventId: 'evt_single_3',
+    orderId: freshOrder.orderId,
+    providerTransactionId: 'txn_single_3',
+    amountFen: 99,
+    currency: 'CNY',
+    status: 'succeeded',
+  });
+  assert.equal(fresh.entitlement.activeUntil, '2027-01-09T08:05:00.000Z');
+  assert.equal(fresh.entitlement.newLinkCredits, 1);
   const reused = billing.reserveNewShare({
     sessionToken,
-    shareId: 'sh_single_000004',
+    shareId: 'sh_single_000006',
   });
   assert.equal(reused.entitlement.activeLinks, 1);
   assert.equal(reused.entitlement.newLinkCredits, 0);
@@ -318,7 +359,68 @@ relayTest('single experience pass grants thirty days, one credit, and one active
   billing.close();
 });
 
-relayTest('active subscriptions cannot buy a single pass, while single passes can upgrade', () => {
+relayTest('overlapping experience purchases keep the credit cap at one even when unused', () => {
+  let sequence = 0;
+  const now = new Date('2026-12-18T08:05:00.000Z');
+  const billing = createBillingService({
+    now: () => now,
+    deliverEmail: () => {},
+    generateCode: () => '123456',
+    randomBytes: (size) => {
+      const bytes = Buffer.alloc(size, 9);
+      bytes[0] = sequence;
+      sequence += 1;
+      return bytes;
+    },
+  });
+
+  billing.requestEmailVerification({ email: 'overlap@example.com' });
+  const { sessionToken } = billing.verifyEmailCode({
+    email: 'overlap@example.com',
+    code: '123456',
+  });
+  const first = billing.createSubscriptionOrder({
+    sessionToken,
+    plan: 'single',
+    provider: 'alipay',
+    termsVersion: 'v1',
+    acceptedTerms: true,
+  });
+  billing.recordVerifiedPayment({
+    provider: 'alipay',
+    providerEventId: 'evt_overlap_1',
+    orderId: first.orderId,
+    providerTransactionId: 'txn_overlap_1',
+    amountFen: 99,
+    currency: 'CNY',
+    status: 'succeeded',
+  });
+  const second = billing.createSubscriptionOrder({
+    sessionToken,
+    plan: 'single',
+    provider: 'alipay',
+    termsVersion: 'v1',
+    acceptedTerms: true,
+  });
+  const paid = billing.recordVerifiedPayment({
+    provider: 'alipay',
+    providerEventId: 'evt_overlap_2',
+    orderId: second.orderId,
+    providerTransactionId: 'txn_overlap_2',
+    amountFen: 99,
+    currency: 'CNY',
+    status: 'succeeded',
+  });
+
+  assert.equal(paid.entitlement.experience.activeUntil, '2027-01-01T08:05:00.000Z');
+  assert.equal(paid.entitlement.experience.activeLinkLimit, 1);
+  assert.equal(paid.entitlement.experience.newLinkCredits, 1);
+  assert.equal(paid.entitlement.newLinkCredits, 1);
+
+  billing.close();
+});
+
+relayTest('subscription and experience buckets remain independent in either purchase order', () => {
   let sequence = 0;
   let now = new Date('2026-12-18T08:05:00.000Z');
   const billing = createBillingService({
@@ -354,16 +456,57 @@ relayTest('active subscriptions cannot buy a single pass, while single passes ca
     currency: 'CNY',
     status: 'succeeded',
   });
-  assert.throws(
-    () => billing.createSubscriptionOrder({
-      sessionToken: member.sessionToken,
-      plan: 'single',
-      provider: 'alipay',
-      termsVersion: 'v1',
-      acceptedTerms: true,
-    }),
-    /active subscription already covers/i,
-  );
+  now = new Date('2026-12-19T08:05:00.000Z');
+  const memberSingleOrder = billing.createSubscriptionOrder({
+    sessionToken: member.sessionToken,
+    plan: 'single',
+    provider: 'alipay',
+    termsVersion: 'v1',
+    acceptedTerms: true,
+  });
+  const both = billing.recordVerifiedPayment({
+    provider: 'alipay',
+    providerEventId: 'evt_member_single',
+    orderId: memberSingleOrder.orderId,
+    providerTransactionId: 'txn_member_single',
+    amountFen: 99,
+    currency: 'CNY',
+    status: 'succeeded',
+  });
+  assert.equal(both.entitlement.kind, 'both');
+  assert.equal(both.entitlement.subscription.activeUntil, '2027-01-17T08:05:00.000Z');
+  assert.equal(both.entitlement.experience.activeUntil, '2026-12-26T08:05:00.000Z');
+  assert.equal(both.entitlement.activeLinkLimit, 5);
+  assert.equal(both.entitlement.newLinkCredits, 31);
+
+  const firstShare = billing.reserveNewShare({
+    sessionToken: member.sessionToken,
+    shareId: 'sh_member_both_0001',
+  });
+  assert.equal(firstShare.entitlement.experience.newLinkCredits, 0);
+  assert.equal(firstShare.entitlement.subscription.newLinkCredits, 30);
+  assert.equal(firstShare.entitlement.newLinkCredits, 30);
+
+  const memberSingleAgain = billing.createSubscriptionOrder({
+    sessionToken: member.sessionToken,
+    plan: 'single',
+    provider: 'alipay',
+    termsVersion: 'v1',
+    acceptedTerms: true,
+  });
+  const extended = billing.recordVerifiedPayment({
+    provider: 'alipay',
+    providerEventId: 'evt_member_single_2',
+    orderId: memberSingleAgain.orderId,
+    providerTransactionId: 'txn_member_single_2',
+    amountFen: 99,
+    currency: 'CNY',
+    status: 'succeeded',
+  });
+  assert.equal(extended.entitlement.experience.activeUntil, '2027-01-02T08:05:00.000Z');
+  assert.equal(extended.entitlement.experience.newLinkCredits, 0);
+  assert.equal(extended.entitlement.subscription.activeUntil, '2027-01-17T08:05:00.000Z');
+  assert.equal(extended.entitlement.newLinkCredits, 30);
 
   billing.requestEmailVerification({ email: 'upgrade@example.com' });
   const trial = billing.verifyEmailCode({
@@ -387,7 +530,7 @@ relayTest('active subscriptions cannot buy a single pass, while single passes ca
     status: 'succeeded',
   });
 
-  now = new Date('2026-12-18T08:10:00.000Z');
+  now = new Date('2026-12-20T08:05:00.000Z');
   const upgrade = billing.createSubscriptionOrder({
     sessionToken: trial.sessionToken,
     plan: 'monthly',
@@ -405,9 +548,94 @@ relayTest('active subscriptions cannot buy a single pass, while single passes ca
     status: 'succeeded',
   });
   assert.equal(upgraded.entitlement.activeLinkLimit, 5);
-  assert.equal(upgraded.entitlement.kind, 'subscription');
+  assert.equal(upgraded.entitlement.kind, 'both');
+  assert.equal(upgraded.entitlement.experience.activeUntil, '2026-12-26T08:05:00.000Z');
+  assert.equal(upgraded.entitlement.subscription.activeUntil, '2027-01-19T08:05:00.000Z');
   assert.equal(upgraded.entitlement.newLinkCredits, 31);
-  assert.equal(upgraded.entitlement.activeUntil, '2027-02-16T08:05:00.000Z');
+
+  billing.close();
+});
+
+relayTest('expired subscription falls back to the active experience bucket', () => {
+  let sequence = 0;
+  let now = new Date('2026-12-18T08:05:00.000Z');
+  const billing = createBillingService({
+    now: () => now,
+    deliverEmail: () => {},
+    generateCode: () => '123456',
+    randomBytes: (size) => {
+      const bytes = Buffer.alloc(size, 11);
+      bytes[0] = sequence;
+      sequence += 1;
+      return bytes;
+    },
+  });
+
+  billing.requestEmailVerification({ email: 'fallback@example.com' });
+  let { sessionToken } = billing.verifyEmailCode({
+    email: 'fallback@example.com',
+    code: '123456',
+  });
+  const monthly = billing.createSubscriptionOrder({
+    sessionToken,
+    plan: 'monthly',
+    provider: 'alipay',
+    termsVersion: 'v1',
+    acceptedTerms: true,
+  });
+  billing.recordVerifiedPayment({
+    provider: 'alipay',
+    providerEventId: 'evt_fallback_monthly',
+    orderId: monthly.orderId,
+    providerTransactionId: 'txn_fallback_monthly',
+    amountFen: 1900,
+    currency: 'CNY',
+    status: 'succeeded',
+  });
+
+  now = new Date('2027-01-15T08:05:00.000Z');
+  const single = billing.createSubscriptionOrder({
+    sessionToken,
+    plan: 'single',
+    provider: 'alipay',
+    termsVersion: 'v1',
+    acceptedTerms: true,
+  });
+  const overlapping = billing.recordVerifiedPayment({
+    provider: 'alipay',
+    providerEventId: 'evt_fallback_single',
+    orderId: single.orderId,
+    providerTransactionId: 'txn_fallback_single',
+    amountFen: 99,
+    currency: 'CNY',
+    status: 'succeeded',
+  });
+  assert.equal(overlapping.entitlement.kind, 'both');
+  assert.equal(overlapping.entitlement.activeLinkLimit, 5);
+
+  now = new Date('2027-01-18T08:05:00.000Z');
+  billing.requestEmailVerification({ email: 'fallback@example.com' });
+  ({ sessionToken } = billing.verifyEmailCode({
+    email: 'fallback@example.com',
+    code: '123456',
+  }));
+  const fallback = billing.getAccountState({ sessionToken }).entitlement;
+  assert.equal(fallback.active, true);
+  assert.equal(fallback.kind, 'single');
+  assert.equal(fallback.subscription.active, false);
+  assert.equal(fallback.subscription.newLinkCredits, 0);
+  assert.equal(fallback.experience.activeUntil, '2027-01-22T08:05:00.000Z');
+  assert.equal(fallback.experience.activeLinkLimit, 1);
+  assert.equal(fallback.experience.newLinkCredits, 1);
+  assert.equal(fallback.activeLinkLimit, 1);
+  assert.equal(fallback.newLinkCredits, 1);
+
+  const reserved = billing.reserveNewShare({
+    sessionToken,
+    shareId: 'sh_fallback_000001',
+  });
+  assert.equal(reserved.entitlement.experience.newLinkCredits, 0);
+  assert.equal(reserved.entitlement.subscription.newLinkCredits, 0);
 
   billing.close();
 });
@@ -759,6 +987,218 @@ relayTest('persistent billing storage creates restrictive private files', () => 
     assert.equal(fs.statSync(path.dirname(databasePath)).mode & 0o777, 0o700);
     assert.equal(fs.statSync(databasePath).mode & 0o777, 0o600);
   }
+  fs.rmSync(tempRoot, { recursive: true, force: true });
+});
+
+relayTest('legacy 30-day experience order migrates into its independent bucket', async () => {
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gd-billing-migrate-'));
+  const databasePath = path.join(tempRoot, 'billing.sqlite');
+  const now = new Date('2026-12-18T08:05:00.000Z');
+  let sequence = 0;
+  const options = {
+    databasePath,
+    now: () => now,
+    codeSecret: Buffer.alloc(32, 9).toString('base64url'),
+    deliverEmail: () => {},
+    generateCode: () => '123456',
+    randomBytes: (size) => {
+      const bytes = Buffer.alloc(size, 7);
+      bytes[0] = sequence;
+      sequence += 1;
+      return bytes;
+    },
+  };
+  const first = createBillingService(options);
+  first.requestEmailVerification({ email: 'migrate@example.com' });
+  const { sessionToken } = first.verifyEmailCode({
+    email: 'migrate@example.com',
+    code: '123456',
+  });
+  const order = first.createSubscriptionOrder({
+    sessionToken,
+    plan: 'single',
+    provider: 'alipay',
+    termsVersion: 'v1',
+    acceptedTerms: true,
+  });
+  first.recordVerifiedPayment({
+    provider: 'alipay',
+    providerEventId: 'evt_migrate_single',
+    orderId: order.orderId,
+    providerTransactionId: 'txn_migrate_single',
+    amountFen: 99,
+    currency: 'CNY',
+    status: 'succeeded',
+  });
+  first.reserveNewShare({ sessionToken, shareId: 'sh_migrate_000001' });
+  first.close();
+
+  const { DatabaseSync } = await import('node:sqlite');
+  const db = new DatabaseSync(databasePath);
+  db.prepare('UPDATE billing_orders SET days = ? WHERE id = ?').run(30, order.orderId);
+  db.prepare(`
+    UPDATE accounts
+    SET active_until = ?, active_link_limit = 1, new_link_credits = 0,
+        credits_used = 1, credit_epoch_started_at = ?
+    WHERE email = ?
+  `).run(
+    '2027-01-17T08:05:00.000Z',
+    '2026-12-18T08:05:00.000Z',
+    'migrate@example.com',
+  );
+  db.exec('DELETE FROM account_entitlements');
+  db.close();
+
+  const reopened = createBillingService(options);
+  const migrated = reopened.getAccountState({ sessionToken }).entitlement;
+  assert.equal(migrated.active, true);
+  assert.equal(migrated.kind, 'single');
+  assert.equal(migrated.experience.activeUntil, '2027-01-17T08:05:00.000Z');
+  assert.equal(migrated.experience.activeLinkLimit, 1);
+  assert.equal(migrated.experience.newLinkCredits, 0);
+  assert.equal(migrated.subscription.active, false);
+  reopened.close();
+  fs.rmSync(tempRoot, { recursive: true, force: true });
+});
+
+relayTest('legacy dual-bucket migration assigns consumed credit to experience first', async () => {
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gd-billing-dual-'));
+  const databasePath = path.join(tempRoot, 'billing.sqlite');
+  let now = new Date('2026-12-18T08:05:00.000Z');
+  let sequence = 0;
+  const options = {
+    databasePath,
+    now: () => now,
+    codeSecret: Buffer.alloc(32, 10).toString('base64url'),
+    deliverEmail: () => {},
+    generateCode: () => '123456',
+    randomBytes: (size) => {
+      const bytes = Buffer.alloc(size, 10);
+      bytes[0] = sequence;
+      sequence += 1;
+      return bytes;
+    },
+  };
+  const first = createBillingService(options);
+  first.requestEmailVerification({ email: 'dual-migrate@example.com' });
+  const { sessionToken } = first.verifyEmailCode({
+    email: 'dual-migrate@example.com',
+    code: '123456',
+  });
+  const single = first.createSubscriptionOrder({
+    sessionToken,
+    plan: 'single',
+    provider: 'alipay',
+    termsVersion: 'v1',
+    acceptedTerms: true,
+  });
+  first.recordVerifiedPayment({
+    provider: 'alipay',
+    providerEventId: 'evt_dual_single',
+    orderId: single.orderId,
+    providerTransactionId: 'txn_dual_single',
+    amountFen: 99,
+    currency: 'CNY',
+    status: 'succeeded',
+  });
+  first.reserveNewShare({ sessionToken, shareId: 'sh_dual_000001' });
+  now = new Date('2026-12-18T09:05:00.000Z');
+  const monthly = first.createSubscriptionOrder({
+    sessionToken,
+    plan: 'monthly',
+    provider: 'alipay',
+    termsVersion: 'v1',
+    acceptedTerms: true,
+  });
+  first.recordVerifiedPayment({
+    provider: 'alipay',
+    providerEventId: 'evt_dual_monthly',
+    orderId: monthly.orderId,
+    providerTransactionId: 'txn_dual_monthly',
+    amountFen: 1900,
+    currency: 'CNY',
+    status: 'succeeded',
+  });
+  first.close();
+
+  const { DatabaseSync } = await import('node:sqlite');
+  const db = new DatabaseSync(databasePath);
+  db.prepare('UPDATE billing_orders SET days = ? WHERE id = ?').run(30, single.orderId);
+  db.exec('DELETE FROM account_entitlements');
+  db.close();
+
+  const reopened = createBillingService(options);
+  const migrated = reopened.getAccountState({ sessionToken }).entitlement;
+  assert.equal(migrated.kind, 'both');
+  assert.equal(migrated.experience.newLinkCredits, 0);
+  assert.equal(migrated.experience.activeUntil, '2027-01-17T08:05:00.000Z');
+  assert.equal(migrated.subscription.activeUntil, '2027-01-17T09:05:00.000Z');
+  assert.equal(migrated.subscription.newLinkCredits, 30);
+  assert.equal(migrated.newLinkCredits, 30);
+  reopened.close();
+  fs.rmSync(tempRoot, { recursive: true, force: true });
+});
+
+relayTest('reminder lookups read canonical entitlement rows instead of the legacy projection', async () => {
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gd-billing-reminder-source-'));
+  const databasePath = path.join(tempRoot, 'billing.sqlite');
+  const now = new Date('2026-12-18T08:05:00.000Z');
+  let sequence = 0;
+  const options = {
+    databasePath,
+    now: () => now,
+    codeSecret: Buffer.alloc(32, 11).toString('base64url'),
+    deliverEmail: () => {},
+    generateCode: () => '123456',
+    randomBytes: (size) => {
+      const bytes = Buffer.alloc(size, 11);
+      bytes[0] = sequence;
+      sequence += 1;
+      return bytes;
+    },
+  };
+  const first = createBillingService(options);
+  first.requestEmailVerification({ email: 'reminder-source@example.com' });
+  const { sessionToken } = first.verifyEmailCode({
+    email: 'reminder-source@example.com',
+    code: '123456',
+  });
+  const order = first.createSubscriptionOrder({
+    sessionToken,
+    plan: 'monthly',
+    provider: 'alipay',
+    termsVersion: 'v1',
+    acceptedTerms: true,
+  });
+  first.recordVerifiedPayment({
+    provider: 'alipay',
+    providerEventId: 'evt_reminder_source',
+    orderId: order.orderId,
+    providerTransactionId: 'txn_reminder_source',
+    amountFen: 1900,
+    currency: 'CNY',
+    status: 'succeeded',
+  });
+  first.close();
+
+  const { DatabaseSync } = await import('node:sqlite');
+  const db = new DatabaseSync(databasePath);
+  db.exec(`
+    UPDATE accounts
+    SET active_until = NULL,
+        active_link_limit = 0,
+        new_link_credits = 0,
+        credits_used = 999;
+  `);
+  db.close();
+
+  const reopened = createBillingService(options);
+  const expiring = reopened.listExpiringAccounts({ withinDays: 40 });
+  assert.equal(expiring.length, 1);
+  assert.match(expiring[0].accountId, /^acct_[A-Za-z0-9_-]+$/);
+  assert.equal(expiring[0].email, 'reminder-source@example.com');
+  assert.equal(expiring[0].activeUntil, '2027-01-17T08:05:00.000Z');
+  reopened.close();
   fs.rmSync(tempRoot, { recursive: true, force: true });
 });
 

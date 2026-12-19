@@ -90,7 +90,7 @@ test('WeChat Native checkout signs the merchant request and returns QR payload',
     currency: 'CNY',
   });
   const singleBody = JSON.parse(captured.init.body);
-  assert.equal(singleBody.description, 'Gantt Dashboard 30-day hosted-link pass');
+  assert.equal(singleBody.description, 'Gantt Dashboard 7-day hosted-link pass');
   assert.deepEqual(singleBody.amount, { total: 99, currency: 'CNY' });
 
   const auth = parseAuthorization(captured.init.headers.authorization);

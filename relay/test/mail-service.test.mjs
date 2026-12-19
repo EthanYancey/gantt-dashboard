@@ -173,7 +173,7 @@ test('payment receipt includes order, amount, term, credits, and active-until da
   assert.match(sent[0].html, /ord_abc123/);
 });
 
-test('single-pass receipt describes the standalone 30-day experience', async () => {
+test('experience-pass receipt describes the seven-day independent cycle', async () => {
   const sent = [];
   const mailer = createBillingMailer({
     fromAddress: 'no-reply@seekskills.online',
@@ -192,18 +192,47 @@ test('single-pass receipt describes the standalone 30-day experience', async () 
     plan: 'single',
     amountFen: 99,
     currency: 'CNY',
-    days: 30,
+    days: 7,
     credits: 1,
     paidAt: '2026-12-18T08:05:00.000Z',
-    activeUntil: '2027-01-17T08:05:00.000Z',
+    activeUntil: '2026-12-25T08:05:00.000Z',
   });
 
   assert.equal(sent.length, 1);
-  assert.match(sent[0].text, /30 天单次体验包/);
+  assert.match(sent[0].text, /7 天体验包/);
   assert.match(sent[0].text, /¥0\.99/);
-  assert.match(sent[0].text, /30 天，1 次新建额度/);
-  assert.match(sent[0].text, /2027-01-17/);
-  assert.match(sent[0].html, /30 天单次体验包/);
+  assert.match(sent[0].text, /体验时长：\+7 天/);
+  assert.match(sent[0].text, /连续体验周期额度上限：1 次/);
+  assert.match(sent[0].text, /体验活跃链接上限：1 个/);
+  assert.match(sent[0].text, /2026-12-25/);
+  assert.match(sent[0].html, /7 天体验包/);
+});
+
+test('expiry reminders keep existing-link management free after benefits expire', async () => {
+  const sent = [];
+  const mailer = createBillingMailer({
+    fromAddress: 'no-reply@seekskills.online',
+    transport: {
+      async send(message) {
+        sent.push(message);
+        return { id: `mail_${sent.length}` };
+      },
+    },
+  });
+
+  for (const type of ['renewal_reminder', 'expiry_notice']) {
+    await mailer.deliverEmail({
+      to: 'owner@example.com',
+      type,
+      activeUntil: '2026-12-25T08:05:00.000Z',
+    });
+  }
+
+  for (const message of sent) {
+    assert.match(message.text, /已有链接仍可/);
+    assert.match(message.text, /续期、同步、改密或撤销/);
+    assert.doesNotMatch(message.text, /无法新建或续期/);
+  }
 });
 
 test('payment receipt includes the refund link and rolling 30-day condition', async () => {

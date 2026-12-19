@@ -3,6 +3,9 @@ export const ACTIVE_LINK_LIMIT = 5;
 export const BILLING_PLANS = Object.freeze({
   monthly: Object.freeze({
     plan: 'monthly',
+    entitlementKind: 'subscription',
+    receiptLabel: '月付',
+    checkoutSubject: 'Gantt Dashboard monthly subscription',
     days: 30,
     credits: 30,
     activeLinkLimit: ACTIVE_LINK_LIMIT,
@@ -11,6 +14,9 @@ export const BILLING_PLANS = Object.freeze({
   }),
   annual: Object.freeze({
     plan: 'annual',
+    entitlementKind: 'subscription',
+    receiptLabel: '年付',
+    checkoutSubject: 'Gantt Dashboard annual subscription',
     days: 365,
     credits: 365,
     activeLinkLimit: ACTIVE_LINK_LIMIT,
@@ -19,7 +25,10 @@ export const BILLING_PLANS = Object.freeze({
   }),
   single: Object.freeze({
     plan: 'single',
-    days: 30,
+    entitlementKind: 'experience',
+    receiptLabel: '7 天体验包',
+    checkoutSubject: 'Gantt Dashboard 7-day hosted-link pass',
+    days: 7,
     credits: 1,
     activeLinkLimit: 1,
     amountFen: 99,
@@ -27,8 +36,14 @@ export const BILLING_PLANS = Object.freeze({
   }),
 });
 
+export function plansForEntitlementKind(kind) {
+  return Object.values(BILLING_PLANS)
+    .filter((definition) => definition.entitlementKind === kind)
+    .map((definition) => definition.plan);
+}
+
 export function checkoutSubjectForPlan(plan) {
-  return plan === 'single'
-    ? 'Gantt Dashboard 30-day hosted-link pass'
-    : `Gantt Dashboard ${plan} subscription`;
+  const definition = BILLING_PLANS[plan];
+  if (!definition) throw new Error('Invalid billing plan.');
+  return definition.checkoutSubject;
 }

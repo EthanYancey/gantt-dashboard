@@ -1171,8 +1171,8 @@ Scope and non-goals:
 
 Owner subscription and commercial quotas:
 
-- Publishing or renewing a hosted live share requires an active Owner
-  subscription. Third-party viewing remains free and requires no account.
+- Publishing a new hosted live share requires an active Owner subscription or
+  experience pass. Third-party viewing remains free and requires no account.
   V2.0.0 has no free real-time-share trial; free usage has no hosted-link
   quota and supports only local tracking, the live dashboard, and
   HTML/PNG/PDF/PPTX exports.
@@ -1189,23 +1189,35 @@ Owner subscription and commercial quotas:
   eligibility.
 - V2.0.0 has no login-device cap. A new device requires email verification.
   Subscription and quotas are account-global; content keys remain local.
-- Manual paid options are monthly (CNY 19, 30 days, 30 creation credits, up to
-  five active links), annual (CNY 128, 365 days, 365 creation credits, up to
-  five active links), and a standalone 30-day single pass (CNY 0.99, one
-  creation credit, up to one active link). No option auto-renews or
-  auto-debits, and existing orders retain purchase-time price.
-- The single pass is an independent experience product, not a subscription
-  add-on. An account with an active monthly or annual subscription cannot
-  purchase it. An account with a single pass can upgrade to monthly or annual;
-  repeat single-pass purchases and upgrades stack days and credits through the
-  existing entitlement calculation, while the active-link limit becomes five
-  only when a subscription is present.
+- Manual paid options are monthly (CNY 19, 30 days, 30 subscription credits,
+  up to five active links), annual (CNY 128, 365 days, 365 subscription
+  credits, up to five active links), and a standalone experience pass
+  (CNY 0.99, seven days per purchase, one experience credit, up to one active
+  experience link). No option auto-renews or auto-debits, and existing orders
+  retain purchase-time price.
+- Subscription and experience entitlements are independent buckets. Any
+  verified Owner may purchase either in any order. Purchasing one bucket does
+  not change the other bucket's expiry, credits, or link limit.
+- Subscription purchases stack only with subscription orders. Experience
+  purchases stack only with experience orders. Multiple experience purchases
+  during one continuous experience cycle add seven days each, but the total
+  experience credit cap stays one and the experience active-link cap stays
+  one. A consumed experience credit is not replenished by another purchase in
+  the same cycle. Once the experience entitlement has fully expired, a new
+  purchase starts a new seven-day cycle and resets that credit to unused.
+- The overall entitlement expires independently per bucket. The active-link
+  cap is the maximum cap among active buckets; remaining creation credits are
+  the sum of remaining credits in active buckets. Creating a link consumes the
+  expiring experience credit before subscription credits when both are
+  active.
 - Pricing surfaces show direct prices and terms without synthesized
   monthly-equivalent estimates.
-- Early renewal adds its purchased days to the later of payment time or
-  current expiry and immediately adds its 30/365/1 creation credits. Unused
-  credits accumulate until account expiry. Switching monthly to annual keeps
-  remaining days and grants the new credits without proration.
+- Subscription renewal adds its purchased days to the later of payment time or
+  the current subscription expiry and adds its 30/365 subscription credits.
+  Experience renewal adds seven experience days only when the experience
+  bucket is already active; otherwise it starts a new seven-day experience
+  cycle. Switching monthly to annual keeps remaining subscription days and
+  grants the new credits without proration.
 - A seven-day self-service full refund is available only while no creation
   credit has been consumed and no active hosted link exists. After any paid
   use, only duplicate or abnormal charges are reviewed manually. The payment
@@ -1234,23 +1246,25 @@ Owner subscription and commercial quotas:
 - V2.0.0 sends electronic receipts and entitlement statements. Automated tax
   invoicing is not included.
 - Monthly and annual subscriptions both allow at most five active hosted share
-  links. A single-pass-only entitlement allows at most one active hosted share
-  link.
+  links. An active experience bucket allows at most one active share link and
+  exposes one experience credit per continuous experience cycle.
 - Monthly allows up to 30 new share-link creations per billing cycle. Annual
-  allows up to 365 new share-link creations per billing cycle. The single pass
-  grants one new-link creation credit for its 30-day entitlement.
+  allows up to 365 new share-link creations per billing cycle. Experience
+  credit consumption is tracked independently from subscription credits and
+  does not accumulate across experience cycles.
 - Updating an existing share through `Sync to share` does not consume the
   commercial creation quota. Renewal, revocation, and passcode rotation never
-  consume quota and remain free while an active subscription or single-pass
-  entitlement covers the account. Renewal and new-link creation require an
-  active hosting entitlement; sync, passcode rotation, and revocation remain
-  available for an existing link without consuming quota.
+  consume quota. Creating a new link requires an active hosted entitlement.
+  Renewal, sync, passcode rotation, and revocation remain available for an
+  existing active, unrevoked link without an active entitlement and never
+  return `402`.
 - Revoking or expiring a link releases an active-link slot. It does not refund
   a creation already consumed in the current billing cycle.
 - Every share retains a 7, 14, or 30-day expiry choice; subscriptions do not
   create permanent links.
-- When a subscription expires, the Owner cannot create or renew hosted links.
-  Existing links remain readable only until their own configured expiry.
+- When every entitlement bucket expires, the Owner cannot create new hosted
+  links. Existing links remain readable until their configured expiry and can
+  still be renewed, synced, passcode-rotated, or revoked for free.
 - Billing, provider verification, subscription state, and entitlement
   enforcement live in the hosted Relay or a separate billing service. The
   hosted billing page supports Alipay behind one provider-neutral order and
@@ -1371,8 +1385,9 @@ Lifecycle, sync, refresh, and UI:
   end-to-end encrypted before upload; the Owner pays while viewers remain
   free; and account setup needs one verified billing email. A collapsed
   **Plans and quotas** disclosure shows free, monthly, and annual limits
-  plus the standalone 30-day single-pass limits without adding another
-  required decision. Opening the hosted account does not upload project data.
+  plus the independent seven-day experience-pass limits without adding
+  another required decision. Opening the hosted account does not upload
+  project data.
 - Owner cards mask the complete viewer link and passcode by default. Reveal
   and copy are explicit Owner actions; the local card also shows pending-sync
   status, expiry, sync time, and retry-publish state. Creation and every sync
@@ -2100,19 +2115,23 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 119. Local runtime v1 behavior, offline exports, multi-goal state, CLI
      compatibility, Node 20+ local package, zero Skill runtime dependencies,
      and zero external calls when sharing is inactive remain intact.
-120. Hosted link publishing and renewal require an active Owner monthly/annual
-     subscription or active 30-day single pass; third-party reading remains
-     free. Monthly/annual plans allow five active links and 30/365 creation
-     credits. The single pass is a standalone CNY 0.99, 30-day, one-credit,
-     one-active-link experience product, not a subscription add-on. Existing
-     links can be synced, passcode-rotated, revoked, and renewed without
-     consuming creation credits while the entitlement is active. V2.0.0
+120. Hosted link publishing requires an active subscription or experience
+     bucket; third-party reading remains free. Monthly/annual plans
+     allow five active links and 30/365 subscription credits. The experience
+     pass is CNY 0.99, seven days per purchase, one experience credit per
+     continuous experience cycle, and one active experience link. Subscription
+     and experience buckets coexist and remain independent; repeated
+     experience purchases add days only. Existing active, unrevoked links can
+     be renewed, synced, passcode-rotated, and revoked without consuming
+     creation credits or requiring an active entitlement, and never return
+     `402`.
+     V2.0.0
      exposes only the Alipay server-side
      provider adapter; the provider-neutral contract remains ready for a later
      WeChat Pay release; no provider secret enters the
      local Skill or Agent-facing output. Email verification precedes order
      creation; there is no free trial or device cap; paid purchases are manual
-     at CNY 19/128/0.99 with stacked days and credits; receipts go by
+     at CNY 19/128/0.99 with stack rules above; receipts go by
      verified email; seven-day conditional full refunds and verified email
      changes follow the rules above.
 121. Node.js 20 remains supported by the local Skill and its dependency-free
@@ -2157,6 +2176,15 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 
 ## 9. Rollout, Rollback, and Migration
 
+- Existing v2.3 billing orders migrate into independent `subscription` and
+  `experience` entitlement rows. Per-order days and credits remain attached to
+  their bucket; v2.3 cross-bucket day stacking is recalculated under the
+  independent-bucket rules.
+- `account_entitlements` is the canonical runtime source for expiry, limits,
+  remaining credits, consumed credits, and cycle epochs. Reminder queries
+  aggregate those rows directly. The aggregate entitlement columns on
+  `accounts` remain only as a write-only v2.3 migration/rollback bridge and
+  are never used to authorize, calculate, or remind after migration.
 - Initial rollout is a new repository and local symlink installation.
 - Existing v0.4 workspaces without `GOAL.md` remain readable, but their
   `project.json` goal is treated as an unconfirmed legacy projection and is not

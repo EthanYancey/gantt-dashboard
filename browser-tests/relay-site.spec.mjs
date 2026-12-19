@@ -61,7 +61,8 @@ test('public pricing route lands on the unified plans and billing page', async (
     await expect(page.locator('body')).toContainText('¥19');
     await expect(page.locator('body')).toContainText('¥128');
     await expect(page.locator('body')).toContainText('¥0.99');
-    await expect(page.locator('body')).toContainText('30 天独立体验包');
+    await expect(page.locator('body')).toContainText('7 天体验包');
+    await expect(page.locator('body')).toContainText('订阅与体验包独立计算');
     await expect(page.locator('body')).toContainText('365 次');
     await expect(page.locator('body')).toContainText('免费版无托管额度');
     await expect(page.locator('body')).not.toContainText('约 ¥');
@@ -86,7 +87,7 @@ test('annual deep link preselects annual billing', async ({ page }) => {
   });
 });
 
-test('single deep link preselects the standalone 30-day pass', async ({ page }) => {
+test('single deep link preselects the standalone 7-day experience pass', async ({ page }) => {
   await withRelay(async (baseUrl) => {
     await page.goto(`${baseUrl}/billing/?plan=single`);
     await expect(page.locator('#plan-single')).toHaveAttribute('aria-checked', 'true');

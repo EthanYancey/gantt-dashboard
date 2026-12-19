@@ -50,7 +50,7 @@ test('owner verifies email, confirms terms, and starts Alipay checkout', async (
 
     await page.locator('#plan-single').click();
     await expect(page.locator('#plan-single')).toHaveAttribute('aria-checked', 'true');
-    await expect(page.locator('#selected-plan-summary')).toContainText('30 天体验包');
+    await expect(page.locator('#selected-plan-summary')).toContainText('7 天体验包');
     await expect(page.locator('#selected-plan-summary')).toContainText('¥0.99');
 
     await page.locator('#plan-annual').click();
@@ -70,6 +70,7 @@ test('owner verifies email, confirms terms, and starts Alipay checkout', async (
     await page.locator('#code-form button[type="submit"]').click();
     await expect(page.locator('#verified-email')).toHaveText('owner@example.com');
     await expect(page.locator('#entitlement-section')).toBeVisible();
+    await expect(page.locator('#active-links-limit')).toHaveText('0');
     await expect(page.locator('#plans-section')).toBeVisible();
     await expect(page.locator('#payment-section')).toBeVisible();
     await expect(page.locator('#selected-plan-summary')).toContainText('年付');
@@ -101,8 +102,8 @@ test('owner verifies email, confirms terms, and starts Alipay checkout', async (
     await page.reload();
     await expect(page.locator('#payment-return-notice')).toContainText('支付成功');
     await expect(page.locator('#subscription-status')).toHaveText('生效中');
-    await expect(page.locator('#plan-single')).toBeDisabled();
-    await expect(page.locator('#plan-single')).toContainText('已有订阅，无需购买');
+    await expect(page.locator('#plan-single')).toBeEnabled();
+    await expect(page.locator('#plan-single')).toContainText('选择体验包');
     await page.locator('#logout-button').click();
     await expect(page.locator('#auth-form-area')).toBeVisible();
     await expect(page.locator('#plans-section')).toBeVisible();
@@ -115,7 +116,7 @@ test('owner verifies email, confirms terms, and starts Alipay checkout', async (
   expect(pageErrors).toEqual([]);
 });
 
-test('standalone single pass creates a CNY 0.99 checkout with one link and one credit', async ({ page }) => {
+test('independent 7-day experience pass creates a CNY 0.99 checkout with one link and one credit', async ({ page }) => {
   const deliveries = [];
   const pageErrors = [];
   let baseUrl = '';
@@ -149,14 +150,14 @@ test('standalone single pass creates a CNY 0.99 checkout with one link and one c
     await expect(page.locator('#code-form')).toBeVisible();
     await page.locator('#code').fill(deliveries[0].code);
     await page.locator('#code-form button[type="submit"]').click();
-    await expect(page.locator('#selected-plan-summary')).toContainText('30 天体验包');
+    await expect(page.locator('#selected-plan-summary')).toContainText('7 天体验包');
     await expect(page.locator('#selected-plan-summary')).toContainText('¥0.99');
     await page.locator('#terms-accepted').check();
     await page.locator('#pay-alipay').click();
     await page.waitForURL(`${baseUrl}/billing/?payment=return`);
     expect(createdOrder?.plan).toBe('single');
     expect(createdOrder?.amountFen).toBe(99);
-    expect(createdOrder?.days).toBe(30);
+    expect(createdOrder?.days).toBe(7);
     expect(createdOrder?.credits).toBe(1);
 
     relay.billing.recordVerifiedPayment({

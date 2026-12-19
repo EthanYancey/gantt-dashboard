@@ -29,7 +29,7 @@
     <header class="page-title">
       <div>
         <h1>订阅与账单</h1>
-        <p>选择月付、年付或 30 天单次体验包，验证接收账单的邮箱，再前往支付宝付款。支付成功后自动回到本页。免费版无托管额度，仅支持本地追踪、实时看板、HTML/PNG/PDF/PPTX 导出。</p>
+        <p>选择月付、年付或 7 天体验包，验证接收账单的邮箱，再前往支付宝付款。支付成功后自动回到本页。免费版无托管额度，仅支持本地追踪、实时看板、HTML/PNG/PDF/PPTX 导出。</p>
       </div>
       <p class="page-note">手动续费 · 不自动续费、不自动扣款 · 支付后返回本页</p>
     </header>
@@ -37,7 +37,7 @@
     <ol class="checkout-steps" id="checkout-steps" aria-label="订阅流程">
       <li id="step-plan" data-state="active">
         <span class="step-number">01</span>
-        <div><strong>选择方案</strong><small>月付、年付或单次体验包</small></div>
+        <div><strong>选择方案</strong><small>月付、年付或体验包</small></div>
       </li>
       <li id="step-email" data-state="pending">
         <span class="step-number">02</span>
@@ -55,8 +55,8 @@
       <div class="setting-label">
         <p class="step-kicker">第 1 步</p>
         <h2>选择订阅或体验方案</h2>
-        <p>月付和年付最多 {{ACTIVE_LINK_LIMIT}} 个活跃链接；单次购买固定为 30 天独立体验包，包含 {{SINGLE_CREDITS}} 次新建额度，最多 {{SINGLE_LINK_LIMIT}} 个活跃链接。</p>
-        <p>单次体验包不是订阅加购。同步已有链接、有效权益期内续期、撤销和修改密码不消耗新建额度。</p>
+        <p>月付和年付最多 {{ACTIVE_LINK_LIMIT}} 个活跃链接；体验包每次购买增加 {{SINGLE_DAYS}} 天，每个连续体验周期固定 {{SINGLE_CREDITS}} 次新建额度，最多 {{SINGLE_LINK_LIMIT}} 个活跃链接。</p>
+        <p>订阅与体验包独立计算，可同时购买。多次购买体验包只累加体验天数，不新增额度或活跃链接数；体验权益完全过期后重新购买，才会开启新的 {{SINGLE_DAYS}} 天周期并重置 {{SINGLE_CREDITS}} 次额度。</p>
       </div>
       <div class="setting-panel plan-panel" role="radiogroup" aria-label="订阅或体验方案">
         <button id="plan-monthly" class="plan-option selected" type="button" data-plan="monthly" role="radio" aria-checked="true">
@@ -80,8 +80,8 @@
         <button id="plan-single" class="plan-option" type="button" data-plan="single" role="radio" aria-checked="false">
           <span class="radio-mark" aria-hidden="true"></span>
           <span class="plan-copy">
-            <span class="plan-name">30 天体验包<small>独立体验</small></span>
-            <span class="plan-detail">{{SINGLE_DAYS}} 天 · {{SINGLE_CREDITS}} 次新建额度 · 最多 {{SINGLE_LINK_LIMIT}} 个活跃链接</span>
+            <span class="plan-name">{{SINGLE_DAYS}} 天体验包<small>独立体验</small></span>
+            <span class="plan-detail">{{SINGLE_DAYS}} 天 · {{SINGLE_CREDITS}} 次周期额度 · 最多 {{SINGLE_LINK_LIMIT}} 个活跃链接</span>
           </span>
           <span class="plan-price"><b>{{SINGLE_PRICE}}</b><small>{{SINGLE_DAYS}} 天</small></span>
           <span class="plan-cta">选择体验包</span>
@@ -146,7 +146,7 @@
       <div class="setting-label">
         <p class="step-kicker">当前权益</p>
         <h2>订阅与额度</h2>
-        <p>额度按账号全局计算。同步已有链接、续期、撤销和修改密码不消耗新建额度。</p>
+        <p>订阅与体验权益独立计算。创建新链接时优先消耗会先过期的体验额度，再消耗订阅额度；同步已有链接、续期、撤销和修改密码不消耗新建额度。</p>
       </div>
       <div class="setting-panel">
         <div class="entitlement-strip" aria-label="当前托管权益">

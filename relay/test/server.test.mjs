@@ -54,7 +54,8 @@ relayTest('public storefront serves home and redirects pricing to billing', asyn
     assert.match(html, new RegExp(`¥${BILLING_PLANS.monthly.amountFen / 100}`));
     assert.match(html, new RegExp(`¥${BILLING_PLANS.annual.amountFen / 100}`));
     assert.match(html, new RegExp(`¥${BILLING_PLANS.single.amountFen / 100}`));
-    assert.match(html, /30 天单次体验包|30 天体验包/);
+    assert.match(html, /7 天体验包/);
+    assert.match(html, /与订阅独立计算/);
     assert.match(html, /最多 1 个活跃链接/);
     assert.match(html, /365 次新建额度/);
     assert.match(html, /免费版无托管额度/);
@@ -68,6 +69,8 @@ relayTest('public storefront serves home and redirects pricing to billing', asyn
     assert.match(pricingHtml, /¥128/);
     assert.match(pricingHtml, /¥0\.99/);
     assert.match(pricingHtml, /id="plan-single"/);
+    assert.match(pricingHtml, /7 天/);
+    assert.match(pricingHtml, /独立计算/);
     assert.match(pricingHtml, /最多 1 个活跃链接/);
     assert.match(pricingHtml, /365 次/);
     assert.match(pricingHtml, /免费版无托管额度/);
@@ -799,7 +802,7 @@ relayTest('owner creates an encrypted share once and updates it without another 
   }
 });
 
-relayTest('expired entitlement still allows existing-link sync, passcode rotation, and revoke without 402', async () => {
+relayTest('expired entitlement still allows existing-link renewal, sync, passcode rotation, and revoke without 402', async () => {
   let sequence = 0;
   let now = new Date('2026-12-18T08:00:00.000Z');
   const fixture = await startRelay(() => {}, {
@@ -891,13 +894,16 @@ relayTest('expired entitlement still allows existing-link sync, passcode rotatio
     assert.equal(blockedNew.status, 402);
     assert.equal((await blockedNew.json()).error, 'hosting_entitlement_required');
 
-    const blockedRenew = await fetch(`${fixture.baseUrl}/api/shares/${shareId}/renew`, {
+    const renewed = await fetch(`${fixture.baseUrl}/api/shares/${shareId}/renew`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', cookie },
       body: JSON.stringify({ expiresDays: 14 }),
     });
-    assert.equal(blockedRenew.status, 409);
-    assert.equal((await blockedRenew.json()).error, 'hosting_entitlement_required');
+    assert.equal(renewed.status, 200);
+    assert.equal(
+      (await renewed.json()).expiresAt,
+      '2027-02-01T08:00:00.000Z',
+    );
 
     const synced = await fetch(`${fixture.baseUrl}/api/shares/${shareId}`, {
       method: 'PUT',

@@ -15,8 +15,10 @@ external request.
   AES-256-GCM, and keeps the 256-bit content key on the Owner computer and in
   the viewer URL fragment. The Relay stores ciphertext and routing metadata,
   never plaintext snapshots, content keys, or passcodes.
-- Creating or renewing a hosted link requires billing entitlement. Viewer
-  access is free and requires no account.
+- Creating a new hosted link requires billing entitlement. Renewal, sync,
+  passcode rotation, and revocation for an existing active, unrevoked link
+  remain free and never return `402`. Viewer access is free and requires no
+  account.
 - The Relay binds `127.0.0.1` behind Caddy HTTPS. It sets `no-store`, strict
   CSP, `nosniff`, frame denial, and `noindex`; request bodies are size bounded.
 - Password-protected shares use PBKDF2 verifiers, constant-time comparison,

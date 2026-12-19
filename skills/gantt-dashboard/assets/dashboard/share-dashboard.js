@@ -329,11 +329,24 @@ function renderQuota() {
     'share-quota-links',
     `${entitlement.activeLinks} / ${overview?.limits?.maxActiveLinks ?? 5}`,
   );
+  const expiries = [];
+  if (entitlement.subscription?.active && entitlement.subscription.activeUntil) {
+    expiries.push(
+      `${t('share_quota_subscription_short')} ${formatDate(entitlement.subscription.activeUntil)}`,
+    );
+  }
+  if (entitlement.experience?.active && entitlement.experience.activeUntil) {
+    expiries.push(
+      `${t('share_quota_experience_short')} ${formatDate(entitlement.experience.activeUntil)}`,
+    );
+  }
   setText(
     'share-quota-expiry',
-    entitlement.active && entitlement.activeUntil
-      ? formatDate(entitlement.activeUntil)
-      : t('share_quota_inactive'),
+    expiries.length
+      ? expiries.join(' · ')
+      : entitlement.active && entitlement.activeUntil
+        ? formatDate(entitlement.activeUntil)
+        : t('share_quota_inactive'),
   );
 }
 
@@ -580,11 +593,7 @@ function renderShares() {
       }
       const renew = element('button', 'share-button subtle', t('share_renew'));
       renew.type = 'button';
-      renew.disabled = !overview.connected
-        || Boolean(overview.entitlement && !overview.entitlement.active);
-      if (renew.disabled && overview.connected) {
-        renew.title = t('share_error_subscription');
-      }
+      renew.disabled = !overview.connected;
       renew.addEventListener('click', () => {
         const days = Number(renewSelect.value);
         openActionDialog({

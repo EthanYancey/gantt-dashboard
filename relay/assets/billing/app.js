@@ -105,16 +105,11 @@ function syncPlanAvailability() {
   const single = byId('plan-single');
   if (!single) return;
   const entitlement = state.account?.entitlement;
-  const subscriptionActive = entitlement?.kind === 'subscription';
-  single.disabled = subscriptionActive;
-  single.querySelector('.plan-cta').textContent = subscriptionActive
-    ? '已有订阅，无需购买'
-    : entitlement?.kind === 'single'
-      ? '再买 30 天'
-      : '选择体验包';
-  if (subscriptionActive && state.plan === 'single') {
-    selectPlan('monthly');
-  }
+  single.disabled = false;
+  const duration = single.querySelector('.plan-price small')?.textContent?.trim();
+  single.querySelector('.plan-cta').textContent = entitlement?.experience?.active
+    ? (duration ? `再买 ${duration}` : '再买体验包')
+    : '选择体验包';
 }
 
 function applyAccount(accountState) {
@@ -225,20 +220,32 @@ async function manageShare(shareId, action, button) {
 }
 
 function renderEntitlement(entitlement) {
-  const activeLinkLimit = Number(entitlement.activeLinkLimit) || 5;
+  const activeLinkLimit = Math.max(0, Number(entitlement.activeLinkLimit) || 0);
   byId('subscription-status').textContent = entitlement.active ? '生效中' : '未开通';
-  byId('subscription-expiry').textContent = entitlement.activeUntil
-    ? new Date(entitlement.activeUntil).toLocaleDateString('zh-CN', {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    })
-    : '—';
+  const formatDay = (value) => new Date(value).toLocaleDateString('zh-CN', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  });
+  const expiries = [];
+  if (entitlement.subscription?.activeUntil) {
+    expiries.push(`订阅 ${formatDay(entitlement.subscription.activeUntil)}`);
+  }
+  if (entitlement.experience?.activeUntil) {
+    expiries.push(`体验 ${formatDay(entitlement.experience.activeUntil)}`);
+  }
+  byId('subscription-expiry').textContent = expiries.length
+    ? expiries.join(' · ')
+    : entitlement.activeUntil
+      ? formatDay(entitlement.activeUntil)
+      : '—';
   byId('active-links').textContent = String(entitlement.activeLinks ?? 0);
   byId('active-links-limit').textContent = String(activeLinkLimit);
   byId('creation-credits').textContent = String(entitlement.newLinkCredits ?? 0);
   const activeLinks = Math.max(0, Math.min(activeLinkLimit, Number(entitlement.activeLinks) || 0));
-  byId('active-links-meter').style.width = `${activeLinks / activeLinkLimit * 100}%`;
+  byId('active-links-meter').style.width = activeLinkLimit > 0
+    ? `${activeLinks / activeLinkLimit * 100}%`
+    : '0%';
 }
 
 async function loadAccount() {
@@ -370,12 +377,9 @@ async function createCheckout(provider, button) {
       }),
     });
     if (!response.ok) {
-      const errorCode = body?.code || body?.error;
-      const message = errorCode === 'active_subscription'
-        ? '当前账号已有有效订阅，无需再买单次体验包。'
-        : body?.message === 'Selected payment provider is unavailable.'
-          ? '支付宝电脑网站支付暂不可用，请稍后重试。'
-          : body?.message || '订单创建失败，请稍后重试。';
+      const message = body?.message === 'Selected payment provider is unavailable.'
+        ? '支付宝电脑网站支付暂不可用，请稍后重试。'
+        : body?.message || '订单创建失败，请稍后重试。';
       throw new Error(message);
     }
     const checkout = body.checkout ?? {};

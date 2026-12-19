@@ -2,10 +2,25 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { BILLING_PLANS } from './billing-plans.mjs';
+import { BILLING_PLANS, plansForEntitlementKind } from './billing-plans.mjs';
 
 export { BILLING_PLANS };
 
+const SUBSCRIPTION_PLANS = new Set(plansForEntitlementKind('subscription'));
+const EXPERIENCE_PLANS = new Set(plansForEntitlementKind('experience'));
+const SUBSCRIPTION_LINK_LIMIT = Math.max(
+  ...[...SUBSCRIPTION_PLANS].map(
+    (plan) => Number(BILLING_PLANS[plan].activeLinkLimit),
+  ),
+);
+const EXPERIENCE_CREDIT_CAP = Math.max(
+  ...[...EXPERIENCE_PLANS].map((plan) => Number(BILLING_PLANS[plan].credits)),
+);
+const EXPERIENCE_LINK_LIMIT = Math.max(
+  ...[...EXPERIENCE_PLANS].map(
+    (plan) => Number(BILLING_PLANS[plan].activeLinkLimit),
+  ),
+);
 const EMAIL_VERIFICATION_TTL_MS = 10 * 60 * 1000;
 const LOCAL_CONNECT_CODE_TTL_MS = 10 * 60 * 1000;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -155,6 +170,18 @@ function initializeSchema(db) {
       last_seen_at TEXT NOT NULL,
       expires_at TEXT NOT NULL,
       revoked_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS account_entitlements (
+      account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL CHECK (kind IN ('subscription', 'experience')),
+      active_until TEXT,
+      link_limit INTEGER NOT NULL DEFAULT 0,
+      credits_remaining INTEGER NOT NULL DEFAULT 0,
+      credits_used INTEGER NOT NULL DEFAULT 0,
+      epoch_started_at TEXT,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (account_id, kind)
     );
 
     CREATE TABLE IF NOT EXISTS local_connect_codes (
@@ -328,18 +355,24 @@ export function createBillingService({
       WHERE id = ?
     `),
     findAccountByEmail: db.prepare(`
-      SELECT id, email, email_verified_at, active_until, active_link_limit,
-             new_link_credits, active_links, credits_used,
-             credit_epoch_started_at, created_at, updated_at
+      SELECT id, email, email_verified_at, created_at, updated_at
       FROM accounts
       WHERE email = ?
     `),
     findAccountById: db.prepare(`
-      SELECT id, email, email_verified_at, active_until, active_link_limit,
-             new_link_credits, active_links, credits_used,
-             credit_epoch_started_at, created_at, updated_at
+      SELECT id, email, email_verified_at, created_at, updated_at
       FROM accounts
       WHERE id = ?
+    `),
+    listAccountsNeedingEntitlementMigration: db.prepare(`
+      SELECT a.id, a.email, a.email_verified_at, a.active_until, a.active_link_limit,
+             a.new_link_credits, a.active_links, a.credits_used,
+             a.credit_epoch_started_at, a.created_at, a.updated_at
+      FROM accounts a
+      WHERE NOT EXISTS (
+        SELECT 1 FROM account_entitlements e WHERE e.account_id = a.id
+      )
+      ORDER BY a.id ASC
     `),
     insertAccount: db.prepare(`
       INSERT INTO accounts
@@ -357,9 +390,7 @@ export function createBillingService({
       VALUES (?, ?, ?, ?, ?)
     `),
     findSession: db.prepare(`
-      SELECT a.id, a.email, a.email_verified_at, a.active_until, a.active_link_limit,
-             a.new_link_credits, a.active_links, a.credits_used,
-             a.credit_epoch_started_at, a.created_at, a.updated_at
+      SELECT a.id, a.email, a.email_verified_at, a.created_at, a.updated_at
       FROM account_sessions s
       JOIN accounts a ON a.id = s.account_id
       WHERE s.token_hash = ? AND s.revoked_at IS NULL AND s.expires_at > ?
@@ -469,17 +500,53 @@ export function createBillingService({
         AND updated_at <= ? AND updated_at > ?
       ORDER BY updated_at ASC
     `),
-    updateAccountEntitlement: db.prepare(`
+    // v2.3 migration/rollback bridge only. Runtime reads use account_entitlements.
+    projectLegacyAccountEntitlement: db.prepare(`
       UPDATE accounts
-      SET active_until = ?, active_link_limit = ?, new_link_credits = ?, updated_at = ?
+      SET active_until = ?,
+          active_link_limit = ?,
+          new_link_credits = ?,
+          credits_used = ?,
+          credit_epoch_started_at = ?,
+          updated_at = ?
       WHERE id = ?
     `),
-    listEntitlementOrders: db.prepare(`
+    listAccountEntitlements: db.prepare(`
+      SELECT account_id, kind, active_until, link_limit, credits_remaining,
+             credits_used, epoch_started_at, updated_at
+      FROM account_entitlements
+      WHERE account_id = ?
+      ORDER BY kind ASC
+    `),
+    findAccountEntitlement: db.prepare(`
+      SELECT account_id, kind, active_until, link_limit, credits_remaining,
+             credits_used, epoch_started_at, updated_at
+      FROM account_entitlements
+      WHERE account_id = ? AND kind = ?
+    `),
+    upsertAccountEntitlement: db.prepare(`
+      INSERT INTO account_entitlements
+        (account_id, kind, active_until, link_limit, credits_remaining,
+         credits_used, epoch_started_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(account_id, kind) DO UPDATE SET
+        active_until = excluded.active_until,
+        link_limit = excluded.link_limit,
+        credits_remaining = excluded.credits_remaining,
+        credits_used = excluded.credits_used,
+        epoch_started_at = excluded.epoch_started_at,
+        updated_at = excluded.updated_at
+    `),
+    incrementEntitlementCreditsUsed: db.prepare(`
+      UPDATE account_entitlements
+      SET credits_used = credits_used + 1, updated_at = ?
+      WHERE account_id = ? AND kind = ?
+    `),
+    listPaidOrdersByAccount: db.prepare(`
       SELECT id, plan, paid_at, days, credits
       FROM billing_orders
       WHERE account_id = ? AND status = 'paid'
         AND paid_at IS NOT NULL
-        AND (? IS NULL OR paid_at >= ?)
       ORDER BY paid_at ASC, id ASC
     `),
     markRefundPending: db.prepare(`
@@ -573,33 +640,27 @@ export function createBillingService({
       FROM billing_share_reservations
       WHERE account_id = ? AND created_at >= ?
     `),
-    incrementCreditsUsed: db.prepare(`
-      UPDATE accounts
-      SET credits_used = credits_used + 1, updated_at = ?
-      WHERE id = ?
-    `),
-    resetCreditEpoch: db.prepare(`
-      UPDATE accounts
-      SET credits_used = 0,
-          credit_epoch_started_at = ?,
-          updated_at = ?
-      WHERE id = ?
-    `),
     releaseShareReservation: db.prepare(`
       UPDATE billing_share_reservations
       SET released_at = ?
       WHERE share_id = ? AND released_at IS NULL
     `),
     listExpiringAccounts: db.prepare(`
-      SELECT id, email, active_until
-      FROM accounts
-      WHERE active_until > ? AND active_until <= ?
+      SELECT a.id, a.email, MAX(e.active_until) AS active_until
+      FROM accounts a
+      JOIN account_entitlements e ON e.account_id = a.id
+      WHERE e.active_until IS NOT NULL
+      GROUP BY a.id, a.email
+      HAVING MAX(e.active_until) > ? AND MAX(e.active_until) <= ?
       ORDER BY active_until ASC
     `),
     listRecentlyExpiredAccounts: db.prepare(`
-      SELECT id, email, active_until
-      FROM accounts
-      WHERE active_until <= ? AND active_until > ?
+      SELECT a.id, a.email, MAX(e.active_until) AS active_until
+      FROM accounts a
+      JOIN account_entitlements e ON e.account_id = a.id
+      WHERE e.active_until IS NOT NULL
+      GROUP BY a.id, a.email
+      HAVING MAX(e.active_until) <= ? AND MAX(e.active_until) > ?
       ORDER BY active_until DESC
     `),
     claimReminder: db.prepare(`
@@ -619,12 +680,6 @@ export function createBillingService({
       id: row.id,
       email: row.email,
       emailVerifiedAt: row.email_verified_at,
-      activeUntil: row.active_until,
-      activeLinkLimit: Number(row.active_link_limit ?? 0),
-      newLinkCredits: Number(row.new_link_credits),
-      activeLinks: Number(row.active_links),
-      creditsUsed: Number(row.credits_used),
-      creditEpochStartedAt: row.credit_epoch_started_at,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     };
@@ -644,22 +699,48 @@ export function createBillingService({
     return accountFromRow(row);
   }
 
-  function entitlementFromAccount(account, current) {
-    const kind = entitlementKindFromAccount(account, current);
-    const active = kind !== 'none';
+  function entitlementRows(accountId) {
+    return Object.fromEntries(
+      statements.listAccountEntitlements.all(accountId).map((row) => [row.kind, row]),
+    );
+  }
+
+  function entitlementBucket(row, current, kind) {
+    const active = Boolean(row?.active_until && row.active_until > current);
     return {
       active,
+      activeUntil: active ? row.active_until : null,
+      activeLinkLimit: active ? Number(row.link_limit) || 0 : 0,
+      newLinkCredits: active ? Math.max(0, Number(row.credits_remaining) || 0) : 0,
       kind,
-      activeUntil: active ? account.activeUntil : null,
-      activeLinks: active ? account.activeLinks : 0,
-      activeLinkLimit: active ? account.activeLinkLimit : 0,
-      newLinkCredits: active ? account.newLinkCredits : 0,
     };
   }
 
-  function entitlementKindFromAccount(account, current) {
-    if (!account.activeUntil || account.activeUntil <= current) return 'none';
-    return Number(account.activeLinkLimit) > 1 ? 'subscription' : 'single';
+  function entitlementFromAccount(account, current) {
+    const rows = entitlementRows(account.id);
+    const subscription = entitlementBucket(rows.subscription, current, 'subscription');
+    const experience = entitlementBucket(rows.experience, current, 'experience');
+    const active = subscription.active || experience.active;
+    const kind = subscription.active && experience.active
+      ? 'both'
+      : subscription.active
+        ? 'subscription'
+        : experience.active
+          ? 'single'
+          : 'none';
+    const activeExpiries = [
+      subscription.active ? subscription.activeUntil : null,
+      experience.active ? experience.activeUntil : null,
+    ].filter(Boolean).sort();
+    return {
+      active,
+      kind,
+      activeUntil: activeExpiries.at(-1) ?? null,
+      activeLinkLimit: Math.max(subscription.activeLinkLimit, experience.activeLinkLimit),
+      newLinkCredits: subscription.newLinkCredits + experience.newLinkCredits,
+      subscription,
+      experience,
+    };
   }
 
   function orderFromRow(row) {
@@ -712,32 +793,124 @@ export function createBillingService({
     };
   }
 
+  function entitlementKindForPlan(plan) {
+    return BILLING_PLANS[plan]?.entitlementKind ?? 'subscription';
+  }
+
+  function ordersForEntitlementKind(orders, kind) {
+    const plans = kind === 'experience' ? EXPERIENCE_PLANS : SUBSCRIPTION_PLANS;
+    return orders.filter((order) => plans.has(order.plan));
+  }
+
+  function calculateBucketUntil(orders, epochStartedAt) {
+    let activeUntil = null;
+    for (const order of orders) {
+      if (epochStartedAt && order.paid_at < epochStartedAt) continue;
+      const startsAt = activeUntil && activeUntil > order.paid_at
+        ? activeUntil
+        : order.paid_at;
+      activeUntil = addDays(startsAt, Number(order.days));
+    }
+    return activeUntil;
+  }
+
+  function prepareEntitlementBucket({ accountId, plan, paidAt }) {
+    const kind = entitlementKindForPlan(plan);
+    const row = statements.findAccountEntitlement.get(accountId, kind);
+    const active = Boolean(row?.active_until && row.active_until > paidAt);
+    if (active) return;
+    statements.upsertAccountEntitlement.run(
+      accountId,
+      kind,
+      null,
+      0,
+      0,
+      0,
+      paidAt,
+      paidAt,
+    );
+  }
+
   function recomputeAccountEntitlement(accountId, updatedAt = nowIso(now)) {
     const account = accountFromRow(statements.findAccountById.get(accountId));
-    const orders = statements.listEntitlementOrders.all(
-      accountId,
-      account.creditEpochStartedAt,
-      account.creditEpochStartedAt,
+    const rows = entitlementRows(accountId);
+    const orders = statements.listPaidOrdersByAccount.all(accountId);
+
+    const subscriptionRow = rows.subscription ?? null;
+    const subscriptionEpoch = subscriptionRow?.epoch_started_at ?? null;
+    const subscriptionOrders = ordersForEntitlementKind(orders, 'subscription');
+    const subscriptionUntil = calculateBucketUntil(
+      subscriptionOrders,
+      subscriptionEpoch,
     );
-    let activeUntil = null;
-    let activeLinkLimit = 0;
-    let purchasedCredits = 0;
-    for (const order of orders) {
-      const paidAt = order.paid_at;
-      const startsAt = activeUntil && activeUntil > paidAt ? activeUntil : paidAt;
-      activeUntil = addDays(startsAt, Number(order.days));
-      const orderPlan = BILLING_PLANS[order.plan];
-      activeLinkLimit = Math.max(
-        activeLinkLimit,
-        Number(orderPlan?.activeLinkLimit ?? 0),
-      );
-      purchasedCredits += Number(order.credits);
-    }
-    const newLinkCredits = Math.max(0, purchasedCredits - account.creditsUsed);
-    statements.updateAccountEntitlement.run(
+    const subscriptionPurchased = subscriptionOrders
+      .filter((order) => !subscriptionEpoch || order.paid_at >= subscriptionEpoch)
+      .reduce((sum, order) => sum + Number(order.credits), 0);
+    const subscriptionUsed = Math.max(0, Number(subscriptionRow?.credits_used ?? 0));
+    const subscriptionActive = Boolean(
+      subscriptionUntil && subscriptionUntil > updatedAt,
+    );
+    const subscriptionRemaining = subscriptionActive
+      ? Math.max(0, subscriptionPurchased - subscriptionUsed)
+      : 0;
+    const subscriptionLinkLimit = subscriptionActive
+      ? SUBSCRIPTION_LINK_LIMIT
+      : 0;
+    statements.upsertAccountEntitlement.run(
+      accountId,
+      'subscription',
+      subscriptionUntil,
+      subscriptionLinkLimit,
+      subscriptionRemaining,
+      subscriptionUsed,
+      subscriptionEpoch,
+      updatedAt,
+    );
+
+    const experienceRow = rows.experience ?? null;
+    const experienceEpoch = experienceRow?.epoch_started_at ?? null;
+    const experienceOrders = ordersForEntitlementKind(orders, 'experience');
+    const experienceUntil = calculateBucketUntil(experienceOrders, experienceEpoch);
+    const experienceUsed = Math.min(
+      EXPERIENCE_CREDIT_CAP,
+      Math.max(0, Number(experienceRow?.credits_used ?? 0)),
+    );
+    const experienceActive = Boolean(
+      experienceUntil && experienceUntil > updatedAt,
+    );
+    const experienceRemaining = experienceActive
+      ? Math.max(0, EXPERIENCE_CREDIT_CAP - experienceUsed)
+      : 0;
+    const experienceLinkLimit = experienceActive ? EXPERIENCE_LINK_LIMIT : 0;
+    statements.upsertAccountEntitlement.run(
+      accountId,
+      'experience',
+      experienceUntil,
+      experienceLinkLimit,
+      experienceRemaining,
+      experienceUsed,
+      experienceEpoch,
+      updatedAt,
+    );
+
+    const activeUntil = [subscriptionUntil, experienceUntil]
+      .filter(Boolean)
+      .sort()
+      .at(-1) ?? null;
+    const activeLinkLimit = Math.max(
+      subscriptionLinkLimit,
+      experienceLinkLimit,
+    );
+    const newLinkCredits = subscriptionRemaining + experienceRemaining;
+    const epochs = [subscriptionEpoch, experienceEpoch]
+      .filter(Boolean)
+      .sort();
+    statements.projectLegacyAccountEntitlement.run(
       activeUntil,
       activeLinkLimit,
       newLinkCredits,
+      subscriptionUsed + experienceUsed,
+      epochs[0] ?? null,
       updatedAt,
       accountId,
     );
@@ -857,7 +1030,7 @@ export function createBillingService({
       const account = accountFromRow(statements.findAccountById.get(orderRow.account_id));
       return {
         order: orderFromRow(orderRow),
-        entitlement: entitlementFromAccount(account, nowIso(now)),
+          entitlement: accountState(account, nowIso(now)).entitlement,
       };
     }
     throw new BillingError('Order was already processed by another payment event.', 'order_conflict', 409);
@@ -879,6 +1052,72 @@ export function createBillingService({
     }
     return row;
   }
+
+  function migrateLegacyEntitlements() {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      for (const accountRow of statements.listAccountsNeedingEntitlementMigration.all()) {
+        const orders = statements.listPaidOrdersByAccount.all(accountRow.id);
+        if (!orders.length) continue;
+        const epoch = accountRow.credit_epoch_started_at;
+        const scopedOrders = orders.filter(
+          (order) => !epoch || order.paid_at >= epoch,
+        );
+        const subscriptionOrders = ordersForEntitlementKind(
+          scopedOrders,
+          'subscription',
+        );
+        const experienceOrders = ordersForEntitlementKind(
+          scopedOrders,
+          'experience',
+        );
+        const subscriptionPurchased = subscriptionOrders.reduce(
+          (sum, order) => sum + Number(order.credits),
+          0,
+        );
+        const totalUsed = Math.max(0, Number(accountRow.credits_used) || 0);
+        const experienceUsed = experienceOrders.length
+          ? Math.min(EXPERIENCE_CREDIT_CAP, totalUsed)
+          : 0;
+        const subscriptionUsed = subscriptionOrders.length
+          ? Math.min(subscriptionPurchased, Math.max(0, totalUsed - experienceUsed))
+          : 0;
+        if (subscriptionOrders.length) {
+          statements.upsertAccountEntitlement.run(
+            accountRow.id,
+            'subscription',
+            null,
+            0,
+            0,
+            subscriptionUsed,
+            epoch ?? subscriptionOrders[0].paid_at,
+            accountRow.updated_at,
+          );
+        }
+        if (experienceOrders.length) {
+          statements.upsertAccountEntitlement.run(
+            accountRow.id,
+            'experience',
+            null,
+            0,
+            0,
+            experienceUsed,
+            epoch ?? experienceOrders[0].paid_at,
+            accountRow.updated_at,
+          );
+        }
+        if (subscriptionOrders.length || experienceOrders.length) {
+          recomputeAccountEntitlement(accountRow.id, nowIso(now));
+        }
+      }
+      db.exec('COMMIT');
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+  }
+
+  migrateLegacyEntitlements();
 
   return {
     requestEmailVerification({ email, purpose = 'checkout' } = {}) {
@@ -1112,16 +1351,6 @@ export function createBillingService({
       }
       const account = accountFromSession(sessionToken);
       const spec = planSpec(plan);
-      if (
-        spec.plan === 'single'
-        && entitlementKindFromAccount(account, nowIso(now)) === 'subscription'
-      ) {
-        throw new BillingError(
-          'An active subscription already covers hosted links. Buy the single experience pass only after it expires.',
-          'active_subscription',
-          409,
-        );
-      }
       const normalizedProvider = paymentProvider(provider);
       const createdAt = nowIso(now);
       const expiryCutoff = new Date(
@@ -1164,7 +1393,7 @@ export function createBillingService({
         throw new BillingError('Verified provider identifiers are required.', 'invalid_payment_event');
       }
       if (String(status ?? '').toLowerCase() !== 'succeeded') {
-        throw new BillingError('Only successful verified payments can activate a subscription.', 'payment_not_succeeded');
+        throw new BillingError('Only successful verified payments can grant paid entitlement.', 'payment_not_succeeded');
       }
       if (!Number.isInteger(amountFen) || amountFen < 0) {
         throw new BillingError('Payment amount is invalid.', 'invalid_payment_amount');
@@ -1175,14 +1404,14 @@ export function createBillingService({
       try {
         const orderRow = statements.findOrder.get(normalizedOrderId);
         if (!orderRow) {
-          throw new BillingError('Subscription order was not found.', 'order_not_found', 404);
+          throw new BillingError('Billing order was not found.', 'order_not_found', 404);
         }
         if (
           orderRow.provider !== normalizedProvider
           || Number(orderRow.amount_fen) !== amountFen
           || orderRow.currency !== normalizedCurrency
         ) {
-          throw new BillingError('Payment does not match the subscription order.', 'payment_mismatch');
+          throw new BillingError('Payment does not match the billing order.', 'payment_mismatch');
         }
         if (!['pending_payment', 'expired'].includes(orderRow.status)) {
           const result = duplicatePaymentResult(orderRow, {
@@ -1195,10 +1424,11 @@ export function createBillingService({
         }
         const account = accountFromRow(statements.findAccountById.get(orderRow.account_id));
         const paidAt = nowIso(now);
-        const existingActive = Boolean(account.activeUntil && account.activeUntil > paidAt);
-        if (!existingActive) {
-          statements.resetCreditEpoch.run(paidAt, paidAt, account.id);
-        }
+        prepareEntitlementBucket({
+          accountId: account.id,
+          plan: orderRow.plan,
+          paidAt,
+        });
         const refundToken = `${randomBase64url(randomBytes, 32)}${normalizedOrderId}`;
         const refundTokenHash = hashToken(refundToken, codeSecret);
         const refundTokenExpiresAt = new Date(
@@ -1216,6 +1446,10 @@ export function createBillingService({
         );
         const updatedAccount = recomputeAccountEntitlement(account.id, paidAt);
         const paidOrder = statements.findOrder.get(normalizedOrderId);
+        const updatedEntitlement = accountState(updatedAccount, paidAt).entitlement;
+        const receiptActiveUntil = entitlementKindForPlan(paidOrder.plan) === 'experience'
+          ? updatedEntitlement.experience.activeUntil
+          : updatedEntitlement.subscription.activeUntil;
         db.exec('COMMIT');
         try {
           const delivery = deliverEmail({
@@ -1228,7 +1462,7 @@ export function createBillingService({
             days: Number(paidOrder.days),
             credits: Number(paidOrder.credits),
             paidAt,
-            activeUntil: updatedAccount.activeUntil,
+            activeUntil: receiptActiveUntil,
             refundUrl: `${normalizedRefundBaseUrl}/billing/refund/${refundToken}`,
             refundExpiresAt: refundTokenExpiresAt,
           });
@@ -1240,7 +1474,7 @@ export function createBillingService({
         }
         return {
           order: orderFromRow(paidOrder),
-          entitlement: accountState(updatedAccount, paidAt).entitlement,
+          entitlement: updatedEntitlement,
         };
       } catch (error) {
         try { db.exec('ROLLBACK'); } catch { /* transaction already closed */ }
@@ -1553,15 +1787,16 @@ export function createBillingService({
         }
         const current = nowIso(now);
         const refreshed = accountFromRow(statements.findAccountById.get(account.id));
-        if (!refreshed.activeUntil || refreshed.activeUntil <= current) {
+        const entitlement = entitlementFromAccount(refreshed, current);
+        if (!entitlement.active) {
           throw new BillingError(
-            'An active subscription or 30-day single pass is required to create a hosted link.',
+            'An active subscription or experience pass is required to create a hosted link.',
             'hosting_entitlement_required',
             402,
           );
         }
         const activeLinks = Number(statements.countActiveShares.get(account.id).count);
-        const activeLinkLimit = Number(refreshed.activeLinkLimit) || 1;
+        const activeLinkLimit = entitlement.activeLinkLimit;
         if (activeLinks >= activeLinkLimit) {
           throw new BillingError(
             `The account has reached its active hosted link limit (${activeLinkLimit}).`,
@@ -1569,11 +1804,19 @@ export function createBillingService({
             409,
           );
         }
-        if (refreshed.newLinkCredits <= 0) {
+        if (entitlement.newLinkCredits <= 0) {
           throw new BillingError('No new-link creation credits remain.', 'creation_quota_exhausted', 409);
         }
+        const creditKind = entitlement.experience.active
+          && entitlement.experience.newLinkCredits > 0
+          ? 'experience'
+          : 'subscription';
         statements.insertShareReservation.run(normalizedShareId, account.id, current);
-        statements.incrementCreditsUsed.run(current, account.id);
+        statements.incrementEntitlementCreditsUsed.run(
+          current,
+          account.id,
+          creditKind,
+        );
         const updated = recomputeAccountEntitlement(account.id, current);
         db.exec('COMMIT');
         return {

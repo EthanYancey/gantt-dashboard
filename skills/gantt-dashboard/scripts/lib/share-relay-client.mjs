@@ -39,10 +39,10 @@ function relayError(status, body, fallback) {
     || `http_${status}`;
   const safeMessages = {
     authentication_required: 'Hosted account connection expired. Reconnect it in the local Owner dashboard.',
-    subscription_required: 'An active subscription or 30-day single pass is required to create or renew hosted links.',
-    hosting_entitlement_required: 'An active subscription or 30-day single pass is required to create or renew hosted links.',
+    subscription_required: 'An active subscription or experience pass is required to create new hosted links.',
+    hosting_entitlement_required: 'An active subscription or experience pass is required to create new hosted links.',
     active_link_limit: 'The account has reached its active hosted-link limit.',
-    creation_quota_exhausted: 'No new-link credits remain in the current subscription or 30-day single pass.',
+    creation_quota_exhausted: 'No new-link credits remain in the active subscription or experience entitlement.',
     share_not_found: 'Hosted share was not found or is no longer active.',
     share_unavailable: 'Hosted share is no longer available.',
     invalid_share_envelope: 'Relay rejected the encrypted snapshot format.',

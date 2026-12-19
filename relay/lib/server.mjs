@@ -480,13 +480,6 @@ export function createRelayServer({
         const accountState = billing.getAccountState({
           sessionToken: ownerSessionToken(request),
         });
-        if (!accountState.entitlement.active) {
-          throw new BillingError(
-            'An active subscription or 30-day single pass is required to renew a hosted link.',
-            'hosting_entitlement_required',
-            409,
-          );
-        }
         const account = accountState.account;
         const body = await readJsonBody(request);
         const expiresDays = Number(body.expiresDays);

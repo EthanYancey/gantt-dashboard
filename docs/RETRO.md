@@ -1050,3 +1050,41 @@ and PPTX.
 - Specification and ticket: `SPEC.md`,
   `docs/tickets/T57-single-experience-pass.md`.
 - Release: `docs/releases/v2.3.0.md`.
+
+## 2026-12-19 — v2.4.0 Independent Experience Entitlement
+
+### Durable lessons
+
+1. **Subscription and trial-like products need separate entitlement rows.**
+   Plan duration, credit cap, link cap, and credit usage must be projected per
+   entitlement bucket; mixing them in one account row makes purchase order
+   change the product semantics.
+2. **A cap is not an additive quota.** Experience purchases add days, but the
+   experience credit and active-link caps stay at one within a continuous
+   cycle. A new cycle starts only after the prior experience cycle is fully
+   expired.
+3. **Use expiring credits first.** When both buckets are active, consuming
+   experience credit before subscription credit reduces avoidable credit loss
+   without changing the total link cap.
+4. **Keep one runtime entitlement source.** Independent
+   `account_entitlements` rows are canonical for authorization, quota, expiry,
+   and reminders; aggregate account columns are retained only as a write-only
+   v2.3 migration/rollback bridge.
+5. **Put plan-to-bucket mapping in the catalog.** Each plan declares its
+   entitlement bucket, so recalculation, migration, receipts, and future plans
+   cannot drift into parallel hard-coded switches.
+
+### Where lessons live
+
+- Entitlement tables and migration: `relay/lib/billing-service.mjs`.
+- Plan catalog and checkout descriptions: `relay/lib/billing-plans.mjs`,
+  `relay/lib/payment-alipay.mjs`, `relay/lib/payment-wechat.mjs`.
+- Billing/Share surfaces: `relay/assets/billing/*`,
+  `relay/assets/site/*`, `skills/gantt-dashboard/assets/dashboard/i18n.js`.
+- Regression: `relay/test/billing-service.test.mjs`,
+  `relay/test/server.test.mjs`, `browser-tests/relay-billing.spec.mjs`,
+  `browser-tests/relay-site.spec.mjs`,
+  `browser-tests/share-dashboard.spec.mjs`.
+- Specification and ticket: `SPEC.md`,
+  `docs/tickets/T58-independent-experience-bucket.md`.
+- Release: `docs/releases/v2.4.0.md`.

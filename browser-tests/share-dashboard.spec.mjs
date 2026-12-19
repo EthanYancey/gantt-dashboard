@@ -36,6 +36,7 @@ test('Owner share panel creates, reveals, syncs, renews, rotates, revokes, and s
   const relayCalls = [];
   const sessionToken = Buffer.alloc(32, 6).toString('base64url');
   let authExpired = false;
+  let entitlementActive = true;
   const pageErrors = [];
   const externalRequests = [];
   let server;
@@ -94,14 +95,47 @@ test('Owner share panel creates, reveals, syncs, renews, rotates, revokes, and s
       if (requestUrl.pathname === '/api/billing/account') {
         return new Response(JSON.stringify({
           account: { email: 'owner@example.com' },
-          entitlement: {
-            active: true,
-            kind: 'subscription',
-            activeUntil: '2027-01-17T00:00:00.000Z',
-            activeLinks: 1,
-            activeLinkLimit: 5,
-            newLinkCredits: 29,
-          },
+          entitlement: entitlementActive
+            ? {
+              active: true,
+              kind: 'both',
+              activeUntil: '2027-01-17T00:00:00.000Z',
+              activeLinks: 1,
+              activeLinkLimit: 5,
+              newLinkCredits: 29,
+              subscription: {
+                active: true,
+                activeUntil: '2027-01-17T00:00:00.000Z',
+                activeLinkLimit: 5,
+                newLinkCredits: 29,
+              },
+              experience: {
+                active: true,
+                activeUntil: '2026-12-25T00:00:00.000Z',
+                activeLinkLimit: 1,
+                newLinkCredits: 0,
+              },
+            }
+            : {
+              active: false,
+              kind: 'none',
+              activeUntil: null,
+              activeLinks: 1,
+              activeLinkLimit: 0,
+              newLinkCredits: 0,
+              subscription: {
+                active: false,
+                activeUntil: null,
+                activeLinkLimit: 0,
+                newLinkCredits: 0,
+              },
+              experience: {
+                active: false,
+                activeUntil: null,
+                activeLinkLimit: 0,
+                newLinkCredits: 0,
+              },
+            },
         }), {
           status: 200,
           headers: { 'content-type': 'application/json' },
@@ -197,7 +231,7 @@ test('Owner share panel creates, reveals, syncs, renews, rotates, revokes, and s
     await expect(pricing).toContainText('365 new-link credits');
     await expect(pricing).toContainText('up to 5 active links');
     await expect(pricing).toContainText('up to 1 active link');
-    await expect(pricing).toContainText('standalone, not an add-on');
+    await expect(pricing).toContainText('independent from subscription');
 
     await page.locator('#share-connect-code').fill('ABCDEFGHIJKLMNOP');
     await page.locator('#share-connect-submit').click();
@@ -206,7 +240,8 @@ test('Owner share panel creates, reveals, syncs, renews, rotates, revokes, and s
     await expect(page.locator('#share-quota-section')).toBeVisible();
     await expect(page.locator('#share-quota-credits')).toHaveText('29');
     await expect(page.locator('#share-quota-links')).toHaveText('1 / 5');
-    await expect(page.locator('#share-quota-expiry')).not.toHaveText('—');
+    await expect(page.locator('#share-quota-expiry')).toContainText('Subscription');
+    await expect(page.locator('#share-quota-expiry')).toContainText('Experience');
     await page.evaluate(() => window.__ganttDashboard.setLanguage('zh'));
     await expect(page.locator('#share-dialog-title')).toHaveText('分享只读进展');
     await expect(page.locator('#share-disclosure-title')).toHaveText('创建托管链接前先确认');
@@ -214,7 +249,8 @@ test('Owner share panel creates, reveals, syncs, renews, rotates, revokes, and s
     await expect(page.locator('#share-pricing-title')).toHaveText('套餐与额度');
     await expect(page.locator('#share-plan-annual-meta')).toContainText('365 次新建额度');
     await expect(page.locator('#share-plan-single-meta')).toContainText('最多 1 个活跃链接');
-    await expect(page.locator('#share-plan-single-meta')).toContainText('不是加购');
+    await expect(page.locator('#share-plan-single-meta')).toContainText('7 天');
+    await expect(page.locator('#share-plan-single-meta')).toContainText('与订阅独立计算');
     await expect(page.locator('#share-quota-kicker')).toHaveText('Owner 托管额度');
     await expect(page.locator('#share-review-create')).toHaveText('检查披露内容');
     await page.evaluate(() => window.__ganttDashboard.setLanguage('en'));
@@ -260,9 +296,12 @@ test('Owner share panel creates, reveals, syncs, renews, rotates, revokes, and s
     await page.locator('#share-action-confirm').click();
     await expect(page.locator('#share-connect-section')).toBeVisible();
     await expect(page.locator('#share-error')).toContainText('connection expired');
+    entitlementActive = false;
     await page.locator('#share-connect-code').fill('QRSTUVWXYZ012345');
     await page.locator('#share-connect-submit').click();
     await expect(page.locator('#share-connected-section')).toBeVisible();
+    await expect(page.locator('#share-quota-links')).toHaveText('1 / 0');
+    await expect(page.getByRole('button', { name: 'Renew', exact: true })).toBeEnabled();
 
     for (const width of [1440, 1120, 390]) {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });

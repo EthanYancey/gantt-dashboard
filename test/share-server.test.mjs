@@ -33,7 +33,7 @@ test('share relay client maps server error envelopes to domain codes', async () 
   await assert.rejects(
     () => client.getAccount(),
     (error) => error?.code === 'hosting_entitlement_required'
-      && /subscription or 30-day single pass/i.test(error.message),
+      && /subscription or experience pass/i.test(error.message),
   );
 });
 
@@ -244,7 +244,19 @@ test('Owner dashboard API connects once, creates a share, and exposes secrets on
             activeUntil: '2027-01-17T00:00:00.000Z',
             activeLinks: 1,
             activeLinkLimit: 1,
-            newLinkCredits: 7,
+            newLinkCredits: 1,
+            subscription: {
+              active: false,
+              activeUntil: null,
+              activeLinkLimit: 0,
+              newLinkCredits: 0,
+            },
+            experience: {
+              active: true,
+              activeUntil: '2027-01-17T00:00:00.000Z',
+              activeLinkLimit: 1,
+              newLinkCredits: 1,
+            },
           },
         }), {
           status: 200,
@@ -360,9 +372,15 @@ test('Owner dashboard API connects once, creates a share, and exposes secrets on
     assert.equal(overview.body.connected, true);
     assert.equal(overview.body.entitlement.active, true);
     assert.equal(overview.body.entitlement.kind, 'single');
-    assert.equal(overview.body.entitlement.newLinkCredits, 7);
+    assert.equal(overview.body.entitlement.newLinkCredits, 1);
     assert.equal(overview.body.entitlement.activeLinks, 1);
     assert.equal(overview.body.entitlement.activeLinkLimit, 1);
+    assert.equal(overview.body.entitlement.subscription.active, false);
+    assert.equal(overview.body.entitlement.experience.active, true);
+    assert.equal(
+      overview.body.entitlement.experience.activeUntil,
+      '2027-01-17T00:00:00.000Z',
+    );
     assert.equal(overview.body.limits.maxActiveLinks, 1);
     assert.equal(overview.body.shares.length, 1);
     const ownerShare = overview.body.shares[0];

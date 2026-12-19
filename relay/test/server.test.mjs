@@ -47,12 +47,15 @@ relayTest('public storefront serves home and redirects pricing to billing', asyn
     assert.equal(response.headers.get('x-robots-tag'), 'index, follow');
     const html = await response.text();
     assert.match(html, /把目标进展/);
+    assert.match(html, /href="https:\/\/github\.com\/EthanYancey\/gantt-dashboard#install"/);
+    assert.match(html, /class="button secondary" href="\/billing\/"/);
     assert.match(html, /href="\/billing\/"/);
     assert.doesNotMatch(html, /href="\/pricing\/"/);
     assert.match(html, /href="\/shared\/chrome\.css"/);
     assert.match(html, /<header class="site-header">/);
     assert.match(html, /class="site-header-inner"/);
     assert.match(html, /class="site-nav"/);
+    assert.match(html, /id="account-pill" class="account-pill" hidden/);
     assert.match(html, /\/site\/site\.js/);
     assert.doesNotMatch(html, /\{\{[A-Z0-9_]+\}\}/);
     assert.match(html, new RegExp(`¥${BILLING_PLANS.monthly.amountFen / 100}`));
@@ -93,6 +96,10 @@ relayTest('public storefront serves home and redirects pricing to billing', asyn
     assert.equal(chrome.status, 200);
     assert.match(chrome.headers.get('content-type') ?? '', /^text\/css/);
     assert.match(await chrome.text(), /\.site-header-inner/);
+    const accountMenu = await fetch(`${relay.baseUrl}/shared/account.js`);
+    assert.equal(accountMenu.status, 200);
+    assert.match(accountMenu.headers.get('content-type') ?? '', /^text\/javascript/);
+    assert.match(await accountMenu.text(), /createAccountMenu/);
   } finally {
     await relay.close();
   }
@@ -392,8 +399,9 @@ relayTest('hosted billing page discloses price, quotas, and refund rules under s
     assert.match(html, /订阅或体验邮箱 \/ 接收账单邮箱（同一个邮箱）/);
     assert.match(html, /id="plans-section" class="setting-row plan-row"/);
     assert.match(html, /href="\/shared\/chrome\.css"/);
-    assert.match(html, /id="entitlement-section" class="setting-row entitlement-row" hidden/);
-    assert.ok(html.indexOf('id="entitlement-section"') < html.indexOf('id="plans-section"'));
+    assert.match(html, /id="account-pill" class="account-pill" hidden/);
+    assert.doesNotMatch(html, /id="entitlement-section"/);
+    assert.ok(html.indexOf('id="plans-section"') < html.indexOf('id="account-section"'));
     assert.doesNotMatch(html, /id="plans-section"[^>]*\shidden/);
     assert.match(html, /id="payment-section" class="setting-row" hidden/);
     assert.match(html, /id="checkout-steps"/);

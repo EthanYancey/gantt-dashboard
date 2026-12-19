@@ -1182,6 +1182,12 @@ Sharer subscription and commercial quotas:
   payment only after verification, redirects to Alipay checkout, and returns
   to the same page after payment. Codes, payment credentials, and provider
   responses never pass through the Agent or CLI.
+- The public homepage and billing page share one top-right account trigger when
+  a sharing-email session is present. Hover, keyboard focus, or click/tap opens
+  one compact entitlement popover containing status, subscription/experience
+  expiry, active links against the limit, and remaining new-link credits.
+  Billing does not repeat a standalone entitlement card in the main purchase
+  flow; verified-email status collapses into one compact row after verification.
 - Email must be verified before order creation. Receipts, plan/quota details,
   expiry and renewal reminders, and security notices go to the verified
   address. Marketing email is opt-in. Email change requires verifying both old
@@ -1418,6 +1424,9 @@ Relay boundary, deployment, and operations:
   the approved ICP filing
   `皖ICP备2026041999号-1` with a link to
   `https://beian.miit.gov.cn/`.
+- The homepage hero presents the free local-start path first and the paid
+  sharing-plan path second; opening billing is not required to discover that
+  local tracking and exports are free.
 - Storefront assets are static files served by the Relay with the same strict
   CSP. The homepage tasks/evidence interaction is local DOM state; the
   storefront makes no external request and creates no entitlement or payment
@@ -2172,12 +2181,13 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
      equal-weight static information cards with no click, hover, selected, or
      radio semantics.
 127. `/pricing/` redirects to `/billing/`. `/billing/` presents one ordered
-     card flow: checkout progress, current entitlement when signed in, plan
-     selection, email verification, payment, and existing share links. Detailed
-     stacking rules stay collapsed. Selecting a plan advances the user to email
-     verification, payment appears only after email verification, checkout
-     redirects to Alipay in the same tab, and payment return lands back on the
-     page with a live/pending/success entitlement status.
+     card flow: checkout progress, plan selection, compact verified-email status,
+     payment, and existing share links. Detailed stacking rules stay collapsed.
+     Selecting a plan advances the user to email verification, payment appears
+     only after email verification, checkout redirects to Alipay in the same
+     tab, and payment return lands back on the page with a live/pending/success
+     entitlement status. Current entitlement is not repeated as a main-flow
+     card.
 128. After the local sharer connection is established, the local **Share**
      dialog reads the sharing email entitlement through the stored sharer
      session and shows remaining new-link credits, active links against the
@@ -2186,8 +2196,11 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 129. The public homepage, billing console, and refund page load the same
      `/shared/chrome.css`, use the same brand/header/navigation/footer markup
      and dimensions, and share one typography, surface, border, and button
-     language. The refund page keeps its receipt-specific content while
-     remaining visually part of the same product.
+     language. The homepage and billing page also load one shared
+     `/shared/account.js` account menu; its entitlement popover opens on hover,
+     focus, and click/tap and fits within a 390 px viewport. The refund page
+     keeps its receipt-specific content while remaining visually part of the
+     same product.
 
 ## 9. Rollout, Rollback, and Migration
 

@@ -211,19 +211,26 @@ button, input { font: inherit; }
   background: transparent;
 }
 
-.entitlement-row .setting-panel {
-  padding: 18px;
-  border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--border));
-  border-radius: 14px;
-  background: var(--accent-soft);
-}
-
 .account-panel,
 .payment-panel {
   padding: 18px;
   border: 1px solid var(--rule);
   border-radius: 14px;
   background: var(--panel);
+}
+
+#account-section.is-verified {
+  padding: 14px 20px;
+}
+
+#account-section.is-verified .setting-label {
+  display: none;
+}
+
+#account-section.is-verified .account-panel {
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
 
 .field-group { display: grid; gap: 8px; }
@@ -321,40 +328,6 @@ input[type="text"]:focus {
   font-size: 16px;
   letter-spacing: 0.12em;
 }
-
-.entitlement-strip {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-.metric { min-width: 0; padding: 2px 16px; border-right: 1px solid var(--border); }
-.metric:first-child { padding-left: 0; }
-.metric:last-child { padding-right: 0; border-right: 0; }
-.metric > span, .metric-line span {
-  display: block;
-  color: var(--muted);
-  font-size: 12px;
-  margin-bottom: 5px;
-}
-.metric strong {
-  display: block;
-  font-size: 24px;
-  line-height: 1.15;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
-  overflow-wrap: anywhere;
-}
-.metric strong b { font-weight: 500; }
-.metric-line { display: flex; justify-content: space-between; gap: 8px; }
-.metric-line strong { font-size: 18px; }
-.meter {
-  height: 6px;
-  margin-top: 10px;
-  overflow: hidden;
-  border-radius: 99px;
-  background: #e5e7eb;
-}
-.meter i { display: block; width: 0; height: 100%; background: var(--accent); }
 
 .plan-panel {
   display: grid;
@@ -542,9 +515,6 @@ input[type="text"]:focus {
 
 @media (max-width: 960px) {
   .setting-label { max-width: none; }
-  .entitlement-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 18px; }
-  .metric:nth-child(2) { border-right: 0; }
-  .metric:nth-child(3) { padding-left: 0; }
   .checkout-steps { grid-template-columns: 1fr; }
   .plan-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -556,8 +526,8 @@ input[type="text"]:focus {
   .page-meta { justify-content: flex-start; }
   .setting-row { padding: 18px; border-radius: 16px; }
   .account-panel,
-  .payment-panel,
-  .entitlement-row .setting-panel { padding: 14px; border-radius: 12px; }
+  .payment-panel { padding: 14px; border-radius: 12px; }
+  #account-section.is-verified { padding: 14px; }
   .input-action { grid-template-columns: 1fr; }
   .input-action .button { width: 100%; }
   .verified-account { align-items: flex-start; flex-direction: column; }
@@ -566,12 +536,6 @@ input[type="text"]:focus {
   .verified-actions .button { flex: 1; }
   .connect-code-row { grid-template-columns: 1fr; }
   .connect-code-row .button { width: 100%; }
-  .entitlement-strip { grid-template-columns: 1fr 1fr; }
-  .metric { padding: 0 12px; }
-  .metric:nth-child(odd) { padding-left: 0; }
-  .metric:nth-child(even) { padding-right: 0; border-right: 0; }
-  .metric strong { font-size: 20px; }
-  .metric strong span { font-size: inherit; }
   .plan-panel { grid-template-columns: 1fr; }
   .plan-option { min-height: 0; padding: 16px; }
   .provider-grid { grid-template-columns: 1fr; }

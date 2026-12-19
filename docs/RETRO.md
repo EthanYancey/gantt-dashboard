@@ -1242,3 +1242,37 @@ and PPTX.
 - Verification: 228/228 local tests, 72/72 Relay tests, 23/23 browser tests,
   guarded FluentTalk acceptance, 62.0 MB idle RSS, 115.7 ms median
   `workflow inspect`, and a 73-file npm package.
+
+## 2026-12-20 — v2.6.2 Account Entitlement Popover
+
+### Durable lessons
+
+1. **Keep account-level state next to account identity.** Current entitlement
+   belongs in one top-right account popover shared by the homepage and billing
+   page, not repeated as a large card inside the purchase flow.
+2. **Hover is an enhancement, never the only route.** The same popover must open
+   by keyboard focus and click/tap, close with Escape or outside interaction,
+   and stay inside a 390 px viewport.
+3. **Compress completed steps.** Once the sharing email is verified, the email
+   section becomes one compact status row so plan and payment decisions remain
+   the visual focus.
+4. **Remove duplicate copy before adding new chrome.** The repeated meta chip,
+   repeated plan quota sentence, and standalone entitlement card were removed
+   while preserving pricing, quota, refund, and privacy disclosures.
+5. **Lead with the free product path.** The homepage hero now exposes a free
+   local-start CTA next to the paid sharing-plan CTA instead of sending every
+   first-time visitor straight to billing.
+
+### Where lessons live
+
+- Shared account menu: `relay/assets/shared/account.js`,
+  `relay/assets/shared/chrome.css`.
+- Public surfaces: `relay/assets/site/site.js`,
+  `relay/assets/billing/app.js`, `relay/assets/billing/index.html`,
+  `relay/assets/billing/styles.css`.
+- Regression: `relay/test/server.test.mjs`,
+  `browser-tests/relay-billing.spec.mjs`.
+- Release: `docs/releases/v2.6.2.md`.
+- Verification: 228/228 local tests, 72/72 Relay tests, 24/24 browser tests,
+  guarded FluentTalk acceptance, 61.9 MB idle RSS, 135.5 ms median
+  `workflow inspect`, and a 73-file npm package.

@@ -67,6 +67,10 @@ const CHROME_ASSET = {
   file: new URL('../assets/shared/chrome.css', import.meta.url),
   contentType: 'text/css; charset=utf-8',
 };
+const ACCOUNT_MENU_ASSET = {
+  file: new URL('../assets/shared/account.js', import.meta.url),
+  contentType: 'text/javascript; charset=utf-8',
+};
 
 const SITE_ASSETS = new Map([
   ['/', {
@@ -82,6 +86,7 @@ const SITE_ASSETS = new Map([
     contentType: 'text/javascript; charset=utf-8',
   }],
   ['/shared/chrome.css', CHROME_ASSET],
+  ['/shared/account.js', ACCOUNT_MENU_ASSET],
 ]);
 
 const BILLING_ASSETS = new Map([
@@ -118,6 +123,7 @@ const BILLING_ASSETS = new Map([
     contentType: 'text/javascript; charset=utf-8',
   }],
   ['/shared/chrome.css', CHROME_ASSET],
+  ['/shared/account.js', ACCOUNT_MENU_ASSET],
 ]);
 const REFUND_PAGE_ASSET = {
   file: new URL('../assets/billing/refund.html', import.meta.url),

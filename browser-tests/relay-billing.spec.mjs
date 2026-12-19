@@ -35,7 +35,6 @@ test('owner verifies email, confirms terms, and starts Alipay checkout', async (
       (sections) => sections.map((section) => section.id),
     );
     expect(sectionOrder).toEqual([
-      'entitlement-section',
       'plans-section',
       'account-section',
       'payment-section',
@@ -54,7 +53,7 @@ test('owner verifies email, confirms terms, and starts Alipay checkout', async (
     await expect(page.locator('#account-section')).toBeVisible();
     await expect(page.locator('#payment-section')).toBeHidden();
     await expect(page.locator('#pay-wechat')).toHaveCount(0);
-    await expect(page.locator('#entitlement-section')).toBeHidden();
+    await expect(page.locator('#account-pill')).toBeHidden();
     await expect(page.locator('#pay-alipay')).toBeDisabled();
     await expect(page.locator('#plan-monthly')).toHaveAttribute('aria-checked', 'true');
 
@@ -79,8 +78,16 @@ test('owner verifies email, confirms terms, and starts Alipay checkout', async (
     await page.locator('#code').fill(deliveries[0].code);
     await page.locator('#code-form button[type="submit"]').click();
     await expect(page.locator('#verified-email')).toHaveText('owner@example.com');
-    await expect(page.locator('#entitlement-section')).toBeVisible();
+    await expect(page.locator('#account-section')).toHaveClass(/is-verified/);
+    await expect(page.locator('#account-section .setting-label')).toBeHidden();
+    await expect(page.locator('#account-pill')).toBeVisible();
+    await page.locator('#account-trigger').hover();
+    await expect(page.locator('#account-trigger')).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('#account-popover')).toBeVisible();
+    await expect(page.locator('#subscription-status')).toHaveText('未开通');
     await expect(page.locator('#active-links-limit')).toHaveText('0');
+    await page.mouse.move(0, 0);
+    await expect(page.locator('#account-trigger')).toHaveAttribute('aria-expanded', 'false');
     await expect(page.locator('#plans-section')).toBeVisible();
     await expect(page.locator('#payment-section')).toBeVisible();
     await expect(page.locator('#selected-plan-summary')).toContainText('年付');
@@ -111,7 +118,12 @@ test('owner verifies email, confirms terms, and starts Alipay checkout', async (
     });
     await page.reload();
     await expect(page.locator('#payment-return-notice')).toContainText('支付成功');
+    await page.locator('#account-trigger').hover();
+    await expect(page.locator('#account-popover')).toBeVisible();
     await expect(page.locator('#subscription-status')).toHaveText('生效中');
+    await expect(page.locator('#subscription-expiry')).toContainText('订阅');
+    await expect(page.locator('#active-links-limit')).toHaveText('5');
+    await expect(page.locator('#creation-credits')).toHaveText('365');
     await expect(page.locator('#plan-single')).toBeEnabled();
     await expect(page.locator('#plan-single')).toContainText('选择体验包');
     await page.locator('#logout-button').click();
@@ -181,9 +193,116 @@ test('independent 7-day experience pass creates a CNY 0.99 checkout with one lin
     });
     await page.reload();
     await expect(page.locator('#payment-return-notice')).toContainText('支付成功');
+    await page.locator('#account-trigger').hover();
+    await expect(page.locator('#account-popover')).toBeVisible();
     await expect(page.locator('#subscription-status')).toHaveText('生效中');
     await expect(page.locator('#active-links-limit')).toHaveText('1');
     await expect(page.locator('#creation-credits')).toHaveText('1');
+  } finally {
+    await new Promise((resolve) => relay.server.close(resolve));
+    relay.close();
+  }
+  expect(pageErrors).toEqual([]);
+});
+
+test('account menu shows entitlement on billing and home with hover, keyboard, and mobile layouts', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  const relay = createRelayServer({
+    databasePath: ':memory:',
+    deliverEmail: () => {},
+    generateCode: () => '123456',
+    randomBytes: (size) => Buffer.alloc(size, 11),
+    paymentProviders: {
+      alipay: {
+        createCheckout: () => ({ checkoutUrl: 'https://pay.example.test/account-menu' }),
+      },
+    },
+  });
+  await new Promise((resolve) => relay.server.listen(0, '127.0.0.1', resolve));
+  const baseUrl = `http://127.0.0.1:${relay.server.address().port}`;
+
+  try {
+    relay.billing.requestEmailVerification({ email: 'owner@example.com' });
+    const verified = relay.billing.verifyEmailCode({
+      email: 'owner@example.com',
+      code: '123456',
+    });
+    const order = relay.billing.createSubscriptionOrder({
+      sessionToken: verified.sessionToken,
+      plan: 'monthly',
+      provider: 'alipay',
+      termsVersion: 'v1',
+      acceptedTerms: true,
+    });
+    relay.billing.recordVerifiedPayment({
+      provider: 'alipay',
+      providerEventId: 'evt_account_menu',
+      orderId: order.orderId,
+      providerTransactionId: 'txn_account_menu',
+      amountFen: order.amountFen,
+      currency: 'CNY',
+      status: 'succeeded',
+    });
+    await page.context().addCookies([{
+      name: 'gd_owner_session',
+      value: verified.sessionToken,
+      url: baseUrl,
+    }]);
+
+    await page.goto(`${baseUrl}/billing/`);
+    await expect(page.locator('#entitlement-section')).toHaveCount(0);
+    await expect(page.locator('#account-pill')).toBeVisible();
+    await expect(page.locator('#account-trigger')).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('#account-popover')).toBeHidden();
+
+    await page.locator('#account-trigger').hover();
+    await expect(page.locator('#account-popover')).toBeVisible();
+    await expect(page.locator('#subscription-status')).toHaveText('生效中');
+    await expect(page.locator('#active-links-limit')).toHaveText('5');
+    await expect(page.locator('#creation-credits')).toHaveText('30');
+    await page.mouse.move(0, 0);
+    await expect(page.locator('#account-popover')).toBeHidden();
+
+    await page.locator('#account-trigger').hover();
+    await expect(page.locator('#account-popover')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#account-trigger')).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('#account-popover')).toBeHidden();
+
+    await page.mouse.move(0, 0);
+    await page.evaluate(() => document.getElementById('account-trigger').blur());
+    await page.locator('#account-trigger').focus();
+    await expect(page.locator('#account-trigger')).toHaveAttribute('aria-expanded', 'true');
+    await page.locator('#account-plans-link').focus();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#account-trigger')).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('#account-trigger')).toBeFocused();
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator('#account-trigger').click();
+    await expect(page.locator('#account-popover')).toBeVisible();
+    const mobileLayout = await page.evaluate(() => {
+      const box = document.querySelector('.account-popover-card').getBoundingClientRect();
+      return {
+        scrollWidth: document.documentElement.scrollWidth,
+        viewportWidth: window.innerWidth,
+        left: box.left,
+        right: box.right,
+      };
+    });
+    expect(mobileLayout.scrollWidth).toBeLessThanOrEqual(mobileLayout.viewportWidth);
+    expect(mobileLayout.left).toBeGreaterThanOrEqual(0);
+    expect(mobileLayout.right).toBeLessThanOrEqual(mobileLayout.viewportWidth);
+
+    await page.goto(`${baseUrl}/`);
+    await expect(page.locator('#account-pill')).toBeVisible();
+    await page.locator('#account-trigger').focus();
+    await expect(page.locator('#account-popover')).toBeVisible();
+    await expect(page.locator('#subscription-status')).toHaveText('生效中');
+    await expect(page.locator('#active-links-limit')).toHaveText('5');
+    await expect(page.locator('#creation-credits')).toHaveText('30');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   } finally {
     await new Promise((resolve) => relay.server.close(resolve));
     relay.close();

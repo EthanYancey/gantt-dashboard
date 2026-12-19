@@ -29,6 +29,11 @@ test('public home shows a working evidence fragment without external requests', 
   await withRelay(async (baseUrl) => {
     await page.goto(`${baseUrl}/`);
     await expect(page.locator('h1')).toContainText('把目标进展');
+    await expect(page.locator('.hero-actions .button').first()).toHaveAttribute(
+      'href',
+      'https://github.com/EthanYancey/gantt-dashboard#install',
+    );
+    await expect(page.locator('.hero-actions .button.secondary')).toHaveAttribute('href', '/billing/');
     await expect(page.locator('.product-shell')).toHaveAttribute('data-ui', '');
     await expect(page.locator('#evidence-title')).toHaveText('加密分享与权限校验');
 

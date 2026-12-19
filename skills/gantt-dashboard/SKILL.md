@@ -172,6 +172,10 @@ split keeps package and quota details off the quick-create path without
 changing email verification or the one-time connection-code contract.
 Subscription and experience time remain independent and can coexist; any
 verified sharing email can buy either.
+On the public homepage and billing page, the verified sharing email owns one
+shared top-right account popover. Hover, focus, or click/tap reveals current
+entitlement status, expiry, active links, and remaining new-link credits; the
+billing purchase flow itself stays plan → email → payment → links.
 Once connected, the local Share dialog refreshes the sharer entitlement from
 the verified sharing-email session and shows remaining new-link credits,
 active links against the active limit, and sharing-entitlement expiry. If the

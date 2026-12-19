@@ -1,3 +1,5 @@
+import { createAccountMenu } from '/shared/account.js';
+
 const TERMS_VERSION = 'v1';
 
 const state = {
@@ -8,6 +10,7 @@ const state = {
 };
 
 const byId = (id) => document.getElementById(id);
+const accountMenu = createAccountMenu(byId('account-pill'));
 
 async function api(path, options = {}) {
   const response = await fetch(path, {
@@ -114,18 +117,16 @@ function syncPlanAvailability() {
 
 function applyAccount(accountState) {
   state.account = accountState;
-  byId('account-pill').hidden = false;
-  byId('account-email').textContent = accountState.account.email;
+  accountMenu.update(accountState);
   byId('verified-email').textContent = accountState.account.email;
+  byId('account-section').classList.add('is-verified');
   byId('auth-form-area').hidden = true;
   byId('verified-account').hidden = false;
-  byId('entitlement-section').hidden = false;
   byId('shares-section').hidden = false;
   byId('payment-section').hidden = false;
   setMessage('connect-local-error', '');
   setPaymentEnabled(true);
   syncPlanAvailability();
-  renderEntitlement(accountState.entitlement);
   renderSelectedPlan();
   updateSteps();
   void loadShares();
@@ -133,12 +134,12 @@ function applyAccount(accountState) {
 
 function clearAccount() {
   state.account = null;
-  byId('account-pill').hidden = true;
+  accountMenu.clear();
   byId('auth-form-area').hidden = false;
   byId('verified-account').hidden = true;
+  byId('account-section').classList.remove('is-verified');
   byId('connect-local-panel').hidden = true;
   setMessage('connect-local-error', '');
-  byId('entitlement-section').hidden = true;
   byId('shares-section').hidden = true;
   byId('payment-section').hidden = true;
   const single = byId('plan-single');
@@ -211,41 +212,12 @@ async function manageShare(shareId, action, button) {
     if (!response.ok) throw new Error(body?.message || '操作失败，请稍后重试。');
     await loadShares();
     const latest = await api('/api/billing/account');
-    if (latest.response.ok) renderEntitlement(latest.body.entitlement);
+    if (latest.response.ok) accountMenu.update(latest.body);
   } catch (error) {
     setMessage('shares-message', error.message);
   } finally {
     button.disabled = false;
   }
-}
-
-function renderEntitlement(entitlement) {
-  const activeLinkLimit = Math.max(0, Number(entitlement.activeLinkLimit) || 0);
-  byId('subscription-status').textContent = entitlement.active ? '生效中' : '未开通';
-  const formatDay = (value) => new Date(value).toLocaleDateString('zh-CN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  });
-  const expiries = [];
-  if (entitlement.subscription?.activeUntil) {
-    expiries.push(`订阅 ${formatDay(entitlement.subscription.activeUntil)}`);
-  }
-  if (entitlement.experience?.activeUntil) {
-    expiries.push(`体验 ${formatDay(entitlement.experience.activeUntil)}`);
-  }
-  byId('subscription-expiry').textContent = expiries.length
-    ? expiries.join(' · ')
-    : entitlement.activeUntil
-      ? formatDay(entitlement.activeUntil)
-      : '—';
-  byId('active-links').textContent = String(entitlement.activeLinks ?? 0);
-  byId('active-links-limit').textContent = String(activeLinkLimit);
-  byId('creation-credits').textContent = String(entitlement.newLinkCredits ?? 0);
-  const activeLinks = Math.max(0, Math.min(activeLinkLimit, Number(entitlement.activeLinks) || 0));
-  byId('active-links-meter').style.width = activeLinkLimit > 0
-    ? `${activeLinks / activeLinkLimit * 100}%`
-    : '0%';
 }
 
 async function loadAccount() {

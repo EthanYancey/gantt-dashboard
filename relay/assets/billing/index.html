@@ -22,10 +22,7 @@
           <a href="/">首页</a>
           <a class="nav-action" href="/billing/" aria-current="page">订阅与账单</a>
         </nav>
-        <div id="account-pill" class="account-pill" hidden>
-          <span class="status-dot" aria-hidden="true"></span>
-          <span id="account-email"></span>
-        </div>
+        <div id="account-pill" class="account-pill" hidden></div>
       </div>
     </div>
   </header>
@@ -40,7 +37,6 @@
       <ul class="page-meta" aria-label="账单规则">
         <li>手动续费</li>
         <li>不自动续费、不自动扣款</li>
-        <li>支付后返回本页</li>
       </ul>
     </header>
 
@@ -61,39 +57,11 @@
 
     <p id="payment-return-notice" class="payment-return-notice" role="status" hidden></p>
 
-    <section id="entitlement-section" class="setting-row entitlement-row" hidden>
-      <div class="setting-label">
-        <p class="section-label">当前状态</p>
-        <h2>当前分享权益</h2>
-        <p>创建新链接优先消耗先过期的体验额度；同步、续期、改密和撤销不消耗新建额度。</p>
-      </div>
-      <div class="setting-panel">
-        <div class="entitlement-strip" aria-label="当前分享权益">
-          <div class="metric">
-            <span>分享权益</span>
-            <strong id="subscription-status">未开通</strong>
-          </div>
-          <div class="metric">
-            <span>有效期至</span>
-            <strong id="subscription-expiry">—</strong>
-          </div>
-          <div class="metric metric-usage">
-            <div class="metric-line"><span>活跃链接</span><strong><b id="active-links">0</b> / <span id="active-links-limit">5</span></strong></div>
-            <div class="meter" aria-hidden="true"><i id="active-links-meter"></i></div>
-          </div>
-          <div class="metric">
-            <span>剩余新建额度</span>
-            <strong id="creation-credits">0</strong>
-          </div>
-        </div>
-      </div>
-    </section>
-
     <section id="plans-section" class="setting-row plan-row">
       <div class="setting-label">
         <p class="section-label">套餐方案</p>
         <h2>选择订阅或体验方案</h2>
-        <p>月付和年付最多 {{ACTIVE_LINK_LIMIT}} 个活跃链接；{{SINGLE_DAYS}} 天体验包独立计算，最多 {{SINGLE_LINK_LIMIT}} 个活跃链接。</p>
+        <p>选择适合的周期；确认后继续验证账单邮箱。</p>
       </div>
       <div class="setting-panel plan-panel" role="radiogroup" aria-label="订阅或体验方案">
         <button id="plan-monthly" class="plan-option selected" type="button" data-plan="monthly" role="radio" aria-checked="true">

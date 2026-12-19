@@ -10,6 +10,10 @@ refund-policy page is combined with the sharer billing console at `/billing/`.
 external request. The homepage, billing console, and receipt-linked refund
 page share `/shared/chrome.css` so the brand header, navigation, footer,
 typography, and product spacing stay identical across all public surfaces.
+The homepage and billing console also share `/shared/account.js` for the
+top-right account menu; signed-in users open one entitlement popover by hover,
+keyboard focus, or click/tap without a duplicate entitlement card in the
+purchase flow.
 
 ## Boundary
 

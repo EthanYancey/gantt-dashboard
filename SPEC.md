@@ -1381,13 +1381,15 @@ Lifecycle, sync, refresh, and UI:
   short-lived, one-time connection code; the local dashboard exchanges it
   server-side for a 30-day sharing-email session stored only in local app data.
   The long-lived session never enters browser output or Agent/CLI JSON.
-- Page 1, **Create share**, keeps connection, goal selection, link creation,
-  and existing share-link cards on the primary path. Connection steps and
-  share settings remain collapsed. Page 2, **Plans & quota**, leads with
-  current sharing quota, then free, monthly, annual, and independent seven-day
-  experience-pass limits, followed by the four sharing facts (one link/credit,
-  end-to-end encryption, sharer-paid/free viewing, verified-email setup). Connecting a
-  sharing email does not upload project data.
+- Page 1, **Create share**, starts with a collapsed **Before you create a share
+  link** disclosure. Expanding it shows four equal-weight informational cards
+  for link/credit, end-to-end encryption, sharer-paid/free viewing, and
+  verified-email setup; the cards are not controls. Connection, goal selection,
+  link creation, and existing share-link cards stay on the primary path, with
+  connection steps and share settings collapsed. Page 2, **Plans & quota**,
+  contains only current sharing quota and free, monthly, annual, and independent
+  seven-day experience-pass limits. Connecting a sharing email does not upload
+  project data.
 - Sharer cards mask the complete viewer link and passcode by default. Reveal
   and copy are explicit sharer actions; the local card also shows pending-sync
   status, expiry, sync time, and retry-publish state. Creation and every sync
@@ -2160,10 +2162,11 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
      reached.
 126. The local **Share** dialog keeps the existing email-verification and
      one-time connection-code backend unchanged. It uses two pages in English
-     and Chinese: **Create share** prioritizes connection, goal selection,
-     link creation, and existing links, with connection steps and share
-     settings collapsed; **Plans & quota** gathers sharing facts, current
-     quota, and plans without competing with the create path.
+     and Chinese: **Create share** contains the collapsed four-fact disclosure,
+     connection, goal selection, link creation, and existing links, with
+     connection steps and share settings collapsed; the disclosure expands to
+     four equal-weight static cards with no fake primary action. **Plans &
+     quota** contains only current quota and plans.
 127. `/pricing/` redirects to `/billing/`. `/billing/` shows plan cards before
      email verification, selecting a plan advances the user to email
      verification, payment appears only after email verification, checkout

@@ -217,6 +217,28 @@ test('sharer panel creates, reveals, syncs, renews, rotates, revokes, and stays 
     await expect(page.locator('#share-portal-link')).toHaveText('Get one-time code');
     await expect(page.locator('#share-quota-section')).toBeHidden();
     await expect(page.locator('#share-create-view')).toBeHidden();
+    await expect(page.locator('#share-pane-create #share-disclosure-details')).toBeVisible();
+    await expect(page.locator('#share-disclosure-details')).not.toHaveAttribute('open', '');
+    await expect(page.locator('#share-disclosure-title')).toHaveText('Before you create a share link');
+    await expect(page.locator('.share-trust-card')).toHaveCount(4);
+    await expect(page.locator('.share-trust-card.primary')).toHaveCount(0);
+    await page.locator('#share-disclosure-details summary').click();
+    await expect(page.locator('#share-disclosure-details')).toHaveAttribute('open', '');
+    await expect(page.locator('.share-trust-card').first()).toContainText('Creates one share link');
+    await expect(page.locator('.share-trust-card').first()).toContainText('uses one new-link credit');
+    await expect(page.locator('.share-trust-card').filter({ hasText: 'End-to-end encrypted data privacy' })).toContainText('ciphertext and routing metadata only');
+    await expect(page.locator('.share-trust-card').filter({ hasText: 'Sharers pay, viewing is free' })).toContainText('Viewers open links free');
+    await expect(page.locator('.share-trust-card').filter({ hasText: 'Just an email for quick sharing' })).toContainText('Use one billing email and its verification code');
+    const trustCardStyles = await page.locator('.share-trust-card').evaluateAll((cards) => (
+      cards.map((card) => ({
+        background: getComputedStyle(card).backgroundColor,
+        cursor: getComputedStyle(card).cursor,
+      }))
+    ));
+    expect(new Set(trustCardStyles.map((style) => style.background)).size).toBe(1);
+    expect(trustCardStyles.every((style) => style.cursor !== 'pointer')).toBe(true);
+    await page.locator('#share-disclosure-details summary').click();
+    await expect(page.locator('#share-disclosure-details')).not.toHaveAttribute('open', '');
     await page.locator('#share-tab-create').focus();
     await page.keyboard.press('ArrowRight');
     await expect(page.locator('#share-tab-info')).toHaveAttribute('aria-selected', 'true');
@@ -233,12 +255,7 @@ test('sharer panel creates, reveals, syncs, renews, rotates, revokes, and stays 
     await page.locator('#share-tab-info').click();
     await expect(page.locator('#share-pane-info')).toBeVisible();
     await expect(page.locator('#share-pane-create')).toBeHidden();
-    await expect(page.locator('.share-trust-card')).toHaveCount(4);
-    await expect(page.locator('.share-trust-card.primary')).toContainText('Creates one share link');
-    await expect(page.locator('.share-trust-card.primary')).toContainText('uses one new-link credit');
-    await expect(page.locator('.share-trust-card').filter({ hasText: 'End-to-end encrypted data privacy' })).toContainText('ciphertext and routing metadata only');
-    await expect(page.locator('.share-trust-card').filter({ hasText: 'Sharers pay, viewing is free' })).toContainText('Viewers open links free');
-    await expect(page.locator('.share-trust-card').filter({ hasText: 'Just an email for quick sharing' })).toContainText('Use one billing email and its verification code');
+    await expect(page.locator('#share-pane-info #share-disclosure-details')).toHaveCount(0);
 
     const pricing = page.locator('#share-pricing-details');
     await expect(pricing).toBeVisible();

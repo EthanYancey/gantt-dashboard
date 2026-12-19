@@ -157,14 +157,16 @@ $GD share create --home "$PWD" --request sr_... --confirm --json
 ```
 
 The live local dashboard exposes the same flow from **Share** as a two-page
-dialog. Page 1, **Create share**, keeps the primary path first: connect the
-sharing email with a one-time code from `seekskills.online/billing/`, select
-goals, preview, create, and immediately manage the resulting share links.
-Connection steps and preset/expiry/passcode settings stay collapsed by default.
-Page 2, **Plans & quota**, leads with current sharing quota, then monthly,
-annual, and independent seven-day experience-pass plans (CNY 0.99, one credit
-per continuous experience cycle, one active experience link), followed by the
-four sharing facts. The split keeps package and quota details off the quick-create path
+dialog. Page 1, **Create share**, starts with a collapsed **Before you create a
+share link** disclosure whose four equal-weight informational cards explain the
+link/credit, end-to-end encryption, payer model, and verified-email flow. Below
+it, the primary path connects the sharing email with a one-time code from
+`seekskills.online/billing/`, selects goals, previews, creates, and immediately
+manages the resulting share links. Connection steps and preset/expiry/passcode
+settings stay collapsed by default. Page 2, **Plans & quota**, contains only
+current sharing quota, then monthly, annual, and independent seven-day
+experience-pass plans (CNY 0.99, one credit per continuous experience cycle,
+one active experience link). The split keeps package and quota details off the quick-create path
 without changing email verification or the one-time connection-code contract.
 Subscription and experience time remain independent and can coexist; any
 verified sharing email can buy either.

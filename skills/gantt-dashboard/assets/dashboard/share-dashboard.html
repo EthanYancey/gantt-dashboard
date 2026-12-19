@@ -17,6 +17,41 @@
     <p class="share-notice" id="share-notice" role="status" hidden></p>
 
     <div class="share-pane" id="share-pane-create" role="tabpanel" aria-labelledby="share-tab-create">
+      <details class="share-expand-details share-disclosure-details" id="share-disclosure-details">
+        <summary>
+          <span class="share-summary-copy share-disclosure-summary-copy">
+            <span class="share-eyebrow" id="share-disclosure-title">Before you create a share link</span>
+            <strong class="share-disclosure-summary-line" id="share-disclosure-summary"></strong>
+          </span>
+          <span class="share-expand-chevron" aria-hidden="true"></span>
+        </summary>
+        <div class="share-disclosure-body">
+          <p class="share-disclosure-lede" id="share-disclosure-lede"></p>
+          <div class="share-trust-grid">
+            <article class="share-trust-card">
+              <span class="share-trust-number">01</span>
+              <strong id="share-trust-link-title">Creates one share link</strong>
+              <p id="share-trust-link-body"></p>
+            </article>
+            <article class="share-trust-card">
+              <span class="share-trust-number">02</span>
+              <strong id="share-trust-encryption-title">End-to-end encrypted data privacy</strong>
+              <p id="share-trust-encryption-body"></p>
+            </article>
+            <article class="share-trust-card">
+              <span class="share-trust-number">03</span>
+              <strong id="share-trust-payer-title">Sharers pay, viewing is free</strong>
+              <p id="share-trust-payer-body"></p>
+            </article>
+            <article class="share-trust-card">
+              <span class="share-trust-number">04</span>
+              <strong id="share-trust-email-title">Just an email for quick sharing</strong>
+              <p id="share-trust-email-body"></p>
+            </article>
+          </div>
+        </div>
+      </details>
+
       <section class="share-connect-card" id="share-connect-section">
         <div class="share-section-heading">
           <div>
@@ -33,7 +68,7 @@
             <button class="share-button primary" id="share-connect-submit" type="submit">Connect</button>
           </div>
         </form>
-        <details class="share-guide-details" id="share-connect-guide-details">
+        <details class="share-expand-details share-guide-details" id="share-connect-guide-details">
           <summary>
             <span id="share-connect-guide">View connection steps</span>
             <span class="share-expand-chevron" aria-hidden="true"></span>
@@ -93,9 +128,9 @@
           <p class="share-empty" id="share-no-goals" hidden></p>
         </fieldset>
 
-        <details class="share-options-details" id="share-options-details">
+        <details class="share-expand-details share-options-details" id="share-options-details">
           <summary>
-            <span class="share-options-summary-copy">
+            <span class="share-summary-copy share-options-summary-copy">
               <strong id="share-settings-title">Share settings</strong>
               <span id="share-settings-summary"></span>
             </span>
@@ -277,37 +312,6 @@
         </div>
       </section>
 
-      <section class="share-disclosure-strip" aria-labelledby="share-disclosure-title">
-        <div class="share-disclosure-heading">
-          <div>
-            <p class="share-eyebrow" id="share-disclosure-title">Before you create a share link</p>
-            <p class="share-disclosure-lede" id="share-disclosure-lede"></p>
-          </div>
-          <p class="share-disclosure-summary" id="share-disclosure-summary"></p>
-        </div>
-        <div class="share-trust-grid">
-          <article class="share-trust-card primary">
-            <span class="share-trust-number">01</span>
-            <strong id="share-trust-link-title">Creates one share link</strong>
-            <p id="share-trust-link-body"></p>
-          </article>
-          <article class="share-trust-card">
-            <span class="share-trust-number">02</span>
-            <strong id="share-trust-encryption-title">End-to-end encrypted data privacy</strong>
-            <p id="share-trust-encryption-body"></p>
-          </article>
-          <article class="share-trust-card">
-            <span class="share-trust-number">03</span>
-            <strong id="share-trust-payer-title">Sharers pay, viewing is free</strong>
-            <p id="share-trust-payer-body"></p>
-          </article>
-          <article class="share-trust-card">
-            <span class="share-trust-number">04</span>
-            <strong id="share-trust-email-title">Just an email for quick sharing</strong>
-            <p id="share-trust-email-body"></p>
-          </article>
-        </div>
-      </section>
     </div>
 
     <p class="share-local-secret-note" id="share-local-secret-note" hidden></p>

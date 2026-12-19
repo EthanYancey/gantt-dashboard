@@ -2555,27 +2555,55 @@ h1 {
   gap: 16px;
 }
 
-.share-disclosure-strip {
-  display: grid;
-  gap: 14px;
-  padding: 18px;
-  border: 1px solid color-mix(in srgb, var(--blue) 22%, var(--border));
-  border-radius: 16px;
-  background:
-    radial-gradient(circle at 92% 8%, color-mix(in srgb, var(--blue) 12%, transparent), transparent 34%),
-    color-mix(in srgb, var(--blue-soft) 46%, var(--surface));
+.share-expand-details {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
 }
 
-.share-disclosure-heading {
+.share-expand-details > summary {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 12px;
+  min-height: 44px;
+  padding: 9px 12px;
+  color: var(--text);
+  cursor: pointer;
+  list-style: none;
 }
 
-.share-disclosure-heading > div {
+.share-expand-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.share-expand-details > summary:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--focus) 36%, transparent);
+  outline-offset: -3px;
+}
+
+.share-summary-copy {
   display: grid;
-  gap: 4px;
+  gap: 2px;
+  min-width: 0;
+  text-align: left;
+}
+
+.share-disclosure-summary-copy .share-eyebrow {
+  margin: 0;
+}
+
+.share-disclosure-summary-line {
+  color: var(--text);
+}
+
+.share-disclosure-body {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-2);
 }
 
 .share-disclosure-lede {
@@ -2583,19 +2611,6 @@ h1 {
   color: var(--muted);
   font-size: 12px;
   line-height: 1.48;
-}
-
-.share-disclosure-summary {
-  flex: 0 0 auto;
-  margin: 0;
-  padding: 6px 9px;
-  border: 1px solid color-mix(in srgb, var(--blue) 24%, var(--border));
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--blue);
-  font-size: 10px;
-  font-weight: 760;
-  text-align: center;
 }
 
 .share-trust-grid {
@@ -2608,32 +2623,25 @@ h1 {
   display: grid;
   align-content: start;
   gap: 6px;
-  min-height: 126px;
+  min-height: 0;
   padding: 14px;
   border: 1px solid var(--border);
   border-radius: 13px;
   background: var(--surface);
-  box-shadow: 0 1px 0 rgba(15, 23, 42, 0.03);
-}
-
-.share-trust-card.primary {
-  border-color: color-mix(in srgb, var(--blue) 82%, #000);
-  background:
-    radial-gradient(circle at 88% 8%, rgba(255, 255, 255, 0.22), transparent 32%),
-    var(--blue);
-  color: #fff;
-  box-shadow: 0 14px 30px color-mix(in srgb, var(--blue) 24%, transparent);
 }
 
 .share-trust-number {
-  color: color-mix(in srgb, var(--blue) 72%, var(--muted));
+  display: inline-grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--muted);
   font-size: 10px;
   font-weight: 800;
-  letter-spacing: 0.14em;
-}
-
-.share-trust-card.primary .share-trust-number {
-  color: rgba(255, 255, 255, 0.72);
+  letter-spacing: 0.08em;
 }
 
 .share-trust-card strong {
@@ -2646,10 +2654,6 @@ h1 {
   color: var(--muted);
   font-size: 11px;
   line-height: 1.48;
-}
-
-.share-trust-card.primary p {
-  color: rgba(255, 255, 255, 0.84);
 }
 
 .share-pricing-section {
@@ -2672,52 +2676,14 @@ h1 {
   margin-bottom: 2px;
 }
 
-.share-guide-details,
-.share-options-details {
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
-}
-
-.share-guide-details > summary,
-.share-options-details > summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 44px;
-  padding: 9px 12px;
-  color: var(--text);
-  cursor: pointer;
-  list-style: none;
-}
-
-.share-guide-details > summary::-webkit-details-marker,
-.share-options-details > summary::-webkit-details-marker {
-  display: none;
-}
-
-.share-guide-details > summary:focus-visible,
-.share-options-details > summary:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--focus) 36%, transparent);
-  outline-offset: -3px;
-}
-
 .share-guide-details > summary > span:first-child {
   font-size: 13px;
   font-weight: 780;
 }
 
-.share-options-summary-copy {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-  text-align: left;
-}
-
-.share-options-summary-copy strong {
+.share-summary-copy strong {
   font-size: 13px;
+  line-height: 1.35;
 }
 
 .share-options-summary-copy span {
@@ -2742,6 +2708,7 @@ h1 {
   transition: transform 160ms ease;
 }
 
+.share-disclosure-details[open] .share-expand-chevron,
 .share-guide-details[open] .share-expand-chevron,
 .share-options-details[open] .share-expand-chevron {
   transform: rotate(225deg) translate(-2px, -2px);
@@ -3579,16 +3546,6 @@ h1 {
     padding: 0 10px;
   }
 
-  .share-disclosure-heading {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 5px;
-  }
-
-  .share-disclosure-summary {
-    text-align: left;
-  }
-
   .share-trust-grid,
   .share-plan-grid,
   .share-flow-steps,
@@ -3604,10 +3561,6 @@ h1 {
   .share-info-section-heading {
     flex-direction: column;
     gap: 8px;
-  }
-
-  .share-trust-card {
-    min-height: 0;
   }
 
   .share-card,

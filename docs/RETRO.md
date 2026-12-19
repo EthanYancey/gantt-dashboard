@@ -1159,3 +1159,28 @@ and PPTX.
 - Documentation: `README.md`, `README.zh-CN.md`, `SPEC.md`,
   `skills/gantt-dashboard/SKILL.md`.
 - Release: `docs/releases/v2.5.0.md`.
+
+## 2026-12-20 — v2.5.1 Share Disclosure Placement and Card Semantics
+
+### Durable lessons
+
+1. **Put pre-action information on the page where the action happens.** The
+   “Before you create a share link” facts belong on **Create share**, not on the
+   quota/plan reference page.
+2. **Use visual emphasis only for behavior.** A blue primary card implied a
+   clickable action even though the fact was static. Informational items should
+   share equal weight and use neutral surfaces; only real controls get action
+   styling.
+3. **Use progressive disclosure for trust details.** A collapsed summary keeps
+   the create flow compact while preserving access to all four facts and their
+   exact wording.
+
+### Where lessons live
+
+- Share disclosure and two-page structure:
+  `skills/gantt-dashboard/assets/dashboard/share-dashboard.html`,
+  `skills/gantt-dashboard/assets/dashboard/styles.css`.
+- Regression: `browser-tests/share-dashboard.spec.mjs`.
+- Documentation: `README.md`, `README.zh-CN.md`, `SPEC.md`,
+  `skills/gantt-dashboard/SKILL.md`.
+- Release: `docs/releases/v2.5.1.md`.

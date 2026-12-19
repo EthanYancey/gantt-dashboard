@@ -45,7 +45,7 @@ import {
 } from './update-runtime.mjs';
 import { resolveManagedInstall } from './update-store.mjs';
 import { SKILL_DIR, packageVersion } from './version.mjs';
-import { normalizeShareExpiryDays } from './share-policy.mjs';
+import { normalizeShareExpiryDays, validateShareGoalIds } from './share-policy.mjs';
 import {
   createHostedShare,
   getLocalShareStatus,
@@ -147,7 +147,7 @@ Usage:
   gantt-dashboard goal close --reason completed|deleted|archived
                             --confirm [--home DIR] [--json]
   gantt-dashboard status [--home DIR] [--json]
-  gantt-dashboard share prepare --home DIR --goals ID,ID [--preset standard|minimal]
+  gantt-dashboard share prepare --home DIR --goal ID [--preset standard|minimal]
                                [--expires-days 7|14|30] [--password] [--json]
   gantt-dashboard share prepare --home DIR --share-id ID [--json]
   gantt-dashboard share list [--home DIR] [--json]
@@ -2085,7 +2085,8 @@ async function runShare(flags, positional, cwd, io, now, {
   const subcommand = positional[0];
   if (subcommand === 'prepare') {
     const shareId = String(flags['share-id'] ?? '').trim();
-    const hasCreateOptions = flags.goals || flags.preset || flags['expires-days'] || flags.password;
+    const hasCreateOptions = flags.goal || flags.goals || flags.preset
+      || flags['expires-days'] || flags.password;
     let result;
     if (shareId) {
       if (hasCreateOptions) {
@@ -2101,13 +2102,15 @@ async function runShare(flags, positional, cwd, io, now, {
         confirmationBaseUrl: shareConfirmationBaseUrl(home),
       });
     } else {
-      const goalIds = String(flags.goals ?? '')
-        .split(',')
-        .map((item) => item.trim())
-        .filter(Boolean);
-      if (!goalIds.length) {
-        throw new ValidationError('share prepare requires --goals ID,ID or --share-id ID.', 'goals');
+      if (flags.goal != null && flags.goals != null) {
+        throw new ValidationError('Use either --goal ID or the legacy --goals ID alias.', 'goal');
       }
+      const rawGoal = String(flags.goal ?? flags.goals ?? '').trim();
+      let goalIds = rawGoal ? rawGoal.split(',').map((item) => item.trim()).filter(Boolean) : [];
+      if (!goalIds.length) {
+        throw new ValidationError('share prepare requires --goal ID or --share-id ID.', 'goal');
+      }
+      goalIds = validateShareGoalIds(goalIds);
       result = await prepareLocalShare({
         projectHome: home,
         root: shareRoot,

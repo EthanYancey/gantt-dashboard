@@ -428,6 +428,8 @@ test('sharer panel creates, reveals, syncs, renews, rotates, revokes, and stays 
     await expect(page.locator('#share-disclosure-details')).toHaveAttribute('open', '');
     await expect(page.locator('.share-trust-card').first()).toContainText('Creates one share link');
     await expect(page.locator('.share-trust-card').first()).toContainText('uses one new-link credit');
+    await expect(page.locator('.share-trust-card').first()).toContainText('one goal');
+    await expect(page.locator('.share-trust-card').first()).toContainText('many tasks');
     await expect(page.locator('.share-trust-card').filter({ hasText: 'End-to-end encrypted data privacy' })).toContainText('ciphertext and routing metadata only');
     await expect(page.locator('.share-trust-card').filter({ hasText: 'Sharers pay, viewing is free' })).toContainText('Viewers open links free');
     await expect(page.locator('.share-trust-card').filter({ hasText: 'Just an email for quick sharing' })).toContainText('request a one-time connection code');
@@ -475,8 +477,12 @@ test('sharer panel creates, reveals, syncs, renews, rotates, revokes, and stays 
     await expect(page.locator('#share-dialog-title')).toHaveText('Create a link, share progress');
 
     await expect(page.locator('#share-goal-options input')).toHaveCount(2);
-    const secondCheckbox = page.locator('#share-goal-options input[value="second"]');
-    await secondCheckbox.check();
+    await expect(page.locator('#share-goal-options input[type="radio"]')).toHaveCount(2);
+    await expect(page.locator('#share-goal-options input[name="share-goal"]')).toHaveCount(2);
+    const secondRadio = page.locator('#share-goal-options input[value="second"]');
+    await secondRadio.check();
+    await expect(secondRadio).toBeChecked();
+    await expect(page.locator('#share-goal-options input[value="main"]')).not.toBeChecked();
     await page.locator('#share-options-details summary').click();
     await expect(page.locator('[data-share-expiry="14"]')).toHaveAttribute('aria-pressed', 'true');
     await page.locator('[data-share-preset="minimal"]').click();
@@ -488,12 +494,13 @@ test('sharer panel creates, reveals, syncs, renews, rotates, revokes, and stays 
     await expect(page.locator('#share-confirm-view')).toBeVisible();
     await expect(page.locator('#share-confirm-destination')).toHaveText('https://seekskills.online');
     await expect(page.locator('#share-confirm-password')).toHaveText('4-character passcode');
-    await expect(page.locator('#share-confirm-goals .share-confirm-goal')).toHaveCount(2);
+    await expect(page.locator('#share-confirm-goals .share-confirm-goal')).toHaveCount(1);
+    await expect(page.locator('#share-confirm-goals')).toContainText('Second deliverable');
     await expect(page.locator('#share-confirm-included')).toContainText('Confirmed goal statement');
     await expect(page.locator('#share-confirm-excluded')).toContainText('Raw evidence, source paths, and logs');
     await expect(page.locator('#share-confirm-supersede-note')).toBeVisible();
     await expect(page.locator('#share-confirm-supersede-note')).toContainText(
-      'disables older active links',
+      'disables the older active link for this goal',
     );
     await page.locator('#share-confirm-action').click();
 
@@ -573,6 +580,15 @@ test('sharer panel creates, reveals, syncs, renews, rotates, revokes, and stays 
       progress: 65,
       status: 'in_progress',
       now: new Date('2026-12-18T00:00:05.000Z'),
+    });
+    await page.locator('#share-open').click();
+    await expect(page.locator('.share-link-badge')).toHaveText('Active');
+    await page.locator('#share-close').click();
+    updateWorkspace(secondHome, {
+      taskId: 'S01',
+      progress: 65,
+      status: 'in_progress',
+      now: new Date('2026-12-18T00:00:06.000Z'),
     });
     await page.locator('#share-open').click();
     await expect(page.locator('#share-create-view')).toBeVisible();

@@ -250,12 +250,14 @@ function renderGoalOptions() {
   for (const goal of goals) {
     const label = element('label', 'share-goal-option');
     const input = document.createElement('input');
-    input.type = 'checkbox';
+    input.type = 'radio';
+    input.name = 'share-goal';
     input.value = goal.id;
     input.checked = selectedGoalIds.has(goal.id);
     input.addEventListener('change', () => {
-      if (input.checked) selectedGoalIds.add(goal.id);
-      else selectedGoalIds.delete(goal.id);
+      if (!input.checked) return;
+      selectedGoalIds.clear();
+      selectedGoalIds.add(goal.id);
       renderCreateForm();
     });
     const copy = element('span');

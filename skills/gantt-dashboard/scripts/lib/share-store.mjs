@@ -12,6 +12,7 @@ import {
   normalizeShareRelayOrigin,
   SHARE_REQUEST_ID_PATTERN,
   SHARE_RELAY_ORIGIN,
+  validateLegacyShareGoalIds,
   validateShareGoalIds,
 } from './share-policy.mjs';
 import { withFileLock } from './workspace-lock.mjs';
@@ -97,7 +98,9 @@ function normalizeSnapshotHash(value, field, { required = true } = {}) {
   return normalizeBase64Url(text, field, 32);
 }
 
-export function normalizeShareRecord(input, index = 0) {
+export function normalizeShareRecord(input, index = 0, {
+  allowLegacyMultipleGoals = false,
+} = {}) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     throw new ValidationError('Share record must be an object.', `shares.${index}`);
   }
@@ -119,7 +122,9 @@ export function normalizeShareRecord(input, index = 0) {
     shareId,
     relayOrigin: normalizeShareRelayOrigin(input.relayOrigin ?? SHARE_RELAY_ORIGIN),
     projectHome: path.resolve(requireText(input.projectHome, 'projectHome')),
-    goalIds: validateShareGoalIds(input.goalIds),
+    goalIds: allowLegacyMultipleGoals
+      ? validateLegacyShareGoalIds(input.goalIds)
+      : validateShareGoalIds(input.goalIds),
     preset: normalizeSharePreset(input.preset),
     expiresDays: normalizeShareExpiryDays(input.expiresDays),
     expiresAt: isoDate(input.expiresAt, 'expiresAt'),
@@ -151,7 +156,9 @@ export function emptyShareOwnerState() {
   };
 }
 
-export function normalizeShareOwnerState(input) {
+export function normalizeShareOwnerState(input, {
+  allowLegacyMultipleGoals = false,
+} = {}) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     throw new ValidationError('Sharer state must be an object.', 'shareState');
   }
@@ -161,7 +168,9 @@ export function normalizeShareOwnerState(input) {
   if (!Array.isArray(input.shares)) {
     throw new ValidationError('Sharer state requires a shares array.', 'shareState');
   }
-  const shares = input.shares.map((record, index) => normalizeShareRecord(record, index));
+  const shares = input.shares.map((record, index) => (
+    normalizeShareRecord(record, index, { allowLegacyMultipleGoals })
+  ));
   const seen = new Set();
   for (const record of shares) {
     if (seen.has(record.shareId)) {
@@ -189,7 +198,7 @@ export function readShareOwnerState({
       'shareState',
     );
   }
-  return normalizeShareOwnerState(parsed);
+  return normalizeShareOwnerState(parsed, { allowLegacyMultipleGoals: true });
 }
 
 function ensureShareOwnerRoot(root) {
@@ -208,7 +217,8 @@ function ensureShareOwnerRoot(root) {
 function writeShareOwnerState(state, {
   root = resolveShareOwnerRoot(),
 } = {}) {
-  const normalized = normalizeShareOwnerState(state);
+  // Persisted legacy rows stay intact; new records are still validated strictly by upsert/create.
+  const normalized = normalizeShareOwnerState(state, { allowLegacyMultipleGoals: true });
   const resolvedRoot = ensureShareOwnerRoot(root);
   const filePath = shareOwnerStatePath(resolvedRoot);
   const temporaryPath = path.join(

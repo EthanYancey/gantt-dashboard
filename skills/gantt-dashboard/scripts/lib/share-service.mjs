@@ -72,6 +72,14 @@ function assertShareActive(record) {
   }
 }
 
+const LEGACY_MULTI_GOAL_ERROR = 'This legacy share link contains multiple goals. Revoke it and create one link per goal.';
+
+function assertSingleGoalShare(record) {
+  if (record.goalIds.length > 1) {
+    throw new ValidationError(LEGACY_MULTI_GOAL_ERROR, 'shareId');
+  }
+}
+
 function relayClientFor({ root, sessionToken, fetchImpl }) {
   const stored = sessionToken ? null : readShareRelaySession({ root });
   return createShareRelayClient({
@@ -185,6 +193,15 @@ function partitionShareGoals(record) {
 
 function currentLocalShareView(record, { now }) {
   const base = publicShareView(record, { now });
+  if (['revoked', 'expired'].includes(base.status)) return base;
+  if (record.goalIds.length > 1) {
+    return {
+      ...base,
+      status: 'error',
+      pendingSync: true,
+      syncError: LEGACY_MULTI_GOAL_ERROR,
+    };
+  }
   if (!['active', 'sync_pending'].includes(base.status)) return base;
   try {
     const { goalIds } = partitionShareGoals(record);
@@ -289,6 +306,7 @@ export async function prepareLocalShareSync({
   if (Date.parse(record.expiresAt) <= current.getTime()) {
     throw new ValidationError('An expired share link cannot be synced.', 'shareId');
   }
+  assertSingleGoalShare(record);
   const { goalIds } = partitionShareGoals(record);
   const snapshot = buildSyncSnapshot(record, goalIds, current);
   const request = await prepareShareRequest({
@@ -423,6 +441,7 @@ export async function createHostedShare({
     }, { root });
     await consumeShareRequest(requestId, { root, now: current });
   }
+  assertSingleGoalShare(record);
   client ??= relayClientFor({ root, sessionToken, fetchImpl });
   const snapshot = buildShareSnapshot(record.projectHome, {
     goalIds: record.goalIds,
@@ -679,6 +698,7 @@ async function syncHostedShareUnlocked({
   const current = validDate(now);
   const record = getShareRecord(shareId, { root });
   assertShareActive(record);
+  assertSingleGoalShare(record);
   const request = requireConfirmedShareRequest(requestId, {
     root,
     projectHome: record.projectHome,

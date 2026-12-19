@@ -10,6 +10,7 @@ export const SHARE_PRESETS = Object.freeze(['standard', 'minimal']);
 export const DEFAULT_SHARE_PRESET = 'standard';
 export const SHARE_EXPIRY_DAYS = Object.freeze([7, 14, 30]);
 export const DEFAULT_SHARE_EXPIRY_DAYS = 14;
+export const SHARE_LINK_GOAL_LIMIT = 1;
 export const SHARE_PASSCODE_LENGTH = 4;
 export const SHARE_PASSCODE_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
 export const SHARE_ELIGIBLE_GOAL_STATUSES = Object.freeze(['active', 'completed']);
@@ -171,7 +172,7 @@ export function shareFieldDisclosure(preset = DEFAULT_SHARE_PRESET) {
   };
 }
 
-export function validateShareGoalIds(values) {
+function normalizeGoalIdList(values) {
   if (!Array.isArray(values) || values.length === 0) {
     throw new ValidationError('Select at least one goal to share.', 'goalIds');
   }
@@ -186,4 +187,16 @@ export function validateShareGoalIds(values) {
     throw new ValidationError('Share goal ids must be unique.', 'goalIds');
   }
   return normalized;
+}
+
+export function validateShareGoalIds(values) {
+  const normalized = normalizeGoalIdList(values);
+  if (normalized.length > SHARE_LINK_GOAL_LIMIT) {
+    throw new ValidationError('A share link can include only one goal.', 'goalIds');
+  }
+  return normalized;
+}
+
+export function validateLegacyShareGoalIds(values) {
+  return normalizeGoalIdList(values);
 }

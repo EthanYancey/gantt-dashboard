@@ -1565,3 +1565,44 @@ and PPTX.
 - Verification: 231 local tests (230 passed, 1 guarded skip), guarded
   FluentTalk acceptance passed, 73 Relay tests, 31 browser tests, 60.6 MB idle
   RSS, 119.7 ms median `workflow inspect`, and a 73-file 0.76 MB npm package.
+
+## 2026-12-20 — v2.6.10 One Goal per Share Link
+
+### Durable lessons
+
+1. **Model quota in user concepts, not storage columns.** The existing
+   `activeLinkLimit` field remains unchanged, but the product now explains it
+   as active share targets: five targets with one link each. This avoids a
+   migration while keeping pricing and UI copy truthful.
+2. **Enforce the invariant at every boundary.** Local policy, Share radio UI,
+   CLI parsing, and Relay binding validation all reject multiple goals per
+   link. A UI-only restriction would not protect older clients or direct API
+   calls.
+3. **Keep legacy reads narrow.** Stored local records with multiple old goal
+   ids remain deserializable to prevent upgrade corruption, while new links
+   and sync previews use the single-goal rule. Legacy status and sync paths
+   give a revoke-and-recreate action. Relay rejects new multi-key requests and
+   continues to use opaque binding keys for supersession.
+4. **Prove target isolation in the browser.** Updating an unrelated goal must
+   not mark the shared goal as sync pending. The regression now checks this
+   before updating the selected goal.
+5. **Fix adjacent stale task-limit copy in the same documentation pass.** The
+   Skill safety and troubleshooting text still said "sixth" instead of the
+   51st active task; keeping task concurrency and share-target limits separate
+   prevents future confusion.
+
+### Where lessons live
+
+- Domain validation: `skills/gantt-dashboard/scripts/lib/share-policy.mjs`.
+- CLI compatibility: `skills/gantt-dashboard/scripts/lib/cli.mjs`.
+- Share UI: `skills/gantt-dashboard/assets/dashboard/share-dashboard.js`,
+  `i18n.js`, `share-dashboard.html`.
+- Relay validation: `relay/lib/share-store.mjs`, `relay/lib/server.mjs`.
+- Public quota copy: `relay/assets/billing/index.html`,
+  `relay/assets/site/index.html`, `relay/assets/shared/account.js`.
+- Specification and ticket: `SPEC.md`,
+  `docs/tickets/T65-one-goal-per-link.md`.
+- Release: `docs/releases/v2.6.10.md`.
+- Verification: 232 local tests (231 passed, 1 guarded skip), guarded
+  FluentTalk acceptance passed, 73 Relay tests, 31 browser tests, 61.0 MB idle
+  RSS, 120.5 ms median `workflow inspect`, and a 73-file 0.77 MB npm package.

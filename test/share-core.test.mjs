@@ -56,7 +56,13 @@ import {
   shareGoalBindingKeys,
 } from '../skills/gantt-dashboard/scripts/lib/share-snapshot.mjs';
 import {
+  getLocalShareStatus,
+  prepareLocalShareSync,
+} from '../skills/gantt-dashboard/scripts/lib/share-service.mjs';
+import {
   getShareRecord,
+  normalizeShareOwnerState,
+  normalizeShareRecord,
   readShareOwnerState,
   removeShareRecord,
   resolveShareOwnerRoot,
@@ -197,9 +203,10 @@ test('share policy defaults, expiry, passcodes, presets, and disclosure', () => 
   ]) {
     assert.throws(() => normalizeShareRelayOrigin(origin), /canonical.*relay/i);
   }
-  assert.deepEqual(validateShareGoalIds(['main', 'second']), ['main', 'second']);
+  assert.deepEqual(validateShareGoalIds(['main']), ['main']);
   assert.throws(() => validateShareGoalIds([]), /at least one/i);
   assert.throws(() => validateShareGoalIds(['main', 'main']), /unique/i);
+  assert.throws(() => validateShareGoalIds(['main', 'second']), /only one/i);
   assert.throws(() => validateShareGoalIds(['../bad']), /invalid goal/i);
 });
 
@@ -215,18 +222,16 @@ test('share snapshot builder accepts confirmed and completed goals and enforces 
   try {
     await buildMultiGoalProject(root);
     const standard = buildShareSnapshot(root, {
-      goalIds: ['main', 'second'],
+      goalIds: ['main'],
       preset: 'standard',
       now: NOW,
     });
     assert.equal(standard.schemaVersion, 1);
     assert.equal(standard.preset, 'standard');
     assert.equal(standard.generatedAt, NOW.toISOString());
-    assert.deepEqual(standard.goals.map((goal) => goal.id), ['main', 'second']);
+    assert.deepEqual(standard.goals.map((goal) => goal.id), ['main']);
     const main = standard.goals.find((goal) => goal.id === 'main');
-    const second = standard.goals.find((goal) => goal.id === 'second');
     assert.equal(main.status, 'active');
-    assert.equal(second.status, 'completed');
     assert.deepEqual(main.scope.inScope, ['Core workflow']);
     assert.deepEqual(main.scope.outOfScope, ['Cloud sync']);
     assert.deepEqual(main.scope.acceptanceCriteria, ['Tests pass']);
@@ -240,6 +245,14 @@ test('share snapshot builder accepts confirmed and completed goals and enforces 
     assert.equal(main.stages[0].tasks[0].progress, 60);
     assert.equal(main.stages[0].tasks[0].startDate, '2026-12-10');
     assert.equal(main.stages[0].tasks[0].dueDate, '2026-12-20');
+
+    const second = buildShareSnapshot(root, {
+      goalIds: ['second'],
+      preset: 'standard',
+      now: NOW,
+    });
+    assert.deepEqual(second.goals.map((goal) => goal.id), ['second']);
+    assert.equal(second.goals[0].status, 'completed');
 
     const minimal = buildShareSnapshot(root, {
       goalIds: ['main'],
@@ -280,6 +293,14 @@ test('share snapshot builder accepts confirmed and completed goals and enforces 
     assert.throws(
       () => buildShareSnapshot(root, { goalIds: [], now: NOW }),
       /at least one/i,
+    );
+    assert.throws(
+      () => buildShareSnapshot(root, { goalIds: ['main', 'second'], now: NOW }),
+      /only one/i,
+    );
+    assert.throws(
+      () => shareGoalBindingKeys(root, ['main', 'second'], { now: NOW }),
+      /only one/i,
     );
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
@@ -471,7 +492,7 @@ test('consent preview and token bind exact scope, preset, expiry, passcode choic
   try {
     await buildMultiGoalProject(root);
     const snapshot = buildShareSnapshot(root, {
-      goalIds: ['main', 'second'],
+      goalIds: ['main'],
       preset: 'standard',
       now: NOW,
     });
@@ -482,7 +503,7 @@ test('consent preview and token bind exact scope, preset, expiry, passcode choic
       now: NOW,
     });
     assert.equal(preview.relayOrigin, SHARE_RELAY_ORIGIN);
-    assert.deepEqual(preview.goalIds, ['main', 'second']);
+    assert.deepEqual(preview.goalIds, ['main']);
     assert.equal(preview.expiresDays, 14);
     assert.equal(preview.passwordProtected, true);
     assert.equal(preview.requiresConfirmation, true);
@@ -528,7 +549,7 @@ test('consent preview and token bind exact scope, preset, expiry, passcode choic
     );
     assert.throws(
       () => createShareConsentToken(
-        { ...preview, goalIds: ['main'] },
+        { ...preview, goalIds: ['second'] },
         {
           secret,
           now: NOW,
@@ -581,7 +602,7 @@ test('consent preview and token bind exact scope, preset, expiry, passcode choic
     const [version, encodedPayload] = token.split('.');
     const payload = JSON.parse(Buffer.from(encodedPayload, 'base64url').toString('utf8'));
     const forgedEncoded = Buffer
-      .from(canonicalJson({ ...payload, goalIds: ['main'] }), 'utf8')
+      .from(canonicalJson({ ...payload, goalIds: ['second'] }), 'utf8')
       .toString('base64url');
     const forgedSignature = crypto
       .createHmac('sha256', secret)
@@ -639,6 +660,50 @@ test('owner share state uses platform app-data paths, restrictive permissions, a
       updatedAt: NOW.toISOString(),
       revokedAt: null,
     };
+    const legacyRecord = {
+      ...record,
+      shareId: 'sh_LEGACYGOAL000001',
+      goalIds: ['main', 'second'],
+      lastSyncedAt: null,
+      lastSyncedSnapshotHash: null,
+    };
+    assert.throws(
+      () => normalizeShareRecord(legacyRecord),
+      /only one/i,
+    );
+    assert.throws(
+      () => normalizeShareOwnerState({ schemaVersion: 1, shares: [legacyRecord] }),
+      /only one/i,
+    );
+    assert.deepEqual(
+      normalizeShareOwnerState(
+        { schemaVersion: 1, shares: [legacyRecord] },
+        { allowLegacyMultipleGoals: true },
+      ).shares[0].goalIds,
+      ['main', 'second'],
+    );
+    fs.writeFileSync(
+      shareOwnerStatePath(root),
+      `${JSON.stringify({ schemaVersion: 1, shares: [legacyRecord] }, null, 2)}\n`,
+      { mode: 0o600 },
+    );
+    const legacyView = getLocalShareStatus(legacyRecord.shareId, { root, now: NOW });
+    assert.equal(legacyView.status, 'error');
+    assert.match(legacyView.syncError, /legacy share link contains multiple goals/i);
+    assert.match(legacyView.syncError, /revoke it and create one link per goal/i);
+    await assert.rejects(
+      () => prepareLocalShareSync({
+        shareId: legacyRecord.shareId,
+        root,
+        now: NOW,
+      }),
+      /revoke it and create one link per goal/i,
+    );
+    fs.rmSync(shareOwnerStatePath(root), { force: true });
+    await assert.rejects(
+      () => upsertShareRecord(legacyRecord, { root }),
+      /only one/i,
+    );
     await assert.rejects(
       () => upsertShareRecord({
         ...record,

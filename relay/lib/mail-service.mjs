@@ -110,14 +110,14 @@ function receiptTemplate(message) {
     ? [
       `体验时长：+${message.days} 天`,
       `连续体验周期额度上限：${message.credits} 次（同周期多次购买不累加）`,
-      `体验活跃链接上限：${planDefinition.activeLinkLimit} 个`,
+      `体验分享目标上限：${planDefinition.activeLinkLimit} 个`,
     ]
     : [`新增权益：${message.days} 天，${message.credits} 次新建额度`];
   const benefitHtml = isExperiencePlan
     ? [
       `<p>体验时长：<strong>+${message.days} 天</strong></p>`,
       `<p>连续体验周期额度上限：<strong>${message.credits} 次</strong>（同周期多次购买不累加）</p>`,
-      `<p>体验活跃链接上限：<strong>${planDefinition.activeLinkLimit} 个</strong></p>`,
+      `<p>体验分享目标上限：<strong>${planDefinition.activeLinkLimit} 个</strong></p>`,
     ].join('')
     : `<p>新增权益：${message.days} 天，${message.credits} 次新建额度</p>`;
   const refundLines = refundUrl ? [

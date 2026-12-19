@@ -133,22 +133,23 @@ tracking, export, or an ordinary progress update. Agent triggers include
 - Only goals from the current tracking dashboard may be selected. A goal must
   be confirmed; completed goals remain shareable. Draft, unconfirmed,
   archived, deleted, or out-of-dashboard goals are rejected.
+- One share link represents exactly one goal; that goal may contain many tasks.
 - A sharing email may keep only the newest active link for each goal. Creating
-  a new link that contains a goal already represented by an older active link
-  from the same sharing email disables every overlapping older link. The new
-  link still consumes one creation credit; superseding does not refund it.
+  a new link for a goal already represented by an older active link from the
+  same sharing email disables the older link. The new link still consumes one
+  creation credit; superseding does not refund it.
 - Default disclosure is `standard`; `minimal` is selectable. Default expiry
   is 14 days; allowed choices are 7, 14, or 30 days. A 4-character optional
   passcode can be generated locally.
 - Start with a local-only preview:
 
 ```bash
-$GD share prepare --home "$PWD" --goals main,second \
+$GD share prepare --home "$PWD" --goal main \
   --preset standard --expires-days 14 [--password] --json
 ```
 
 `share prepare` makes no network request. Show the exact destination,
-selected goals, included fields, excluded fields, preset, expiry, password
+selected goal, included fields, excluded fields, preset, expiry, password
 choice, preview hash, and revocation behavior to the sharer. Then open the
 returned local confirmation path in the local dashboard. The sharer must
 explicitly confirm there. Chat agreement alone is not a consent token.
@@ -1073,7 +1074,7 @@ workflow, or files. Ambiguous evidence stays in `suggestions.json`.
   installs automatically.
 - Do not expose the server beyond `127.0.0.1`.
 - Never auto-delete an empty task; ask and require explicit confirmation.
-- Never allow a sixth active task to start silently.
+- Never allow a 51st active task to start silently.
 - Never silently switch goals or change the default goal; ask once when wording
   is ambiguous, and preserve one-off selection with `--goal-id`.
 - Never physically delete non-empty work when the user means “out of scope”;
@@ -1101,7 +1102,7 @@ workflow, or files. Ambiguous evidence stays in `suggestions.json`.
   Requirements, Acceptance Criteria, or their Chinese equivalents.
 - Tests all `not_run`: add explicit pass/fail output or use `add test` / `set
   test`; the scanner does not infer test status.
-- Sixth task cannot start: complete or pause one of the listed active tasks
+- 51st task cannot start: complete or pause one of the listed active tasks
   first, then retry `update` or `plan merge`.
 - Dashboard already running: call `ensure --json` to reuse the existing URL;
   use `stop` only to terminate it.

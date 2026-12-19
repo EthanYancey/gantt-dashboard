@@ -203,7 +203,7 @@ test('experience-pass receipt describes the seven-day independent cycle', async 
   assert.match(sent[0].text, /¥0\.99/);
   assert.match(sent[0].text, /体验时长：\+7 天/);
   assert.match(sent[0].text, /连续体验周期额度上限：1 次/);
-  assert.match(sent[0].text, /体验活跃链接上限：1 个/);
+  assert.match(sent[0].text, /体验分享目标上限：1 个/);
   assert.match(sent[0].text, /2026-12-25/);
   assert.match(sent[0].html, /7 天体验包/);
 });

@@ -1140,16 +1140,19 @@ the product into a team workspace or Jira/Linear replacement.
 
 Scope and non-goals:
 
-- Share one or multiple selected goals from the same project tracking
-  dashboard. Deleting a goal locally removes it on the next manual sync; when
-  no selected goals remain, the share becomes invalid.
+- A share link contains exactly one selected goal from the current tracking
+  dashboard; that goal may contain multiple tasks. Monthly and annual plans
+  allow up to five active share targets, one active link per target; the
+  experience pass allows one. Deleting the selected goal locally removes it on
+  the next manual sync and revokes the link.
 - For each sharing-email account, each goal may back at most one active share
-  link. Creating a new link that contains any goal already present in an older
-  active link revokes every overlapping older link in full, then activates the
-  new link. Each creation still consumes one new-link credit; supersession does
-  not refund credits. Relay stores only opaque SHA-256 goal binding keys
-  derived from stable project identity plus goal id, never goal names, paths,
-  or content.
+  link. Creating a new link for the same goal revokes the older active link,
+  then activates the new link. Each creation still consumes one new-link
+  credit; supersession does not refund credits. Current clients send exactly
+  one opaque SHA-256 goal binding key per new link, derived from stable
+  project identity plus goal id. Relay stores at most one key, rejects
+  requests with multiple keys, and still accepts legacy clients that omit the
+  binding field. It never receives goal names, paths, or content.
 - Only `confirmed` or `completed` goals may be shared. Unconfirmed, draft,
   pending-confirmation, deleted, archived, or removed goals are rejected.
 - Default preset is `standard`; users may choose `minimal`.
@@ -1229,11 +1232,11 @@ Sharer subscription and commercial quotas:
   Subscription and quotas follow the verified sharing email; content keys
   remain local.
 - Manual paid options are monthly (CNY 19, 30 days, 30 subscription credits,
-  up to five active links), annual (CNY 128, 365 days, 365 subscription
-  credits, up to five active links), and a standalone experience pass
-  (CNY 0.99, seven days per purchase, one experience credit, up to one active
-  experience link). No option auto-renews or auto-debits, and existing orders
-  retain purchase-time price.
+  up to five active share targets, one link each), annual (CNY 128, 365 days,
+  365 subscription credits, up to five active share targets, one link each),
+  and a standalone experience pass (CNY 0.99, seven days per purchase, one
+  experience credit, up to one active share target and link). No option
+  auto-renews or auto-debits, and existing orders retain purchase-time price.
 - Subscription and experience entitlements are independent buckets. Any
   verified sharing email may purchase either in any order. Purchasing one bucket does
   not change the other bucket's expiry, credits, or link limit.
@@ -1285,8 +1288,9 @@ Sharer subscription and commercial quotas:
 - V2.0.0 sends electronic receipts and entitlement statements. Automated tax
   invoicing is not included.
 - Monthly and annual subscriptions both allow at most five active share
-  links. An active experience bucket allows at most one active share link and
-  exposes one experience credit per continuous experience cycle.
+  targets with one active link each. An active experience bucket allows one
+  active share target and link, and exposes one experience credit per
+  continuous experience cycle.
 - Monthly allows up to 30 new share-link creations per billing cycle. Annual
   allows up to 365 new share-link creations per billing cycle. Experience
   credit consumption is tracked independently from subscription credits and
@@ -1324,8 +1328,11 @@ Sharer subscription and commercial quotas:
 
 Share snapshots and eligibility:
 
-- `ShareSnapshotV1` contains `schemaVersion`, `generatedAt`, `preset`, and an
-  array of sanitized selected goals. Each goal includes its stable `id`,
+- `ShareSnapshotV1` contains `schemaVersion`, `generatedAt`, `preset`, and a
+  sanitized `goals` array. New snapshots contain exactly one goal; the array
+  shape is retained for viewer compatibility. Legacy stored records may carry
+  multiple goal ids but cannot create or sync under the new rule. Each goal
+  includes its stable `id`,
   title, lifecycle state, confirmed goal/scope/acceptance fields, current
   stage, stage/task progress projection, forecast/ETA, sanitized evidence
   summary, start time, and `updatedAt`.
@@ -1342,12 +1349,12 @@ Consent and Agent contract:
 
 - Sharing uses a two-step flow. `share prepare` is local-only, creates no
   Relay request, and returns a human-readable preview plus a `previewHash`.
-  The preview includes Relay destination, selected goals, preset, exact
+  The preview includes Relay destination, the selected goal, preset, exact
   included/excluded data, expiry, password-protection state, and revoke
   behavior.
 - The Agent must show the user that disclosure and require explicit
   confirmation in the local sharer confirmation page. The local server issues a
-  short-lived consent token bound to the snapshot hash, selected goals,
+  short-lived consent token bound to the snapshot hash, the selected goal,
   preset, expiry, and password-protection choice. Changing scope invalidates
   the token.
 - The local confirmation page is `/share/confirm/<requestId>`. Its GET/POST
@@ -1685,7 +1692,7 @@ gantt-dashboard version prompt [--home DIR] [--claim] [--json]
 gantt-dashboard version decide later|skip [--home DIR] [--json]
 gantt-dashboard version install [--home DIR] --confirm [--json]
 gantt-dashboard adapter context [--home DIR] [--json]
-gantt-dashboard share prepare --home DIR --goals ID,ID [--preset standard|minimal]
+gantt-dashboard share prepare --home DIR --goal ID [--preset standard|minimal]
                                [--expires-days 7|14|30] [--password] [--json]
 gantt-dashboard share prepare --home DIR --share-id ID [--json]
 gantt-dashboard share list [--home DIR] [--json]
@@ -1755,7 +1762,7 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 - Ambiguous log suggestion: store in `suggestions.json`, do not mutate tasks.
 - Invalid plan: reject the entire merge, report field and stage/task context,
   and leave state untouched.
-- Sixth concurrent task: reject with the active task IDs listed and leave state
+- 51st concurrent task: reject with the active task IDs listed and leave state
   untouched.
 - Empty-task removal: require `--confirm`; reject non-empty tasks unless
   `--force` is also supplied.
@@ -2137,9 +2144,9 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 108. `README.zh-CN.md` remains at the repository root and is included in the
      npm package as a README language variant; the English README language tab
      links to its GitHub file.
-109. V2.0.0 adds read-only sharing for one project tracking dashboard. Sharer
-     can share one or multiple goals from that same dashboard; cross-project
-     dashboard merge is rejected.
+109. V2.0.0 adds read-only sharing for one project tracking dashboard. Each
+     share link contains exactly one goal from that dashboard; the goal may
+     contain multiple tasks. Cross-project dashboard merge is rejected.
 110. Only confirmed or completed goals are shareable. Unconfirmed, draft,
      pending-confirmation, deleted, archived, or removed goals are rejected;
      sync removes missing goals and invalidates a share when none remain.
@@ -2177,7 +2184,8 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
      and zero external calls when sharing is inactive remain intact.
 120. Share-link publishing requires an active subscription or experience
      bucket; third-party reading remains free. Monthly/annual plans
-     allow five active links and 30/365 subscription credits. The experience
+     allow five active share targets with one link each and 30/365 subscription
+     credits. The experience
      pass is CNY 0.99, seven days per purchase, one experience credit per
      continuous experience cycle, and one active experience link. Subscription
      and experience buckets coexist and remain independent; repeated
@@ -2270,13 +2278,14 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
      origin; the local server exchanges it for the normal local session. A
      signed-out or blocked/browser-unavailable session leaves the OTP form
      usable and never exposes the long-lived Relay session or project data.
-131. Creating a new share link sends opaque goal binding keys for each selected
-     goal and any locally known superseded share ids. Relay transactionally
-     records the new link, revokes active links from the same sharing-email
-     account that share any goal key, and releases their active-link slots
-     while preserving consumed creation credits. The old viewer link returns
-     unavailable immediately. Links belonging to another sharing email are
-     never affected. The local sharer state marks superseded records revoked.
+131. Creating a new share link sends exactly one opaque goal binding key and
+     any locally known superseded share ids. Relay rejects requests containing
+     multiple goal keys, transactionally records the new link, revokes the
+     same sharing-email account's older active link for that goal, and releases
+     its active-link slot while preserving consumed creation credits. The old
+     viewer link returns unavailable immediately. Links belonging to another
+     sharing email are never affected. The local sharer state marks superseded
+     records revoked.
 
 ## 9. Rollout, Rollback, and Migration
 
@@ -2321,9 +2330,13 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
   email limit key without rewriting paid orders. Refund links are generated
   only for newly paid orders; rolling back the code preserves the additive
   columns and queued mail rows.
-- Relay adds an additive `share_goal_bindings` table. New clients send opaque
-  goal binding keys and validated local supersession hints; older clients
-  without bindings continue to work. Legacy active links known to the same
+- Relay adds an additive `share_goal_bindings` table. New clients send exactly
+  one opaque goal binding key and validated local supersession hints; Relay
+  rejects multiple keys while older clients without bindings continue to work.
+  Legacy multi-goal records remain deserializable to avoid corrupting local
+  state. Their status and sync paths return an explicit revoke-and-recreate
+  action instead of reporting a generic doctor error. They cannot create new
+  multi-goal links or sync under the new schema. Legacy active links known to the same
   local sharer state are superseded by the hint path; links created on another
   device before bindings existed cannot be matched until recreated. Rolling
   back ignores the additive table without affecting encrypted share data.

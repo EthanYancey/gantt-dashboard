@@ -65,7 +65,7 @@ relayTest('public storefront serves home and redirects pricing to billing', asyn
     assert.match(html, new RegExp(`¥${BILLING_PLANS.single.amountFen / 100}`));
     assert.match(html, /7 天体验包/);
     assert.match(html, /订阅与体验包独立计算/);
-    assert.match(html, /最多 1 个活跃链接/);
+    assert.match(html, /最多 1 个分享目标（1 条链接）/);
     assert.match(html, /365 次新建额度/);
     assert.match(html, /免费版无分享额度/);
     assert.doesNotMatch(html, /微信支付|pay-wechat/);
@@ -80,7 +80,7 @@ relayTest('public storefront serves home and redirects pricing to billing', asyn
     assert.match(pricingHtml, /id="plan-single"/);
     assert.match(pricingHtml, /7 天/);
     assert.match(pricingHtml, /独立计算/);
-    assert.match(pricingHtml, /最多 1 个活跃链接/);
+    assert.match(pricingHtml, /最多 1 个分享目标（1 条链接）/);
     assert.match(pricingHtml, /365 次/);
     assert.match(pricingHtml, /免费版无分享额度/);
     assert.match(pricingHtml, /href="\/shared\/chrome\.css"/);
@@ -426,7 +426,7 @@ relayTest('hosted subscription quota page discloses price, quotas, and refund ru
     assert.match(html, /¥19/);
     assert.match(html, /¥128/);
     assert.match(html, /¥0\.99/);
-    assert.match(html, /最多 1 个活跃链接/);
+    assert.match(html, /最多 1 个分享目标（1 条链接）/);
     assert.match(html, /365 次新建额度/);
     assert.doesNotMatch(html, /约\s*¥/);
     assert.doesNotMatch(html, /ANNUAL_MONTHLY_PRICE/);
@@ -943,12 +943,20 @@ relayTest('new share links supersede older links sharing a goal key within one a
     assert.equal(invalidGoalKey.status, 400);
     assert.equal((await invalidGoalKey.json()).error, 'invalid_share_goal_keys');
 
+    const multiGoalKey = await putShare({
+      shareId: 'sh_multi_goal_key_01',
+      cookie: accountA.cookie,
+      goalKeys: [keys[0], keys[1]],
+    });
+    assert.equal(multiGoalKey.status, 400);
+    assert.equal((await multiGoalKey.json()).error, 'invalid_share_goal_keys');
+
     const firstId = 'sh_goal_supersede_01';
     const secondId = 'sh_goal_supersede_02';
     assert.equal((await putShare({
       shareId: firstId,
       cookie: accountA.cookie,
-      goalKeys: [keys[0], keys[1]],
+      goalKeys: [keys[0]],
     })).status, 201);
     const preservedUpdate = await putShare({
       shareId: firstId,
@@ -978,15 +986,15 @@ relayTest('new share links supersede older links sharing a goal key within one a
     const second = await putShare({
       shareId: secondId,
       cookie: accountA.cookie,
-      goalKeys: [keys[1], keys[2]],
+      goalKeys: [keys[0]],
     });
     assert.equal(second.status, 201);
     assert.deepEqual(
       (await second.json()).supersededShareIds.sort(),
-      [anchorId, firstId].sort(),
+      [firstId],
     );
     assert.equal((await fetch(`${fixture.baseUrl}/api/shares/${firstId}/snapshot`)).status, 404);
-    assert.equal((await fetch(`${fixture.baseUrl}/api/shares/${anchorId}/snapshot`)).status, 404);
+    assert.equal((await fetch(`${fixture.baseUrl}/api/shares/${anchorId}/snapshot`)).status, 200);
     assert.equal((await fetch(`${fixture.baseUrl}/api/shares/${secondId}/snapshot`)).status, 200);
     const reconciledRetry = await putShare({
       shareId: secondId,
@@ -998,7 +1006,7 @@ relayTest('new share links supersede older links sharing a goal key within one a
     assert.deepEqual((await reconciledRetry.json()).supersededShareIds, [firstId]);
     assert.equal(fixture.relay.billing.getAccountState({
       sessionToken: accountA.sessionToken,
-    }).entitlement.activeLinks, 1);
+    }).entitlement.activeLinks, 2);
 
     const legacyId = 'sh_goal_legacy_link_01';
     assert.equal((await putShare({
@@ -1017,11 +1025,7 @@ relayTest('new share links supersede older links sharing a goal key within one a
     assert.deepEqual((await hintedReplacement.json()).supersededShareIds, [legacyId]);
     assert.equal((await fetch(`${fixture.baseUrl}/api/shares/${legacyId}/snapshot`)).status, 404);
 
-    const fillerIds = [
-      'sh_goal_supersede_03',
-      'sh_goal_supersede_04',
-      'sh_goal_supersede_05',
-    ];
+    const fillerIds = ['sh_goal_supersede_03', 'sh_goal_supersede_04'];
     for (const [index, shareId] of fillerIds.entries()) {
       assert.equal((await putShare({
         shareId,
@@ -1029,16 +1033,16 @@ relayTest('new share links supersede older links sharing a goal key within one a
         goalKeys: [keys[index + 3]],
       })).status, 201);
     }
-    const saturatedReplacementId = 'sh_goal_supersede_07';
+    const saturatedReplacementId = 'sh_goal_supersede_06';
     const replacement = await putShare({
       shareId: saturatedReplacementId,
       cookie: accountA.cookie,
-      goalKeys: [keys[5]],
+      goalKeys: [keys[0]],
     });
     assert.equal(replacement.status, 201);
-    assert.deepEqual((await replacement.json()).supersededShareIds, [fillerIds.at(-1)]);
+    assert.deepEqual((await replacement.json()).supersededShareIds, [secondId]);
     assert.equal((await fetch(
-      `${fixture.baseUrl}/api/shares/${fillerIds.at(-1)}/snapshot`,
+      `${fixture.baseUrl}/api/shares/${secondId}/snapshot`,
     )).status, 404);
     assert.equal((await fetch(
       `${fixture.baseUrl}/api/shares/${saturatedReplacementId}/snapshot`,
@@ -1048,13 +1052,13 @@ relayTest('new share links supersede older links sharing a goal key within one a
     }).entitlement.activeLinks, 5);
     assert.equal(fixture.relay.billing.getAccountState({
       sessionToken: accountA.sessionToken,
-    }).entitlement.newLinkCredits, 21);
+    }).entitlement.newLinkCredits, 22);
 
     const otherAccountId = 'sh_goal_other_account_01';
     const otherAccount = await putShare({
       shareId: otherAccountId,
       cookie: accountB.cookie,
-      goalKeys: [keys[5]],
+      goalKeys: [keys[0]],
       supersededShareIds: [saturatedReplacementId],
     });
     assert.equal(otherAccount.status, 201);

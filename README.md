@@ -87,19 +87,19 @@ Six copyable walkthroughs live in [recipes/README.md](recipes/README.md), each w
 
 ### Verified evidence
 
-Verified in **v2.6.9** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
+Verified in **v2.6.10** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
 
 | Area | Verified evidence | Scope |
 |---|---|---|
-| Automated tests | `npm test`: 231 local tests, 230 passed, 1 guarded local acceptance test skipped; `npm run test:relay`: 73 passed | Node.js 20/22/24 local CI + Node.js 24 Relay CI |
+| Automated tests | `npm test`: 232 local tests, 231 passed, 1 guarded local acceptance test skipped; `npm run test:relay`: 73 passed | Node.js 20/22/24 local CI + Node.js 24 Relay CI |
 | Browser regressions | `npm run test:browser`: 31 passed; dashboard, local-board handshake, sharing, browser-session sync and fallback, account menu, subscription quota, refund confirmation, viewer, responsive layout, exports, and offline demo | Playwright Chromium + CI |
-| Performance | Idle dashboard server: **60.6 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **119.7 ms** median | macOS arm64 + Node.js 26, local observation |
-| Package size | npm tarball: **0.76 MB**, **~1.97 MB** unpacked; **73 files** | `npm pack` on macOS arm64 + Node.js 26 |
+| Performance | Idle dashboard server: **61.0 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **120.5 ms** median | macOS arm64 + Node.js 26, local observation |
+| Package size | npm tarball: **0.77 MB**, **~1.97 MB** unpacked; **73 files** | `npm pack` on macOS arm64 + Node.js 26 |
 | Responsive layout | 1440 / 1120 / 390 px: no horizontal overflow in dashboard, sharing, subscription quota, public refund, workflow, and viewer surfaces | Playwright Chromium + CI |
 | Offline exports | Interactive HTML, PNG, PDF, and editable PPTX; PNG grows beyond 40 tasks and reports overflow explicitly | Automated + browser tests |
 | Agent harnesses | Codex, Claude Code, DeepSeek harness, WorkBuddy-style harness, and arbitrary JSONL share one workflow and gate contract | Contract tests + support matrix |
 | Managed npm installer | Global/project install, upgrade, rollback, uninstall, lock recovery, ownership checks, and update staging | Automated tests |
-| Encrypted sharing & Relay | Unified public chrome across home, subscription quota, and refund; login-first **Subscription quota** page with local boards above plans and account-popover connection codes; origin-checked local-board handshake; browser-session reuse through a short-lived Relay popup; newest-link-per-goal supersession via opaque project-goal hashes; AES-256-GCM snapshots; masked sharer secrets; passcode unlock/rotation, expiry/revoke/purge, Alipay, raw GBK verification, and email verification | Relay and browser tests; WeChat Pay deferred |
+| Encrypted sharing & Relay | Unified public chrome across home, subscription quota, and refund; login-first **Subscription quota** page with local boards above plans and account-popover connection codes; origin-checked local-board handshake; browser-session reuse through a short-lived Relay popup; one-goal-per-link enforcement, newest-link-per-goal supersession, and opaque project-goal hashes; AES-256-GCM snapshots; masked sharer secrets; passcode unlock/rotation, expiry/revoke/purge, Alipay, raw GBK verification, and email verification | Relay and browser tests; WeChat Pay deferred |
 | Real-project acceptance | Private local multi-stage project passed read-only inspection, temporary-copy reviews, Retro, and exports without changing original tracking hashes | Local macOS guarded test |
 
 Performance numbers are single-machine observations, not universal guarantees.
@@ -244,9 +244,9 @@ Use the collapsible tabs below. `$GD` means `node /absolute/path/to/current/scri
 
 | Command | What it does |
 |---|---|
-| `$GD share prepare --home "$PWD" --goals ID --expires-days 14 --password --json` | Build a local disclosure preview |
+| `$GD share prepare --home "$PWD" --goal ID --expires-days 14 --password --json` | Build a local disclosure preview |
 | `$GD share create --home "$PWD" --request ID --confirm --json` | Publish after local confirmation |
-| `$GD share sync --home "$PWD" --share-id ID --request ID --confirm --json` | Sync selected shareable goals |
+| `$GD share sync --home "$PWD" --share-id ID --request ID --confirm --json` | Sync the selected shareable goal |
 | `$GD share password regenerate --home "$PWD" --share-id ID --confirm` | Rotate the 4-character passcode |
 | `$GD share revoke --home "$PWD" --share-id ID --confirm` | Revoke access and clear ciphertext |
 | `$GD version check --json` | Check npm without downloading |
@@ -256,14 +256,14 @@ Use the collapsible tabs below. `$GD` means `node /absolute/path/to/current/scri
 
 ## Pricing
 
-| Plan | Price | Term | Active share links | New share-link creations |
+| Plan | Price | Term | Active share targets | New share-link creations |
 |---|---|---|---|---|
 | **Free** | **CNY 0** | Forever | None | No share-link quota (local tracking, live dashboard, and HTML/PNG/PDF/PPTX exports only) |
-| **Monthly** | **CNY 19** | 30 days | Up to 5 | 30 credits |
-| **Annual** | **CNY 128** | 365 days | Up to 5 | 365 credits |
-| **Experience pass** | **CNY 0.99** | 7 days | Up to 1 experience link | Fixed 1 experience credit per cycle |
+| **Monthly** | **CNY 19** | 30 days | Up to 5 (one link each) | 30 credits |
+| **Annual** | **CNY 128** | 365 days | Up to 5 (one link each) | 365 credits |
+| **Experience pass** | **CNY 0.99** | 7 days | Up to 1 (one link) | Fixed 1 experience credit per cycle |
 
-- Creating a new share link requires an active monthly/annual subscription or experience pass. Creating a new link containing a goal already represented by an older active link from the same sharing email automatically disables those overlapping older links; creation credits are still consumed and not refunded. Subscription and experience time are calculated independently and can coexist in either purchase order. Repeat experience purchases add 7 days only—no extra credit or active-link slot. A fully expired experience cycle restarts with one credit. Renewing, syncing, rotating the passcode, and revoking an existing active, unrevoked link remain free and never trigger `402`. Viewing a link is always free and needs no email.
+- A share link contains exactly one goal; that goal may contain many tasks. Monthly and annual plans allow up to five active share targets, one active link per target; the experience pass allows one. Creating a new link for a goal with an older active link from the same sharing email disables the older link; creation credits are still consumed and not refunded. Subscription and experience time are independent and can coexist in either purchase order. Repeat experience purchases add 7 days only—no extra credit or share-target slot. A fully expired experience cycle restarts with one credit. Renewing, syncing, rotating the passcode, and revoking an existing active, unrevoked link remain free and never trigger `402`. Viewing a link is always free and needs no email.
 - Alipay is supported; WeChat Pay is deferred.
 - Paid receipts include a scoped refund link that opens a responsive, no-login confirmation page with the amount, dates, eligibility conditions, and live processing state. A full self-service refund is available within 7 days only when no new-link credit has been used and no share link is active, with one successful refund per purchase email in any rolling 30 days. If Alipay balance is insufficient, the refund queues, paid benefits freeze, retries run every 15 minutes for up to 7 days, and the operator email receives the total pending refund amount.
 - Email login, local boards, plans, quota, and checkout live at [seekskills.online/billing](https://seekskills.online/billing/), titled **Subscription quota**. Signed-out visitors log in first; signed-in visitors go directly to up to five local board names above the plan/recharge section. Each board has a direct-create action when credits exist and a one-time-code action. The shared top-right account popover generates and copies a one-time connection code for non-local boards, alongside plan classification, verified email, entitlement, logout, and created-link renew/revoke controls. The homepage is limited to an outcome hero, three value points, a three-step workflow, static quota plans, and one **View subscription quota** action. A browser handshake lists only board names plus the loopback routing origin, kept in the current tab and never uploaded or stored by the Relay. Home, subscription quota, and refund pages share one product header, navigation, footer, typography, and card system.
@@ -285,10 +285,10 @@ Multiple goals, plan moves, and archived scope stay isolated under one `.gantt-d
 
 ### Encrypted sharing
 
-Sharing is explicit and manual. Opening the local **Share** dialog first reuses an existing browser email login through a short-lived Relay popup and one-time code; a signed-out popup closes quietly and leaves OTP sign-in available. The **Create link** page starts with a collapsed **Before you create a share link** disclosure containing four equal-weight facts, then presents email-code sign-in when needed. The sign-in module explains that a project on another computer can use a one-time connection code obtained from the signed-in account, while plans and quota stay in the signed-in account at [seekskills.online/billing](https://seekskills.online/billing/). Goal selection, link creation, and existing links remain on the primary path; share settings and the manual connection-code path stay collapsed. `share prepare` makes no upload; the sharer reviews the exact included fields on the local confirmation page. Creating a link that contains a goal already represented by an older active link from the same sharing email disables those overlapping older links automatically. Each sync needs a fresh confirmation, and removing every shareable goal revokes the link.
+Sharing is explicit and manual. Opening the local **Share** dialog first reuses an existing browser email login through a short-lived Relay popup and one-time code; a signed-out popup closes quietly and leaves OTP sign-in available. The **Create link** page starts with a collapsed **Before you create a share link** disclosure containing four equal-weight facts, then presents email-code sign-in when needed. The sign-in module explains that a project on another computer can use a one-time connection code obtained from the signed-in account, while plans and quota stay in the signed-in account at [seekskills.online/billing](https://seekskills.online/billing/). Choose exactly one goal for a link; the goal keeps all its tasks. Link creation and existing links remain on the primary path; share settings and the manual connection-code path stay collapsed. `share prepare` makes no upload; the sharer reviews the exact included fields on the local confirmation page. Creating another link for the same goal disables that goal's older active link automatically. Each sync needs a fresh confirmation, and if the selected goal is no longer shareable the link is revoked.
 
 ```bash
-$GD share prepare --home "$PWD" --goals main,website --expires-days 14 --password --json
+$GD share prepare --home "$PWD" --goal main --expires-days 14 --password --json
 $GD share create --home "$PWD" --request sr_... --confirm --json
 $GD share renew --home "$PWD" --share-id sh_... --expires-days 14 --confirm
 $GD share revoke --home "$PWD" --share-id sh_... --confirm
@@ -385,7 +385,7 @@ npx playwright install chromium
 npm run test:browser
 ```
 
-`npm test` runs 231 local tests on Node.js 20+; one guarded local-project acceptance remains skipped unless enabled. Relay uses `node:sqlite` on Node.js 24+. Playwright is a devDependency; it is excluded from the npm tarball.
+`npm test` runs 232 local tests on Node.js 20+; one guarded local-project acceptance remains skipped unless enabled. Relay uses `node:sqlite` on Node.js 24+. Playwright is a devDependency; it is excluded from the npm tarball.
 
 ### Automated npm releases
 

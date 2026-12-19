@@ -172,7 +172,7 @@ test('share prepare stays local, exposes exact disclosure, and never returns sec
     const prepared = await run([
       'share', 'prepare',
       '--home', root,
-      '--goals', 'main',
+      '--goal', 'main',
       '--preset', 'standard',
       '--expires-days', '14',
       '--password',
@@ -220,7 +220,7 @@ test('mutated scope invalidates consent and no Relay request is made', async () 
     const prepared = await run([
       'share', 'prepare',
       '--home', root,
-      '--goals', 'main',
+      '--goal', 'main',
       '--json',
     ], root, shareRoot);
     const { requestId } = JSON.parse(prepared.output());
@@ -261,7 +261,7 @@ test('create, sync, renew, passcode rotation, and revoke keep secrets local', as
     const preparedRun = await run([
       'share', 'prepare',
       '--home', root,
-      '--goals', 'main',
+      '--goal', 'main',
       '--password',
       '--json',
     ], root, shareRoot);
@@ -390,7 +390,7 @@ test('share lifecycle commands require explicit confirmation and list stays reda
     const prepared = JSON.parse((await run([
       'share', 'prepare',
       '--home', root,
-      '--goals', 'main',
+      '--goal', 'main',
       '--json',
     ], root, shareRoot)).output());
     await confirmLocalShareRequest(prepared.requestId, {
@@ -436,7 +436,7 @@ test('create requires a connected sharer session and retries the same share id a
     const prepared = JSON.parse((await run([
       'share', 'prepare',
       '--home', root,
-      '--goals', 'main',
+      '--goal', 'main',
       '--json',
     ], root, shareRoot)).output());
     await confirmLocalShareRequest(prepared.requestId, {
@@ -510,7 +510,7 @@ test('creating a newer link for the same goal revokes superseded local records',
     const firstPrepared = JSON.parse((await run([
       'share', 'prepare',
       '--home', root,
-      '--goals', 'main',
+      '--goal', 'main',
       '--json',
     ], root, shareRoot)).output());
     await confirmLocalShareRequest(firstPrepared.requestId, {
@@ -532,7 +532,7 @@ test('creating a newer link for the same goal revokes superseded local records',
     const secondPrepared = JSON.parse((await run([
       'share', 'prepare',
       '--home', root,
-      '--goals', 'main',
+      '--goal', 'main',
       '--json',
     ], root, shareRoot)).output());
     await confirmLocalShareRequest(secondPrepared.requestId, {
@@ -576,7 +576,35 @@ test('creating a newer link for the same goal revokes superseded local records',
   }
 });
 
-test('sync removes missing goals and revokes the link when zero goals remain', async () => {
+test('share prepare rejects multiple goals in one link', async () => {
+  const root = tempDir('gtd-share-cli-');
+  const shareRoot = tempDir('gtd-share-owner-');
+  try {
+    await initProject(root);
+    const rejected = await run([
+      'share', 'prepare',
+      '--home', root,
+      '--goals', 'main,second',
+      '--json',
+    ], root, shareRoot);
+    assert.equal(rejected.code, 2);
+    assert.match(rejected.error(), /only one goal/i);
+
+    const compatible = await run([
+      'share', 'prepare',
+      '--home', root,
+      '--goals', 'main',
+      '--json',
+    ], root, shareRoot);
+    assert.equal(compatible.code, 0, compatible.error());
+    assert.deepEqual(JSON.parse(compatible.output()).preview.goalIds, ['main']);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(shareRoot, { recursive: true, force: true });
+  }
+});
+
+test('sync removes a missing goal and revokes the link when zero goals remain', async () => {
   const root = tempDir('gtd-share-cli-');
   const shareRoot = tempDir('gtd-share-owner-');
   try {
@@ -600,7 +628,7 @@ test('sync removes missing goals and revokes the link when zero goals remain', a
     const prepared = JSON.parse((await run([
       'share', 'prepare',
       '--home', root,
-      '--goals', 'main,second',
+      '--goal', 'second',
       '--json',
     ], root, shareRoot)).output());
     await confirmLocalShareRequest(prepared.requestId, {
@@ -616,26 +644,9 @@ test('sync removes missing goals and revokes the link when zero goals remain', a
       '--confirm',
       '--json',
     ], root, shareRoot, relay.fetchImpl)).output()).share;
-    assert.deepEqual(created.goalIds, ['main', 'second']);
+    assert.deepEqual(created.goalIds, ['second']);
 
     registry = setGoalStatus(readGoalRegistry(root), 'second', 'archived');
-    writeGoalRegistry(root, registry);
-    const partialRequest = await confirmedSyncRequest(root, shareRoot, created.shareId);
-    const partialSync = await run([
-      'share', 'sync',
-      '--home', root,
-      '--share-id', created.shareId,
-      '--request', partialRequest,
-      '--confirm',
-      '--json',
-    ], root, shareRoot, relay.fetchImpl);
-    assert.equal(partialSync.code, 0, partialSync.error());
-    const partial = JSON.parse(partialSync.output()).share;
-    assert.deepEqual(partial.goalIds, ['main']);
-    assert.deepEqual(partial.removedGoalIds, ['second']);
-    assert.equal(partial.revoked, undefined);
-
-    registry = setGoalStatus(readGoalRegistry(root), 'main', 'archived');
     writeGoalRegistry(root, registry);
     const finalPreparedRun = await run([
       'share', 'prepare',
@@ -681,7 +692,7 @@ test('sync confirmation is invalidated when project progress changes before uplo
     const prepared = JSON.parse((await run([
       'share', 'prepare',
       '--home', root,
-      '--goals', 'main',
+      '--goal', 'main',
       '--json',
     ], root, shareRoot)).output());
     await confirmLocalShareRequest(prepared.requestId, {
@@ -740,7 +751,7 @@ test('share status surfaces a corrupt selected goal instead of pretending it is 
     const prepared = JSON.parse((await run([
       'share', 'prepare',
       '--home', root,
-      '--goals', 'main',
+      '--goal', 'main',
       '--json',
     ], root, shareRoot)).output());
     await confirmLocalShareRequest(prepared.requestId, {
@@ -834,7 +845,7 @@ test('sync and passcode rotation serialize per share and never restore an old ve
     const prepared = JSON.parse((await run([
       'share', 'prepare',
       '--home', root,
-      '--goals', 'main',
+      '--goal', 'main',
       '--password',
       '--json',
     ], root, shareRoot)).output());

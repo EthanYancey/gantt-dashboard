@@ -14,7 +14,11 @@ export function normalizeShareGoalKeys(values) {
   if (keys.some((key) => !SHARE_GOAL_KEY_PATTERN.test(key))) {
     throw new TypeError('Share goal keys are invalid.');
   }
-  return [...new Set(keys)].sort();
+  const unique = [...new Set(keys)].sort();
+  if (unique.length > 1) {
+    throw new TypeError('A share link can contain only one goal key.');
+  }
+  return unique;
 }
 
 function isoNow(now) {

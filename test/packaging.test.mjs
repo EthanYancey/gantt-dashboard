@@ -339,7 +339,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   }
   assert.match(readme, /### Automated npm releases/);
   assert.match(readme, /No `NPM_TOKEN` or long-lived npm credential is stored in GitHub/);
-  assert.match(readme, /npm test`: 231 local tests, 230 passed, 1 guarded local acceptance test skipped/);
+  assert.match(readme, /npm test`: 232 local tests, 231 passed, 1 guarded local acceptance test skipped/);
   assert.match(readme, /npm run test:relay`: 73 passed/);
   assert.match(readme, /npm run test:browser`: 31 passed/);
   assert.match(readme, /Playwright is a devDependency; it is excluded from the npm tarball/);
@@ -349,7 +349,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(skill, /8,000,000-pixel budget/);
   assert.match(readme, /Idle dashboard server: \*\*\d+\.\d MB RSS\*\*/);
   assert.match(readme, /real-project `workflow inspect`: \*\*\d+\.\d ms\*\*/);
-  assert.match(readme, /\| Package size \| npm tarball: \*\*0\.76 MB\*\*/);
+  assert.match(readme, /\| Package size \| npm tarball: \*\*0\.77 MB\*\*/);
   assert.match(readme, /1440 \/ 1120 \/ 390 px/);
   assert.match(readme, /Codex, Claude Code, DeepSeek harness, WorkBuddy-style harness, and arbitrary JSONL/);
   assert.match(readme, /Private local multi-stage project/);

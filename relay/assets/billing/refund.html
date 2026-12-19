@@ -4,8 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow,noarchive">
-  <meta name="theme-color" content="#f4f7fc">
+  <meta name="theme-color" content="#f2f4f7">
   <title>申请退款 · Gantt Dashboard</title>
+  <link rel="stylesheet" href="/shared/chrome.css">
   <link rel="stylesheet" href="/billing/styles.css">
   <link rel="stylesheet" href="/billing/refund.css">
   <script type="module" src="/billing/refund.js"></script>
@@ -13,16 +14,19 @@
 <body class="refund-page">
   <a class="skip-link" href="#refund-main">跳到主要内容</a>
 
-  <header class="topbar refund-topbar">
-    <a class="brand" href="/" aria-label="Gantt Dashboard 首页">
-      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
-      <span class="brand-name">Gantt Dashboard</span>
-      <span class="brand-scope">退款申请</span>
-    </a>
-    <nav class="billing-nav" aria-label="主导航">
-      <a href="/">首页</a>
-      <a href="/billing/">订阅与账单</a>
-    </nav>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="brand" href="/" aria-label="Gantt Dashboard 首页">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>Gantt Dashboard</span>
+      </a>
+      <div class="site-header-actions">
+        <nav class="site-nav" aria-label="主导航">
+          <a href="/">首页</a>
+          <a class="nav-action" href="/billing/" aria-current="page">订阅与账单</a>
+        </nav>
+      </div>
+    </div>
   </header>
 
   <main id="refund-main" class="refund-shell">
@@ -180,12 +184,23 @@
   </main>
 
   <footer class="site-footer">
-    <span>Gantt Dashboard</span>
-    <span class="footer-links">
-      <a href="/">首页</a>
-      <a href="/billing/">订阅与账单</a>
-    </span>
-    <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">皖ICP备2026041999号-1</a>
+    <div class="footer-grid">
+      <div>
+        <a class="brand" href="/">
+          <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span>Gantt Dashboard</span>
+        </a>
+        <p class="footer-copy">本地优先的项目进度看板与加密只读分享。一期支持支付宝电脑网站支付。</p>
+      </div>
+      <nav class="footer-links" aria-label="页脚导航">
+        <a href="/">首页</a>
+        <a href="/billing/">订阅与账单</a>
+      </nav>
+      <div class="footer-meta">
+        <span>Gantt Dashboard</span>
+        <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">皖ICP备2026041999号-1</a>
+      </div>
+    </div>
   </footer>
 </body>
 </html>

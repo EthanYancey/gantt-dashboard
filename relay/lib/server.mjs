@@ -63,6 +63,11 @@ function readAssetText(asset) {
   return asset.contentType.startsWith('text/html') ? renderPlanCopy(text) : text;
 }
 
+const CHROME_ASSET = {
+  file: new URL('../assets/shared/chrome.css', import.meta.url),
+  contentType: 'text/css; charset=utf-8',
+};
+
 const SITE_ASSETS = new Map([
   ['/', {
     file: new URL('../assets/site/index.html', import.meta.url),
@@ -76,6 +81,7 @@ const SITE_ASSETS = new Map([
     file: new URL('../assets/site/site.js', import.meta.url),
     contentType: 'text/javascript; charset=utf-8',
   }],
+  ['/shared/chrome.css', CHROME_ASSET],
 ]);
 
 const BILLING_ASSETS = new Map([
@@ -111,6 +117,7 @@ const BILLING_ASSETS = new Map([
     file: new URL('../assets/viewer/app.js', import.meta.url),
     contentType: 'text/javascript; charset=utf-8',
   }],
+  ['/shared/chrome.css', CHROME_ASSET],
 ]);
 const REFUND_PAGE_ASSET = {
   file: new URL('../assets/billing/refund.html', import.meta.url),

@@ -1184,3 +1184,33 @@ and PPTX.
 - Documentation: `README.md`, `README.zh-CN.md`, `SPEC.md`,
   `skills/gantt-dashboard/SKILL.md`.
 - Release: `docs/releases/v2.5.1.md`.
+
+## 2026-12-20 — v2.6.0 Unified Public Product Surfaces
+
+### Durable lessons
+
+1. **Shared chrome belongs in shared CSS.** Homepage, billing, and refund
+   headers drifted when each page owned different brand/nav CSS. A single
+   `/shared/chrome.css` makes consistency structural instead of visual luck.
+2. **Checkout pages should read in the order users think.** Progress rail,
+   current entitlement, plan choice, email verification, payment, and links
+   form one sequence. Long policy text belongs in folded disclosures, not
+   competing columns.
+3. **Special-purpose pages still belong to the product.** Refund needs its own
+   amount/eligibility content, but not a separate brand system. Reuse the
+   product shell, type scale, borders, buttons, and footer.
+4. **Test cross-page design contracts.** Comparing computed header metrics and
+   asserting section order catches regressions that page-local snapshots miss.
+
+### Where lessons live
+
+- Shared public chrome: `relay/assets/shared/chrome.css`,
+  `relay/assets/site/index.html`, `relay/assets/billing/index.html`,
+  `relay/assets/billing/refund.html`.
+- Billing information architecture: `relay/assets/billing/styles.css`,
+  `relay/assets/billing/app.js`.
+- Regression: `relay/test/server.test.mjs`,
+  `browser-tests/relay-site.spec.mjs`,
+  `browser-tests/relay-billing.spec.mjs`.
+- Documentation: `SPEC.md`, `README.md`, `README.zh-CN.md`, `relay/README.md`.
+- Release: `docs/releases/v2.6.0.md`.

@@ -5,33 +5,43 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow,noarchive">
   <title>订阅与账单 · Gantt Dashboard</title>
+  <link rel="stylesheet" href="/shared/chrome.css">
   <link rel="stylesheet" href="/billing/styles.css">
   <script type="module" src="/billing/app.js"></script>
 </head>
 <body>
-  <header class="topbar">
-    <a class="brand" href="/" aria-label="Gantt Dashboard 首页">
-      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
-      <span class="brand-name">Gantt Dashboard</span>
-      <span class="brand-scope">订阅与账单</span>
-    </a>
-    <nav class="billing-nav" aria-label="主导航">
-      <a href="/">首页</a>
-      <a class="nav-current" href="/billing/" aria-current="page">订阅与账单</a>
-    </nav>
-    <div id="account-pill" class="account-pill" hidden>
-      <span class="status-dot" aria-hidden="true"></span>
-      <span id="account-email"></span>
+  <a class="skip-link" href="#main-content">跳到主要内容</a>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="brand" href="/" aria-label="Gantt Dashboard 首页">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>Gantt Dashboard</span>
+      </a>
+      <div class="site-header-actions">
+        <nav class="site-nav" aria-label="主导航">
+          <a href="/">首页</a>
+          <a class="nav-action" href="/billing/" aria-current="page">订阅与账单</a>
+        </nav>
+        <div id="account-pill" class="account-pill" hidden>
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="account-email"></span>
+        </div>
+      </div>
     </div>
   </header>
 
-  <main class="canvas">
+  <main id="main-content" class="canvas">
     <header class="page-title">
       <div>
+        <p class="page-kicker">方案与账单</p>
         <h1>订阅与账单</h1>
-        <p>选择月付、年付或 7 天体验包，验证接收账单的邮箱，再前往支付宝付款。支付成功后自动回到本页。免费版无分享额度，仅支持本地追踪、实时看板、HTML/PNG/PDF/PPTX 导出。</p>
+        <p>选择套餐、验证接收账单邮箱，再完成支付宝付款。免费版无分享额度，仅支持本地追踪与导出；付费后额度会绑定到已验证邮箱。</p>
       </div>
-      <p class="page-note">手动续费 · 不自动续费、不自动扣款 · 支付后返回本页</p>
+      <ul class="page-meta" aria-label="账单规则">
+        <li>手动续费</li>
+        <li>不自动续费、不自动扣款</li>
+        <li>支付后返回本页</li>
+      </ul>
     </header>
 
     <ol class="checkout-steps" id="checkout-steps" aria-label="订阅流程">
@@ -51,12 +61,39 @@
 
     <p id="payment-return-notice" class="payment-return-notice" role="status" hidden></p>
 
+    <section id="entitlement-section" class="setting-row entitlement-row" hidden>
+      <div class="setting-label">
+        <p class="section-label">当前状态</p>
+        <h2>当前分享权益</h2>
+        <p>创建新链接优先消耗先过期的体验额度；同步、续期、改密和撤销不消耗新建额度。</p>
+      </div>
+      <div class="setting-panel">
+        <div class="entitlement-strip" aria-label="当前分享权益">
+          <div class="metric">
+            <span>分享权益</span>
+            <strong id="subscription-status">未开通</strong>
+          </div>
+          <div class="metric">
+            <span>有效期至</span>
+            <strong id="subscription-expiry">—</strong>
+          </div>
+          <div class="metric metric-usage">
+            <div class="metric-line"><span>活跃链接</span><strong><b id="active-links">0</b> / <span id="active-links-limit">5</span></strong></div>
+            <div class="meter" aria-hidden="true"><i id="active-links-meter"></i></div>
+          </div>
+          <div class="metric">
+            <span>剩余新建额度</span>
+            <strong id="creation-credits">0</strong>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section id="plans-section" class="setting-row plan-row">
       <div class="setting-label">
-        <p class="step-kicker">第 1 步</p>
+        <p class="section-label">套餐方案</p>
         <h2>选择订阅或体验方案</h2>
-        <p>月付和年付最多 {{ACTIVE_LINK_LIMIT}} 个活跃链接；体验包每次购买增加 {{SINGLE_DAYS}} 天，每个连续体验周期固定 {{SINGLE_CREDITS}} 次新建额度，最多 {{SINGLE_LINK_LIMIT}} 个活跃链接。</p>
-        <p>订阅与体验包独立计算，可同时购买。多次购买体验包只累加体验天数，不新增额度或活跃链接数；体验权益完全过期后重新购买，才会开启新的 {{SINGLE_DAYS}} 天周期并重置 {{SINGLE_CREDITS}} 次额度。</p>
+        <p>月付和年付最多 {{ACTIVE_LINK_LIMIT}} 个活跃链接；{{SINGLE_DAYS}} 天体验包独立计算，最多 {{SINGLE_LINK_LIMIT}} 个活跃链接。</p>
       </div>
       <div class="setting-panel plan-panel" role="radiogroup" aria-label="订阅或体验方案">
         <button id="plan-monthly" class="plan-option selected" type="button" data-plan="monthly" role="radio" aria-checked="true">
@@ -87,14 +124,17 @@
           <span class="plan-cta">选择体验包</span>
         </button>
       </div>
+      <details class="billing-rules">
+        <summary>查看额度与叠加规则</summary>
+        <p>订阅与体验包独立计算，可同时购买。多次购买体验包只累加体验天数，不新增额度或活跃链接数；体验权益完全过期后重新购买，才会开启新的 {{SINGLE_DAYS}} 天周期并重置 {{SINGLE_CREDITS}} 次额度。</p>
+      </details>
     </section>
 
     <section id="account-section" class="setting-row">
       <div class="setting-label">
-        <p class="step-kicker">第 2 步</p>
+        <p class="section-label">邮箱验证</p>
         <h2>验证接收账单邮箱</h2>
-        <p><strong>订阅或体验邮箱就是接收账单的邮箱。</strong>填写一个邮箱地址和邮箱验证码，确认邮箱可用。账单、额度、到期和续费提醒都会发送到这个已验证邮箱。</p>
-        <p>完成邮箱验证后才能创建支付订单，并进入支付宝付款步骤。</p>
+        <p><strong>订阅或体验邮箱就是接收账单的邮箱。</strong>账单、额度、到期和续费提醒都会发送到这个已验证邮箱；完成邮箱验证后才能创建支付订单。</p>
       </div>
       <div class="setting-panel account-panel">
         <div id="auth-form-area">
@@ -142,39 +182,11 @@
       </div>
     </section>
 
-    <section id="entitlement-section" class="setting-row" hidden>
-      <div class="setting-label">
-        <p class="step-kicker">当前权益</p>
-        <h2>订阅与额度</h2>
-        <p>订阅与体验权益独立计算。创建新链接时优先消耗会先过期的体验额度，再消耗订阅额度；同步已有链接、续期、撤销和修改密码不消耗新建额度。</p>
-      </div>
-      <div class="setting-panel">
-        <div class="entitlement-strip" aria-label="当前分享权益">
-          <div class="metric">
-            <span>分享权益</span>
-            <strong id="subscription-status">未开通</strong>
-          </div>
-          <div class="metric">
-            <span>有效期至</span>
-            <strong id="subscription-expiry">—</strong>
-          </div>
-          <div class="metric metric-usage">
-            <div class="metric-line"><span>活跃链接</span><strong><b id="active-links">0</b> / <span id="active-links-limit">5</span></strong></div>
-            <div class="meter" aria-hidden="true"><i id="active-links-meter"></i></div>
-          </div>
-          <div class="metric">
-            <span>剩余新建额度</span>
-            <strong id="creation-credits">0</strong>
-          </div>
-        </div>
-      </div>
-    </section>
-
     <section id="payment-section" class="setting-row" hidden>
       <div class="setting-label">
-        <p class="step-kicker">第 3 步</p>
+        <p class="section-label">付款</p>
         <h2>确认并付款</h2>
-        <p>当前一期支持支付宝电脑网站支付。支付前请确认方案、权益和退款规则；支付成功后，权益立即绑定到当前已验证邮箱，并自动回到本页。</p>
+        <p>当前支持支付宝电脑网站支付。支付成功后，权益会绑定到已验证邮箱并自动回到本页。</p>
       </div>
       <div class="setting-panel payment-panel">
         <div id="selected-plan-summary" class="selected-plan-summary" aria-live="polite"></div>
@@ -205,6 +217,7 @@
 
     <section id="shares-section" class="setting-row" hidden>
       <div class="setting-label">
+        <p class="section-label">已创建链接</p>
         <h2>分享链接</h2>
         <p>这里只显示链接管理元数据。内容密钥与访问密码仍只保存在创建链接的本地看板。</p>
       </div>
@@ -216,12 +229,23 @@
     </section>
   </main>
   <footer class="site-footer">
-    <span>Gantt Dashboard</span>
-    <span class="footer-links">
-      <a href="/">首页</a>
-      <a href="/billing/">订阅与账单</a>
-    </span>
-    <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">皖ICP备2026041999号-1</a>
+    <div class="footer-grid">
+      <div>
+        <a class="brand" href="/">
+          <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span>Gantt Dashboard</span>
+        </a>
+        <p class="footer-copy">本地优先的项目进度看板与加密只读分享。一期支持支付宝电脑网站支付。</p>
+      </div>
+      <nav class="footer-links" aria-label="页脚导航">
+        <a href="/">首页</a>
+        <a href="/billing/">订阅与账单</a>
+      </nav>
+      <div class="footer-meta">
+        <span>Gantt Dashboard</span>
+        <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">皖ICP备2026041999号-1</a>
+      </div>
+    </div>
   </footer>
 </body>
 </html>

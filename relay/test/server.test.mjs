@@ -49,6 +49,10 @@ relayTest('public storefront serves home and redirects pricing to billing', asyn
     assert.match(html, /把目标进展/);
     assert.match(html, /href="\/billing\/"/);
     assert.doesNotMatch(html, /href="\/pricing\/"/);
+    assert.match(html, /href="\/shared\/chrome\.css"/);
+    assert.match(html, /<header class="site-header">/);
+    assert.match(html, /class="site-header-inner"/);
+    assert.match(html, /class="site-nav"/);
     assert.match(html, /\/site\/site\.js/);
     assert.doesNotMatch(html, /\{\{[A-Z0-9_]+\}\}/);
     assert.match(html, new RegExp(`¥${BILLING_PLANS.monthly.amountFen / 100}`));
@@ -74,6 +78,9 @@ relayTest('public storefront serves home and redirects pricing to billing', asyn
     assert.match(pricingHtml, /最多 1 个活跃链接/);
     assert.match(pricingHtml, /365 次/);
     assert.match(pricingHtml, /免费版无分享额度/);
+    assert.match(pricingHtml, /href="\/shared\/chrome\.css"/);
+    assert.match(pricingHtml, /<header class="site-header">/);
+    assert.match(pricingHtml, /class="site-header-actions"/);
     assert.doesNotMatch(pricingHtml, /约\s*¥/);
     assert.match(pricingHtml, /7 天内/);
     assert.doesNotMatch(pricingHtml, /\{\{[A-Z0-9_]+\}\}/);
@@ -82,8 +89,32 @@ relayTest('public storefront serves home and redirects pricing to billing', asyn
     const styles = await fetch(`${relay.baseUrl}/site/styles.css`);
     assert.equal(styles.status, 200);
     assert.match(styles.headers.get('content-type') ?? '', /^text\/css/);
+    const chrome = await fetch(`${relay.baseUrl}/shared/chrome.css`);
+    assert.equal(chrome.status, 200);
+    assert.match(chrome.headers.get('content-type') ?? '', /^text\/css/);
+    assert.match(await chrome.text(), /\.site-header-inner/);
   } finally {
     await relay.close();
+  }
+});
+
+relayTest('storefront, billing, and refund pages share one product chrome', async () => {
+  const fixture = await startRelay(() => {});
+  try {
+    const paths = ['/', '/billing/', `/billing/refund/${'A'.repeat(32)}`];
+    for (const pathname of paths) {
+      const response = await fetch(`${fixture.baseUrl}${pathname}`);
+      assert.equal(response.status, 200, pathname);
+      const html = await response.text();
+      assert.match(html, /href="\/shared\/chrome\.css"/, pathname);
+      assert.match(html, /<header class="site-header">/, pathname);
+      assert.match(html, /class="site-header-inner"/, pathname);
+      assert.match(html, /class="site-header-actions"/, pathname);
+      assert.match(html, /<footer class="site-footer">/, pathname);
+      assert.match(html, /class="footer-grid"/, pathname);
+    }
+  } finally {
+    await fixture.close();
   }
 });
 
@@ -360,6 +391,9 @@ relayTest('hosted billing page discloses price, quotas, and refund rules under s
     assert.match(html, /完成邮箱验证后才能创建支付订单/);
     assert.match(html, /订阅或体验邮箱 \/ 接收账单邮箱（同一个邮箱）/);
     assert.match(html, /id="plans-section" class="setting-row plan-row"/);
+    assert.match(html, /href="\/shared\/chrome\.css"/);
+    assert.match(html, /id="entitlement-section" class="setting-row entitlement-row" hidden/);
+    assert.ok(html.indexOf('id="entitlement-section"') < html.indexOf('id="plans-section"'));
     assert.doesNotMatch(html, /id="plans-section"[^>]*\shidden/);
     assert.match(html, /id="payment-section" class="setting-row" hidden/);
     assert.match(html, /id="checkout-steps"/);
@@ -573,6 +607,8 @@ relayTest('receipt refund link renders conditions and completes refund after exp
     assert.match(pageHtml, /同一购买邮箱/);
     assert.match(pageHtml, /\/billing\/refund\.css/);
     assert.match(pageHtml, /\/billing\/refund\.js/);
+    assert.match(pageHtml, /href="\/shared\/chrome\.css"/);
+    assert.match(pageHtml, /<header class="site-header">/);
 
     const refundCss = await fetch(`${fixture.baseUrl}/billing/refund.css`);
     assert.equal(refundCss.status, 200);

@@ -95,3 +95,42 @@ test('single deep link preselects the standalone 7-day experience pass', async (
     await expect(page.locator('#selected-plan-summary')).toContainText('¥0.99');
   });
 });
+
+test('home, billing, and refund pages share the same product header', async ({ page }) => {
+  await withRelay(async (baseUrl) => {
+    const routes = ['/', '/billing/', `/billing/refund/${'A'.repeat(32)}`];
+    const snapshots = [];
+    for (const route of routes) {
+      await page.goto(`${baseUrl}${route}`);
+      await expect(page.locator('.site-header')).toBeVisible();
+      snapshots.push(await page.evaluate(() => {
+        const header = document.querySelector('.site-header');
+        const brand = document.querySelector('.site-header .brand');
+        const action = document.querySelector('.site-header .site-nav .nav-action');
+        const headerStyle = getComputedStyle(header);
+        const brandStyle = getComputedStyle(brand);
+        const actionStyle = getComputedStyle(action);
+        return {
+          height: Math.round(header.getBoundingClientRect().height),
+          background: headerStyle.backgroundColor,
+          brandSize: brandStyle.fontSize,
+          brandWeight: brandStyle.fontWeight,
+          actionBackground: actionStyle.backgroundColor,
+          actionRadius: actionStyle.borderRadius,
+        };
+      }));
+    }
+    expect(snapshots[1]).toEqual(snapshots[0]);
+    expect(snapshots[2]).toEqual(snapshots[0]);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const route of routes) {
+      await page.goto(`${baseUrl}${route}`);
+      const width = await page.evaluate(() => ({
+        body: document.body.scrollWidth,
+        viewport: window.innerWidth,
+      }));
+      expect(width.body, route).toBeLessThanOrEqual(width.viewport);
+    }
+  });
+});

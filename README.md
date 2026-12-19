@@ -87,19 +87,19 @@ Six copyable walkthroughs live in [recipes/README.md](recipes/README.md), each w
 
 ### Verified evidence
 
-Verified in **v2.5.1** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
+Verified in **v2.6.0** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
 
 | Area | Verified evidence | Scope |
 |---|---|---|
-| Automated tests | `npm test`: 229 local tests, 228 passed, 1 guarded local acceptance test skipped; `npm run test:relay`: 71 passed | Node.js 20/22/24 local CI + Node.js 24 Relay CI |
-| Browser regressions | `npm run test:browser`: 22 passed; dashboard, sharing, billing, refund confirmation, viewer, responsive layout, exports, and offline demo | Playwright Chromium + CI |
-| Performance | Idle dashboard server: **61.0 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **113.9 ms** median | macOS arm64 + Node.js 26, local observation |
+| Automated tests | `npm test`: 229 local tests, 228 passed, 1 guarded local acceptance test skipped; `npm run test:relay`: 72 passed | Node.js 20/22/24 local CI + Node.js 24 Relay CI |
+| Browser regressions | `npm run test:browser`: 23 passed; dashboard, sharing, billing, refund confirmation, viewer, responsive layout, exports, and offline demo | Playwright Chromium + CI |
+| Performance | Idle dashboard server: **60.9 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **118.5 ms** median | macOS arm64 + Node.js 26, local observation |
 | Package size | npm tarball: **0.76 MB**, **~1.95 MB** unpacked; **73 files** | `npm pack` on macOS arm64 + Node.js 26 |
 | Responsive layout | 1440 / 1120 / 390 px: no horizontal overflow in dashboard, sharing, public refund, workflow, and viewer surfaces | Playwright Chromium + CI |
 | Offline exports | Interactive HTML, PNG, PDF, and editable PPTX; PNG grows beyond 40 tasks and reports overflow explicitly | Automated + browser tests |
 | Agent harnesses | Codex, Claude Code, DeepSeek harness, WorkBuddy-style harness, and arbitrary JSONL share one workflow and gate contract | Contract tests + support matrix |
 | Managed npm installer | Global/project install, upgrade, rollback, uninstall, lock recovery, ownership checks, and update staging | Automated tests |
-| Encrypted sharing & Relay | Two-page Share dialog (create-first sharing facts; quota and plans on page two), AES-256-GCM snapshots, masked sharer secrets, passcode unlock/rotation, expiry/revoke/purge, Alipay, raw GBK response verification, and email verification | Relay and browser tests; WeChat Pay deferred |
+| Encrypted sharing & Relay | Unified public chrome across home, billing, and refund; ordered billing cards; two-page Share dialog; AES-256-GCM snapshots; masked sharer secrets; passcode unlock/rotation, expiry/revoke/purge, Alipay, raw GBK verification, and email verification | Relay and browser tests; WeChat Pay deferred |
 | Real-project acceptance | Private local multi-stage project passed read-only inspection, temporary-copy reviews, Retro, and exports without changing original tracking hashes | Local macOS guarded test |
 
 Performance numbers are single-machine observations, not universal guarantees.
@@ -266,7 +266,7 @@ Use the collapsible tabs below. `$GD` means `node /absolute/path/to/current/scri
 - Creating a new share link requires an active monthly/annual subscription or experience pass. Subscription and experience time are calculated independently and can coexist in either purchase order. Repeat experience purchases add 7 days only—no extra credit or active-link slot. A fully expired experience cycle restarts with one credit. Renewing, syncing, rotating the passcode, and revoking an existing active, unrevoked link remain free and never trigger `402`. Viewing a link is always free and needs no email.
 - Alipay is supported; WeChat Pay is deferred.
 - Paid receipts include a scoped refund link that opens a responsive, no-login confirmation page with the amount, dates, eligibility conditions, and live processing state. A full self-service refund is available within 7 days only when no new-link credit has been used and no share link is active, with one successful refund per purchase email in any rolling 30 days. If Alipay balance is insufficient, the refund queues, paid benefits freeze, retries run every 15 minutes for up to 7 days, and the operator email receives the total pending refund amount.
-- Plans, prices, quotas, refund rules, email verification, and checkout live on one page at [seekskills.online/billing](https://seekskills.online/billing/).
+- Plans, prices, quotas, refund rules, email verification, and checkout live on one page at [seekskills.online/billing](https://seekskills.online/billing/). The public homepage, billing console, and receipt-linked refund page share one product header, navigation, footer, typography, and card system.
 
 ## Use it
 

@@ -7,7 +7,9 @@ require it.
 The same Relay serves the public product homepage at `/`, the plan and
 refund-policy page is combined with the sharer billing console at `/billing/`.
 `/pricing/` redirects to `/billing/`. These public pages are static and make no
-external request.
+external request. The homepage, billing console, and receipt-linked refund
+page share `/shared/chrome.css` so the brand header, navigation, footer,
+typography, and product spacing stay identical across all public surfaces.
 
 ## Boundary
 

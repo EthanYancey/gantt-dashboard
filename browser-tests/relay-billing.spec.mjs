@@ -31,6 +31,16 @@ test('owner verifies email, confirms terms, and starts Alipay checkout', async (
   try {
     await page.goto(`${baseUrl}/billing/`);
     await expect(page.locator('h1')).toHaveText('订阅与账单');
+    const sectionOrder = await page.locator('main .setting-row').evaluateAll(
+      (sections) => sections.map((section) => section.id),
+    );
+    expect(sectionOrder).toEqual([
+      'entitlement-section',
+      'plans-section',
+      'account-section',
+      'payment-section',
+      'shares-section',
+    ]);
     await expect(page.locator('.site-footer')).toContainText('皖ICP备2026041999号-1');
     await expect(page.locator('.site-footer a[href="https://beian.miit.gov.cn/"]')).toHaveCount(1);
     await expect(page.locator('#account-section')).toContainText('订阅或体验邮箱就是接收账单的邮箱');

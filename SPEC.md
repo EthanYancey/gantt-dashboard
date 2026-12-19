@@ -2167,16 +2167,23 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
      connection steps and share settings collapsed; the disclosure expands to
      four equal-weight static cards with no fake primary action. **Plans &
      quota** contains only current quota and plans.
-127. `/pricing/` redirects to `/billing/`. `/billing/` shows plan cards before
-     email verification, selecting a plan advances the user to email
+127. `/pricing/` redirects to `/billing/`. `/billing/` presents one ordered
+     card flow: checkout progress, current entitlement when signed in, plan
+     selection, email verification, payment, and existing share links. Detailed
+     stacking rules stay collapsed. Selecting a plan advances the user to email
      verification, payment appears only after email verification, checkout
      redirects to Alipay in the same tab, and payment return lands back on the
-     unified page with a live/pending/success entitlement status.
+     page with a live/pending/success entitlement status.
 128. After the local sharer connection is established, the local **Share**
      dialog reads the sharing email entitlement through the stored sharer
      session and shows remaining new-link credits, active links against the
      active limit, and sharing-entitlement expiry. Unconnected devices and
      third-party viewer pages never see that quota section.
+129. The public homepage, billing console, and refund page load the same
+     `/shared/chrome.css`, use the same brand/header/navigation/footer markup
+     and dimensions, and share one typography, surface, border, and button
+     language. The refund page keeps its receipt-specific content while
+     remaining visually part of the same product.
 
 ## 9. Rollout, Rollback, and Migration
 

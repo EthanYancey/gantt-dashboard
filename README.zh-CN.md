@@ -87,13 +87,13 @@
 
 ### 已验证证据
 
-已在 **v2.4.0** 上验证：macOS arm64 + Node.js 26，以及 GitHub Actions 的 Node.js 20、22、24。
+已在 **v2.4.1** 上验证：macOS arm64 + Node.js 26，以及 GitHub Actions 的 Node.js 20、22、24。
 
 | 领域 | 已验证证据 | 范围 |
 |---|---|---|
 | 自动化测试 | `npm test`：本地 229 项，228 项通过，1 项受保护的本地验收测试跳过；`npm run test:relay`：71 项通过 | Node.js 20/22/24 本地 CI + Node.js 24 Relay CI |
 | 浏览器回归 | `npm run test:browser`：22 项通过；覆盖看板、分享、账单、退款确认页、查看页、响应式布局、导出和离线 Demo | Playwright Chromium + CI |
-| 性能 | 空闲看板服务：**53.2 MB RSS**（预算 ≤80 MB）；真实项目 `workflow inspect`：中位数 **117.1 ms** | macOS arm64 + Node.js 26 本地观测 |
+| 性能 | 空闲看板服务：**60.8 MB RSS**（预算 ≤80 MB）；真实项目 `workflow inspect`：中位数 **128.4 ms** | macOS arm64 + Node.js 26 本地观测 |
 | 包体积 | npm 包：**0.76 MB**，解压 **~1.94 MB**；共 **73 个文件** | macOS arm64 + Node.js 26 运行 `npm pack` |
 | 响应式布局 | 1440 / 1120 / 390 px：看板、分享、公开退款页、工作流和查看页均无横向溢出 | Playwright Chromium + CI |
 | 离线导出 | 交互式 HTML、PNG、PDF 和可编辑 PPTX；PNG 超过 40 个任务时扩展并明确报告溢出 | 自动化 + 浏览器测试 |
@@ -285,7 +285,7 @@ $GD plan merge --file more-work.json --home "$PWD"
 
 ### 加密分享
 
-分享必须明确、手动执行。本地 **Share** 弹窗会先说明：发布将创建一个托管链接、快照采用端到端加密、Owner 付费而查看免费、账号只需验证一个账单邮箱；套餐与额度（包括 7 天体验包）默认折叠。连接托管账号后，弹窗会显示已验证 Owner 的剩余新建额度、活跃链接上限和托管权益到期日。`share prepare` 不上传；Owner 在本地确认页核对精确的披露字段。每次同步都需要新的本地确认；没有剩余可分享目标时，链接自动撤销。
+分享必须明确、手动执行。本地 **Share** 弹窗会先说明：发布将创建一个托管链接、快照采用端到端加密、分享者付费而查看者免费、账号只需验证一个账单邮箱；套餐与额度（包括 7 天体验包）默认折叠。连接托管账号后，弹窗会显示已验证 Owner 的剩余新建额度、活跃链接上限和托管权益到期日。`share prepare` 不上传；Owner 在本地确认页核对精确的披露字段。每次同步都需要新的本地确认；没有剩余可分享目标时，链接自动撤销。
 
 ```bash
 $GD share prepare --home "$PWD" --goals main,website --expires-days 14 --password --json

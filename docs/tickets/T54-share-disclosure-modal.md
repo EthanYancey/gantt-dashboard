@@ -15,7 +15,7 @@ model, payer, quota rules, and email verification path across separate pages.
 - Add four always-visible facts to the local Share dialog:
   - publishing creates one hosted link and uses one new-link credit;
   - snapshots are end-to-end encrypted before upload;
-  - the Owner pays and viewers are free;
+  - the sharer pays and viewing is free;
   - one billing email plus verification is the account path.
 - Add a collapsed plan-and-quota disclosure directly below those facts.
 - Add a three-step hosted-account flow: verify email, copy the one-time local

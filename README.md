@@ -87,13 +87,13 @@ Six copyable walkthroughs live in [recipes/README.md](recipes/README.md), each w
 
 ### Verified evidence
 
-Verified in **v2.4.0** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
+Verified in **v2.4.1** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
 
 | Area | Verified evidence | Scope |
 |---|---|---|
 | Automated tests | `npm test`: 229 local tests, 228 passed, 1 guarded local acceptance test skipped; `npm run test:relay`: 71 passed | Node.js 20/22/24 local CI + Node.js 24 Relay CI |
 | Browser regressions | `npm run test:browser`: 22 passed; dashboard, sharing, billing, refund confirmation, viewer, responsive layout, exports, and offline demo | Playwright Chromium + CI |
-| Performance | Idle dashboard server: **53.2 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **117.1 ms** median | macOS arm64 + Node.js 26, local observation |
+| Performance | Idle dashboard server: **60.8 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **128.4 ms** median | macOS arm64 + Node.js 26, local observation |
 | Package size | npm tarball: **0.76 MB**, **~1.94 MB** unpacked; **73 files** | `npm pack` on macOS arm64 + Node.js 26 |
 | Responsive layout | 1440 / 1120 / 390 px: no horizontal overflow in dashboard, sharing, public refund, workflow, and viewer surfaces | Playwright Chromium + CI |
 | Offline exports | Interactive HTML, PNG, PDF, and editable PPTX; PNG grows beyond 40 tasks and reports overflow explicitly | Automated + browser tests |
@@ -285,7 +285,7 @@ Multiple goals, plan moves, and archived scope stay isolated under one `.gantt-d
 
 ### Encrypted sharing
 
-Sharing is explicit and manual. The local **Share** dialog first explains that publishing creates one hosted link, snapshots are end-to-end encrypted, the Owner pays while viewers are free, and account setup uses one verified billing email; plans and quotas—including the 7-day experience pass—stay folded until opened. After connection, it shows the verified Owner’s remaining new-link credits, active-link limit, and hosting-entitlement expiry. `share prepare` makes no upload; the Owner reviews the exact included fields on the local confirmation page. Each sync needs a fresh confirmation, and removing every shareable goal revokes the link.
+Sharing is explicit and manual. The local **Share** dialog first explains that publishing creates one hosted link, snapshots are end-to-end encrypted, the sharer pays while viewing is free, and account setup uses one verified billing email; plans and quotas—including the 7-day experience pass—stay folded until opened. After connection, it shows the verified Owner’s remaining new-link credits, active-link limit, and hosting-entitlement expiry. `share prepare` makes no upload; the Owner reviews the exact included fields on the local confirmation page. Each sync needs a fresh confirmation, and removing every shareable goal revokes the link.
 
 ```bash
 $GD share prepare --home "$PWD" --goals main,website --expires-days 14 --password --json

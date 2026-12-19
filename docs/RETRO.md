@@ -1088,3 +1088,21 @@ and PPTX.
 - Specification and ticket: `SPEC.md`,
   `docs/tickets/T58-independent-experience-bucket.md`.
 - Release: `docs/releases/v2.4.0.md`.
+
+## 2026-12-19 — v2.4.1 Share Copy Alignment
+
+### Durable lessons
+
+1. **User-facing role terms must match the mental model.** Use “sharer” and
+   “viewer” in the Share dialog instead of internal account terminology such
+   as “Owner”.
+2. **Keep localized headings and browser assertions synchronized.** Copy
+   changes span the static HTML fallback, both i18n dictionaries, tests, and
+   public documentation in the same release.
+
+### Where lessons live
+
+- Local Share dialog: `skills/gantt-dashboard/assets/dashboard/share-dashboard.html`,
+  `skills/gantt-dashboard/assets/dashboard/i18n.js`.
+- Regression: `browser-tests/share-dashboard.spec.mjs`.
+- Release: `docs/releases/v2.4.1.md`.

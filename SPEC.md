@@ -1382,8 +1382,8 @@ Lifecycle, sync, refresh, and UI:
   The long-lived session never enters browser output or Agent/CLI JSON.
 - Before connection, the **Share** dialog discloses four facts: publication
   creates one hosted link and consumes one new-link credit; snapshots are
-  end-to-end encrypted before upload; the Owner pays while viewers remain
-  free; and account setup needs one verified billing email. A collapsed
+  end-to-end encrypted before upload; the sharer pays while viewing is free;
+  and account setup needs one verified billing email. A collapsed
   **Plans and quotas** disclosure shows free, monthly, and annual limits
   plus the independent seven-day experience-pass limits without adding
   another required decision. Opening the hosted account does not upload

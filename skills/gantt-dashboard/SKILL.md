@@ -160,8 +160,8 @@ The live local dashboard exposes the same flow from **Share**: connect the
 hosted account with a one-time code from `seekskills.online/billing/`,
 select goals and disclosure preset, review the exact preview, then manage the
 resulting cards. Before connection, the dialog shows four facts: publication
-creates one hosted link, snapshots are end-to-end encrypted, the Owner pays
-while viewers are free, and account setup uses one verified billing email.
+creates one hosted link, snapshots are end-to-end encrypted, the sharer pays
+while viewing is free, and account setup uses one verified billing email.
 The three ordered steps and a collapsed plan/quota disclosure stay visible
 without changing the email-verification or one-time connection-code contract.
 The disclosure includes monthly, annual, and the independent seven-day

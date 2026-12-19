@@ -82,7 +82,7 @@ export function loadRelayRuntimeConfig(env = process.env) {
       alipayPublicKeyFile: text(env, 'GANTT_ALIPAY_PUBLIC_KEY_FILE'),
       gateway: text(env, 'GANTT_ALIPAY_GATEWAY', 'https://openapi.alipay.com/gateway.do'),
       notifyUrl: text(env, 'GANTT_ALIPAY_NOTIFY_URL', 'https://seekskills.online/api/webhooks/alipay'),
-      returnUrl: text(env, 'GANTT_ALIPAY_RETURN_URL', 'https://seekskills.online/billing/'),
+      returnUrl: text(env, 'GANTT_ALIPAY_RETURN_URL', 'https://seekskills.online/billing/?payment=return'),
     };
   }
   const wechatKeys = [

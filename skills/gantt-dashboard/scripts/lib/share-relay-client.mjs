@@ -83,6 +83,9 @@ export function createShareRelayClient({
   }
 
   return {
+    getAccount() {
+      return request('GET', '/api/billing/account');
+    },
     putShare({
       shareId,
       preset,

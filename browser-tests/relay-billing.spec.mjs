@@ -6,6 +6,8 @@ import { createRelayServer } from '../relay/lib/server.mjs';
 test('owner verifies email, confirms terms, and starts Alipay checkout', async ({ page }) => {
   const deliveries = [];
   const pageErrors = [];
+  let baseUrl = '';
+  let createdOrder = null;
   page.on('pageerror', (error) => pageErrors.push(error.message));
   const relay = createRelayServer({
     databasePath: ':memory:',
@@ -15,15 +17,16 @@ test('owner verifies email, confirms terms, and starts Alipay checkout', async (
     paymentProviders: {
       alipay: {
         createCheckout(order) {
+          createdOrder = order;
           return {
-            checkoutUrl: `https://pay.example.test/alipay/${order.orderId}`,
+            checkoutUrl: `${baseUrl}/billing/?payment=return`,
           };
         },
       },
     },
   });
   await new Promise((resolve) => relay.server.listen(0, '127.0.0.1', resolve));
-  const baseUrl = `http://127.0.0.1:${relay.server.address().port}`;
+  baseUrl = `http://127.0.0.1:${relay.server.address().port}`;
 
   try {
     await page.goto(`${baseUrl}/billing/`);
@@ -34,11 +37,20 @@ test('owner verifies email, confirms terms, and starts Alipay checkout', async (
     await expect(page.locator('#account-section')).toContainText('账单、额度、到期和续费提醒都会发送到这个已验证邮箱');
     await expect(page.locator('#account-section')).toContainText('完成邮箱验证后才能创建支付订单');
     await expect(page.locator('label[for="email"]')).toHaveText('订阅账号 / 接收账单邮箱（同一个邮箱）');
-    await expect(page.locator('#plans-section')).toBeHidden();
+    await expect(page.locator('#plans-section')).toBeVisible();
+    await expect(page.locator('#account-section')).toBeVisible();
     await expect(page.locator('#payment-section')).toBeHidden();
     await expect(page.locator('#pay-wechat')).toHaveCount(0);
     await expect(page.locator('#entitlement-section')).toBeHidden();
     await expect(page.locator('#pay-alipay')).toBeDisabled();
+    await expect(page.locator('#plan-monthly')).toHaveAttribute('aria-checked', 'true');
+
+    await page.locator('#plan-annual').click();
+    await expect(page.locator('#plan-annual')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('#plan-monthly')).toHaveAttribute('aria-checked', 'false');
+    await expect(page.locator('#plan-annual')).toContainText('365 次新建额度');
+    await expect(page.locator('#plan-annual')).not.toContainText('约 ¥');
+    await expect(page.locator('#email')).toBeFocused();
 
     await page.locator('#email').fill('owner@example.com');
     await page.locator('#email-form button[type="submit"]').click();
@@ -52,16 +64,12 @@ test('owner verifies email, confirms terms, and starts Alipay checkout', async (
     await expect(page.locator('#entitlement-section')).toBeVisible();
     await expect(page.locator('#plans-section')).toBeVisible();
     await expect(page.locator('#payment-section')).toBeVisible();
+    await expect(page.locator('#selected-plan-summary')).toContainText('年付');
+    await expect(page.locator('#selected-plan-summary')).toContainText('¥128');
     await expect(page.locator('#pay-alipay')).toBeEnabled();
     await page.locator('#connect-local-button').click();
     await expect(page.locator('#connect-local-panel')).toBeVisible();
     await expect(page.locator('#connect-code')).toHaveText(/^[A-Za-z0-9_-]{16}$/);
-
-    await page.locator('#plan-annual').click();
-    await expect(page.locator('#plan-annual')).toHaveAttribute('aria-checked', 'true');
-    await expect(page.locator('#plan-monthly')).toHaveAttribute('aria-checked', 'false');
-    await expect(page.locator('#plan-annual')).toContainText('365 次新建额度');
-    await expect(page.locator('#plan-annual')).not.toContainText('约 ¥');
 
     await page.locator('#pay-alipay').click();
     await expect(page.locator('#payment-message')).toContainText('请先确认');
@@ -69,13 +77,25 @@ test('owner verifies email, confirms terms, and starts Alipay checkout', async (
 
     await page.locator('#terms-accepted').check();
     await page.locator('#pay-alipay').click();
-    await expect(page.locator('#checkout-result')).toBeVisible();
-    await expect(page.locator('#checkout-title')).toHaveText('支付宝订单已创建');
-    await expect(page.locator('#checkout-order')).toContainText('¥128.00');
-    await expect(page.locator('#checkout-link')).toHaveAttribute('href', /^https:\/\/pay\.example\.test\/alipay\/ord_/);
+    await page.waitForURL(`${baseUrl}/billing/?payment=return`);
+    expect(createdOrder?.plan).toBe('annual');
+    expect(createdOrder?.amountFen).toBe(12800);
+    await expect(page.locator('#payment-return-notice')).toContainText('权益正在确认');
+    relay.billing.recordVerifiedPayment({
+      provider: 'alipay',
+      providerEventId: 'evt_browser_checkout',
+      orderId: createdOrder.orderId,
+      providerTransactionId: 'txn_browser_checkout',
+      amountFen: createdOrder.amountFen,
+      currency: 'CNY',
+      status: 'succeeded',
+    });
+    await page.reload();
+    await expect(page.locator('#payment-return-notice')).toContainText('支付成功');
+    await expect(page.locator('#subscription-status')).toHaveText('生效中');
     await page.locator('#logout-button').click();
     await expect(page.locator('#auth-form-area')).toBeVisible();
-    await expect(page.locator('#plans-section')).toBeHidden();
+    await expect(page.locator('#plans-section')).toBeVisible();
     await expect(page.locator('#payment-section')).toBeHidden();
   } finally {
     await new Promise((resolve) => relay.server.close(resolve));

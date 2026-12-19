@@ -35,6 +35,10 @@ test('runtime config parses loopback bind, database path, email, and payment pro
   assert.equal(config.refundAlertEmail, 'alerts@example.com');
   assert.equal(config.mail.provider, 'resend');
   assert.equal(config.paymentProviders.alipay.appId, 'app');
+  assert.equal(
+    config.paymentProviders.alipay.returnUrl,
+    'https://seekskills.online/billing/?payment=return',
+  );
   assert.equal(config.paymentProviders.wechat.mchId, '1900000109');
 });
 

@@ -450,22 +450,51 @@ export function listLocalSharesForOwner({
   }));
 }
 
-export function shareDashboardOverview({
+function hostedEntitlementView(payload) {
+  const entitlement = payload?.entitlement;
+  if (!entitlement || typeof entitlement !== 'object' || Array.isArray(entitlement)) {
+    return null;
+  }
+  return {
+    active: Boolean(entitlement.active),
+    activeUntil: entitlement.activeUntil ?? null,
+    activeLinks: Math.max(0, Number(entitlement.activeLinks) || 0),
+    newLinkCredits: Math.max(0, Number(entitlement.newLinkCredits) || 0),
+  };
+}
+
+export async function shareDashboardOverview({
   projectHome,
   root = resolveShareOwnerRoot(),
   now = new Date(),
+  fetchImpl = fetch,
 } = {}) {
   const current = validDate(now);
   let connected = false;
   let connectionError = null;
+  let sessionToken = null;
   try {
-    connected = Boolean(readShareRelaySession({ root }));
+    const session = readShareRelaySession({ root });
+    connected = Boolean(session);
+    sessionToken = session?.sessionToken ?? null;
   } catch (error) {
     connectionError = error?.message ?? 'Relay connection state could not be read.';
+  }
+  let entitlement = null;
+  let entitlementError = null;
+  if (connected) {
+    try {
+      const client = relayClientFor({ root, sessionToken, fetchImpl });
+      entitlement = hostedEntitlementView(await client.getAccount());
+    } catch (error) {
+      entitlementError = error?.code ?? 'entitlement_unavailable';
+    }
   }
   return {
     connected,
     connectionError,
+    entitlement,
+    entitlementError,
     relayOrigin: SHARE_RELAY_ORIGIN,
     shareableGoals: listShareableGoals(projectHome, { now: current }),
     shares: listLocalSharesForOwner({ root, now: current }),

@@ -2886,6 +2886,67 @@ h1 {
   box-shadow: 0 0 0 5px color-mix(in srgb, var(--green) 16%, transparent);
 }
 
+.share-quota-card {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--blue) 22%, var(--border));
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--blue-soft) 36%, var(--surface));
+}
+
+.share-quota-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.share-quota-help {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.share-quota-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.share-quota-metric {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.share-quota-metric span {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.share-quota-metric strong {
+  overflow-wrap: anywhere;
+  font-size: 18px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.share-quota-error {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: #fff0ee;
+  color: #8f2525;
+  font-size: 12px;
+}
+
 .share-button {
   display: inline-flex;
   align-items: center;
@@ -3413,8 +3474,14 @@ h1 {
 
   .share-trust-grid,
   .share-plan-grid,
-  .share-flow-steps {
+  .share-flow-steps,
+  .share-quota-grid {
     grid-template-columns: 1fr;
+  }
+
+  .share-quota-head {
+    flex-direction: column;
+    gap: 6px;
   }
 
   .share-trust-card {
@@ -4141,6 +4208,14 @@ h1 {
     share_connected_help: 'This computer can create and manage hosted links. The long-lived session stays in local app data.',
     share_disconnect: 'Disconnect',
     share_reconnect: 'Reconnect',
+    share_quota_kicker: 'Owner hosted quota',
+    share_quota_help: 'Loaded from the verified Owner account only. Viewers never see this quota card.',
+    share_quota_credits: 'New-link credits',
+    share_quota_links: 'Active links',
+    share_quota_expiry: 'Subscription valid until',
+    share_quota_inactive: 'Not active',
+    share_quota_manage: 'Manage subscription',
+    share_quota_error: 'Quota could not be refreshed. Reconnect or open the hosted account.',
     share_manage_title: 'Create a hosted link',
     share_new_link_kicker: 'New hosted link',
     share_manage_help: 'Choose only the goals and fields you want to disclose.',
@@ -4564,6 +4639,14 @@ h1 {
     share_connected_help: '这台电脑可以创建和管理托管链接。长期会话只保存在本地应用数据中。',
     share_disconnect: '断开连接',
     share_reconnect: '重新连接',
+    share_quota_kicker: 'Owner 托管额度',
+    share_quota_help: '只从已验证的 Owner 账号读取；第三方查看者不会看到额度卡。',
+    share_quota_credits: '剩余新建额度',
+    share_quota_links: '活跃链接',
+    share_quota_expiry: '订阅有效期至',
+    share_quota_inactive: '未生效',
+    share_quota_manage: '管理订阅',
+    share_quota_error: '暂时无法读取额度，请重新连接或打开托管账号。',
     share_manage_title: '创建托管链接',
     share_new_link_kicker: '新建托管链接',
     share_manage_help: '只选择你愿意披露的目标和字段。',

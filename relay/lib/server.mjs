@@ -64,14 +64,6 @@ const SITE_ASSETS = new Map([
     file: new URL('../assets/site/index.html', import.meta.url),
     contentType: 'text/html; charset=utf-8',
   }],
-  ['/pricing', {
-    file: new URL('../assets/site/pricing.html', import.meta.url),
-    contentType: 'text/html; charset=utf-8',
-  }],
-  ['/pricing/', {
-    file: new URL('../assets/site/pricing.html', import.meta.url),
-    contentType: 'text/html; charset=utf-8',
-  }],
   ['/site/styles.css', {
     file: new URL('../assets/site/styles.css', import.meta.url),
     contentType: 'text/css; charset=utf-8',
@@ -252,6 +244,18 @@ export function createRelayServer({
       const url = new URL(request.url ?? '/', 'http://relay.invalid');
       if (url.pathname.startsWith('/api/shares/') || url.pathname.startsWith('/s/')) {
         purgeExpiredShares();
+      }
+      if (
+        request.method === 'GET'
+        && (url.pathname === '/pricing' || url.pathname === '/pricing/')
+      ) {
+        response.writeHead(301, {
+          ...SECURITY_HEADERS,
+          location: '/billing/',
+          'cache-control': 'public, max-age=3600',
+        });
+        response.end();
+        return;
       }
       if (request.method === 'GET' && SITE_ASSETS.has(url.pathname)) {
         const asset = SITE_ASSETS.get(url.pathname);

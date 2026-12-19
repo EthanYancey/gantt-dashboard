@@ -768,10 +768,11 @@ export async function startServer({
     };
     if ((request.method === 'GET' || request.method === 'HEAD') && pathname === '/api/share/overview') {
       try {
-        const result = shareDashboardOverview({
+        const result = await shareDashboardOverview({
           projectHome: resolvedHome,
           root: shareRoot,
           now: now(),
+          fetchImpl: shareFetchImpl,
         });
         sendJson(response, 200, { ok: true, ...result });
       } catch (error) {

@@ -194,6 +194,12 @@ function renderStaticText() {
   setText('share-connected-help', t('share_connected_help'));
   setText('share-disconnect', t('share_disconnect'));
   setText('share-reconnect', t('share_reconnect'));
+  setText('share-quota-kicker', t('share_quota_kicker'));
+  setText('share-quota-help', t('share_quota_help'));
+  setText('share-quota-credits-label', t('share_quota_credits'));
+  setText('share-quota-links-label', t('share_quota_links'));
+  setText('share-quota-expiry-label', t('share_quota_expiry'));
+  setText('share-quota-manage', t('share_quota_manage'));
 
   setText('share-manage-kicker', t('share_new_link_kicker'));
   setText('share-manage-title', t('share_manage_title'));
@@ -286,11 +292,45 @@ function renderStatusTree() {
   const connected = Boolean(overview?.connected) && !forceConnect;
   byId('share-connect-section').hidden = connected;
   byId('share-connected-section').hidden = !connected;
+  byId('share-quota-section').hidden = !connected;
   byId('share-create-view').hidden = !connected || Boolean(pendingPreview);
   byId('share-confirm-view').hidden = !pendingPreview;
   const hasShares = (overview?.shares?.length ?? 0) > 0;
   byId('share-links-view').hidden = !connected && !hasShares;
   byId('share-local-secret-note').hidden = !hasShares;
+}
+
+function renderQuota() {
+  const connected = Boolean(overview?.connected) && !forceConnect;
+  const section = byId('share-quota-section');
+  if (!section) return;
+  section.hidden = !connected;
+  if (!connected) return;
+  const entitlement = overview?.entitlement;
+  const error = byId('share-quota-error');
+  const grid = byId('share-quota-grid');
+  if (overview?.entitlementError || !entitlement) {
+    grid.hidden = true;
+    error.hidden = false;
+    error.textContent = t(
+      SHARE_ERROR_KEYS[overview?.entitlementError] ?? 'share_quota_error',
+    );
+    return;
+  }
+  error.hidden = true;
+  error.textContent = '';
+  grid.hidden = false;
+  setText('share-quota-credits', entitlement.newLinkCredits);
+  setText(
+    'share-quota-links',
+    `${entitlement.activeLinks} / ${overview?.limits?.maxActiveLinks ?? 5}`,
+  );
+  setText(
+    'share-quota-expiry',
+    entitlement.active && entitlement.activeUntil
+      ? formatDate(entitlement.activeUntil)
+      : t('share_quota_inactive'),
+  );
 }
 
 function renderConfirmView() {
@@ -608,6 +648,7 @@ function render() {
   renderStaticText();
   if (!overview) return;
   renderStatusTree();
+  renderQuota();
   renderCreateForm();
   if (pendingPreview) renderConfirmView();
   renderShares();
@@ -622,6 +663,7 @@ async function refreshOverview() {
   const portal = byId('share-portal-link');
   const connectedPortal = byId('share-portal-link-connected');
   const pricingLink = byId('share-pricing-link');
+  const quotaManage = byId('share-quota-manage');
   if (portal && overview.relayOrigin) {
     portal.href = `${overview.relayOrigin}/billing/`;
   }
@@ -629,7 +671,10 @@ async function refreshOverview() {
     connectedPortal.href = `${overview.relayOrigin}/billing/`;
   }
   if (pricingLink && overview.relayOrigin) {
-    pricingLink.href = `${overview.relayOrigin}/pricing/`;
+    pricingLink.href = `${overview.relayOrigin}/billing/`;
+  }
+  if (quotaManage && overview.relayOrigin) {
+    quotaManage.href = `${overview.relayOrigin}/billing/`;
   }
   const shareable = new Set((overview.shareableGoals ?? []).map((goal) => goal.id));
   for (const id of [...selectedGoalIds]) {

@@ -216,6 +216,20 @@ test('Owner dashboard API connects once, creates a share, and exposes secrets on
           headers: { 'content-type': 'application/json' },
         });
       }
+      if (requestUrl.pathname === '/api/billing/account') {
+        return new Response(JSON.stringify({
+          account: { email: 'owner@example.com' },
+          entitlement: {
+            active: true,
+            activeUntil: '2027-01-17T00:00:00.000Z',
+            activeLinks: 1,
+            newLinkCredits: 7,
+          },
+        }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
       if (init.method === 'PUT') {
         return new Response(JSON.stringify({
           shareId: requestUrl.pathname.split('/').at(-1),
@@ -274,6 +288,7 @@ test('Owner dashboard API connects once, creates a share, and exposes secrets on
     const initial = await api('/api/share/overview', 'GET');
     assert.equal(initial.response.status, 200);
     assert.equal(initial.body.connected, false);
+    assert.equal(initial.body.entitlement, null);
     assert.deepEqual(initial.body.shareableGoals.map((goal) => goal.id), ['main']);
     assert.equal(initial.body.shares.length, 0);
 
@@ -322,6 +337,9 @@ test('Owner dashboard API connects once, creates a share, and exposes secrets on
 
     const overview = await api('/api/share/overview', 'GET');
     assert.equal(overview.body.connected, true);
+    assert.equal(overview.body.entitlement.active, true);
+    assert.equal(overview.body.entitlement.newLinkCredits, 7);
+    assert.equal(overview.body.entitlement.activeLinks, 1);
     assert.equal(overview.body.shares.length, 1);
     const ownerShare = overview.body.shares[0];
     assert.match(ownerShare.link, /^https:\/\/seekskills\.online\/s\/sh_.*#k=/);

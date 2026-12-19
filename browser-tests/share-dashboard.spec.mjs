@@ -91,6 +91,20 @@ test('Owner share panel creates, reveals, syncs, renews, rotates, revokes, and s
           headers: { 'content-type': 'application/json' },
         });
       }
+      if (requestUrl.pathname === '/api/billing/account') {
+        return new Response(JSON.stringify({
+          account: { email: 'owner@example.com' },
+          entitlement: {
+            active: true,
+            activeUntil: '2027-01-17T00:00:00.000Z',
+            activeLinks: 1,
+            newLinkCredits: 29,
+          },
+        }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
       if (init.method === 'PUT') {
         return new Response(JSON.stringify({
           shareId: requestUrl.pathname.split('/').at(-1),
@@ -158,6 +172,7 @@ test('Owner share panel creates, reveals, syncs, renews, rotates, revokes, and s
     await page.locator('#share-open').click();
     await expect(page.locator('#share-dialog')).toBeVisible();
     await expect(page.locator('#share-connect-section')).toBeVisible();
+    await expect(page.locator('#share-quota-section')).toBeHidden();
     await expect(page.locator('#share-create-view')).toBeHidden();
     await expect(page.locator('.share-trust-card')).toHaveCount(4);
     await expect(page.locator('.share-trust-card.primary')).toContainText('Creates one hosted link');
@@ -183,12 +198,17 @@ test('Owner share panel creates, reveals, syncs, renews, rotates, revokes, and s
     await page.locator('#share-connect-submit').click();
     await expect(page.locator('#share-connected-section')).toBeVisible();
     await expect(page.locator('#share-create-view')).toBeVisible();
+    await expect(page.locator('#share-quota-section')).toBeVisible();
+    await expect(page.locator('#share-quota-credits')).toHaveText('29');
+    await expect(page.locator('#share-quota-links')).toHaveText('1 / 5');
+    await expect(page.locator('#share-quota-expiry')).not.toHaveText('—');
     await page.evaluate(() => window.__ganttDashboard.setLanguage('zh'));
     await expect(page.locator('#share-dialog-title')).toHaveText('分享只读进展');
     await expect(page.locator('#share-disclosure-title')).toHaveText('创建托管链接前先确认');
     await expect(page.locator('#share-trust-encryption-title')).toHaveText('端到端加密');
     await expect(page.locator('#share-pricing-title')).toHaveText('套餐与额度');
     await expect(page.locator('#share-plan-annual-meta')).toContainText('365 次新建额度');
+    await expect(page.locator('#share-quota-kicker')).toHaveText('Owner 托管额度');
     await expect(page.locator('#share-review-create')).toHaveText('检查披露内容');
     await page.evaluate(() => window.__ganttDashboard.setLanguage('en'));
     await expect(page.locator('#share-dialog-title')).toHaveText('Share read-only progress');

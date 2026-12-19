@@ -87,14 +87,14 @@ Six copyable walkthroughs live in [recipes/README.md](recipes/README.md), each w
 
 ### Verified evidence
 
-Verified in **v2.1.3** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
+Verified in **v2.2.0** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
 
 | Area | Verified evidence | Scope |
 |---|---|---|
 | Automated tests | `npm test`: 228 local tests, 227 passed, 1 guarded local acceptance test skipped; `npm run test:relay`: 60 passed | Node.js 20/22/24 local CI + Node.js 24 Relay CI |
 | Browser regressions | `npm run test:browser`: 20 passed; dashboard, sharing, billing, refund confirmation, viewer, responsive layout, exports, and offline demo | Playwright Chromium + CI |
-| Performance | Idle dashboard server: **61.0 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **124.7 ms** median | macOS arm64 + Node.js 26, local observation |
-| Package size | npm tarball: **0.75 MB**, **~1.93 MB** unpacked; **73 files** | `npm pack` on macOS arm64 + Node.js 26 |
+| Performance | Idle dashboard server: **60.9 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **122.8 ms** median | macOS arm64 + Node.js 26, local observation |
+| Package size | npm tarball: **0.76 MB**, **~1.94 MB** unpacked; **73 files** | `npm pack` on macOS arm64 + Node.js 26 |
 | Responsive layout | 1440 / 1120 / 390 px: no horizontal overflow in dashboard, sharing, public refund, workflow, and viewer surfaces | Playwright Chromium + CI |
 | Offline exports | Interactive HTML, PNG, PDF, and editable PPTX; PNG grows beyond 40 tasks and reports overflow explicitly | Automated + browser tests |
 | Agent harnesses | Codex, Claude Code, DeepSeek harness, WorkBuddy-style harness, and arbitrary JSONL share one workflow and gate contract | Contract tests + support matrix |
@@ -265,7 +265,7 @@ Use the collapsible tabs below. `$GD` means `node /absolute/path/to/current/scri
 - Hosted links require an active Owner subscription. Viewing a link is always free and needs no account.
 - V2.0.0 has no hosted-share trial. Alipay is supported; WeChat Pay is deferred.
 - Paid receipts include a scoped refund link that opens a responsive, no-login confirmation page with the amount, dates, eligibility conditions, and live processing state. A full self-service refund is available within 7 days only when no new-link credit has been used and no hosted link is active, with one successful refund per purchase email in any rolling 30 days. If Alipay balance is insufficient, the refund queues, paid benefits freeze, retries run every 15 minutes for up to 7 days, and the operator email receives the total pending refund amount.
-- Prices, quotas, refund rules, and checkout are published at [seekskills.online/pricing](https://seekskills.online/pricing/).
+- Plans, prices, quotas, refund rules, email verification, and checkout live on one page at [seekskills.online/billing](https://seekskills.online/billing/).
 
 ## Use it
 
@@ -284,7 +284,7 @@ Multiple goals, plan moves, and archived scope stay isolated under one `.gantt-d
 
 ### Encrypted sharing
 
-Sharing is explicit and manual. The local **Share** dialog first explains that publishing creates one hosted link, snapshots are end-to-end encrypted, the Owner pays while viewers are free, and account setup uses one verified billing email; plans and quotas stay folded until opened. `share prepare` makes no upload; the Owner reviews the exact included fields on the local confirmation page. Each sync needs a fresh confirmation, and removing every shareable goal revokes the link.
+Sharing is explicit and manual. The local **Share** dialog first explains that publishing creates one hosted link, snapshots are end-to-end encrypted, the Owner pays while viewers are free, and account setup uses one verified billing email; plans and quotas stay folded until opened. After connection, it shows the verified Owner’s remaining new-link credits, active links, and subscription expiry. `share prepare` makes no upload; the Owner reviews the exact included fields on the local confirmation page. Each sync needs a fresh confirmation, and removing every shareable goal revokes the link.
 
 ```bash
 $GD share prepare --home "$PWD" --goals main,website --expires-days 14 --password --json

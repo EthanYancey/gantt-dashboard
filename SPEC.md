@@ -1176,11 +1176,12 @@ Owner subscription and commercial quotas:
   V2.0.0 has no free real-time-share trial; free usage has no hosted-link
   quota and supports only local tracking, the live dashboard, and
   HTML/PNG/PDF/PPTX exports.
-- The subscription purchase surface appears only after the Owner creates a
-  local share preview and explicitly chooses to publish a hosted link. The
-  Owner completes email verification and payment on
-  `seekskills.online`; codes, payment credentials, and provider responses
-  never pass through the Agent or CLI.
+- The single subscription purchase and account surface is
+  `https://seekskills.online/billing/`. It shows monthly and annual plans
+  first, advances to billing-email verification after plan selection, reveals
+  payment only after verification, redirects to Alipay checkout, and returns
+  to the same page after payment. Codes, payment credentials, and provider
+  responses never pass through the Agent or CLI.
 - Email must be verified before order creation. Receipts, plan/quota details,
   expiry and renewal reminders, and security notices go to the verified
   address. Marketing email is opt-in. Email change requires verifying both old
@@ -1248,10 +1249,10 @@ Owner subscription and commercial quotas:
   exact response-node bytes in their declared charset, including GBK. A
   production Relay requires a stable `GANTT_BILLING_CODE_SECRET` so Owner
   sessions and verification codes survive service restarts.
-  The hosted billing page reveals plan selection and payment controls only
-  after the subscription email is verified; the verified email is the
-  subscription account and receives bills, quota updates, expiry, and renewal
-  reminders.
+  The hosted billing page displays plan selection immediately, reveals
+  payment controls only after the subscription email is verified, and returns
+  to the same page after payment. The verified email is the subscription
+  account and receives bills, quota updates, expiry, and renewal reminders.
 - Multi-person collaboration, contributor statistics, and collaborator limits
   are post-V2.0.0 work recorded in T48.
 
@@ -1379,10 +1380,11 @@ Relay boundary, deployment, and operations:
 - Canonical endpoint: `https://seekskills.online`. DNS A record points to
   `101.201.208.170`. The service is public only through HTTPS; Node binds
   localhost behind Caddy. Security groups restrict SSH.
-- `GET /` serves the public product homepage. `GET /pricing/` serves the
-  product/service and plan page. `GET /billing/` remains the Owner checkout
-  and account console. Marketing pages are indexable; billing and viewer pages
-  remain `noindex`. All public Relay pages display the approved ICP filing
+- `GET /` serves the public product homepage. `GET /billing/` is the single
+  plan, email-verification, checkout, and account page. Legacy `/pricing/`
+  links redirect permanently to `/billing/`. Marketing pages are indexable;
+  billing and viewer pages remain `noindex`. All public Relay pages display
+  the approved ICP filing
   `皖ICP备2026041999号-1` with a link to
   `https://beian.miit.gov.cn/`.
 - Storefront assets are static files served by the Relay with the same strict
@@ -2126,6 +2128,16 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
      hosted-link creation, end-to-end encryption, payer model, email
      verification path, three connection steps, and collapsed plan/quota
      disclosure in English and Chinese.
+127. `/pricing/` redirects to `/billing/`. `/billing/` shows plan cards before
+     account verification, selecting a plan advances the user to email
+     verification, payment appears only after email verification, checkout
+     redirects to Alipay in the same tab, and payment return lands back on the
+     unified page with a live/pending/success entitlement status.
+128. After the local Owner connection is established, the local **Share**
+     dialog reads the hosted account entitlement through the stored Owner
+     session and shows remaining new-link credits, active links, and
+     subscription expiry. Unconnected devices and third-party viewer pages
+     never see that quota card.
 
 ## 9. Rollout, Rollback, and Migration
 

@@ -24,9 +24,10 @@ This directory contains the server-side deployment shape for
 8. Verify `GET /api/health` returns `{"ok":true}`, unauthenticated
    `/api/billing/account` returns `401`, and viewer responses include strict
    security headers.
-   `GET /` serves the product homepage, `/pricing/` serves the plan/service
-   page, and `/billing/` serves the Owner checkout. Every public page displays
-   the approved ICP filing link for `seekskills.online`.
+   `GET /` serves the product homepage, `/billing/` is the single plan,
+   verification, checkout, and account page, and `/pricing/` redirects to
+   `/billing/`. Every public page displays the approved ICP filing link for
+   `seekskills.online`.
 9. Do not write production test data yet. A production-chain test requires
    explicit human approval naming the target, exact synthetic payload, and
    cleanup verification.

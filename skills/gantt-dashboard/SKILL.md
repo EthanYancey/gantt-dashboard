@@ -164,6 +164,11 @@ creates one hosted link, snapshots are end-to-end encrypted, the Owner pays
 while viewers are free, and account setup uses one verified billing email.
 The three ordered steps and a collapsed plan/quota disclosure stay visible
 without changing the email-verification or one-time connection-code contract.
+Once connected, the local Share dialog refreshes the Owner entitlement from
+the verified hosted session and shows remaining new-link credits, active
+links, and subscription expiry. If the session is missing or expired, the
+quota card is hidden or reports that reconnection is required; viewer pages
+never expose it.
 Secure links and passcodes are masked by default with Owner reveal/copy
 controls and are never emitted by Agent-facing CLI output.
 

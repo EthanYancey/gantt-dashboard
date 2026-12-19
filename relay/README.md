@@ -5,8 +5,9 @@ The optional hosted Relay serves encrypted read-only progress shares at
 require it.
 
 The same Relay serves the public product homepage at `/`, the plan and
-refund-policy page at `/pricing/`, and the Owner billing console at
-`/billing/`. These storefront pages are static and make no external request.
+refund-policy page is combined with the Owner billing console at `/billing/`.
+`/pricing/` redirects to `/billing/`. These public pages are static and make no
+external request.
 
 ## Boundary
 

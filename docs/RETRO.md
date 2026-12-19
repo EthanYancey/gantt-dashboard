@@ -981,3 +981,34 @@ and PPTX.
 - Specification: `SPEC.md` and
   `docs/tickets/T54-share-disclosure-modal.md`.
 - Release: `docs/releases/v2.1.3.md`.
+
+## 2026-12-19 — v2.2.0 Unified Billing and Local Quota
+
+### Durable lessons
+
+1. **Plans and billing are one decision surface.** Hiding plan choice behind
+   email verification reverses the user's natural order: choose plan, verify
+   billing email, then pay.
+2. **Checkout should not require an extra confirmation link after payment
+   creation.** Creating the provider order can navigate in the same tab;
+   returning to `/billing/` makes the post-payment state visible.
+3. **Quota belongs at the action point.** Remaining new-link credits and active
+   links are most useful inside the local Share dialog, fetched through the
+   stored verified Owner session and never rendered for viewers.
+
+### Where lessons live
+
+- Relay UI: `relay/assets/billing/index.html`, `relay/assets/billing/app.js`,
+  `relay/assets/billing/styles.css`.
+- Routing and provider return: `relay/lib/server.mjs`,
+  `relay/lib/runtime-config.mjs`.
+- Local quota flow: `skills/gantt-dashboard/scripts/lib/share-service.mjs`,
+  `skills/gantt-dashboard/scripts/lib/share-relay-client.mjs`,
+  `skills/gantt-dashboard/assets/dashboard/share-dashboard.*`.
+- Regression: `relay/test/server.test.mjs`, `test/share-server.test.mjs`,
+  `browser-tests/relay-billing.spec.mjs`,
+  `browser-tests/relay-site.spec.mjs`,
+  `browser-tests/share-dashboard.spec.mjs`.
+- Specification: `SPEC.md`, `docs/tickets/T55-unified-billing-flow.md`,
+  `docs/tickets/T56-share-quota-visibility.md`.
+- Release: `docs/releases/v2.2.0.md`.

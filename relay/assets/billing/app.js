@@ -3,6 +3,7 @@ const TERMS_VERSION = 'v1';
 const state = {
   account: null,
   plan: 'monthly',
+  planChosen: false,
   email: '',
 };
 
@@ -47,6 +48,57 @@ function setPaymentEnabled(enabled) {
   byId('payment-lock').hidden = ready;
 }
 
+function updateSteps() {
+  const verified = Boolean(state.account);
+  const planReady = state.planChosen || verified;
+  const states = {
+    'step-plan': planReady ? 'done' : 'active',
+    'step-email': !planReady ? 'pending' : (verified ? 'done' : 'active'),
+    'step-pay': verified && planReady ? 'active' : 'pending',
+  };
+  for (const [id, nextState] of Object.entries(states)) {
+    const element = byId(id);
+    if (element) element.dataset.state = nextState;
+  }
+}
+
+function renderSelectedPlan() {
+  const button = byId(state.plan === 'annual' ? 'plan-annual' : 'plan-monthly');
+  if (!button) return;
+  const name = button.querySelector('.plan-name')?.textContent ?? '';
+  const detail = button.querySelector('.plan-detail')?.textContent ?? '';
+  const price = button.querySelector('.plan-price b')?.textContent ?? '';
+  const summary = byId('selected-plan-summary');
+  if (summary) {
+    summary.replaceChildren();
+    const label = document.createElement('span');
+    label.textContent = '当前选择';
+    const value = document.createElement('strong');
+    value.textContent = `${name} · ${price} · ${detail}`;
+    summary.append(label, value);
+  }
+}
+
+function selectPlan(plan, { userInitiated = false } = {}) {
+  state.plan = plan === 'annual' ? 'annual' : 'monthly';
+  if (userInitiated) state.planChosen = true;
+  for (const button of document.querySelectorAll('.plan-option')) {
+    const selected = button.dataset.plan === state.plan;
+    button.classList.toggle('selected', selected);
+    button.setAttribute('aria-checked', String(selected));
+  }
+  renderSelectedPlan();
+  updateSteps();
+  if (!userInitiated) return;
+  if (state.account) {
+    byId('payment-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    byId('terms-accepted').focus({ preventScroll: true });
+  } else {
+    byId('account-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setTimeout(() => byId('email').focus({ preventScroll: true }), 180);
+  }
+}
+
 function applyAccount(accountState) {
   state.account = accountState;
   byId('account-pill').hidden = false;
@@ -55,12 +107,13 @@ function applyAccount(accountState) {
   byId('auth-form-area').hidden = true;
   byId('verified-account').hidden = false;
   byId('entitlement-section').hidden = false;
-  byId('plans-section').hidden = false;
   byId('shares-section').hidden = false;
   byId('payment-section').hidden = false;
   setMessage('connect-local-error', '');
   setPaymentEnabled(true);
   renderEntitlement(accountState.entitlement);
+  renderSelectedPlan();
+  updateSteps();
   void loadShares();
 }
 
@@ -72,10 +125,20 @@ function clearAccount() {
   byId('connect-local-panel').hidden = true;
   setMessage('connect-local-error', '');
   byId('entitlement-section').hidden = true;
-  byId('plans-section').hidden = true;
   byId('shares-section').hidden = true;
   byId('payment-section').hidden = true;
   setPaymentEnabled(false);
+  updateSteps();
+}
+
+function showPaymentReturnNotice(active) {
+  const notice = byId('payment-return-notice');
+  if (!notice) return;
+  notice.hidden = false;
+  notice.dataset.state = active ? 'success' : 'pending';
+  notice.textContent = active
+    ? '支付成功，订阅权益已生效。'
+    : '支付已返回，权益正在确认。若当前状态尚未更新，请稍后刷新页面。';
 }
 
 async function loadShares() {
@@ -128,8 +191,8 @@ async function manageShare(shareId, action, button) {
     );
     if (!response.ok) throw new Error(body?.message || '操作失败，请稍后重试。');
     await loadShares();
-    const state = await api('/api/billing/account');
-    if (state.response.ok) renderEntitlement(state.body.entitlement);
+    const latest = await api('/api/billing/account');
+    if (latest.response.ok) renderEntitlement(latest.body.entitlement);
   } catch (error) {
     setMessage('shares-message', error.message);
   } finally {
@@ -152,19 +215,14 @@ function renderEntitlement(entitlement) {
   byId('active-links-meter').style.width = `${activeLinks / 5 * 100}%`;
 }
 
-function selectPlan(plan) {
-  state.plan = plan;
-  for (const button of document.querySelectorAll('.plan-option')) {
-    const selected = button.dataset.plan === plan;
-    button.classList.toggle('selected', selected);
-    button.setAttribute('aria-checked', String(selected));
-  }
-}
-
 async function loadAccount() {
   const { response, body } = await api('/api/billing/account');
-  if (response.ok) applyAccount(body);
-  else clearAccount();
+  if (response.ok) {
+    applyAccount(body);
+    return true;
+  }
+  clearAccount();
+  return false;
 }
 
 async function copyText(value) {
@@ -254,6 +312,7 @@ byId('code-form').addEventListener('submit', async (event) => {
     });
     if (!response.ok) throw new Error(body?.message || '验证码无效或已过期。');
     applyAccount(body);
+    byId('payment-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (error) {
     setMessage('auth-error', error.message);
   } finally {
@@ -262,7 +321,7 @@ byId('code-form').addEventListener('submit', async (event) => {
 });
 
 for (const button of document.querySelectorAll('.plan-option')) {
-  button.addEventListener('click', () => selectPlan(button.dataset.plan));
+  button.addEventListener('click', () => selectPlan(button.dataset.plan, { userInitiated: true }));
 }
 
 async function createCheckout(provider, button) {
@@ -291,19 +350,18 @@ async function createCheckout(provider, button) {
       throw new Error(message);
     }
     const checkout = body.checkout ?? {};
-    byId('checkout-order').textContent = `订单 ${body.order.orderId} · ¥${(body.order.amountFen / 100).toFixed(2)}`;
-    byId('checkout-title').textContent = '支付宝订单已创建';
-    const link = byId('checkout-link');
     if (!checkout.checkoutUrl) {
       throw new Error('支付渠道未返回可用的结账信息。');
     }
+    byId('checkout-order').textContent = `订单 ${body.order.orderId} · ¥${(body.order.amountFen / 100).toFixed(2)}`;
+    byId('checkout-title').textContent = '支付宝订单已创建，正在前往付款页';
+    const link = byId('checkout-link');
     link.href = checkout.checkoutUrl;
-    link.textContent = '前往支付宝付款';
-    link.hidden = false;
+    link.textContent = '继续前往支付宝';
     byId('checkout-result').hidden = false;
+    window.location.assign(checkout.checkoutUrl);
   } catch (error) {
     setMessage('payment-message', error.message);
-  } finally {
     setBusy(button, false);
   }
 }
@@ -312,10 +370,44 @@ byId('pay-alipay').addEventListener('click', (event) => createCheckout('alipay',
 byId('logout-button').addEventListener('click', async () => {
   await api('/api/billing/logout', { method: 'POST' });
   byId('code-form').hidden = true;
+  state.planChosen = false;
+  byId('payment-return-notice').hidden = true;
+  byId('payment-return-notice').textContent = '';
   clearAccount();
 });
 
-const requestedPlan = new URLSearchParams(window.location.search).get('plan');
+const params = new URLSearchParams(window.location.search);
+const requestedPlan = params.get('plan');
 selectPlan(requestedPlan === 'annual' ? 'annual' : 'monthly');
+if (requestedPlan === 'annual' || requestedPlan === 'monthly') {
+  state.planChosen = true;
+  updateSteps();
+}
 setPaymentEnabled(false);
-loadAccount().catch(() => clearAccount());
+
+(async () => {
+  const verified = await loadAccount().catch(() => {
+    clearAccount();
+    return false;
+  });
+  if (requestedPlan === 'annual' || requestedPlan === 'monthly') {
+    if (verified) {
+      byId('payment-section').scrollIntoView({ block: 'start' });
+    } else {
+      byId('account-section').scrollIntoView({ block: 'start' });
+      byId('email').focus({ preventScroll: true });
+    }
+  }
+  if (params.get('payment') === 'return') {
+    const active = Boolean(state.account?.entitlement?.active);
+    showPaymentReturnNotice(active);
+    if (!active) {
+      setTimeout(async () => {
+        const refreshed = await loadAccount().catch(() => false);
+        if (refreshed && state.account?.entitlement?.active) {
+          showPaymentReturnNotice(true);
+        }
+      }, 1500);
+    }
+  }
+})();

@@ -50,11 +50,13 @@ test('public home shows a working evidence fragment without external requests', 
   expect(pageErrors).toEqual([]);
 });
 
-test('public pricing page explains plans, refund terms, and Alipay-only checkout', async ({ page }) => {
+test('public pricing route lands on the unified plans and billing page', async ({ page }) => {
   await withRelay(async (baseUrl) => {
     await page.goto(`${baseUrl}/pricing/`);
-    await expect(page.locator('h1')).toHaveText('只为分享付费');
-    await expect(page.locator('.plan-block')).toHaveCount(2);
+    await expect(page).toHaveURL(`${baseUrl}/billing/`);
+    await expect(page.locator('h1')).toHaveText('订阅与账单');
+    await expect(page.locator('#plan-monthly')).toBeVisible();
+    await expect(page.locator('#plan-annual')).toBeVisible();
     await expect(page.locator('body')).toContainText('¥19');
     await expect(page.locator('body')).toContainText('¥128');
     await expect(page.locator('body')).toContainText('365 次');
@@ -62,7 +64,7 @@ test('public pricing page explains plans, refund terms, and Alipay-only checkout
     await expect(page.locator('body')).not.toContainText('约 ¥');
     await expect(page.locator('body')).toContainText('7 天内');
     await expect(page.locator('body')).not.toContainText('微信支付');
-    await expect(page.locator('a[href="/billing/?plan=annual"]')).toBeVisible();
+    await expect(page.locator('body')).not.toContainText('产品与套餐');
 
     await page.setViewportSize({ width: 390, height: 844 });
     const width = await page.evaluate(() => ({

@@ -16,7 +16,7 @@
       <span class="brand-scope">订阅与账单</span>
     </a>
     <nav class="billing-nav" aria-label="主导航">
-      <a href="/pricing/">产品与套餐</a>
+      <a href="/">首页</a>
       <a class="nav-current" href="/billing/" aria-current="page">订阅与账单</a>
     </nav>
     <div id="account-pill" class="account-pill" hidden>
@@ -29,43 +29,34 @@
     <header class="page-title">
       <div>
         <h1>订阅与账单</h1>
-        <p>管理托管分享的订阅周期、有效期和使用额度。免费版无托管额度，仅支持本地追踪、实时看板、HTML/PNG/PDF/PPTX 导出。</p>
+        <p>选择月付或年付，验证接收账单的邮箱，再前往支付宝付款。支付成功后自动回到本页。免费版无托管额度，仅支持本地追踪、实时看板、HTML/PNG/PDF/PPTX 导出。</p>
       </div>
-      <p class="page-note">手动续费 · 不自动续费、不自动扣款</p>
+      <p class="page-note">手动续费 · 不自动续费、不自动扣款 · 支付后返回本页</p>
     </header>
 
-    <section id="entitlement-section" class="setting-row" hidden>
-      <div class="setting-label">
-        <h2>当前权益</h2>
-        <p>额度按账号全局计算。同步已有链接、续期、撤销和修改密码不消耗新建额度。</p>
-      </div>
-      <div class="setting-panel">
-        <div class="entitlement-strip" aria-label="当前订阅权益">
-          <div class="metric">
-            <span>订阅状态</span>
-            <strong id="subscription-status">未订阅</strong>
-          </div>
-          <div class="metric">
-            <span>有效期至</span>
-            <strong id="subscription-expiry">—</strong>
-          </div>
-          <div class="metric metric-usage">
-            <div class="metric-line"><span>活跃链接</span><strong><b id="active-links">0</b> / 5</strong></div>
-            <div class="meter" aria-hidden="true"><i id="active-links-meter"></i></div>
-          </div>
-          <div class="metric">
-            <span>剩余新建额度</span>
-            <strong id="creation-credits">0</strong>
-          </div>
-        </div>
-      </div>
-    </section>
+    <ol class="checkout-steps" id="checkout-steps" aria-label="订阅流程">
+      <li id="step-plan" data-state="active">
+        <span class="step-number">01</span>
+        <div><strong>选择套餐</strong><small>月付或年付</small></div>
+      </li>
+      <li id="step-email" data-state="pending">
+        <span class="step-number">02</span>
+        <div><strong>验证邮箱</strong><small>接收验证码和账单</small></div>
+      </li>
+      <li id="step-pay" data-state="pending">
+        <span class="step-number">03</span>
+        <div><strong>支付宝付款</strong><small>成功后返回本页</small></div>
+      </li>
+    </ol>
 
-    <section id="plans-section" class="setting-row" hidden>
+    <p id="payment-return-notice" class="payment-return-notice" role="status" hidden></p>
+
+    <section id="plans-section" class="setting-row plan-row">
       <div class="setting-label">
+        <p class="step-kicker">第 1 步</p>
         <h2>选择订阅周期</h2>
         <p>月付和年付都包含 {{ACTIVE_LINK_LIMIT}} 个活跃托管链接。提前续费会顺延天数并累加额度，过期后旧额度失效。</p>
-        <a class="inline-link" href="/pricing/">查看完整套餐与退款说明</a>
+        <p>同步已有链接、续期、撤销和修改密码不消耗新建额度。</p>
       </div>
       <div class="setting-panel plan-panel" role="radiogroup" aria-label="订阅套餐">
         <button id="plan-monthly" class="plan-option selected" type="button" data-plan="monthly" role="radio" aria-checked="true">
@@ -75,6 +66,7 @@
             <span class="plan-detail">{{MONTHLY_DAYS}} 天 · {{MONTHLY_CREDITS}} 次新建额度 · {{ACTIVE_LINK_LIMIT}} 个活跃链接</span>
           </span>
           <span class="plan-price"><b>{{MONTHLY_PRICE}}</b><small>{{MONTHLY_DAYS}} 天</small></span>
+          <span class="plan-cta">选择月付</span>
         </button>
         <button id="plan-annual" class="plan-option" type="button" data-plan="annual" role="radio" aria-checked="false">
           <span class="radio-mark" aria-hidden="true"></span>
@@ -83,14 +75,17 @@
             <span class="plan-detail">{{ANNUAL_DAYS}} 天 · {{ANNUAL_CREDITS}} 次新建额度 · {{ACTIVE_LINK_LIMIT}} 个活跃链接</span>
           </span>
           <span class="plan-price"><b>{{ANNUAL_PRICE}}</b><small>{{ANNUAL_DAYS}} 天</small></span>
+          <span class="plan-cta">选择年付</span>
         </button>
       </div>
     </section>
 
     <section id="account-section" class="setting-row">
       <div class="setting-label">
-        <h2>订阅账户</h2>
-        <p><strong>订阅账号就是接收账单的邮箱。</strong>账单、额度、到期和续费提醒都会发送到这个已验证邮箱。完成邮箱验证后才能创建支付订单。</p>
+        <p class="step-kicker">第 2 步</p>
+        <h2>验证接收账单邮箱</h2>
+        <p><strong>订阅账号就是接收账单的邮箱。</strong>填写一个邮箱地址和邮箱验证码，确认邮箱可用。账单、额度、到期和续费提醒都会发送到这个已验证邮箱。</p>
+        <p>完成邮箱验证后才能创建支付订单，并进入支付宝付款步骤。</p>
       </div>
       <div class="setting-panel account-panel">
         <div id="auth-form-area">
@@ -116,7 +111,7 @@
             <span class="meta-label">已验证邮箱</span>
             <strong id="verified-email"></strong>
           </div>
-          <span class="verified-note">可接收电子收据和到期提醒</span>
+          <span class="verified-note">可接收电子收据、额度、到期和续费提醒</span>
           <div class="verified-actions">
             <button id="connect-local-button" class="button subtle" type="button">连接本地看板</button>
             <button id="logout-button" class="button subtle" type="button">退出登录</button>
@@ -138,24 +133,42 @@
       </div>
     </section>
 
-    <section id="shares-section" class="setting-row" hidden>
+    <section id="entitlement-section" class="setting-row" hidden>
       <div class="setting-label">
-        <h2>托管链接</h2>
-        <p>这里只显示链接管理元数据。内容密钥与访问密码仍只保存在创建链接的本地看板。</p>
+        <p class="step-kicker">当前权益</p>
+        <h2>订阅与额度</h2>
+        <p>额度按账号全局计算。同步已有链接、续期、撤销和修改密码不消耗新建额度。</p>
       </div>
-      <div class="setting-panel shares-panel">
-        <p id="shares-empty" class="quiet-notice">还没有活跃的托管链接。</p>
-        <div id="shares-list" class="shares-list"></div>
-        <p id="shares-message" class="form-error" role="alert" hidden></p>
+      <div class="setting-panel">
+        <div class="entitlement-strip" aria-label="当前订阅权益">
+          <div class="metric">
+            <span>订阅状态</span>
+            <strong id="subscription-status">未订阅</strong>
+          </div>
+          <div class="metric">
+            <span>有效期至</span>
+            <strong id="subscription-expiry">—</strong>
+          </div>
+          <div class="metric metric-usage">
+            <div class="metric-line"><span>活跃链接</span><strong><b id="active-links">0</b> / 5</strong></div>
+            <div class="meter" aria-hidden="true"><i id="active-links-meter"></i></div>
+          </div>
+          <div class="metric">
+            <span>剩余新建额度</span>
+            <strong id="creation-credits">0</strong>
+          </div>
+        </div>
       </div>
     </section>
 
     <section id="payment-section" class="setting-row" hidden>
       <div class="setting-label">
-        <h2>确认并支付</h2>
-        <p>当前一期支持支付宝电脑网站支付。支付前请确认权益和退款规则；支付成功后，订阅立即绑定到当前已验证邮箱。</p>
+        <p class="step-kicker">第 3 步</p>
+        <h2>确认并付款</h2>
+        <p>当前一期支持支付宝电脑网站支付。支付前请确认套餐、权益和退款规则；支付成功后，订阅立即绑定到当前已验证邮箱，并自动回到本页。</p>
       </div>
       <div class="setting-panel payment-panel">
+        <div id="selected-plan-summary" class="selected-plan-summary" aria-live="polite"></div>
         <p id="payment-lock" class="quiet-notice">完成邮箱验证后即可创建支付订单。</p>
         <label class="terms-row" for="terms-accepted">
           <input id="terms-accepted" type="checkbox" disabled>
@@ -167,17 +180,29 @@
         <div class="provider-grid">
           <button id="pay-alipay" class="provider-option" type="button" data-provider="alipay" disabled>
             <span class="provider-radio" aria-hidden="true"></span>
-            <span><strong>支付宝</strong><small>电脑网站支付</small></span>
+            <span><strong>支付宝</strong><small>电脑网站支付 · 支付成功后返回本页</small></span>
           </button>
         </div>
         <p id="payment-message" class="form-error" role="alert" hidden></p>
         <div id="checkout-result" class="checkout-result" hidden>
           <div>
-            <strong id="checkout-title">支付订单已创建</strong>
+            <strong id="checkout-title">正在前往支付宝</strong>
             <p id="checkout-order" class="field-hint"></p>
           </div>
-          <a id="checkout-link" class="button dark" target="_blank" rel="noopener noreferrer">继续支付</a>
+          <a id="checkout-link" class="button dark" href="#">继续付款</a>
         </div>
+      </div>
+    </section>
+
+    <section id="shares-section" class="setting-row" hidden>
+      <div class="setting-label">
+        <h2>托管链接</h2>
+        <p>这里只显示链接管理元数据。内容密钥与访问密码仍只保存在创建链接的本地看板。</p>
+      </div>
+      <div class="setting-panel shares-panel">
+        <p id="shares-empty" class="quiet-notice">还没有活跃的托管链接。</p>
+        <div id="shares-list" class="shares-list"></div>
+        <p id="shares-message" class="form-error" role="alert" hidden></p>
       </div>
     </section>
   </main>
@@ -185,7 +210,7 @@
     <span>Gantt Dashboard</span>
     <span class="footer-links">
       <a href="/">首页</a>
-      <a href="/pricing/">产品与套餐</a>
+      <a href="/billing/">订阅与账单</a>
     </span>
     <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">皖ICP备2026041999号-1</a>
   </footer>

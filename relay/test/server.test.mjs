@@ -38,7 +38,7 @@ async function startRelay(deliverEmail, overrides = {}) {
   };
 }
 
-relayTest('public storefront serves home and pricing pages', async () => {
+relayTest('public storefront serves home and redirects pricing to billing', async () => {
   const relay = await startRelay(async () => {});
   try {
     const response = await fetch(`${relay.baseUrl}/`, { redirect: 'manual' });
@@ -47,8 +47,8 @@ relayTest('public storefront serves home and pricing pages', async () => {
     assert.equal(response.headers.get('x-robots-tag'), 'index, follow');
     const html = await response.text();
     assert.match(html, /把目标进展/);
-    assert.match(html, /href="\/pricing\/"/);
     assert.match(html, /href="\/billing\/"/);
+    assert.doesNotMatch(html, /href="\/pricing\/"/);
     assert.match(html, /\/site\/site\.js/);
     assert.doesNotMatch(html, /\{\{[A-Z0-9_]+\}\}/);
     assert.match(html, new RegExp(`¥${BILLING_PLANS.monthly.amountFen / 100}`));
@@ -57,15 +57,15 @@ relayTest('public storefront serves home and pricing pages', async () => {
     assert.match(html, /免费版无托管额度/);
     assert.doesNotMatch(html, /微信支付|pay-wechat/);
 
-    const pricing = await fetch(`${relay.baseUrl}/pricing/`);
-    assert.equal(pricing.status, 200);
-    const pricingHtml = await pricing.text();
+    const pricing = await fetch(`${relay.baseUrl}/pricing/`, { redirect: 'manual' });
+    assert.equal(pricing.status, 301);
+    assert.equal(pricing.headers.get('location'), '/billing/');
+    const pricingHtml = await (await fetch(`${relay.baseUrl}/billing/`)).text();
     assert.match(pricingHtml, /¥19/);
     assert.match(pricingHtml, /¥128/);
     assert.match(pricingHtml, /365 次/);
     assert.match(pricingHtml, /免费版无托管额度/);
     assert.doesNotMatch(pricingHtml, /约\s*¥/);
-    assert.match(pricingHtml, /支付宝电脑网站支付/);
     assert.match(pricingHtml, /7 天内/);
     assert.doesNotMatch(pricingHtml, /\{\{[A-Z0-9_]+\}\}/);
     assert.doesNotMatch(pricingHtml, /微信支付|pay-wechat/);
@@ -347,8 +347,12 @@ relayTest('hosted billing page discloses price, quotas, and refund rules under s
     assert.match(html, /账单、额度、到期和续费提醒/);
     assert.match(html, /完成邮箱验证后才能创建支付订单/);
     assert.match(html, /订阅账号 \/ 接收账单邮箱（同一个邮箱）/);
-    assert.match(html, /id="plans-section" class="setting-row" hidden/);
+    assert.match(html, /id="plans-section" class="setting-row plan-row"/);
+    assert.doesNotMatch(html, /id="plans-section"[^>]*\shidden/);
     assert.match(html, /id="payment-section" class="setting-row" hidden/);
+    assert.match(html, /id="checkout-steps"/);
+    assert.match(html, /选择月付/);
+    assert.match(html, /选择年付/);
     assert.match(html, /¥19/);
     assert.match(html, /¥128/);
     assert.match(html, /365 次新建额度/);

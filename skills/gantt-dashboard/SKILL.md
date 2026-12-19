@@ -166,8 +166,10 @@ manages the resulting share links. Connection steps and preset/expiry/passcode
 settings stay collapsed by default. Page 2, **Plans & quota**, contains only
 current sharing quota, then monthly, annual, and independent seven-day
 experience-pass plans (CNY 0.99, one credit per continuous experience cycle,
-one active experience link). The split keeps package and quota details off the quick-create path
-without changing email verification or the one-time connection-code contract.
+one active experience link). All four plan cards are equal-weight static
+information: none is clickable, preselected, or styled as a radio option. The
+split keeps package and quota details off the quick-create path without
+changing email verification or the one-time connection-code contract.
 Subscription and experience time remain independent and can coexist; any
 verified sharing email can buy either.
 Once connected, the local Share dialog refreshes the sharer entitlement from

@@ -87,13 +87,13 @@
 
 ### 已验证证据
 
-已在 **v2.6.0** 上验证：macOS arm64 + Node.js 26，以及 GitHub Actions 的 Node.js 20、22、24。
+已在 **v2.6.1** 上验证：macOS arm64 + Node.js 26，以及 GitHub Actions 的 Node.js 20、22、24。
 
 | 领域 | 已验证证据 | 范围 |
 |---|---|---|
 | 自动化测试 | `npm test`：本地 229 项，228 项通过，1 项受保护的本地验收测试跳过；`npm run test:relay`：72 项通过 | Node.js 20/22/24 本地 CI + Node.js 24 Relay CI |
 | 浏览器回归 | `npm run test:browser`：23 项通过；覆盖看板、分享、账单、退款确认页、查看页、响应式布局、导出和离线 Demo | Playwright Chromium + CI |
-| 性能 | 空闲看板服务：**60.9 MB RSS**（预算 ≤80 MB）；真实项目 `workflow inspect`：中位数 **118.5 ms** | macOS arm64 + Node.js 26 本地观测 |
+| 性能 | 空闲看板服务：**62.0 MB RSS**（预算 ≤80 MB）；真实项目 `workflow inspect`：中位数 **115.7 ms** | macOS arm64 + Node.js 26 本地观测 |
 | 包体积 | npm 包：**0.76 MB**，解压 **~1.95 MB**；共 **73 个文件** | macOS arm64 + Node.js 26 运行 `npm pack` |
 | 响应式布局 | 1440 / 1120 / 390 px：看板、分享、公开退款页、工作流和查看页均无横向溢出 | Playwright Chromium + CI |
 | 离线导出 | 交互式 HTML、PNG、PDF 和可编辑 PPTX；PNG 超过 40 个任务时扩展并明确报告溢出 | 自动化 + 浏览器测试 |

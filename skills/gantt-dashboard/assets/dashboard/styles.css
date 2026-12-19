@@ -2740,11 +2740,6 @@ h1 {
   background: var(--surface);
 }
 
-.share-plan-card.featured {
-  border-color: color-mix(in srgb, var(--blue) 42%, var(--border));
-  background: color-mix(in srgb, var(--blue-soft) 54%, var(--surface));
-}
-
 .share-plan-name {
   color: var(--muted);
   font-size: 10px;

@@ -1214,3 +1214,31 @@ and PPTX.
   `browser-tests/relay-billing.spec.mjs`.
 - Documentation: `SPEC.md`, `README.md`, `README.zh-CN.md`, `relay/README.md`.
 - Release: `docs/releases/v2.6.0.md`.
+
+## 2026-12-20 — v2.6.1 Static Plan Cards
+
+### Durable lessons
+
+1. **Do not use selected-state styling on non-controls.** A blue card with a
+   stronger border reads as a radio choice even when it is an `<article>` with
+   no handler. Static information must share one neutral visual weight.
+2. **Reference-only pricing still needs the complete catalog.** The share
+   modal and public billing source both expose monthly, annual, and the
+   independent seven-day experience pass; absent live copy is a deployment
+   gap, not a missing source feature.
+3. **Test affordance semantics.** Browser tests now assert equal computed
+   backgrounds, borders, and non-pointer cursors for static plan cards.
+
+### Where lessons live
+
+- Share plan cards:
+  `skills/gantt-dashboard/assets/dashboard/share-dashboard.html`,
+  `skills/gantt-dashboard/assets/dashboard/styles.css`.
+- Regression: `browser-tests/share-dashboard.spec.mjs`.
+- Billing experience pass: `relay/assets/billing/index.html`,
+  `browser-tests/relay-site.spec.mjs`,
+  `browser-tests/relay-billing.spec.mjs`.
+- Release: `docs/releases/v2.6.1.md`.
+- Verification: 228/228 local tests, 72/72 Relay tests, 23/23 browser tests,
+  guarded FluentTalk acceptance, 62.0 MB idle RSS, 115.7 ms median
+  `workflow inspect`, and a 73-file npm package.

@@ -1388,8 +1388,9 @@ Lifecycle, sync, refresh, and UI:
   link creation, and existing share-link cards stay on the primary path, with
   connection steps and share settings collapsed. Page 2, **Plans & quota**,
   contains only current sharing quota and free, monthly, annual, and independent
-  seven-day experience-pass limits. Connecting a sharing email does not upload
-  project data.
+  seven-day experience-pass limits. Those four plan cards are equal-weight
+  static information cards: none is clickable, preselected, or styled as a
+  radio option. Connecting a sharing email does not upload project data.
 - Sharer cards mask the complete viewer link and passcode by default. Reveal
   and copy are explicit sharer actions; the local card also shows pending-sync
   status, expiry, sync time, and retry-publish state. Creation and every sync
@@ -2166,7 +2167,10 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
      connection, goal selection, link creation, and existing links, with
      connection steps and share settings collapsed; the disclosure expands to
      four equal-weight static cards with no fake primary action. **Plans &
-     quota** contains only current quota and plans.
+     quota** contains only current quota and the free, monthly, annual, and
+     independent seven-day experience-pass plans. Its four plan cards are
+     equal-weight static information cards with no click, hover, selected, or
+     radio semantics.
 127. `/pricing/` redirects to `/billing/`. `/billing/` presents one ordered
      card flow: checkout progress, current entitlement when signed in, plan
      selection, email verification, payment, and existing share links. Detailed

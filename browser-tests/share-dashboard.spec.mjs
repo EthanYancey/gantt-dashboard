@@ -267,6 +267,18 @@ test('sharer panel creates, reveals, syncs, renews, rotates, revokes, and stays 
     await expect(pricing).toContainText('up to 5 active links');
     await expect(pricing).toContainText('up to 1 active link');
     await expect(pricing).toContainText('independent from subscription');
+    await expect(pricing.locator('.share-plan-card')).toHaveCount(4);
+    await expect(pricing.locator('.share-plan-card.featured')).toHaveCount(0);
+    const planCardStyles = await pricing.locator('.share-plan-card').evaluateAll((cards) => (
+      cards.map((card) => ({
+        background: getComputedStyle(card).backgroundColor,
+        border: getComputedStyle(card).borderColor,
+        cursor: getComputedStyle(card).cursor,
+      }))
+    ));
+    expect(new Set(planCardStyles.map((style) => style.background)).size).toBe(1);
+    expect(new Set(planCardStyles.map((style) => style.border)).size).toBe(1);
+    expect(planCardStyles.every((style) => style.cursor !== 'pointer')).toBe(true);
     await page.locator('#share-tab-create').click();
 
     await page.locator('#share-connect-code').fill('ABCDEFGHIJKLMNOP');

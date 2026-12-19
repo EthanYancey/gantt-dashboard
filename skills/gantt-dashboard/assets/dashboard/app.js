@@ -1127,7 +1127,11 @@ function replaceQueryParam(name, value) {
     if (value) params.set(name, value);
     else params.delete(name);
     const query = params.toString();
-    window.history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}`);
+    window.history.replaceState(
+      null,
+      '',
+      `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`,
+    );
   } catch {
     // History updates are optional.
   }
@@ -1931,7 +1935,11 @@ function setLanguage(next) {
     try {
       const params = new URLSearchParams(window.location.search);
       params.set('lang', next);
-      window.history.replaceState(null, '', `${window.location.pathname}?${params.toString()}`);
+      window.history.replaceState(
+        null,
+        '',
+        `${window.location.pathname}?${params.toString()}${window.location.hash}`,
+      );
     } catch {
       // History updates are optional.
     }

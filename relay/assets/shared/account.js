@@ -40,22 +40,7 @@ const MENU_TEMPLATE = `
       </div>
 
       <div class="account-popover-actions">
-        <button id="connect-local-button" class="account-action" type="button">连接本地看板</button>
         <button id="logout-button" class="account-action account-action-quiet" type="button">退出登录</button>
-      </div>
-
-      <div id="connect-local-panel" class="account-subpanel" hidden>
-        <div class="account-subpanel-head">
-          <strong>一次性连接码</strong>
-          <button id="close-connect-local" class="account-text-button" type="button">关闭</button>
-        </div>
-        <p>在本机 Gantt Dashboard 的 Share 面板中输入。10 分钟内有效，只能使用一次。</p>
-        <div class="account-connect-row">
-          <code id="connect-code"></code>
-          <button id="copy-connect-code" class="account-action" type="button">复制连接码</button>
-        </div>
-        <p id="connect-local-note" class="account-note"></p>
-        <p id="connect-local-error" class="account-error" role="alert" hidden></p>
       </div>
 
       <div class="account-shares">
@@ -106,14 +91,7 @@ export function createAccountMenu(root, options = {}) {
   root.innerHTML = MENU_TEMPLATE;
   const trigger = root.querySelector('#account-trigger');
   const popover = root.querySelector('#account-popover');
-  const connectButton = root.querySelector('#connect-local-button');
   const logoutButton = root.querySelector('#logout-button');
-  const connectPanel = root.querySelector('#connect-local-panel');
-  const connectCode = root.querySelector('#connect-code');
-  const connectNote = root.querySelector('#connect-local-note');
-  const connectError = root.querySelector('#connect-local-error');
-  const copyConnectButton = root.querySelector('#copy-connect-code');
-  const closeConnectButton = root.querySelector('#close-connect-local');
   const sharesList = root.querySelector('#shares-list');
   const sharesEmpty = root.querySelector('#shares-empty');
   const sharesCount = root.querySelector('#shares-count');
@@ -338,10 +316,6 @@ export function createAccountMenu(root, options = {}) {
     root.querySelector('#account-email').textContent = '';
     root.querySelector('#account-popover-email').textContent = '';
     trigger.removeAttribute('aria-label');
-    connectPanel.hidden = true;
-    connectCode.textContent = '';
-    connectNote.textContent = '';
-    setMessage(connectError, '');
     setMessage(sharesMessage, '');
     sharesList.replaceChildren();
     sharesCount.textContent = '0';
@@ -387,49 +361,6 @@ export function createAccountMenu(root, options = {}) {
       return;
     }
     setOpen(!isOpen());
-  });
-
-  connectButton.addEventListener('click', async () => {
-    setBusy(connectButton, true);
-    setMessage(connectError, '');
-    try {
-      const { response, body } = await requestJson('/api/billing/connect-code', {
-        method: 'POST',
-        body: JSON.stringify({}),
-      });
-      if (!response.ok) throw new Error('无法生成连接码，请稍后重试。');
-      connectCode.textContent = body.code;
-      connectNote.textContent = `有效至 ${new Date(body.expiresAt).toLocaleTimeString('zh-CN', {
-        hour: '2-digit',
-        minute: '2-digit',
-      })}`;
-      connectPanel.hidden = false;
-    } catch (error) {
-      setMessage(connectError, error.message);
-    } finally {
-      setBusy(connectButton, false);
-    }
-  });
-
-  copyConnectButton.addEventListener('click', async () => {
-    const text = connectCode.textContent;
-    try {
-      await navigator.clipboard.writeText(text);
-      copyConnectButton.textContent = '已复制';
-      connectCode.textContent = '';
-      connectPanel.hidden = true;
-      setTimeout(() => { copyConnectButton.textContent = '复制连接码'; }, 1600);
-    } catch {
-      copyConnectButton.textContent = '请手动复制';
-      setTimeout(() => { copyConnectButton.textContent = '复制连接码'; }, 1600);
-    }
-  });
-
-  closeConnectButton.addEventListener('click', () => {
-    connectCode.textContent = '';
-    connectNote.textContent = '';
-    setMessage(connectError, '');
-    connectPanel.hidden = true;
   });
 
   logoutButton.addEventListener('click', async () => {

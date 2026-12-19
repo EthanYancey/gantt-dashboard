@@ -1317,3 +1317,46 @@ and PPTX.
 - Verification: 228/228 local tests, 72/72 Relay tests, 24/24 browser tests,
   guarded FluentTalk acceptance, 62.0 MB idle RSS, 123.1 ms median
   `workflow inspect`, and a 73-file npm package.
+
+## 2026-12-20 — v2.6.4 Local Board Handshake
+
+### Durable lessons
+
+1. **Account popover owns identity and session, not connection actions.**
+   Supersedes the v2.6.3 connection-code placement: verified email, plan,
+   entitlement, created links, and logout stay in the header popover; local
+   board connection belongs in the billing body where its task context is clear.
+2. **Privacy must state the exact boundary.** The local-board module receives
+   only board names plus loopback routing metadata. It visibly states that
+   progress, status, timestamps, internal IDs, paths, tasks, logs, and source
+   are never requested, and that the minimal handshake stays in the current
+   browser tab and never reaches Relay storage.
+3. **Prefer origin-checked browser handshakes to a resident helper.** The local
+   dashboard posts names only to its exact Relay origin and only to the window
+   it opened. The billing page accepts messages only from `window.opener`, a
+   loopback origin, and a matching request ID with an allowlisted payload.
+4. **Return through the loopback fragment.** The billing page opens the local
+   dashboard with the one-time code and selected board name in the fragment;
+   the local page consumes it on load or `hashchange`, clears it immediately,
+   opens Share, and preselects the board.
+5. **History rewrites must preserve unknown fragments.** Dashboard query and
+   language updates now retain `window.location.hash`; otherwise the local
+   connection command disappears before the Share module can consume it.
+6. **Privacy promises need header and identifier audits.** A local-to-hosted
+   flow must set `Referrer-Policy: no-referrer`, and projected labels must not
+   silently fall back to internal IDs when a user-facing name is missing.
+
+### Where lessons live
+
+- Billing body and privacy disclosure: `relay/assets/billing/index.html`,
+  `app.js`, `styles.css`.
+- Account popover boundary: `relay/assets/shared/account.js`.
+- Local handshake: `skills/gantt-dashboard/assets/dashboard/share-dashboard.js`,
+  `share-dashboard.html`, `i18n.js`, and `app.js`.
+- Regression: `browser-tests/relay-billing.spec.mjs`,
+  `browser-tests/share-dashboard.spec.mjs`, `relay/test/server.test.mjs`.
+- Spec and ticket: `SPEC.md`, `docs/tickets/T59-local-board-handshake.md`.
+- Release: `docs/releases/v2.6.4.md`.
+- Verification: 228/228 local tests, 72/72 Relay tests, 26/26 browser tests,
+  guarded FluentTalk acceptance, 61.1 MB idle RSS, 118.8 ms median
+  `workflow inspect`, and a 73-file, 0.76 MB npm package.

@@ -53,6 +53,10 @@
         <span class="step-number">03</span>
         <div><strong>支付宝付款</strong><small>成功后返回本页</small></div>
       </li>
+      <li id="step-local" data-state="pending">
+        <span class="step-number">04</span>
+        <div><strong>连接本地看板</strong><small>选择看板名称后自动连接</small></div>
+      </li>
     </ol>
 
     <p id="payment-return-notice" class="payment-return-notice" role="status" hidden></p>
@@ -155,6 +159,53 @@
             <p id="checkout-order" class="field-hint"></p>
           </div>
           <a id="checkout-link" class="button dark" href="#">继续付款</a>
+        </div>
+      </div>
+    </section>
+
+    <section id="local-boards-section" class="setting-row" hidden>
+      <div class="setting-label">
+        <p class="section-label">本地任务看板</p>
+        <h2>连接本地任务目标看板</h2>
+        <p>付款成功后，从本机看板列表中选择一个名称。连接后会自动回到本机，定位到对应目标并打开分享面板。</p>
+      </div>
+      <div class="setting-panel local-boards-panel">
+        <div id="local-boards-locked" class="local-boards-state">
+          <strong>付款后可连接本地看板</strong>
+          <p>完成支付宝付款后，这里会显示本机可分享的看板名称。</p>
+        </div>
+        <div id="local-boards-ready" hidden>
+          <div class="local-privacy-card" id="local-privacy-card">
+            <span class="local-privacy-mark" aria-hidden="true"></span>
+            <div>
+              <strong>数据保密承诺</strong>
+              <p id="local-privacy-copy">项目数据只收录看板名称，最多 5 个；另保存本机页面地址用于一键回连。不会读取或接收进度、状态、更新时间、内部编号、文件路径、任务、日志或源代码；这些信息仅保存在当前浏览器标签页，不上传云端，也不写入账单服务。</p>
+            </div>
+          </div>
+          <div id="local-boards-pending" class="local-boards-state" hidden>
+            <strong>正在读取本机看板名称…</strong>
+            <p>只接收名称，不读取其他项目数据。</p>
+          </div>
+          <div id="local-boards-empty" class="local-boards-state" hidden>
+            <strong>尚未收到本机看板名称</strong>
+            <p>请从本机 Gantt Dashboard 的分享面板打开本页；账单页无法直接扫描本机文件。</p>
+          </div>
+          <div id="local-boards-summary" class="local-boards-summary" hidden></div>
+          <div id="local-boards-list" class="local-boards-list"></div>
+          <p id="local-boards-message" class="local-boards-message" role="status" hidden></p>
+          <details id="local-manual-connect" class="local-manual-connect">
+            <summary>使用连接码连接</summary>
+            <p>如果本页不是从本机看板打开，可生成一次性连接码，再回到本机分享面板粘贴。连接码 10 分钟内有效，只能使用一次。</p>
+            <div class="local-manual-actions">
+              <button id="generate-connect-code" class="button subtle" type="button">生成连接码</button>
+              <div id="manual-code-panel" class="local-manual-code" hidden>
+                <code id="connect-code"></code>
+                <button id="copy-connect-code" class="button dark" type="button">复制连接码</button>
+              </div>
+              <p id="connect-local-note" class="field-hint"></p>
+              <p id="connect-local-error" class="form-error" role="alert" hidden></p>
+            </div>
+          </details>
         </div>
       </div>
     </section>

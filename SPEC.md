@@ -1187,10 +1187,31 @@ Sharer subscription and commercial quotas:
   one compact account popover containing verified email, current plan
   classification (monthly, annual, experience, or active combinations),
   subscription/experience expiry, active links against the limit, remaining
-  new-link credits, one-time local connection code, logout, and created-link
-  renew/revoke actions. Billing does not repeat a standalone entitlement card,
-  verified-account row, connection panel, or created-links section in the main
-  purchase flow. Its main flow is plan → email → payment.
+  new-link credits, logout, and created-link renew/revoke actions. Billing does
+  not repeat a standalone entitlement card, verified-account row, or
+  created-links section in the main purchase flow. Its main flow is
+  plan → email → payment.
+- After the sharing email is verified, the billing body exposes one independent
+  **local task-goal boards** section. Before payment it is a compact locked
+  state. After payment it lists up to five shareable goals received from the
+  local dashboard through an origin-checked browser handshake. Project data in
+  the handshake is **board names only**—no progress, status, update time,
+  internal ID, file path, task, log, source, or project content. The browser
+  also retains the loopback origin as routing metadata for one-click return.
+  The local dashboard serves its HTML/assets with `Referrer-Policy:
+  no-referrer`, so opening billing never leaks the loopback URL through a
+  Referer header. Legacy or unnamed goals whose display title falls back to the
+  registry ID are omitted from the handshake.
+  If one board is available, one card is shown; if several are available, the
+  same vertical card list shows each board. Selecting **Connect this board**
+  creates a one-time local connection code and opens the loopback dashboard
+  with the code and selected board name in the URL fragment; the local
+  dashboard consumes it, connects the sharing email, clears the fragment,
+  opens the Share dialog, and preselects the matching board. The module visibly
+  states the exact loaded fields and promises that names and routing origin
+  stay in the current browser tab, are not uploaded to the Relay, and are not
+  written into billing storage. A manual connection-code fallback remains in
+  the billing body.
 - Email must be verified before order creation. Receipts, plan/quota details,
   expiry and renewal reminders, and security notices go to the verified
   address. Marketing email is opt-in. Email change requires verifying both old
@@ -2181,21 +2202,22 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 126. The local **Share** dialog keeps the existing email-verification and
      one-time connection-code backend unchanged. It uses two pages in English
      and Chinese: **Create share** contains the collapsed four-fact disclosure,
-     connection, goal selection, link creation, and existing links, with
-     connection steps and share settings collapsed; the disclosure expands to
-     four equal-weight static cards with no fake primary action. **Plans &
-     quota** contains only current quota and the free, monthly, annual, and
-     independent seven-day experience-pass plans. Its four plan cards are
-     equal-weight static information cards with no click, hover, selected, or
-     radio semantics.
+     a primary link that opens billing for the origin-checked board-name
+     handshake, a collapsed manual connection-code fallback, goal selection,
+     link creation, and existing links, with connection steps and share
+     settings collapsed; the disclosure expands to four equal-weight static
+     cards with no fake primary action. **Plans & quota** contains only current
+     quota and the free, monthly, annual, and independent seven-day
+     experience-pass plans. Its four plan cards are equal-weight static
+     information cards with no click, hover, selected, or radio semantics.
 127. `/pricing/` redirects to `/billing/`. `/billing/` presents one ordered
-     card flow: checkout progress, plan selection, compact verified-email status,
-     payment, and existing share links. Detailed stacking rules stay collapsed.
+     card flow: checkout progress, plan selection, email verification, payment,
+     and local task-board connection. Detailed stacking rules stay collapsed.
      Selecting a plan advances the user to email verification, payment appears
      only after email verification, checkout redirects to Alipay in the same
      tab, and payment return lands back on the page with a live/pending/success
-     entitlement status. Current entitlement is not repeated as a main-flow
-     card.
+     entitlement status. Current entitlement and created links stay in the
+     account popover rather than repeating as main-flow cards.
 128. After the local sharer connection is established, the local **Share**
      dialog reads the sharing email entitlement through the stored sharer
      session and shows remaining new-link credits, active links against the
@@ -2207,11 +2229,16 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
      language. The homepage and billing page also load one shared
      `/shared/account.js` account menu; its account popover opens on hover,
      focus, and click/tap, exposes plan classification, verified email,
-     connection code, logout, entitlement, and created-link management, and
-     fits within a 390 px viewport. Mutations force a fresh share-list read so
-     an older in-flight read cannot restore a renewed or revoked row. The
-     refund page keeps its receipt-specific content while remaining visually
-     part of the same product.
+     logout, entitlement, and created-link management, and fits within a
+     390 px viewport. Mutations force a fresh share-list read so an older
+     in-flight read cannot restore a renewed or revoked row. The billing body
+     owns the local-task-goal-board list and connection action; local goal
+     metadata beyond board names never crosses the browser boundary, and board
+     names never cross into Relay storage. The handshake receiver rejects
+     non-loopback origins, wrong `event.source`, wrong request IDs, extra
+     fields, non-string names, and manifests above five names. The refund page keeps its
+     receipt-specific content while remaining visually part of the same
+     product.
 
 ## 9. Rollout, Rollback, and Migration
 

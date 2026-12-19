@@ -237,9 +237,11 @@ export function listShareableGoals(projectHome, { now = new Date() } = {}) {
     try {
       const snapshot = readSnapshot(goalStorageHome(projectHome, registryGoal), { now: nowValue });
       if (!isGoalShareEligible(registryGoal, snapshot)) continue;
+      const explicitTitle = boundedText(snapshot.project?.name, 200);
       goals.push({
         id: registryGoal.id,
-        title: boundedText(snapshot.project?.name || registryGoal.id, 200),
+        title: explicitTitle || registryGoal.id,
+        titleIsFallback: !explicitTitle,
         status: registryGoal.status,
         goal: boundedText(snapshot.project?.goal, 2000),
         progress: percent(snapshot.state?.summary?.percent),

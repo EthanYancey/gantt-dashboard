@@ -1,15 +1,27 @@
 import { createAccountMenu } from '/shared/account.js';
 
 const TERMS_VERSION = 'v1';
+const LOCAL_BOARDS_STORAGE_KEY = 'gdt-local-billing-board-names-v1';
+const LOCAL_BOARD_MESSAGE_TYPES = Object.freeze({
+  request: 'gantt-dashboard:local-board-request',
+  manifest: 'gantt-dashboard:local-board-manifest',
+});
 
 const state = {
   account: null,
   plan: 'monthly',
   planChosen: false,
   email: '',
+  localBoards: [],
+  localBoardsOrigin: '',
+  localBoardsReceived: false,
+  localBoardsPending: false,
 };
 
 const byId = (id) => document.getElementById(id);
+let localBoardRequestId = null;
+let localBoardRequestTimer = null;
+const billingOpener = window.opener;
 const accountMenu = createAccountMenu(byId('account-pill'), {
   onLogout: () => resetSignedOutView(),
   onAccountUpdated: (next) => {
@@ -45,6 +57,78 @@ function setBusy(button, busy) {
   button.setAttribute('aria-busy', String(busy));
 }
 
+function loopbackOrigin(value) {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'http:') return null;
+    if (!['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)) return null;
+    return url.origin;
+  } catch {
+    return null;
+  }
+}
+
+function normalizeBoardNames(value) {
+  if (!Array.isArray(value) || value.length > 5) return null;
+  const names = [];
+  const seen = new Set();
+  for (const item of value) {
+    if (typeof item !== 'string') return null;
+    const name = item.trim();
+    if (
+      !name
+      || name.length > 200
+      || /[\u0000-\u001f\u007f]/.test(name)
+    ) {
+      return null;
+    }
+    if (!seen.has(name)) {
+      seen.add(name);
+      names.push(name);
+    }
+  }
+  return names;
+}
+
+function persistLocalBoardHandshake() {
+  try {
+    if (!state.localBoardsReceived) {
+      sessionStorage.removeItem(LOCAL_BOARDS_STORAGE_KEY);
+      return;
+    }
+    sessionStorage.setItem(LOCAL_BOARDS_STORAGE_KEY, JSON.stringify({
+      origin: state.localBoardsOrigin,
+      boards: state.localBoards,
+    }));
+  } catch {
+    // Tab-scoped storage is optional; the in-memory handshake still works.
+  }
+}
+
+function restoreLocalBoardHandshake() {
+  try {
+    const parsed = JSON.parse(sessionStorage.getItem(LOCAL_BOARDS_STORAGE_KEY) || 'null');
+    const origin = loopbackOrigin(parsed?.origin);
+    const boards = normalizeBoardNames(parsed?.boards);
+    if (!origin || !boards) return;
+    state.localBoardsOrigin = origin;
+    state.localBoards = boards;
+    state.localBoardsReceived = true;
+  } catch {
+    // Ignore malformed or unavailable tab-scoped storage.
+  }
+}
+
+function clearLocalBoardHandshake() {
+  clearTimeout(localBoardRequestTimer);
+  localBoardRequestId = null;
+  state.localBoards = [];
+  state.localBoardsOrigin = '';
+  state.localBoardsReceived = false;
+  state.localBoardsPending = false;
+  persistLocalBoardHandshake();
+}
+
 function setPaymentEnabled(enabled) {
   const alipayAvailable = Array.isArray(state.account?.paymentProviders)
     && state.account.paymentProviders.includes('alipay');
@@ -59,17 +143,158 @@ function setPaymentEnabled(enabled) {
 
 function updateSteps() {
   const verified = Boolean(state.account);
+  const active = Boolean(state.account?.entitlement?.active);
   const planReady = state.planChosen || verified;
   const states = {
     'step-plan': planReady ? 'done' : 'active',
     'step-email': !planReady ? 'pending' : (verified ? 'done' : 'active'),
-    'step-pay': verified && planReady ? 'active' : 'pending',
+    'step-pay': active ? 'done' : (verified && planReady ? 'active' : 'pending'),
+    'step-local': active ? 'active' : 'pending',
   };
   for (const [id, nextState] of Object.entries(states)) {
     const element = byId(id);
     if (element) element.dataset.state = nextState;
   }
 }
+
+function renderLocalBoards() {
+  const section = byId('local-boards-section');
+  if (!section) return;
+  if (!state.account) {
+    section.hidden = true;
+    return;
+  }
+  section.hidden = false;
+  const active = Boolean(state.account.entitlement?.active);
+  byId('local-boards-locked').hidden = active;
+  byId('local-boards-ready').hidden = !active;
+  if (!active) return;
+
+  const received = state.localBoardsReceived;
+  const pending = !received && state.localBoardsPending;
+  byId('local-boards-pending').hidden = !pending;
+  byId('local-boards-empty').hidden = received || pending;
+  const summary = byId('local-boards-summary');
+  const list = byId('local-boards-list');
+  list.replaceChildren();
+  list.dataset.count = String(state.localBoards.length);
+
+  if (received) {
+    byId('local-privacy-copy').textContent = state.localBoards.length
+      ? `已安全接收 ${state.localBoards.length} 个看板名称，另保存本机页面地址用于回连。除此之外未读取进度、状态、更新时间、内部编号、文件路径、任务、日志或源代码；这些信息仅保存在当前浏览器标签页，不上传云端，也不写入账单服务。`
+      : '已确认本机看板没有可分享名称。本页未读取进度、状态、更新时间、内部编号、文件路径、任务、日志或源代码。';
+    summary.hidden = false;
+    summary.textContent = state.localBoards.length
+      ? `当前只加载了 ${state.localBoards.length} 个看板名称（最多 5 个）`
+      : '当前没有可连接的看板名称';
+    for (const name of state.localBoards) {
+      const card = document.createElement('article');
+      card.className = 'local-board-card';
+      const title = document.createElement('strong');
+      title.textContent = name;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'button dark';
+      button.textContent = '连接此看板';
+      button.addEventListener('click', () => connectLocalBoard(name, button));
+      card.append(title, button);
+      list.append(card);
+    }
+  } else {
+    byId('local-privacy-copy').textContent = '项目数据只收录看板名称，最多 5 个；另保存本机页面地址用于一键回连。不会读取或接收进度、状态、更新时间、内部编号、文件路径、任务、日志或源代码；这些信息仅保存在当前浏览器标签页，不上传云端，也不写入账单服务。';
+    summary.hidden = true;
+    summary.textContent = '';
+  }
+}
+
+function requestLocalBoardNames() {
+  if (!billingOpener || billingOpener.closed) return;
+  const requestId = globalThis.crypto?.randomUUID?.()
+    ?? `local-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  localBoardRequestId = requestId;
+  state.localBoardsPending = true;
+  const targetOrigin = loopbackOrigin(document.referrer) || '*';
+  try {
+    billingOpener.postMessage({
+      type: LOCAL_BOARD_MESSAGE_TYPES.request,
+      requestId,
+    }, targetOrigin);
+  } catch {
+    state.localBoardsPending = false;
+    renderLocalBoards();
+    return;
+  }
+  clearTimeout(localBoardRequestTimer);
+  localBoardRequestTimer = setTimeout(() => {
+    if (localBoardRequestId !== requestId || state.localBoardsReceived) return;
+    state.localBoardsPending = false;
+    renderLocalBoards();
+  }, 1800);
+  renderLocalBoards();
+}
+
+async function connectLocalBoard(boardName, button) {
+  setMessage('local-boards-message', '');
+  byId('local-boards-message').removeAttribute('data-state');
+  const target = window.open('about:blank', '_blank');
+  if (!target) {
+    setMessage('local-boards-message', '浏览器拦截了新标签页。请允许弹窗后重试。');
+    return;
+  }
+  setBusy(button, true);
+  try {
+    const { response, body } = await api('/api/billing/connect-code', {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+    if (!response.ok || !body?.code) {
+      throw new Error('无法生成本地连接码，请稍后重试。');
+    }
+    const targetUrl = new URL(state.localBoardsOrigin);
+    targetUrl.hash = new URLSearchParams({
+      'gd-connect': body.code,
+      board: boardName,
+    }).toString();
+    target.opener = null;
+    target.location.replace(targetUrl.href);
+    byId('local-boards-message').hidden = false;
+    byId('local-boards-message').dataset.state = 'success';
+    byId('local-boards-message').textContent = `已打开本机看板，正在连接并定位“${boardName}”。`;
+  } catch (error) {
+    try { target.close(); } catch { /* blank tab already closed */ }
+    setMessage('local-boards-message', error.message || '连接失败，请稍后重试。');
+    byId('local-boards-message').dataset.state = 'error';
+  } finally {
+    setBusy(button, false);
+  }
+}
+
+window.addEventListener('message', (event) => {
+  if (!billingOpener || event.source !== billingOpener) return;
+  const origin = loopbackOrigin(event.origin);
+  if (!origin) return;
+  const payload = event.data;
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return;
+  if (Object.keys(payload).some((key) => !['type', 'requestId', 'boards'].includes(key))) {
+    return;
+  }
+  if (
+    payload.type !== LOCAL_BOARD_MESSAGE_TYPES.manifest
+    || payload.requestId !== localBoardRequestId
+  ) {
+    return;
+  }
+  const boards = normalizeBoardNames(payload.boards);
+  if (!boards) return;
+  clearTimeout(localBoardRequestTimer);
+  localBoardRequestId = null;
+  state.localBoardsOrigin = origin;
+  state.localBoards = boards;
+  state.localBoardsReceived = true;
+  state.localBoardsPending = false;
+  persistLocalBoardHandshake();
+  renderLocalBoards();
+});
 
 function renderSelectedPlan() {
   const button = byId(`plan-${state.plan}`);
@@ -130,6 +355,7 @@ function applyAccount(accountState, { syncMenu = true } = {}) {
   syncPlanAvailability();
   renderSelectedPlan();
   updateSteps();
+  renderLocalBoards();
 }
 
 function clearAccount({ syncMenu = true } = {}) {
@@ -148,6 +374,7 @@ function clearAccount({ syncMenu = true } = {}) {
   }
   setPaymentEnabled(false);
   updateSteps();
+  renderLocalBoards();
 }
 
 function resetSignedOutView() {
@@ -155,6 +382,7 @@ function resetSignedOutView() {
   const notice = byId('payment-return-notice');
   notice.hidden = true;
   notice.textContent = '';
+  clearLocalBoardHandshake();
   clearAccount({ syncMenu: false });
 }
 
@@ -176,6 +404,46 @@ async function loadAccount() {
   clearAccount();
   return false;
 }
+
+byId('generate-connect-code').addEventListener('click', async (event) => {
+  const button = event.currentTarget;
+  setBusy(button, true);
+  setMessage('connect-local-error', '');
+  try {
+    const { response, body } = await api('/api/billing/connect-code', {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+    if (!response.ok || !body?.code) {
+      throw new Error('无法生成连接码，请稍后重试。');
+    }
+    byId('connect-code').textContent = body.code;
+    byId('connect-local-note').textContent = `有效至 ${new Date(body.expiresAt).toLocaleTimeString('zh-CN', {
+      hour: '2-digit',
+      minute: '2-digit',
+    })}`;
+    byId('manual-code-panel').hidden = false;
+  } catch (error) {
+    setMessage('connect-local-error', error.message);
+  } finally {
+    setBusy(button, false);
+  }
+});
+
+byId('copy-connect-code').addEventListener('click', async (event) => {
+  const button = event.currentTarget;
+  const code = byId('connect-code').textContent;
+  try {
+    await navigator.clipboard.writeText(code);
+    button.textContent = '已复制';
+    byId('manual-code-panel').hidden = true;
+    byId('connect-code').textContent = '';
+    setTimeout(() => { button.textContent = '复制连接码'; }, 1600);
+  } catch {
+    button.textContent = '请手动复制';
+    setTimeout(() => { button.textContent = '复制连接码'; }, 1600);
+  }
+});
 
 byId('email-form').addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -288,6 +556,8 @@ if (requestedPlanIsValid) {
 setPaymentEnabled(false);
 
 (async () => {
+  restoreLocalBoardHandshake();
+  requestLocalBoardNames();
   const verified = await loadAccount().catch(() => {
     clearAccount();
     return false;
@@ -303,6 +573,9 @@ setPaymentEnabled(false);
   if (params.get('payment') === 'return') {
     const active = Boolean(state.account?.entitlement?.active);
     showPaymentReturnNotice(active);
+    if (active) {
+      byId('local-boards-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
     if (!active) {
       setTimeout(async () => {
         const refreshed = await loadAccount().catch(() => false);

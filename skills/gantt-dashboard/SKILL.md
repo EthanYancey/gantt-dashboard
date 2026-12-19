@@ -175,9 +175,17 @@ verified sharing email can buy either.
 On the public homepage and billing page, the verified sharing email owns one
 shared top-right account popover. Hover, focus, or click/tap reveals current
 plan classification, verified email, entitlement status, expiry, active links,
-remaining new-link credits, one-time local connection code, logout, and
-created-link renew/revoke actions; the billing purchase flow itself stays
-plan → email → payment.
+remaining new-link credits, logout, and created-link renew/revoke actions. The
+billing body owns plan → email → payment → local-board connection. Opening
+billing from a local dashboard performs an origin-checked browser handshake
+that receives up to five board names plus the loopback origin for one-click
+return; no progress, status, update time, internal ID, path, task, log, source,
+or project content is exchanged. The billing module shows this exact privacy
+boundary and keeps the handshake only in the current browser tab. A manual
+one-time connection code remains a collapsed fallback. Selecting a board sends
+the one-time code and board name through the loopback URL fragment; the local
+dashboard consumes it, clears the fragment, opens the Share dialog, and
+preselects the board.
 The public homepage presents the same product in a concise business layout:
 outcome, value points, capabilities, workflow, plans, and next action.
 Once connected, the local Share dialog refreshes the sharer entitlement from

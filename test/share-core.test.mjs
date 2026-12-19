@@ -255,6 +255,19 @@ test('share snapshot builder accepts confirmed and completed goals and enforces 
 
     const shareable = listShareableGoals(root, { now: NOW });
     assert.deepEqual(shareable.map((goal) => goal.id), ['main', 'second']);
+    assert.ok(shareable.every((goal) => goal.titleIsFallback === false));
+    const secondProjectFile = path.join(
+      root,
+      '.gantt-dashboard',
+      'boards',
+      'second',
+      'project.json',
+    );
+    const secondProject = JSON.parse(fs.readFileSync(secondProjectFile, 'utf8'));
+    secondProject.name = '';
+    fs.writeFileSync(secondProjectFile, `${JSON.stringify(secondProject, null, 2)}\n`);
+    const unnamed = listShareableGoals(root, { now: NOW });
+    assert.equal(unnamed.find((goal) => goal.id === 'second')?.titleIsFallback, true);
     assert.throws(
       () => buildShareSnapshot(root, { goalIds: ['archived'], now: NOW }),
       /cannot be shared|status/i,

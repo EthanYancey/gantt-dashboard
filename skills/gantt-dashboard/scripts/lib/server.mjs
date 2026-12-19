@@ -1006,6 +1006,7 @@ export async function startServer({
         'Content-Type': type,
         'Content-Length': body.length,
         'Cache-Control': 'no-store',
+        'Referrer-Policy': 'no-referrer',
       });
       response.end(request.method === 'HEAD' ? undefined : body);
       return;
@@ -1016,6 +1017,7 @@ export async function startServer({
         'Content-Type': 'text/html; charset=utf-8',
         'Content-Length': body.length,
         'Cache-Control': 'no-store',
+        'Referrer-Policy': 'no-referrer',
       });
       response.end(request.method === 'HEAD' ? undefined : body);
       return;

@@ -341,7 +341,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(readme, /No `NPM_TOKEN` or long-lived npm credential is stored in GitHub/);
   assert.match(readme, /npm test`: 229 local tests, 228 passed, 1 guarded local acceptance test skipped/);
   assert.match(readme, /npm run test:relay`: 72 passed/);
-  assert.match(readme, /npm run test:browser`: 24 passed/);
+  assert.match(readme, /npm run test:browser`: 26 passed/);
   assert.match(readme, /Playwright is a devDependency; it is excluded from the npm tarball/);
   assert.match(readme, /Manual stage open\/closed choices survive live updates/);
   assert.match(readme, /PNG grows beyond 40 tasks/);

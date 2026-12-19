@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
+  <meta name="referrer" content="no-referrer">
   <title>Gantt Dashboard</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%0A%20%20%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%233157ff%22%2F%3E%0A%20%20%3Crect%20x%3D%227%22%20y%3D%228%22%20width%3D%2218%22%20height%3D%224%22%20rx%3D%222%22%20fill%3D%22%23ffffff%22%2F%3E%0A%20%20%3Crect%20x%3D%227%22%20y%3D%2214%22%20width%3D%2212%22%20height%3D%224%22%20rx%3D%222%22%20fill%3D%22%23ffffff%22%20opacity%3D%22.9%22%2F%3E%0A%20%20%3Crect%20x%3D%2211%22%20y%3D%2220%22%20width%3D%2214%22%20height%3D%224%22%20rx%3D%222%22%20fill%3D%22%23ffffff%22%20opacity%3D%22.75%22%2F%3E%0A%3C%2Fsvg%3E%0A">
   <style>
@@ -2825,6 +2826,10 @@ h1 {
   gap: 8px;
 }
 
+.share-manual-body {
+  padding: 0 12px 12px;
+}
+
 .share-flow-steps {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -4252,7 +4257,7 @@ h1 {
     share_trust_payer_title: 'Sharers pay, viewing is free',
     share_trust_payer_body: 'Creating a new share link requires an active subscription or 7-day experience pass on the sharer email. Subscription and experience time are independent and can coexist. Renewing, syncing, passcode rotation, and revoke for existing links remain free. Viewers open links free and need no email.',
     share_trust_email_title: 'Just an email for quick sharing',
-    share_trust_email_body: 'Use one billing email and its verification code, copy the one-time local connection code, then paste it here to create the share link.',
+    share_trust_email_body: 'Open billing from this panel, verify the email, and choose a board name. Only up to five board names are exchanged—no progress, status, paths, tasks, logs, or source.',
     share_pricing_title: 'Plans and quotas',
     share_pricing_subtitle: 'Sharers pay · viewing is free',
     share_plan_free: 'Free',
@@ -4271,19 +4276,20 @@ h1 {
     share_pricing_link: 'See full pricing and refund terms',
     share_connect_title: 'Connect sharing email',
     share_hosted_account_kicker: 'Sharing email',
-    share_connect_help: 'Verify the sharing email and get a one-time code. Connecting it does not publish project data.',
+    share_connect_help: 'Open the billing page from this panel to verify your email, pay if needed, and choose a local board name. No project content, progress, status, path, task, log, or source is sent.',
     share_connect_guide: 'View connection steps',
-    share_step_email_title: 'Verify billing email',
-    share_step_email_body: 'Connect a sharing email, enter one billing email address, and verify the emailed code. Receipts, quota, expiry, and renewal notices use that address.',
-    share_step_code_title: 'Copy one-time code',
-    share_step_code_body: 'Choose Connect local dashboard and copy the 16-character code. It only binds this computer to that sharing email.',
+    share_step_email_title: 'Verify and pay',
+    share_step_email_body: 'Open the billing page from here, verify the billing email, and complete payment when required.',
+    share_step_code_title: 'Choose a board name',
+    share_step_code_body: 'The billing page receives up to five board names only. Select one to connect this local dashboard.',
     share_step_publish_title: 'Create encrypted link',
-    share_step_publish_body: 'Paste the code here, choose goals and disclosure scope, review the local preview, then confirm publish.',
+    share_step_publish_body: 'This panel reopens automatically with the selected board, then you review scope and confirm publish.',
     share_connect_code: 'One-time connection code',
     share_connect_placeholder: 'Paste the 16-character code',
     share_connect_action: 'Connect',
-    share_connect_portal: 'Get one-time code',
-    share_manage_portal: 'Manage sharing email',
+    share_connect_portal: 'Open billing to connect',
+    share_manage_portal: 'Open billing & account',
+    share_connect_manual: 'Use a one-time code manually',
     share_connected: 'Sharing email connected',
     share_connected_help: 'This computer is connected to the sharing email and can create or manage share links.',
     share_disconnect: 'Disconnect',
@@ -4376,6 +4382,7 @@ h1 {
     share_confirm_owner_kicker: 'Sharer confirmation',
     share_confirm_privacy_title: 'Encrypted before upload',
     share_notice_disconnected: 'Sharing email disconnected from this computer.',
+    share_notice_connected: 'Local dashboard connected. The selected board is ready to share.',
     share_notice_created: 'Share link created. Its secret link and passcode are shown below.',
     share_notice_synced: 'Share snapshot synced.',
     share_notice_revoked: 'Share link revoked and ciphertext removed.',
@@ -4696,7 +4703,7 @@ h1 {
     share_trust_payer_title: '分享者付费，查看者免费',
     share_trust_payer_body: '创建新分享链接需要分享者邮箱拥有有效订阅或 7 天体验包。订阅与体验包独立计时、可同时存在。已有链接的续期、同步、轮换访问密码和撤销保持免费；查看者免费打开链接，无需邮箱。',
     share_trust_email_title: '只需邮箱快速分享',
-    share_trust_email_body: '只需填写一个账单邮箱并完成邮箱验证码校验，再复制一次性本地连接码，回这里粘贴即可完成分享链接创建。',
+    share_trust_email_body: '从本面板打开账单页，验证邮箱并选择看板名称。只交换最多 5 个看板名称，不读取进度、状态、路径、任务、日志或源代码。',
     share_pricing_title: '套餐与额度',
     share_pricing_subtitle: '分享者付费 · 查看者免费',
     share_plan_free: '免费',
@@ -4715,19 +4722,20 @@ h1 {
     share_pricing_link: '查看完整价格与退款规则',
     share_connect_title: '连接分享邮箱',
     share_hosted_account_kicker: '分享邮箱',
-    share_connect_help: '先验证分享邮箱并获取一次性连接码；连接邮箱不会发布项目数据。',
+    share_connect_help: '从本面板打开账单页，验证邮箱、按需付款并选择本地看板名称。只发送最多 5 个看板名称，不发送项目内容、进度、状态、路径、任务、日志或源代码。',
     share_connect_guide: '查看连接步骤',
-    share_step_email_title: '验证账单邮箱',
-    share_step_email_body: '连接分享邮箱，填写一个账单邮箱地址并输入邮箱验证码。账单、额度、到期和续费提醒都使用这个邮箱。',
-    share_step_code_title: '复制一次性连接码',
-    share_step_code_body: '点击“连接本地看板”，复制 16 位连接码。它只用于绑定这台电脑和对应分享邮箱。',
+    share_step_email_title: '验证并付款',
+    share_step_email_body: '从这里打开账单页，验证账单邮箱，并按需完成付款。',
+    share_step_code_title: '选择看板名称',
+    share_step_code_body: '账单页只接收最多 5 个看板名称；选择后即连接这台本地看板。',
     share_step_publish_title: '创建加密链接',
-    share_step_publish_body: '把连接码粘贴到这里，选择目标和披露范围，核对本地预览后确认发布。',
+    share_step_publish_body: '本面板会自动重新打开并定位到所选看板，再核对披露范围并确认发布。',
     share_connect_code: '一次性连接码',
     share_connect_placeholder: '粘贴 16 位连接码',
     share_connect_action: '连接',
-    share_connect_portal: '获取一次性连接码',
-    share_manage_portal: '管理分享邮箱',
+    share_connect_portal: '打开账单页连接',
+    share_manage_portal: '打开账单与账户',
+    share_connect_manual: '使用连接码手动连接',
     share_connected: '分享邮箱已连接',
     share_connected_help: '这台电脑已连接分享邮箱，可以直接创建和管理分享链接。',
     share_disconnect: '断开连接',
@@ -4820,6 +4828,7 @@ h1 {
     share_confirm_owner_kicker: '分享者确认',
     share_confirm_privacy_title: '上传前加密',
     share_notice_disconnected: '这台电脑已断开分享邮箱。',
+    share_notice_connected: '本地看板已连接，所选看板已准备好创建分享链接。',
     share_notice_created: '分享链接已创建。完整链接和访问密码显示在下方卡片中。',
     share_notice_synced: '分享快照已同步。',
     share_notice_revoked: '分享链接已撤销，密文已删除。',
@@ -7107,7 +7116,11 @@ function replaceQueryParam(name, value) {
     if (value) params.set(name, value);
     else params.delete(name);
     const query = params.toString();
-    window.history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}`);
+    window.history.replaceState(
+      null,
+      '',
+      `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`,
+    );
   } catch {
     // History updates are optional.
   }
@@ -7911,7 +7924,11 @@ function setLanguage(next) {
     try {
       const params = new URLSearchParams(window.location.search);
       params.set('lang', next);
-      window.history.replaceState(null, '', `${window.location.pathname}?${params.toString()}`);
+      window.history.replaceState(
+        null,
+        '',
+        `${window.location.pathname}?${params.toString()}${window.location.hash}`,
+      );
     } catch {
       // History updates are optional.
     }

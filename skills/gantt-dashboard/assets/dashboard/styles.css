@@ -2816,6 +2816,10 @@ h1 {
   gap: 8px;
 }
 
+.share-manual-body {
+  padding: 0 12px 12px;
+}
+
 .share-flow-steps {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

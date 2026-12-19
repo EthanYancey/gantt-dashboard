@@ -214,7 +214,7 @@ test('sharer panel creates, reveals, syncs, renews, rotates, revokes, and stays 
     await expect(page.locator('#share-pane-info')).toBeHidden();
     await expect(page.locator('#share-connect-section')).toBeVisible();
     await expect(page.locator('#share-connect-title')).toHaveText('Connect sharing email');
-    await expect(page.locator('#share-portal-link')).toHaveText('Get one-time code');
+    await expect(page.locator('#share-portal-link')).toHaveText('Open billing to connect');
     await expect(page.locator('#share-quota-section')).toBeHidden();
     await expect(page.locator('#share-create-view')).toBeHidden();
     await expect(page.locator('#share-pane-create #share-disclosure-details')).toBeVisible();
@@ -228,7 +228,7 @@ test('sharer panel creates, reveals, syncs, renews, rotates, revokes, and stays 
     await expect(page.locator('.share-trust-card').first()).toContainText('uses one new-link credit');
     await expect(page.locator('.share-trust-card').filter({ hasText: 'End-to-end encrypted data privacy' })).toContainText('ciphertext and routing metadata only');
     await expect(page.locator('.share-trust-card').filter({ hasText: 'Sharers pay, viewing is free' })).toContainText('Viewers open links free');
-    await expect(page.locator('.share-trust-card').filter({ hasText: 'Just an email for quick sharing' })).toContainText('Use one billing email and its verification code');
+    await expect(page.locator('.share-trust-card').filter({ hasText: 'Just an email for quick sharing' })).toContainText('Only up to five board names are exchanged');
     const trustCardStyles = await page.locator('.share-trust-card').evaluateAll((cards) => (
       cards.map((card) => ({
         background: getComputedStyle(card).backgroundColor,
@@ -249,8 +249,8 @@ test('sharer panel creates, reveals, syncs, renews, rotates, revokes, and stays 
     await expect(page.locator('#share-connect-guide-details')).not.toHaveAttribute('open', '');
     await page.locator('#share-connect-guide-details summary').click();
     await expect(page.locator('#share-connect-guide-details')).toHaveAttribute('open', '');
-    await expect(page.locator('.share-flow-steps')).toContainText('Verify billing email');
-    await expect(page.locator('.share-flow-steps')).toContainText('Copy one-time code');
+    await expect(page.locator('.share-flow-steps')).toContainText('Verify and pay');
+    await expect(page.locator('.share-flow-steps')).toContainText('Choose a board name');
     await expect(page.locator('.share-flow-steps')).toContainText('Create encrypted link');
     await page.locator('#share-tab-info').click();
     await expect(page.locator('#share-pane-info')).toBeVisible();
@@ -281,6 +281,7 @@ test('sharer panel creates, reveals, syncs, renews, rotates, revokes, and stays 
     expect(planCardStyles.every((style) => style.cursor !== 'pointer')).toBe(true);
     await page.locator('#share-tab-create').click();
 
+    await page.locator('#share-manual-details summary').click();
     await page.locator('#share-connect-code').fill('ABCDEFGHIJKLMNOP');
     await page.locator('#share-connect-submit').click();
     await expect(page.locator('#share-connected-section')).toBeVisible();
@@ -303,8 +304,8 @@ test('sharer panel creates, reveals, syncs, renews, rotates, revokes, and stays 
     await expect(page.locator('#share-pricing-subtitle')).toHaveText('分享者付费 · 查看者免费');
     await expect(page.locator('#share-connect-kicker')).toHaveText('分享邮箱');
     await expect(page.locator('#share-connect-title')).toHaveText('连接分享邮箱');
-    await expect(page.locator('#share-connect-help')).toHaveText('先验证分享邮箱并获取一次性连接码；连接邮箱不会发布项目数据。');
-    await expect(page.locator('#share-portal-link-connected')).toHaveText('管理分享邮箱');
+    await expect(page.locator('#share-connect-help')).toHaveText('从本面板打开账单页，验证邮箱、按需付款并选择本地看板名称。只发送最多 5 个看板名称，不发送项目内容、进度、状态、路径、任务、日志或源代码。');
+    await expect(page.locator('#share-portal-link-connected')).toHaveText('打开账单与账户');
     await expect(page.locator('#share-pricing-title')).toHaveText('套餐与额度');
     await expect(page.locator('#share-plan-annual-meta')).toContainText('365 次新建额度');
     await expect(page.locator('#share-plan-single-meta')).toContainText('最多 1 个活跃链接');
@@ -361,9 +362,13 @@ test('sharer panel creates, reveals, syncs, renews, rotates, revokes, and stays 
     await expect(page.locator('#share-connect-section')).toBeVisible();
     await expect(page.locator('#share-error')).toContainText('connection expired');
     entitlementActive = false;
-    await page.locator('#share-connect-code').fill('QRSTUVWXYZ012345');
-    await page.locator('#share-connect-submit').click();
+    await page.goto(`${server.url}?lang=en#gd-connect=QRSTUVWXYZ012345&board=Second%20deliverable`);
+    await expect(page.locator('#share-dialog')).toBeVisible();
     await expect(page.locator('#share-connected-section')).toBeVisible();
+    await expect(page.locator('#share-goal-options input[value="second"]')).toBeChecked();
+    await expect(page.locator('#share-goal-options input[value="main"]')).not.toBeChecked();
+    await expect(page.locator('#share-notice')).toContainText('Local dashboard connected');
+    expect(await page.evaluate(() => window.location.hash)).toBe('');
     await expect(page.locator('#share-quota-links')).toHaveText('1 / 0');
     await expect(page.getByRole('button', { name: 'Renew', exact: true })).toBeEnabled();
 
@@ -414,6 +419,99 @@ test('sharer panel creates, reveals, syncs, renews, rotates, revokes, and stays 
     expect(externalRequests).toEqual([]);
     expect(pageErrors).toEqual([]);
   } finally {
+    await server?.close();
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+    fs.rmSync(shareRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+  }
+});
+
+test('local dashboard sends only board names to the billing opener', async ({
+  page,
+  context,
+}) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gtd-share-handshake-browser-'));
+  const shareRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gtd-share-handshake-data-'));
+  let server;
+  let billingReferer = null;
+  try {
+    await initWorkspace(root, {
+      name: 'First local board',
+      goal: 'Expose only the board name to billing',
+      inScope: ['Private local progress'],
+      definitionOfDone: ['Billing receives names only'],
+      plan: PLAN,
+      collectEvidence: false,
+      now: NOW,
+    });
+    const secondHome = path.join(root, '.gantt-dashboard', 'boards', 'second');
+    await initWorkspace(secondHome, {
+      projectHome: root,
+      name: 'Second local board',
+      goal: 'Keep all task metadata local',
+      inScope: ['Local-only metadata'],
+      definitionOfDone: ['No metadata leaves the local page'],
+      plan: PLAN,
+      collectEvidence: false,
+      now: NOW,
+    });
+    writeGoalRegistry(root, addGoalToRegistry(readGoalRegistry(root), {
+      id: 'second',
+      now: NOW,
+    }));
+    const secondProjectFile = path.join(secondHome, 'project.json');
+    const secondProject = JSON.parse(fs.readFileSync(secondProjectFile, 'utf8'));
+    secondProject.name = '';
+    fs.writeFileSync(secondProjectFile, `${JSON.stringify(secondProject, null, 2)}\n`);
+
+    await context.route('https://seekskills.online/billing/**', async (route) => {
+      billingReferer = route.request().headers().referer ?? null;
+      await route.fulfill({
+        status: 200,
+        contentType: 'text/html; charset=utf-8',
+        body: `<!doctype html>
+          <script>
+            window.__received = null;
+            window.addEventListener('message', (event) => {
+              window.__received = event.data;
+            });
+            if (window.opener) {
+              window.opener.postMessage({
+                type: 'gantt-dashboard:local-board-request',
+                requestId: 'board-name-request-1',
+              }, '*');
+            }
+          </script>`,
+      });
+    });
+
+    server = await startServer({
+      home: root,
+      port: 0,
+      idleMs: 0,
+      backgroundUpdate: false,
+      shareRoot,
+      now: () => NOW,
+    });
+    await page.goto(`${server.url}?lang=en`);
+    await page.locator('#share-open').click();
+    await expect(page.locator('#share-dialog')).toBeVisible();
+    const popupPromise = context.waitForEvent('page');
+    await page.locator('#share-portal-link').click();
+    const billingPopup = await popupPromise;
+    await expect.poll(async () => billingPopup.evaluate(() => window.__received)).not.toBeNull();
+    expect(billingReferer).toBeNull();
+    const received = await billingPopup.evaluate(() => window.__received);
+    expect(Object.keys(received).sort()).toEqual(['boards', 'requestId', 'type']);
+    expect(received.type).toBe('gantt-dashboard:local-board-manifest');
+    expect(received.requestId).toBe('board-name-request-1');
+    expect(received.boards).toEqual(['First local board']);
+    expect(JSON.stringify(received)).not.toContain('progress');
+    expect(JSON.stringify(received)).not.toContain('status');
+    expect(JSON.stringify(received)).not.toContain('updatedAt');
+    expect(JSON.stringify(received)).not.toContain('path');
+    await billingPopup.close();
+  } finally {
+    await context.unroute('https://seekskills.online/billing/**');
     await server?.close();
     fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
     fs.rmSync(shareRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });

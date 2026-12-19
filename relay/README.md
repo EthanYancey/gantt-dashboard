@@ -13,8 +13,13 @@ typography, and product spacing stay identical across all public surfaces.
 The homepage and billing console also share `/shared/account.js` for the
 top-right account menu; signed-in users open one account popover by hover,
 keyboard focus, or click/tap. It carries plan classification, verified email,
-entitlement, one-time connection code, logout, and created-link renew/revoke
-actions without duplicating those controls in the purchase flow.
+entitlement, logout, and created-link renew/revoke actions without duplicating
+those controls in the purchase flow. The billing body owns local-board
+connection: an origin-checked browser handshake receives up to five board names
+plus the loopback routing origin, with visible privacy disclosure and
+tab-scoped storage only. The Relay never receives or stores that manifest.
+Selecting a board sends a one-time code through the loopback URL fragment and
+the local dashboard completes the connection.
 The homepage uses a concise business layout: outcome hero, value strip,
 capability cards, three-step workflow, plan summary, and final action.
 

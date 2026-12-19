@@ -58,16 +58,24 @@
             <p class="share-eyebrow" id="share-connect-kicker">Sharing email</p>
             <h3 id="share-connect-title">Connect sharing email</h3>
           </div>
-          <a class="share-link-button" id="share-portal-link" href="#" target="_blank" rel="noopener noreferrer">Get one-time code</a>
+          <a class="share-link-button" id="share-portal-link" href="#" target="_blank" rel="noopener noreferrer">Open billing to connect</a>
         </div>
         <p class="share-help" id="share-connect-help"></p>
-        <form class="share-connect-form" id="share-connect-form">
-          <label for="share-connect-code" id="share-connect-label">One-time connection code</label>
-          <div class="share-inline-form">
-            <input id="share-connect-code" name="share-connect-code" type="text" autocomplete="one-time-code" spellcheck="false" maxlength="64">
-            <button class="share-button primary" id="share-connect-submit" type="submit">Connect</button>
+        <details class="share-expand-details share-manual-details" id="share-manual-details">
+          <summary>
+            <span id="share-connect-manual">Use a one-time code manually</span>
+            <span class="share-expand-chevron" aria-hidden="true"></span>
+          </summary>
+          <div class="share-manual-body">
+            <form class="share-connect-form" id="share-connect-form">
+              <label for="share-connect-code" id="share-connect-label">One-time connection code</label>
+              <div class="share-inline-form">
+                <input id="share-connect-code" name="share-connect-code" type="text" autocomplete="one-time-code" spellcheck="false" maxlength="64">
+                <button class="share-button primary" id="share-connect-submit" type="submit">Connect</button>
+              </div>
+            </form>
           </div>
-        </form>
+        </details>
         <details class="share-expand-details share-guide-details" id="share-connect-guide-details">
           <summary>
             <span id="share-connect-guide">View connection steps</span>
@@ -108,7 +116,7 @@
           </div>
         </div>
         <div class="share-connected-actions">
-          <a class="share-link-button" id="share-portal-link-connected" href="#" target="_blank" rel="noopener noreferrer">Manage sharing email</a>
+          <a class="share-link-button" id="share-portal-link-connected" href="#" target="_blank" rel="noopener noreferrer">Open billing &amp; account</a>
           <button class="share-button subtle" id="share-disconnect" type="button">Disconnect</button>
         </div>
       </section>

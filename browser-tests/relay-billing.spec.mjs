@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import crypto from 'node:crypto';
+import http from 'node:http';
 
 import { createRelayServer } from '../relay/lib/server.mjs';
 
@@ -38,6 +39,7 @@ test('owner verifies email, confirms terms, and starts Alipay checkout', async (
       'plans-section',
       'account-section',
       'payment-section',
+      'local-boards-section',
     ]);
     await expect(page.locator('.site-footer')).toContainText('皖ICP备2026041999号-1');
     await expect(page.locator('.site-footer a[href="https://beian.miit.gov.cn/"]')).toHaveCount(1);
@@ -85,9 +87,10 @@ test('owner verifies email, confirms terms, and starts Alipay checkout', async (
     await expect(page.locator('#subscription-status')).toHaveText('未开通');
     await expect(page.locator('#account-plan-labels')).toHaveText('未开通');
     await expect(page.locator('#active-links-limit')).toHaveText('0');
-    await page.locator('#connect-local-button').click();
-    await expect(page.locator('#connect-local-panel')).toBeVisible();
-    await expect(page.locator('#connect-code')).toHaveText(/^[A-Za-z0-9_-]{16}$/);
+    await expect(page.locator('#connect-local-button')).toHaveCount(0);
+    await expect(page.locator('#local-boards-section')).toBeVisible();
+    await expect(page.locator('#local-boards-locked')).toBeVisible();
+    await expect(page.locator('#local-boards-locked')).toContainText('付款后可连接本地看板');
     await page.keyboard.press('Escape');
     await expect(page.locator('#account-popover')).toBeHidden();
     await expect(page.locator('#plans-section')).toBeVisible();
@@ -126,6 +129,15 @@ test('owner verifies email, confirms terms, and starts Alipay checkout', async (
     await expect(page.locator('#creation-credits')).toHaveText('365');
     await expect(page.locator('#plan-single')).toBeEnabled();
     await expect(page.locator('#plan-single')).toContainText('选择体验包');
+    await expect(page.locator('#local-boards-ready')).toBeVisible();
+    await expect(page.locator('#local-privacy-copy')).toContainText('项目数据只收录看板名称，最多 5 个；另保存本机页面地址用于一键回连');
+    await expect(page.locator('#local-privacy-copy')).toContainText('不上传云端，也不写入账单服务');
+    await expect(page.locator('#local-boards-empty')).toBeVisible();
+    await page.locator('#local-manual-connect summary').click();
+    await page.locator('#generate-connect-code').click();
+    await expect(page.locator('#connect-code')).toHaveText(/^[A-Za-z0-9_-]{16}$/);
+    await page.locator('#account-trigger').hover();
+    await expect(page.locator('#account-popover')).toBeVisible();
     await page.locator('#logout-button').click();
     await expect(page.locator('#account-pill')).toBeHidden();
     await expect(page.locator('#account-section')).toBeVisible();
@@ -287,7 +299,7 @@ test('account menu shows entitlement on billing and home with hover, keyboard, a
     await expect(page.locator('#active-links-limit')).toHaveText('5');
     await expect(page.locator('#creation-credits')).toHaveText('30');
     expect(shareReads).toBe(1);
-    await page.locator('#connect-local-button').focus();
+    await page.locator('#logout-button').focus();
     await page.waitForTimeout(60);
     expect(shareReads).toBe(1);
     page.off('request', countShareReads);
@@ -305,7 +317,7 @@ test('account menu shows entitlement on billing and home with hover, keyboard, a
     await page.evaluate(() => document.getElementById('account-trigger').blur());
     await page.locator('#account-trigger').focus();
     await expect(page.locator('#account-trigger')).toHaveAttribute('aria-expanded', 'true');
-    await page.locator('#connect-local-button').focus();
+    await page.locator('#logout-button').focus();
     await page.keyboard.press('Escape');
     await expect(page.locator('#account-trigger')).toHaveAttribute('aria-expanded', 'false');
     await expect(page.locator('#account-trigger')).toBeFocused();
@@ -400,6 +412,163 @@ test('account menu shows entitlement on billing and home with hover, keyboard, a
     await expect(page.locator('#active-links-limit')).toHaveText('5');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   } finally {
+    await new Promise((resolve) => relay.server.close(resolve));
+    relay.close();
+  }
+  expect(pageErrors).toEqual([]);
+});
+
+test('billing lists only local board names and sends a one-time code back to the local board', async ({
+  page,
+  context,
+}) => {
+  const pageErrors = [];
+  let baseUrl = '';
+  const relay = createRelayServer({
+    databasePath: ':memory:',
+    deliverEmail: () => {},
+    generateCode: () => '123456',
+    randomBytes: (size) => crypto.randomBytes(size),
+    paymentProviders: {
+      alipay: {
+        createCheckout: () => ({ checkoutUrl: 'https://pay.example.test/local-boards' }),
+      },
+    },
+  });
+  await new Promise((resolve) => relay.server.listen(0, '127.0.0.1', resolve));
+  baseUrl = `http://127.0.0.1:${relay.server.address().port}`;
+  const localServer = http.createServer((request, response) => {
+    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    response.end(`<!doctype html>
+      <button id="open-billing" type="button">Open billing</button>
+      <script>
+        window.__boards = ['Alpha Board', 'Beta Board'];
+        window.__autoRespond = false;
+        window.__requestId = null;
+        window.__billingSource = null;
+        window.__sendManifest = (payload) => {
+          window.__billingSource?.postMessage(payload, ${JSON.stringify(baseUrl)});
+        };
+        window.addEventListener('message', (event) => {
+          if (event.origin !== ${JSON.stringify(baseUrl)}) return;
+          if (event.source !== window.__billing) return;
+          if (!event.data || event.data.type !== 'gantt-dashboard:local-board-request') return;
+          window.__requestId = event.data.requestId;
+          window.__billingSource = event.source;
+          if (window.__autoRespond) {
+            window.__sendManifest({
+              type: 'gantt-dashboard:local-board-manifest',
+              requestId: window.__requestId,
+              boards: window.__boards,
+            });
+          }
+        });
+        document.getElementById('open-billing').addEventListener('click', () => {
+          window.__billing = window.open(${JSON.stringify(`${baseUrl}/billing/`)}, 'gantt-dashboard-billing');
+        });
+      </script>`);
+  });
+
+  try {
+    await new Promise((resolve) => localServer.listen(0, '127.0.0.1', resolve));
+    const localOrigin = `http://127.0.0.1:${localServer.address().port}`;
+    relay.billing.requestEmailVerification({ email: 'owner@example.com' });
+    const verified = relay.billing.verifyEmailCode({
+      email: 'owner@example.com',
+      code: '123456',
+    });
+    const order = relay.billing.createSubscriptionOrder({
+      sessionToken: verified.sessionToken,
+      plan: 'monthly',
+      provider: 'alipay',
+      termsVersion: 'v1',
+      acceptedTerms: true,
+    });
+    relay.billing.recordVerifiedPayment({
+      provider: 'alipay',
+      providerEventId: 'evt_local_board_handshake',
+      orderId: order.orderId,
+      providerTransactionId: 'txn_local_board_handshake',
+      amountFen: order.amountFen,
+      currency: 'CNY',
+      status: 'succeeded',
+    });
+    await context.addCookies([{
+      name: 'gd_owner_session',
+      value: verified.sessionToken,
+      url: baseUrl,
+    }]);
+
+    await page.goto(localOrigin);
+    const popupPromise = context.waitForEvent('page');
+    await page.locator('#open-billing').click();
+    const billing = await popupPromise;
+    billing.on('pageerror', (error) => pageErrors.push(error.message));
+    await billing.waitForURL(`${baseUrl}/billing/`);
+    await expect(billing.locator('#local-boards-section')).toBeVisible();
+    await expect(billing.locator('#local-boards-ready')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.__requestId)).not.toBeNull();
+    const requestId = await page.evaluate(() => window.__requestId);
+    const invalidMessages = [
+      { origin: 'https://evil.example', data: { type: 'gantt-dashboard:local-board-manifest', requestId, boards: ['Wrong origin'] }, useOpener: true },
+      { origin: localOrigin, data: { type: 'gantt-dashboard:local-board-manifest', requestId, boards: ['Wrong source'] }, useOpener: false },
+      { origin: localOrigin, data: { type: 'gantt-dashboard:local-board-manifest', requestId: 'wrong-request', boards: ['Wrong request'] }, useOpener: true },
+      { origin: localOrigin, data: { type: 'gantt-dashboard:local-board-manifest', requestId, boards: ['Extra field'], progress: 80 }, useOpener: true },
+      { origin: localOrigin, data: { type: 'gantt-dashboard:local-board-manifest', requestId, boards: [42] }, useOpener: true },
+      { origin: localOrigin, data: { type: 'gantt-dashboard:local-board-manifest', requestId, boards: ['1', '2', '3', '4', '5', '6'] }, useOpener: true },
+    ];
+    for (const message of invalidMessages) {
+      await billing.evaluate(({ origin, data, useOpener }) => {
+        window.dispatchEvent(new MessageEvent('message', {
+          data,
+          origin,
+          source: useOpener ? window.opener : window,
+        }));
+      }, message);
+    }
+    await expect(billing.locator('.local-board-card')).toHaveCount(0);
+    expect(await billing.evaluate(() => sessionStorage.getItem('gdt-local-billing-board-names-v1'))).toBeNull();
+
+    await page.evaluate(() => {
+      window.__autoRespond = true;
+      window.__sendManifest({
+        type: 'gantt-dashboard:local-board-manifest',
+        requestId: window.__requestId,
+        boards: window.__boards,
+      });
+    });
+    await expect(billing.locator('.local-board-card')).toHaveCount(2);
+    await expect(billing.locator('.local-board-card').first()).toContainText('Alpha Board');
+    await expect(billing.locator('.local-board-card').nth(1)).toContainText('Beta Board');
+    await expect(billing.locator('#local-boards-summary')).toContainText('只加载了 2 个看板名称');
+    await expect(billing.locator('#local-privacy-copy')).toContainText('已安全接收 2 个看板名称，另保存本机页面地址用于回连');
+    await expect(billing.locator('.local-board-card').first()).not.toContainText(/进度|状态|更新时间|路径|日志|源代码/);
+
+    const stored = await billing.evaluate(() => (
+      JSON.parse(sessionStorage.getItem('gdt-local-billing-board-names-v1') || 'null')
+    ));
+    expect(Object.keys(stored).sort()).toEqual(['boards', 'origin']);
+    expect(stored.boards).toEqual(['Alpha Board', 'Beta Board']);
+
+    await page.evaluate(() => { window.__boards = ['Solo Board']; });
+    await billing.reload();
+    await expect(billing.locator('.local-board-card')).toHaveCount(1);
+    await expect(billing.locator('.local-board-card')).toContainText('Solo Board');
+    await expect(billing.locator('#local-boards-list')).toHaveAttribute('data-count', '1');
+
+    const returnPromise = context.waitForEvent('page');
+    await billing.getByRole('button', { name: '连接此看板' }).click();
+    const localReturn = await returnPromise;
+    await localReturn.waitForURL((url) => (
+      url.origin === localOrigin
+      && url.hash.includes('gd-connect=')
+      && url.hash.includes('board=')
+    ));
+    const hash = new URLSearchParams(new URL(localReturn.url()).hash.slice(1));
+    expect(hash.get('gd-connect')).toMatch(/^[A-Za-z0-9_-]{16}$/);
+    expect(hash.get('board')).toBe('Solo Board');
+  } finally {
+    await new Promise((resolve) => localServer.close(resolve));
     await new Promise((resolve) => relay.server.close(resolve));
     relay.close();
   }

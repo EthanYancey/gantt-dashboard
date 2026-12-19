@@ -395,6 +395,13 @@ relayTest('hosted billing page discloses price, quotas, and refund rules under s
     assert.doesNotMatch(html, /id="shares-section"/);
     assert.doesNotMatch(html, /id="verified-account"/);
     assert.doesNotMatch(html, /id="connect-local-panel"/);
+    assert.doesNotMatch(html, /id="connect-local-button"/);
+    assert.match(html, /id="local-boards-section"/);
+    assert.match(html, /id="local-privacy-copy"/);
+    assert.match(html, /项目数据只收录看板名称，最多 5 个；另保存本机页面地址用于一键回连/);
+    assert.match(html, /不会读取或接收进度、状态、更新时间、内部编号、文件路径、任务、日志或源代码/);
+    assert.match(html, /id="step-local"/);
+    assert.match(html, /id="local-manual-connect"/);
     assert.match(html, /订阅或体验邮箱就是接收账单的邮箱/);
     assert.match(html, /账单、额度、到期和续费提醒/);
     assert.match(html, /完成邮箱验证后才能创建支付订单/);
@@ -430,6 +437,11 @@ relayTest('hosted billing page discloses price, quotas, and refund rules under s
     assert.equal(script.status, 200);
     assert.match(script.headers.get('content-type'), /^text\/javascript/);
     assert.equal((await script.text()).includes('document.cookie'), false);
+    const accountScript = await fetch(`${fixture.baseUrl}/shared/account.js`);
+    assert.equal(accountScript.status, 200);
+    const accountText = await accountScript.text();
+    assert.equal(accountText.includes('connect-local-button'), false);
+    assert.equal(accountText.includes('/api/billing/connect-code'), false);
   } finally {
     await fixture.close();
   }

@@ -14,6 +14,8 @@ let actionHandler = null;
 let noticeTimer = null;
 let forceConnect = false;
 let activeShareTab = 'create';
+let billingWindow = null;
+let requestedBoardName = null;
 const revealState = new Map();
 const SHARE_ERROR_KEYS = {
   relaySession: 'share_error_reconnect',
@@ -201,6 +203,7 @@ function renderStaticText() {
   setText('share-connect-submit', t('share_connect_action'));
   setText('share-portal-link', t('share_connect_portal'));
   setText('share-portal-link-connected', t('share_manage_portal'));
+  setText('share-connect-manual', t('share_connect_manual'));
 
   setText('share-connected-title', t('share_connected'));
   setText('share-connected-help', t('share_connected_help'));
@@ -734,11 +737,132 @@ async function refreshOverview() {
   }
   if (!selectionInitialized) {
     selectionInitialized = true;
+    const requested = (overview.shareableGoals ?? [])
+      .find((goal) => goal.title === requestedBoardName);
     const current = window.__ganttDashboard?.getCurrentGoalId?.();
-    if (current && shareable.has(current)) selectedGoalIds.add(current);
+    if (requested) selectedGoalIds.add(requested.id);
+    else if (current && shareable.has(current)) selectedGoalIds.add(current);
     else if (overview.shareableGoals?.[0]) selectedGoalIds.add(overview.shareableGoals[0].id);
+    requestedBoardName = null;
   }
   render();
+}
+
+function localBoardNames() {
+  const names = [];
+  const seen = new Set();
+  for (const goal of overview?.shareableGoals ?? []) {
+    const title = String(goal?.title ?? '').trim();
+    if (
+      !title
+      || goal?.titleIsFallback === true
+      || title === String(goal?.id ?? '')
+      || title.length > 200
+      || /[\u0000-\u001f\u007f]/.test(title)
+      || seen.has(title)
+    ) {
+      continue;
+    }
+    seen.add(title);
+    names.push(title);
+    if (names.length === 5) break;
+  }
+  return names;
+}
+
+async function openBillingPortal(event) {
+  event?.preventDefault();
+  if (!overview) {
+    try {
+      await refreshOverview();
+    } catch (error) {
+      handleFailure(error, 'share_error_unavailable');
+      return;
+    }
+  }
+  let relayOrigin;
+  try {
+    relayOrigin = new URL(overview.relayOrigin).origin;
+  } catch {
+    showError(t('share_error_unavailable'));
+    return;
+  }
+  billingWindow = window.open(`${relayOrigin}/billing/`, 'gantt-dashboard-billing');
+  if (!billingWindow) {
+    showError(t('share_error_unavailable'));
+    return;
+  }
+  billingWindow.focus();
+}
+
+function handleLocalBoardMessage(event) {
+  if (!billingWindow || event.source !== billingWindow) return;
+  if (!overview?.relayOrigin) return;
+  let relayOrigin;
+  try {
+    relayOrigin = new URL(overview.relayOrigin).origin;
+  } catch {
+    return;
+  }
+  if (event.origin !== relayOrigin) return;
+  const payload = event.data;
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return;
+  if (Object.keys(payload).some((key) => !['type', 'requestId'].includes(key))) return;
+  if (payload.type !== 'gantt-dashboard:local-board-request') return;
+  const requestId = String(payload.requestId ?? '');
+  if (!requestId || requestId.length > 128) return;
+  billingWindow.postMessage({
+    type: 'gantt-dashboard:local-board-manifest',
+    requestId,
+    boards: localBoardNames(),
+  }, relayOrigin);
+}
+
+function incomingLocalConnect() {
+  const params = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+  const code = String(params.get('gd-connect') ?? '').trim();
+  if (!code) return null;
+  return {
+    code,
+    board: String(params.get('board') ?? '').trim().slice(0, 200) || null,
+  };
+}
+
+async function consumeIncomingLocalConnect() {
+  const incoming = incomingLocalConnect();
+  if (!incoming) return false;
+  window.history.replaceState(
+    null,
+    '',
+    `${window.location.pathname}${window.location.search}`,
+  );
+  requestedBoardName = incoming.board;
+  try {
+    await api('/api/share/connect', {
+      method: 'POST',
+      body: { code: incoming.code },
+    });
+    forceConnect = false;
+    await openShareDialog();
+    if (incoming.board && overview) {
+      const match = (overview.shareableGoals ?? [])
+        .find((goal) => goal.title === incoming.board);
+      if (match) {
+        selectedGoalIds.clear();
+        selectedGoalIds.add(match.id);
+        render();
+      }
+    }
+    showNotice(t('share_notice_connected'));
+  } catch (error) {
+    try {
+      await openShareDialog();
+    } catch {
+      // The connection error is the primary recoverable failure.
+    }
+    handleFailure(error, 'share_error_connect');
+  }
+  return true;
 }
 
 async function openShareDialog() {
@@ -873,6 +997,10 @@ async function initShareDashboard() {
   renderStaticText();
 
   openButton.addEventListener('click', openShareDialog);
+  for (const id of ['share-portal-link', 'share-portal-link-connected']) {
+    byId(id)?.addEventListener('click', openBillingPortal);
+  }
+  window.addEventListener('message', handleLocalBoardMessage);
   byId('share-close')?.addEventListener('click', () => dialog.close());
   for (const tab of document.querySelectorAll('[data-share-tab]')) {
     tab.addEventListener('click', () => setShareTab(tab.dataset.shareTab));
@@ -993,6 +1121,10 @@ async function initShareDashboard() {
     renderStaticText();
     render();
   });
+  window.addEventListener('hashchange', () => {
+    void consumeIncomingLocalConnect();
+  });
+  await consumeIncomingLocalConnect();
 }
 
 export { initShareDashboard };

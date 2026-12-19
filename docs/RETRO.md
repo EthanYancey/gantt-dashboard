@@ -1530,3 +1530,38 @@ and PPTX.
 - Verification: 229 local tests (228 passed, 1 guarded skip), guarded
   FluentTalk acceptance passed, 72 Relay tests, 31 browser tests, 60.9 MB idle
   RSS, 126.0 ms median `workflow inspect`, and a 73-file 0.76 MB npm package.
+
+## 2026-12-20 — v2.6.9 Latest Share Link per Goal
+
+### Durable lessons
+
+1. **Enforce latest-link ownership on Relay, not only in the browser.** Local
+   state can guide migration hints, but another device or session must not
+   bypass the one-active-link-per-goal invariant.
+2. **Match goals with opaque stable bindings.** Derive a SHA-256 binding key
+   from stable project identity plus goal id so Relay can compare links without
+   receiving names, paths, scope, tasks, progress, or content.
+3. **Revoke whole overlapping links.** A new multi-goal link supersedes every
+   older active link that shares any selected goal. The old viewer link must
+   fail closed as a complete link, not silently drop one goal.
+4. **Check capacity after supersession, then release old reservations.** A
+   replacement must work at the active-link cap; supersession releases slots
+   but never refunds consumed creation credits.
+5. **Keep account boundaries explicit.** Goal keys and local supersession hints
+   are scoped by sharing-email account, so another customer cannot invalidate
+   links by reusing the same goal id.
+
+### Where lessons live
+
+- Relay storage and atomic supersession: `relay/lib/share-store.mjs`,
+  `relay/lib/server.mjs`.
+- Capacity accounting: `relay/lib/billing-service.mjs`.
+- Local opaque binding and sharer state: `share-snapshot.mjs`,
+  `share-service.mjs`, `share-relay-client.mjs`.
+- User disclosure: `share-dashboard.html`, `share-dashboard.js`, `i18n.js`.
+- Specification and ticket: `SPEC.md`,
+  `docs/tickets/T64-latest-share-per-goal.md`.
+- Release: `docs/releases/v2.6.9.md`.
+- Verification: 231 local tests (230 passed, 1 guarded skip), guarded
+  FluentTalk acceptance passed, 73 Relay tests, 31 browser tests, 60.6 MB idle
+  RSS, 119.7 ms median `workflow inspect`, and a 73-file 0.76 MB npm package.

@@ -227,6 +227,7 @@ function renderStaticText() {
   setText('share-confirm-included-label', t('share_confirm_included'));
   setText('share-confirm-excluded-label', t('share_confirm_excluded'));
   setText('share-confirm-revoke-note', t('share_confirm_revoke_preview'));
+  setText('share-confirm-supersede-note', t('share_confirm_supersede_preview'));
   setText('share-confirm-privacy-label', t('share_confirm_privacy_title'));
   setText('share-confirm-privacy', t('share_confirm_privacy'));
   setText('share-confirm-back', t('share_confirm_back'));
@@ -524,6 +525,7 @@ function renderConfirmView() {
     goalContainer.append(chip);
   }
   byId('share-confirm-revoke-note').hidden = preview.result !== 'revoke';
+  byId('share-confirm-supersede-note').hidden = mode !== 'create' || preview.result === 'revoke';
 
   const included = byId('share-confirm-included');
   included.replaceChildren(...(preview.includedFields ?? []).map(

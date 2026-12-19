@@ -41,6 +41,11 @@ three-step workflow, three static quota plans, and one subscription CTA.
   passcode rotation, and revocation for an existing active, unrevoked link
   remain free and never return `402`. Viewer access is free and requires no
   email.
+- Relay stores only opaque SHA-256 goal binding keys per active share. Creating
+  a new link for the same sharing email supersedes every older active link
+  with any overlapping goal key, makes those viewer links unavailable, and
+  releases their active-link slots without refunding consumed creation
+  credits.
 - The Relay binds `127.0.0.1` behind Caddy HTTPS. It sets `no-store`, strict
   CSP, `nosniff`, frame denial, and `noindex`; request bodies are size bounded.
 - Password-protected shares use PBKDF2 verifiers, constant-time comparison,

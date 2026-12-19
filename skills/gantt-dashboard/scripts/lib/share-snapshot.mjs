@@ -1,5 +1,6 @@
 import { ValidationError } from './manifest.mjs';
 import { goalStorageHome, readGoalRegistry } from './goal-registry.mjs';
+import { sha256Base64Url } from './share-crypto.mjs';
 import {
   DEFAULT_SHARE_PRESET,
   normalizeSharePreset,
@@ -225,6 +226,40 @@ export function buildShareSnapshot(projectHome, {
     preset: normalizedPreset,
     goals,
   };
+}
+
+export function shareGoalBindingKeys(projectHome, goalIds, {
+  now = new Date(),
+} = {}) {
+  const normalizedGoalIds = validateShareGoalIds(goalIds);
+  const registry = readGoalRegistry(projectHome);
+  if (!registry) {
+    throw new ValidationError(
+      `No tracked Gantt Dashboard project found in ${projectHome}.`,
+      'home',
+    );
+  }
+  const current = validNow(now);
+  return normalizedGoalIds.map((goalId) => {
+    const registryGoal = registry.goals.find((goal) => goal.id === goalId);
+    if (!registryGoal) {
+      throw new ValidationError(
+        `Goal is not in the current tracking dashboard: ${goalId}`,
+        'goalId',
+      );
+    }
+    const snapshot = readSnapshot(goalStorageHome(projectHome, registryGoal), {
+      now: current,
+    });
+    const projectId = boundedText(snapshot.project?.id ?? snapshot.state?.projectId, 128);
+    if (!projectId) {
+      throw new ValidationError(
+        `Goal ${goalId} has no stable project identity for share supersession.`,
+        'goalId',
+      );
+    }
+    return sha256Base64Url(`gantt-dashboard:share-goal-binding:v1\0${projectId}\0${goalId}`);
+  });
 }
 
 export function listShareableGoals(projectHome, { now = new Date() } = {}) {

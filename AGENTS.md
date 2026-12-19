@@ -30,6 +30,9 @@
 - Shared snapshots use an allowlist, are E2E encrypted, and keep the key only
   in the URL fragment and local Owner store. No plaintext fallback. Agent
   output must never contain the share key, passcode, or complete secret link.
+- Share supersession may send only domain-separated SHA-256 project-goal
+  binding keys and validated local share-id hints. Never send goal names,
+  paths, scope, tasks, progress, logs, or source content for matching.
 - Progress mutations are evidence-gated. Ambiguous or unmatched agent items
   belong in `suggestions.json`, never directly in task state.
 - Never commit real project logs, private state, or FluentTalk data. Public

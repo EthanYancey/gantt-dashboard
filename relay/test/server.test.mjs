@@ -753,6 +753,7 @@ relayTest('sharer creates an encrypted share once and updates it without another
       shareId,
       created: true,
       updatedAt: createResponse.headers.get('date') ? (await fixture.relay.shareStore.get(shareId)).updatedAt : undefined,
+      supersededShareIds: [],
     });
     assert.equal(fixture.relay.billing.getAccountState({ sessionToken }).entitlement.newLinkCredits, 29);
     const listResponse = await fetch(`${fixture.baseUrl}/api/shares`, {
@@ -861,6 +862,212 @@ relayTest('sharer creates an encrypted share once and updates it without another
     assert.equal((await fetch(`${fixture.baseUrl}/api/shares/${protectedId}/snapshot`)).status, 404);
     assert.equal(await fixture.relay.shareStore.get(protectedId), null);
     assert.equal(fixture.relay.billing.getAccountState({ sessionToken }).entitlement.activeLinks, 0);
+  } finally {
+    await fixture.close();
+  }
+});
+
+relayTest('new share links supersede older links sharing a goal key within one account', async () => {
+  let randomFill = 11;
+  const fixture = await startRelay(() => {}, {
+    randomBytes: (size) => Buffer.alloc(size, randomFill++),
+  });
+  const envelope = {
+    version: 1,
+    algorithm: 'AES-256-GCM',
+    iv: 'AAAAAAAAAAAAAAAA',
+    ciphertext: 'YWJjZA',
+    tag: 'AAAAAAAAAAAAAAAAAAAAAA',
+  };
+  const goalKey = (fill) => Buffer.alloc(32, fill).toString('base64url');
+  const createAccount = async (email) => {
+    await fetch(`${fixture.baseUrl}/api/billing/email/request`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email }),
+    });
+    const verify = await fetch(`${fixture.baseUrl}/api/billing/email/verify`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email, code: '123456' }),
+    });
+    const cookie = verify.headers.get('set-cookie').split(';', 1)[0];
+    const sessionToken = cookie.slice('gd_owner_session='.length);
+    const order = fixture.relay.billing.createSubscriptionOrder({
+      sessionToken,
+      plan: 'monthly',
+      provider: 'alipay',
+      termsVersion: 'v1',
+      acceptedTerms: true,
+    });
+    fixture.relay.billing.recordVerifiedPayment({
+      provider: 'alipay',
+      providerEventId: `evt_${email}`,
+      orderId: order.orderId,
+      providerTransactionId: `txn_${email}`,
+      amountFen: 1900,
+      currency: 'CNY',
+      status: 'succeeded',
+    });
+    return { cookie, sessionToken };
+  };
+  const putShare = async ({
+    shareId,
+    cookie,
+    goalKeys,
+    supersededShareIds = [],
+  }) => fetch(
+    `${fixture.baseUrl}/api/shares/${shareId}`,
+    {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({
+        preset: 'standard',
+        expiresDays: 14,
+        passwordProtected: false,
+        envelope,
+        goalKeys,
+        supersededShareIds,
+      }),
+    },
+  );
+  try {
+    const accountA = await createAccount('a@example.com');
+    const accountB = await createAccount('b@example.com');
+    const keys = [1, 2, 3, 4, 5, 6, 7].map(goalKey);
+    const invalidGoalKey = await putShare({
+      shareId: 'sh_invalid_goal_key_01',
+      cookie: accountA.cookie,
+      goalKeys: ['not-a-goal-binding-key'],
+    });
+    assert.equal(invalidGoalKey.status, 400);
+    assert.equal((await invalidGoalKey.json()).error, 'invalid_share_goal_keys');
+
+    const firstId = 'sh_goal_supersede_01';
+    const secondId = 'sh_goal_supersede_02';
+    assert.equal((await putShare({
+      shareId: firstId,
+      cookie: accountA.cookie,
+      goalKeys: [keys[0], keys[1]],
+    })).status, 201);
+    const preservedUpdate = await putShare({
+      shareId: firstId,
+      cookie: accountA.cookie,
+      goalKeys: undefined,
+    });
+    assert.equal(preservedUpdate.status, 200);
+    const anchorId = 'sh_goal_existing_anchor_01';
+    assert.equal((await putShare({
+      shareId: anchorId,
+      cookie: accountA.cookie,
+      goalKeys: [keys[2]],
+    })).status, 201);
+    const activeHintRetry = await putShare({
+      shareId: anchorId,
+      cookie: accountA.cookie,
+      goalKeys: undefined,
+      supersededShareIds: [firstId],
+    });
+    assert.equal(activeHintRetry.status, 200);
+    assert.deepEqual((await activeHintRetry.json()).supersededShareIds, []);
+    assert.equal((await fetch(`${fixture.baseUrl}/api/shares/${firstId}/snapshot`)).status, 200);
+    assert.equal(fixture.relay.billing.getAccountState({
+      sessionToken: accountA.sessionToken,
+    }).entitlement.activeLinks, 2);
+
+    const second = await putShare({
+      shareId: secondId,
+      cookie: accountA.cookie,
+      goalKeys: [keys[1], keys[2]],
+    });
+    assert.equal(second.status, 201);
+    assert.deepEqual(
+      (await second.json()).supersededShareIds.sort(),
+      [anchorId, firstId].sort(),
+    );
+    assert.equal((await fetch(`${fixture.baseUrl}/api/shares/${firstId}/snapshot`)).status, 404);
+    assert.equal((await fetch(`${fixture.baseUrl}/api/shares/${anchorId}/snapshot`)).status, 404);
+    assert.equal((await fetch(`${fixture.baseUrl}/api/shares/${secondId}/snapshot`)).status, 200);
+    const reconciledRetry = await putShare({
+      shareId: secondId,
+      cookie: accountA.cookie,
+      goalKeys: undefined,
+      supersededShareIds: [firstId],
+    });
+    assert.equal(reconciledRetry.status, 200);
+    assert.deepEqual((await reconciledRetry.json()).supersededShareIds, [firstId]);
+    assert.equal(fixture.relay.billing.getAccountState({
+      sessionToken: accountA.sessionToken,
+    }).entitlement.activeLinks, 1);
+
+    const legacyId = 'sh_goal_legacy_link_01';
+    assert.equal((await putShare({
+      shareId: legacyId,
+      cookie: accountA.cookie,
+      goalKeys: [],
+    })).status, 201);
+    const hintedReplacementId = 'sh_goal_hinted_link_01';
+    const hintedReplacement = await putShare({
+      shareId: hintedReplacementId,
+      cookie: accountA.cookie,
+      goalKeys: [keys[6]],
+      supersededShareIds: [legacyId],
+    });
+    assert.equal(hintedReplacement.status, 201);
+    assert.deepEqual((await hintedReplacement.json()).supersededShareIds, [legacyId]);
+    assert.equal((await fetch(`${fixture.baseUrl}/api/shares/${legacyId}/snapshot`)).status, 404);
+
+    const fillerIds = [
+      'sh_goal_supersede_03',
+      'sh_goal_supersede_04',
+      'sh_goal_supersede_05',
+    ];
+    for (const [index, shareId] of fillerIds.entries()) {
+      assert.equal((await putShare({
+        shareId,
+        cookie: accountA.cookie,
+        goalKeys: [keys[index + 3]],
+      })).status, 201);
+    }
+    const saturatedReplacementId = 'sh_goal_supersede_07';
+    const replacement = await putShare({
+      shareId: saturatedReplacementId,
+      cookie: accountA.cookie,
+      goalKeys: [keys[5]],
+    });
+    assert.equal(replacement.status, 201);
+    assert.deepEqual((await replacement.json()).supersededShareIds, [fillerIds.at(-1)]);
+    assert.equal((await fetch(
+      `${fixture.baseUrl}/api/shares/${fillerIds.at(-1)}/snapshot`,
+    )).status, 404);
+    assert.equal((await fetch(
+      `${fixture.baseUrl}/api/shares/${saturatedReplacementId}/snapshot`,
+    )).status, 200);
+    assert.equal(fixture.relay.billing.getAccountState({
+      sessionToken: accountA.sessionToken,
+    }).entitlement.activeLinks, 5);
+    assert.equal(fixture.relay.billing.getAccountState({
+      sessionToken: accountA.sessionToken,
+    }).entitlement.newLinkCredits, 21);
+
+    const otherAccountId = 'sh_goal_other_account_01';
+    const otherAccount = await putShare({
+      shareId: otherAccountId,
+      cookie: accountB.cookie,
+      goalKeys: [keys[5]],
+      supersededShareIds: [saturatedReplacementId],
+    });
+    assert.equal(otherAccount.status, 201);
+    assert.deepEqual((await otherAccount.json()).supersededShareIds, []);
+    assert.equal(fixture.relay.billing.getAccountState({
+      sessionToken: accountB.sessionToken,
+    }).entitlement.newLinkCredits, 29);
+    assert.equal((await fetch(
+      `${fixture.baseUrl}/api/shares/${saturatedReplacementId}/snapshot`,
+    )).status, 200);
+    assert.equal((await fetch(
+      `${fixture.baseUrl}/api/shares/${otherAccountId}/snapshot`,
+    )).status, 200);
   } finally {
     await fixture.close();
   }

@@ -290,6 +290,9 @@ test('create, sync, renew, passcode rotation, and revoke keep secrets local', as
     assert.equal(relay.requests[0].headers.cookie, `gd_owner_session=${SESSION_TOKEN}`);
     assert.doesNotMatch(createRun.output(), /#k=|contentKey|managementToken|passcode/i);
     assert.doesNotMatch(JSON.stringify(relay.requests[0].body), /Ship private encrypted|Confirmed core scope/);
+    assert.equal(relay.requests[0].body.goalKeys.length, 1);
+    assert.match(relay.requests[0].body.goalKeys[0], /^[A-Za-z0-9_-]{43}$/);
+    const goalKey = relay.requests[0].body.goalKeys[0];
 
     const localRecord = getShareRecord(created.shareId, { root: shareRoot });
     const firstPasscode = localRecord.passcode;
@@ -331,6 +334,7 @@ test('create, sync, renew, passcode rotation, and revoke keep secrets local', as
     assert.equal(JSON.parse(syncRun.output()).share.pendingSync, false);
     assert.equal(relay.requests[1].method, 'PUT');
     assert.equal(relay.requests[1].body.expiresDays, 14);
+    assert.deepEqual(relay.requests[1].body.goalKeys, [goalKey]);
     assert.doesNotMatch(syncRun.output(), /#k=|contentKey|managementToken|passcode/i);
 
     const renewRun = await run([
@@ -491,6 +495,81 @@ test('create requires a connected sharer session and retries the same share id a
     assert.equal(JSON.parse(retried.output()).share.shareId, originalShareId);
     assert.equal(readShareOwnerState({ root: shareRoot }).shares.length, 1);
     assert.equal(calls[1].url, calls[0].url);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(shareRoot, { recursive: true, force: true });
+  }
+});
+
+test('creating a newer link for the same goal revokes superseded local records', async () => {
+  const root = tempDir('gtd-share-cli-');
+  const shareRoot = tempDir('gtd-share-owner-');
+  try {
+    await initProject(root);
+    await writeShareRelaySession(SESSION_TOKEN, { root: shareRoot, now: NOW });
+    const firstPrepared = JSON.parse((await run([
+      'share', 'prepare',
+      '--home', root,
+      '--goals', 'main',
+      '--json',
+    ], root, shareRoot)).output());
+    await confirmLocalShareRequest(firstPrepared.requestId, {
+      root: shareRoot,
+      projectHome: root,
+      now: NOW,
+    });
+    const relay = mockRelay();
+    const firstRun = await run([
+      'share', 'create',
+      '--home', root,
+      '--request', firstPrepared.requestId,
+      '--confirm',
+      '--json',
+    ], root, shareRoot, relay.fetchImpl);
+    assert.equal(firstRun.code, 0, firstRun.error());
+    const firstShareId = JSON.parse(firstRun.output()).share.shareId;
+
+    const secondPrepared = JSON.parse((await run([
+      'share', 'prepare',
+      '--home', root,
+      '--goals', 'main',
+      '--json',
+    ], root, shareRoot)).output());
+    await confirmLocalShareRequest(secondPrepared.requestId, {
+      root: shareRoot,
+      projectHome: root,
+      now: NOW,
+    });
+    let secondRequest = null;
+    const supersedingFetch = async (url, init = {}) => {
+      secondRequest = {
+        method: init.method,
+        url: String(url),
+        body: init.body ? JSON.parse(init.body) : null,
+      };
+      return new Response(JSON.stringify({
+        shareId: new URL(String(url)).pathname.split('/').at(-1),
+        created: true,
+        updatedAt: NOW.toISOString(),
+        supersededShareIds: [firstShareId],
+      }), {
+        status: 201,
+        headers: { 'content-type': 'application/json' },
+      });
+    };
+    const secondRun = await run([
+      'share', 'create',
+      '--home', root,
+      '--request', secondPrepared.requestId,
+      '--confirm',
+      '--json',
+    ], root, shareRoot, supersedingFetch);
+    assert.equal(secondRun.code, 0, secondRun.error());
+    const secondShareId = JSON.parse(secondRun.output()).share.shareId;
+    assert.ok(getShareRecord(firstShareId, { root: shareRoot }).revokedAt);
+    assert.equal(getShareRecord(secondShareId, { root: shareRoot }).revokedAt, null);
+    assert.deepEqual(secondRequest.body.goalKeys, relay.requests[0].body.goalKeys);
+    assert.ok(secondRequest.body.supersededShareIds.includes(firstShareId));
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
     fs.rmSync(shareRoot, { recursive: true, force: true });

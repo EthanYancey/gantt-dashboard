@@ -645,6 +645,11 @@ export function createBillingService({
       FROM billing_share_reservations
       WHERE account_id = ? AND released_at IS NULL
     `),
+    listActiveShareReservationIds: db.prepare(`
+      SELECT share_id
+      FROM billing_share_reservations
+      WHERE account_id = ? AND released_at IS NULL
+    `),
     countReservationsSince: db.prepare(`
       SELECT COUNT(*) AS count
       FROM billing_share_reservations
@@ -1797,7 +1802,7 @@ export function createBillingService({
       }
     },
 
-    reserveNewShare({ sessionToken, shareId } = {}) {
+    reserveNewShare({ sessionToken, shareId, supersededShareIds = [] } = {}) {
       const normalizedShareId = String(shareId ?? '').trim();
       if (!/^[A-Za-z0-9_-]{8,128}$/.test(normalizedShareId)) {
         throw new BillingError('A valid share id is required.', 'invalid_share_id');
@@ -1830,7 +1835,15 @@ export function createBillingService({
             402,
           );
         }
-        const activeLinks = Number(statements.countActiveShares.get(account.id).count);
+        const superseded = new Set(
+          Array.isArray(supersededShareIds)
+            ? supersededShareIds.map((value) => String(value))
+            : [],
+        );
+        const activeLinks = statements.listActiveShareReservationIds
+          .all(account.id)
+          .filter((row) => !superseded.has(row.share_id))
+          .length;
         const activeLinkLimit = entitlement.activeLinkLimit;
         if (activeLinks >= activeLinkLimit) {
           throw new BillingError(

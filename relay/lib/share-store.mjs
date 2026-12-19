@@ -3,6 +3,19 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const SHARE_GOAL_KEY_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+
+export function normalizeShareGoalKeys(values) {
+  if (values == null) return [];
+  if (!Array.isArray(values)) {
+    throw new TypeError('Share goal keys must be an array.');
+  }
+  const keys = values.map((value) => String(value ?? ''));
+  if (keys.some((key) => !SHARE_GOAL_KEY_PATTERN.test(key))) {
+    throw new TypeError('Share goal keys are invalid.');
+  }
+  return [...new Set(keys)].sort();
+}
 
 function isoNow(now) {
   const value = now();
@@ -49,6 +62,14 @@ export function createShareStore({
       passcode_version INTEGER NOT NULL,
       created_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS share_goal_bindings (
+      account_id TEXT NOT NULL,
+      share_id TEXT NOT NULL,
+      goal_key TEXT NOT NULL,
+      PRIMARY KEY (account_id, share_id, goal_key)
+    );
+    CREATE INDEX IF NOT EXISTS idx_share_goal_bindings_key
+      ON share_goal_bindings(account_id, goal_key, share_id);
   `);
   const find = db.prepare(`
     SELECT share_id, account_id, preset, expires_at, password_protected,
@@ -75,6 +96,23 @@ export function createShareStore({
   const revokeStatement = db.prepare(`
     UPDATE shares SET revoked_at = ?, updated_at = ?, envelope_json = 'null'
     WHERE share_id = ? AND account_id = ? AND revoked_at IS NULL
+  `);
+  const deleteBindings = db.prepare(`
+    DELETE FROM share_goal_bindings
+    WHERE account_id = ? AND share_id = ?
+  `);
+  const insertBinding = db.prepare(`
+    INSERT OR IGNORE INTO share_goal_bindings (account_id, share_id, goal_key)
+    VALUES (?, ?, ?)
+  `);
+  const overlappingShares = db.prepare(`
+    SELECT DISTINCT s.share_id
+    FROM shares s
+    JOIN share_goal_bindings b
+      ON b.account_id = s.account_id AND b.share_id = s.share_id
+    WHERE s.account_id = ? AND s.revoked_at IS NULL AND s.expires_at > ?
+      AND b.goal_key = ?
+    ORDER BY s.created_at DESC
   `);
   const passcodeStatement = db.prepare(`
     UPDATE shares
@@ -122,9 +160,29 @@ export function createShareStore({
     };
   }
 
+  function replaceGoalBindings(accountId, shareId, goalKeys) {
+    deleteBindings.run(accountId, shareId);
+    for (const goalKey of normalizeShareGoalKeys(goalKeys)) {
+      insertBinding.run(accountId, shareId, goalKey);
+    }
+  }
+
   return {
     get(shareId) {
       return rowToShare(find.get(String(shareId)));
+    },
+    findSupersededShareIds({
+      accountId,
+      goalKeys = [],
+      current = isoNow(now),
+    }) {
+      const ids = new Set();
+      for (const goalKey of normalizeShareGoalKeys(goalKeys)) {
+        for (const row of overlappingShares.all(String(accountId), current, goalKey)) {
+          ids.add(row.share_id);
+        }
+      }
+      return [...ids];
     },
     upsert({
       shareId,
@@ -134,32 +192,60 @@ export function createShareStore({
       passwordProtected,
       passcodeVerifier = null,
       envelope,
+      goalKeys = null,
+      supersedeShareIds = [],
     }) {
       const existing = find.get(shareId);
       const current = isoNow(now);
       if (existing) {
         if (existing.account_id !== accountId) throw new Error('Sharing email mismatch.');
-        update.run(
-          preset,
-          passwordProtected ? 1 : 0,
-          passcodeVerifier,
-          JSON.stringify(envelope),
-          current,
-          shareId,
-          accountId,
-        );
+        db.exec('BEGIN IMMEDIATE');
+        try {
+          update.run(
+            preset,
+            passwordProtected ? 1 : 0,
+            passcodeVerifier,
+            JSON.stringify(envelope),
+            current,
+            shareId,
+            accountId,
+          );
+          if (goalKeys != null) replaceGoalBindings(accountId, shareId, goalKeys);
+          db.exec('COMMIT');
+        } catch (error) {
+          try { db.exec('ROLLBACK'); } catch { /* transaction already closed */ }
+          throw error;
+        }
       } else {
-        insert.run(
-          shareId,
-          accountId,
-          preset,
-          new Date(new Date(current).getTime() + expiresDays * DAY_MS).toISOString(),
-          passwordProtected ? 1 : 0,
-          passcodeVerifier,
-          JSON.stringify(envelope),
-          current,
-          current,
-        );
+        db.exec('BEGIN IMMEDIATE');
+        try {
+          for (const supersededShareId of supersedeShareIds.map(String)) {
+            const result = revokeStatement.run(
+              current,
+              current,
+              supersededShareId,
+              accountId,
+            );
+            if (Number(result.changes) === 1) deleteSessions.run(supersededShareId);
+            deleteBindings.run(accountId, supersededShareId);
+          }
+          insert.run(
+            shareId,
+            accountId,
+            preset,
+            new Date(new Date(current).getTime() + expiresDays * DAY_MS).toISOString(),
+            passwordProtected ? 1 : 0,
+            passcodeVerifier,
+            JSON.stringify(envelope),
+            current,
+            current,
+          );
+          replaceGoalBindings(accountId, shareId, goalKeys ?? []);
+          db.exec('COMMIT');
+        } catch (error) {
+          try { db.exec('ROLLBACK'); } catch { /* transaction already closed */ }
+          throw error;
+        }
       }
       return rowToShare(find.get(shareId));
     },
@@ -179,6 +265,7 @@ export function createShareStore({
       const result = revokeStatement.run(current, current, shareId, accountId);
       if (Number(result.changes) !== 1) return null;
       deleteSessions.run(shareId);
+      deleteBindings.run(accountId, shareId);
       return rowToShare(find.get(shareId));
     },
     rotatePasscode({ shareId, accountId, passcodeVerifier }) {
@@ -202,6 +289,8 @@ export function createShareStore({
     },
     delete(shareId) {
       deleteSessions.run(shareId);
+      const share = find.get(String(shareId));
+      if (share) deleteBindings.run(share.account_id, shareId);
       return Number(deleteShare.run(shareId).changes) === 1;
     },
     listByAccount(accountId, current = isoNow(now)) {

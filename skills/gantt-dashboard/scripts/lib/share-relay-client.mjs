@@ -217,6 +217,8 @@ export function createShareRelayClient({
       passwordProtected,
       passcodeVerifier = null,
       envelope,
+      goalKeys = [],
+      supersededShareIds = [],
     }) {
       const id = normalizeShareId(shareId);
       return request('PUT', `/api/shares/${id}`, {
@@ -225,6 +227,8 @@ export function createShareRelayClient({
         passwordProtected: Boolean(passwordProtected),
         passcodeVerifier: passwordProtected ? passcodeVerifier : null,
         envelope,
+        goalKeys,
+        supersededShareIds,
       });
     },
     renewShare({ shareId, expiresDays }) {

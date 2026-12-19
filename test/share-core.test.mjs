@@ -53,6 +53,7 @@ import {
 import {
   buildShareSnapshot,
   listShareableGoals,
+  shareGoalBindingKeys,
 } from '../skills/gantt-dashboard/scripts/lib/share-snapshot.mjs';
 import {
   getShareRecord,
@@ -282,6 +283,39 @@ test('share snapshot builder accepts confirmed and completed goals and enforces 
     );
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('share goal binding keys are stable, opaque, and project-scoped', async () => {
+  const firstRoot = tempDir('gtd-share-key-first-');
+  const secondRoot = tempDir('gtd-share-key-second-');
+  try {
+    await initWorkspace(firstRoot, {
+      name: 'First share key project',
+      goal: 'Keep share goal keys stable',
+      plan: PLAN,
+      collectEvidence: false,
+      now: NOW,
+    });
+    await initWorkspace(secondRoot, {
+      name: 'Second share key project',
+      goal: 'Keep share goal keys scoped',
+      plan: PLAN,
+      collectEvidence: false,
+      now: NOW,
+    });
+    const first = shareGoalBindingKeys(firstRoot, ['main'], { now: NOW });
+    const repeated = shareGoalBindingKeys(firstRoot, ['main'], { now: NOW });
+    const second = shareGoalBindingKeys(secondRoot, ['main'], { now: NOW });
+    assert.deepEqual(first, repeated);
+    assert.equal(first.length, 1);
+    assert.match(first[0], /^[A-Za-z0-9_-]{43}$/);
+    assert.equal(first[0].includes('main'), false);
+    assert.equal(first[0].includes('First share key project'), false);
+    assert.notEqual(first[0], second[0]);
+  } finally {
+    fs.rmSync(firstRoot, { recursive: true, force: true });
+    fs.rmSync(secondRoot, { recursive: true, force: true });
   }
 });
 

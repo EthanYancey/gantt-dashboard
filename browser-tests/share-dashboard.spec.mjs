@@ -491,6 +491,10 @@ test('sharer panel creates, reveals, syncs, renews, rotates, revokes, and stays 
     await expect(page.locator('#share-confirm-goals .share-confirm-goal')).toHaveCount(2);
     await expect(page.locator('#share-confirm-included')).toContainText('Confirmed goal statement');
     await expect(page.locator('#share-confirm-excluded')).toContainText('Raw evidence, source paths, and logs');
+    await expect(page.locator('#share-confirm-supersede-note')).toBeVisible();
+    await expect(page.locator('#share-confirm-supersede-note')).toContainText(
+      'disables older active links',
+    );
     await page.locator('#share-confirm-action').click();
 
     await expect(page.locator('#share-notice')).toContainText('Share link created');

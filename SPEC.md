@@ -1143,6 +1143,13 @@ Scope and non-goals:
 - Share one or multiple selected goals from the same project tracking
   dashboard. Deleting a goal locally removes it on the next manual sync; when
   no selected goals remain, the share becomes invalid.
+- For each sharing-email account, each goal may back at most one active share
+  link. Creating a new link that contains any goal already present in an older
+  active link revokes every overlapping older link in full, then activates the
+  new link. Each creation still consumes one new-link credit; supersession does
+  not refund credits. Relay stores only opaque SHA-256 goal binding keys
+  derived from stable project identity plus goal id, never goal names, paths,
+  or content.
 - Only `confirmed` or `completed` goals may be shared. Unconfirmed, draft,
   pending-confirmation, deleted, archived, or removed goals are rejected.
 - Default preset is `standard`; users may choose `minimal`.
@@ -1290,8 +1297,8 @@ Sharer subscription and commercial quotas:
   Renewal, sync, passcode rotation, and revocation remain available for an
   existing active, unrevoked link without an active entitlement and never
   return `402`.
-- Revoking or expiring a link releases an active-link slot. It does not refund
-  a creation already consumed in the current billing cycle.
+- Revoking, expiring, or superseding a link releases an active-link slot. It
+  does not refund a creation already consumed in the current billing cycle.
 - Every share retains a 7, 14, or 30-day expiry choice; subscriptions do not
   create permanent links.
 - When every entitlement bucket expires, the sharer cannot create new share
@@ -2263,6 +2270,13 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
      origin; the local server exchanges it for the normal local session. A
      signed-out or blocked/browser-unavailable session leaves the OTP form
      usable and never exposes the long-lived Relay session or project data.
+131. Creating a new share link sends opaque goal binding keys for each selected
+     goal and any locally known superseded share ids. Relay transactionally
+     records the new link, revokes active links from the same sharing-email
+     account that share any goal key, and releases their active-link slots
+     while preserving consumed creation credits. The old viewer link returns
+     unavailable immediately. Links belonging to another sharing email are
+     never affected. The local sharer state marks superseded records revoked.
 
 ## 9. Rollout, Rollback, and Migration
 
@@ -2307,4 +2321,10 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
   email limit key without rewriting paid orders. Refund links are generated
   only for newly paid orders; rolling back the code preserves the additive
   columns and queued mail rows.
+- Relay adds an additive `share_goal_bindings` table. New clients send opaque
+  goal binding keys and validated local supersession hints; older clients
+  without bindings continue to work. Legacy active links known to the same
+  local sharer state are superseded by the hint path; links created on another
+  device before bindings existed cannot be matched until recreated. Rolling
+  back ignores the additive table without affecting encrypted share data.
 

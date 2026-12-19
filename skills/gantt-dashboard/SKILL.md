@@ -133,6 +133,10 @@ tracking, export, or an ordinary progress update. Agent triggers include
 - Only goals from the current tracking dashboard may be selected. A goal must
   be confirmed; completed goals remain shareable. Draft, unconfirmed,
   archived, deleted, or out-of-dashboard goals are rejected.
+- A sharing email may keep only the newest active link for each goal. Creating
+  a new link that contains a goal already represented by an older active link
+  from the same sharing email disables every overlapping older link. The new
+  link still consumes one creation credit; superseding does not refund it.
 - Default disclosure is `standard`; `minimal` is selectable. Default expiry
   is 14 days; allowed choices are 7, 14, or 30 days. A 4-character optional
   passcode can be generated locally.

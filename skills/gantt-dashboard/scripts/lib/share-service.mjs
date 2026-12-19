@@ -32,7 +32,11 @@ import {
   requestShareEmailCode,
   verifyShareEmailCode,
 } from './share-relay-client.mjs';
-import { buildShareSnapshot, listShareableGoals } from './share-snapshot.mjs';
+import {
+  buildShareSnapshot,
+  listShareableGoals,
+  shareGoalBindingKeys,
+} from './share-snapshot.mjs';
 import {
   getShareRecord,
   normalizeShareRecord,
@@ -75,6 +79,45 @@ function relayClientFor({ root, sessionToken, fetchImpl }) {
     relayOrigin: SHARE_RELAY_ORIGIN,
     fetchImpl,
   });
+}
+
+function supersededShareIds(response) {
+  if (!Array.isArray(response?.supersededShareIds)) return new Set();
+  return new Set(response.supersededShareIds.map((value) => String(value)));
+}
+
+function markSupersededLocalShares(state, superseded, updatedAt) {
+  if (!superseded.size) return state;
+  return {
+    ...state,
+    shares: state.shares.map((item) => (
+      superseded.has(item.shareId) && !item.revokedAt
+        ? {
+          ...item,
+          revokedAt: updatedAt,
+          updatedAt,
+        }
+        : item
+    )),
+  };
+}
+
+function localSupersededShareIds(record, {
+  root,
+  current,
+}) {
+  const currentMs = current.getTime();
+  const projectHome = path.resolve(record.projectHome);
+  const goalIds = new Set(record.goalIds);
+  return readShareOwnerState({ root }).shares
+    .filter((item) => (
+      item.shareId !== record.shareId
+      && !item.revokedAt
+      && Date.parse(item.expiresAt) > currentMs
+      && path.resolve(item.projectHome) === projectHome
+      && item.goalIds.some((goalId) => goalIds.has(goalId))
+    ))
+    .map((item) => item.shareId);
 }
 
 export function publicShareView(record, {
@@ -405,28 +448,42 @@ export async function createHostedShare({
       passcode: record.passcode,
     })
     : null;
-  await client.putShare({
+  const goalKeys = shareGoalBindingKeys(record.projectHome, record.goalIds, {
+    now: current,
+  });
+  const localSuperseded = localSupersededShareIds(record, {
+    root,
+    current,
+  });
+  const response = await client.putShare({
     shareId: record.shareId,
     preset: record.preset,
     expiresDays: record.expiresDays,
     passwordProtected: record.passwordProtected,
     passcodeVerifier,
     envelope,
+    goalKeys,
+    supersededShareIds: localSuperseded,
   });
   const syncedAt = current.toISOString();
-  await updateShareOwnerState((state) => ({
-    ...state,
-    shares: state.shares.map((item) => (
-      item.shareId === record.shareId
-        ? {
-          ...item,
-          lastSyncedSnapshotHash: snapshotHash,
-          lastSyncedAt: syncedAt,
-          updatedAt: syncedAt,
-        }
-        : item
-    )),
-  }), { root });
+  const superseded = supersededShareIds(response);
+  await updateShareOwnerState((state) => markSupersededLocalShares(
+    {
+      ...state,
+      shares: state.shares.map((item) => (
+        item.shareId === record.shareId
+          ? {
+            ...item,
+            lastSyncedSnapshotHash: snapshotHash,
+            lastSyncedAt: syncedAt,
+            updatedAt: syncedAt,
+          }
+          : item
+      )),
+    },
+    superseded,
+    syncedAt,
+  ), { root });
   record = getShareRecord(record.shareId, { root });
   return publicShareView(record, { now: current });
 }
@@ -691,31 +748,40 @@ async function syncHostedShareUnlocked({
       passcode: record.passcode,
     })
     : null;
-  await client.putShare({
+  const goalKeys = shareGoalBindingKeys(record.projectHome, goalIds, {
+    now: current,
+  });
+  const response = await client.putShare({
     shareId: record.shareId,
     preset: record.preset,
     expiresDays: record.expiresDays,
     passwordProtected: record.passwordProtected,
     passcodeVerifier,
     envelope,
+    goalKeys,
   });
   const syncedAt = current.toISOString();
+  const superseded = supersededShareIds(response);
   let updated;
-  await updateShareOwnerState((state) => ({
-    ...state,
-    shares: state.shares.map((item) => {
-      if (item.shareId !== record.shareId) return item;
-      updated = {
-        ...item,
-        goalIds,
-        snapshotHash,
-        lastSyncedSnapshotHash: snapshotHash,
-        lastSyncedAt: syncedAt,
-        updatedAt: syncedAt,
-      };
-      return updated;
-    }),
-  }), { root });
+  await updateShareOwnerState((state) => markSupersededLocalShares(
+    {
+      ...state,
+      shares: state.shares.map((item) => {
+        if (item.shareId !== record.shareId) return item;
+        updated = {
+          ...item,
+          goalIds,
+          snapshotHash,
+          lastSyncedSnapshotHash: snapshotHash,
+          lastSyncedAt: syncedAt,
+          updatedAt: syncedAt,
+        };
+        return updated;
+      }),
+    },
+    superseded,
+    syncedAt,
+  ), { root });
   await consumeShareRequest(requestId, { root, now: current });
   return {
     ...publicShareView(updated, { now: current }),

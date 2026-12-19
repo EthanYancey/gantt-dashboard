@@ -8,7 +8,7 @@ import {
 } from './billing-service.mjs';
 import { ACTIVE_LINK_LIMIT, BILLING_PLANS } from './billing-plans.mjs';
 import { attemptRefundOrder } from './refund-automation.mjs';
-import { createShareStore } from './share-store.mjs';
+import { createShareStore, normalizeShareGoalKeys } from './share-store.mjs';
 
 const MAX_BODY_BYTES = 64 * 1024;
 const OWNER_SESSION_COOKIE = 'gd_owner_session';
@@ -465,12 +465,67 @@ export function createRelayServer({
         ) {
           throw new BillingError('Encrypted share envelope is invalid.', 'invalid_share_envelope');
         }
+        let goalKeys = null;
+        if (Object.hasOwn(body, 'goalKeys')) {
+          try {
+            goalKeys = normalizeShareGoalKeys(body.goalKeys);
+          } catch {
+            throw new BillingError('Share goal bindings are invalid.', 'invalid_share_goal_keys');
+          }
+        }
+        const clientSupersededShareIds = body.supersededShareIds == null
+          ? []
+          : body.supersededShareIds;
+        if (
+          !Array.isArray(clientSupersededShareIds)
+          || clientSupersededShareIds.length > 100
+          || clientSupersededShareIds.some((value) => (
+            typeof value !== 'string'
+            || !/^sh_[A-Za-z0-9_-]{16,}$/.test(value)
+          ))
+        ) {
+          throw new BillingError(
+            'Superseded share ids are invalid.',
+            'invalid_superseded_share_ids',
+          );
+        }
         const existing = shareStore.get(shareId);
         if (existing?.accountId && existing.accountId !== accountState.account.id) {
           throw new BillingError('Share belongs to another sharing email.', 'share_forbidden', 403);
         }
+        let supersededShareIds = [];
+        let revokedShareIds = [];
         if (!existing) {
-          billing.reserveNewShare({ sessionToken, shareId });
+          const current = new Date(clock()).toISOString();
+          const overlapping = goalKeys?.length
+            ? shareStore.findSupersededShareIds({
+              accountId: accountState.account.id,
+              goalKeys,
+              current,
+            })
+            : [];
+          const hinted = clientSupersededShareIds.filter((candidateId) => {
+            const candidate = shareStore.get(candidateId);
+            return candidate
+              && candidate.accountId === accountState.account.id
+              && !candidate.revokedAt
+              && candidate.expiresAt > current;
+          });
+          supersededShareIds = [...new Set([...overlapping, ...hinted])];
+          revokedShareIds = supersededShareIds;
+          billing.reserveNewShare({
+            sessionToken,
+            shareId,
+            supersededShareIds,
+          });
+        } else {
+          supersededShareIds = clientSupersededShareIds.filter((candidateId) => {
+            const candidate = shareStore.get(candidateId);
+            return candidate
+              && candidate.accountId === accountState.account.id
+              && candidate.revokedAt != null;
+          });
+          revokedShareIds = supersededShareIds;
         }
         const saved = shareStore.upsert({
           shareId,
@@ -480,11 +535,20 @@ export function createRelayServer({
           passwordProtected: body.passwordProtected,
           passcodeVerifier: body.passwordProtected ? String(body.passcodeVerifier ?? '') : null,
           envelope,
+          goalKeys,
+          supersedeShareIds: existing ? [] : supersededShareIds,
         });
+        for (const supersededShareId of revokedShareIds) {
+          billing.releaseShare({
+            sessionToken,
+            shareId: supersededShareId,
+          });
+        }
         sendJson(response, existing ? 200 : 201, {
           shareId,
           created: !existing,
           updatedAt: saved.updatedAt,
+          supersededShareIds,
         });
         return;
       }

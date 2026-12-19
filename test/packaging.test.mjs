@@ -213,7 +213,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(license, /Copyright \(c\) 2026 EthanYancey/);
   assert.match(workflow, /node-version: \[20, 22, 24\]/);
   assert.equal(pkg.name, 'gantt-dashboard');
-  assert.equal(pkg.version, '2.0.4');
+  assert.equal(pkg.version, '2.0.5');
   assert.equal(skillVersion, pkg.version);
   assert.equal(pkg.bin['gantt-dashboard'], 'skills/gantt-dashboard/scripts/gantt-dashboard.mjs');
   assert.equal(pkg.repository.url, 'git+https://github.com/EthanYancey/gantt-dashboard.git');
@@ -453,8 +453,8 @@ test('README language tabs switch between complete English and Chinese versions'
   assert.ok(chinese.startsWith(chineseNav));
   assert.deepEqual(english.match(/\p{Script=Han}+/gu) ?? [], ['简体中文']);
   assert.match(chinese, /让目标不跑偏，让进展看得懂，让完成日期有依据。/);
-  assert.match(english, /Verified in \*\*v2\.0\.4\*\*/);
-  assert.match(chinese, /已在 \*\*v2\.0\.4\*\* 上验证/);
+  assert.match(english, /Verified in \*\*v2\.0\.5\*\*/);
+  assert.match(chinese, /已在 \*\*v2\.0\.5\*\* 上验证/);
 
   const headingLevels = (source) => [...source.matchAll(/^(#{2,3}) /gm)].map((match) => match[1]);
   assert.deepEqual(headingLevels(chinese), headingLevels(english));

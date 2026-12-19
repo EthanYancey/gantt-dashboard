@@ -11,9 +11,17 @@ const { privateKey: alipayPrivateKey, publicKey: alipayPublicKey } = crypto.gene
   modulusLength: 2048,
 });
 
-function canonicalize(params) {
+function canonicalizeNotification(params) {
   return Object.entries(params)
     .filter(([key, value]) => key !== 'sign' && key !== 'sign_type' && value !== '')
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([key, value]) => `${key}=${value}`)
+    .join('&');
+}
+
+function canonicalizeRequest(params) {
+  return Object.entries(params)
+    .filter(([key, value]) => key !== 'sign' && value !== '')
     .sort(([left], [right]) => left.localeCompare(right))
     .map(([key, value]) => `${key}=${value}`)
     .join('&');
@@ -55,11 +63,20 @@ test('Alipay page checkout signs the exact order with RSA2', () => {
 
   const verified = crypto.verify(
     'RSA-SHA256',
-    Buffer.from(canonicalize(params), 'utf8'),
+    Buffer.from(canonicalizeRequest(params), 'utf8'),
     merchantPublicKey,
     Buffer.from(params.sign, 'base64'),
   );
   assert.equal(verified, true);
+  assert.equal(
+    crypto.verify(
+      'RSA-SHA256',
+      Buffer.from(canonicalizeNotification(params), 'utf8'),
+      merchantPublicKey,
+      Buffer.from(params.sign, 'base64'),
+    ),
+    false,
+  );
 });
 
 test('Alipay notification verifies RSA2 signature and rejects tampered amount', () => {
@@ -86,7 +103,7 @@ test('Alipay notification verifies RSA2 signature and rejects tampered amount', 
     total_amount: '19.00',
   };
   const signer = crypto.createSign('RSA-SHA256');
-  signer.update(canonicalize(params), 'utf8');
+  signer.update(canonicalizeNotification(params), 'utf8');
   signer.end();
   params.sign = signer.sign(alipayPrivateKey, 'base64');
   const rawBody = Buffer.from(new URLSearchParams(params).toString(), 'utf8');
@@ -116,7 +133,7 @@ test('Alipay notification verifies RSA2 signature and rejects tampered amount', 
 
   const wrongSeller = { ...params, seller_id: '2088000000009999' };
   const wrongSigner = crypto.createSign('RSA-SHA256');
-  wrongSigner.update(canonicalize(wrongSeller), 'utf8');
+  wrongSigner.update(canonicalizeNotification(wrongSeller), 'utf8');
   wrongSigner.end();
   wrongSeller.sign = wrongSigner.sign(alipayPrivateKey, 'base64');
   assert.throws(
@@ -176,7 +193,7 @@ test('Alipay refund signs the request and verifies the synchronous response node
   });
   const verified = crypto.verify(
     'RSA-SHA256',
-    Buffer.from(canonicalize(params), 'utf8'),
+    Buffer.from(canonicalizeRequest(params), 'utf8'),
     merchantPublicKey,
     Buffer.from(params.sign, 'base64'),
   );
@@ -242,7 +259,7 @@ test('Alipay payment query signs the request and maps TRADE_SUCCESS', async () =
   assert.equal(
     crypto.verify(
       'RSA-SHA256',
-      Buffer.from(canonicalize(params), 'utf8'),
+      Buffer.from(canonicalizeRequest(params), 'utf8'),
       merchantPublicKey,
       Buffer.from(params.sign, 'base64'),
     ),

@@ -812,3 +812,26 @@ and PPTX.
 
 - Presentation: `README.md`, `README.zh-CN.md`, and `docs/releases/v2.0.4.md`.
 - Structural guards: `test/packaging.test.mjs`.
+
+## 2026-12-19 — v2.0.5 Alipay Request Signature Fix
+
+### Durable lessons
+
+1. **Request signing and async-notification verification are different
+   contracts.** Alipay OpenAPI requests sign all non-empty parameters except
+   `sign`, including `sign_type=RSA2`; notification verification uses the
+   V1 rule that removes both `sign` and `sign_type`.
+2. **Use the provider's actual verification string when diagnosing.**
+   The gateway error page exposed its generated canonical string; live
+   `alipay.trade.query` comparison proved the repaired request signing without
+   creating an order or moving money.
+3. **Do not conflate merchant and platform public keys.** The production
+   merchant private key derives the application public key configured in the
+   Alipay console; `alipay-public.pem` is the separate platform key used to
+   verify provider responses.
+
+### Where lessons live
+
+- Implementation: `relay/lib/payment-alipay.mjs`.
+- Regression + live proof: `relay/test/payment-alipay.test.mjs`,
+  `docs/releases/v2.0.5.md`.

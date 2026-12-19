@@ -31,12 +31,18 @@ function fenFromYuan(value) {
   return fen;
 }
 
-function canonicalizeParams(params) {
+function canonicalizeParams(params, { includeSignType = false } = {}) {
   return Object.entries(params)
-    .filter(([key, value]) => key !== 'sign' && key !== 'sign_type' && value !== '')
+    .filter(([key, value]) => key !== 'sign'
+      && (includeSignType || key !== 'sign_type')
+      && value !== '')
     .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
     .map(([key, value]) => `${key}=${value}`)
     .join('&');
+}
+
+function canonicalizeRequestParams(params) {
+  return canonicalizeParams(params, { includeSignType: true });
 }
 
 function extractRawObject(raw, key) {
@@ -122,7 +128,7 @@ export function createAlipayAdapter({
         biz_content: bizContent,
       };
       const signer = crypto.createSign('RSA-SHA256');
-      signer.update(canonicalizeParams(params), 'utf8');
+      signer.update(canonicalizeRequestParams(params), 'utf8');
       signer.end();
       params.sign = signer.sign(privateKey, 'base64');
       const url = new URL(normalizedGateway);
@@ -195,7 +201,7 @@ export function createAlipayAdapter({
         }),
       };
       const signer = crypto.createSign('RSA-SHA256');
-      signer.update(canonicalizeParams(params), 'utf8');
+      signer.update(canonicalizeRequestParams(params), 'utf8');
       signer.end();
       params.sign = signer.sign(privateKey, 'base64');
       const response = await fetchImpl(normalizedGateway, {
@@ -244,7 +250,7 @@ export function createAlipayAdapter({
         biz_content: JSON.stringify({ out_trade_no: orderId }),
       };
       const signer = crypto.createSign('RSA-SHA256');
-      signer.update(canonicalizeParams(params), 'utf8');
+      signer.update(canonicalizeRequestParams(params), 'utf8');
       signer.end();
       params.sign = signer.sign(privateKey, 'base64');
       const response = await fetchImpl(normalizedGateway, {

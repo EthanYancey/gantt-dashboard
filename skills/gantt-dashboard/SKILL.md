@@ -156,46 +156,42 @@ explicitly confirm there. Chat agreement alone is not a consent token.
 $GD share create --home "$PWD" --request sr_... --confirm --json
 ```
 
-The live local dashboard exposes the same flow from **Share** as a two-page
-dialog. Page 1, **Create link**, starts with a collapsed **Before you create a
-share link** disclosure whose four equal-weight informational cards explain the
+The live local dashboard exposes the same flow from **Share** as one
+**Create link** page. It starts with a collapsed **Before you create a share
+link** disclosure whose four equal-weight informational cards explain the
 link/credit, end-to-end encryption, payer model, and verified-email flow. Below
-it, the primary path connects the sharing email with a one-time code from
-`seekskills.online/billing/`, selects goals, previews, creates, and immediately
-manages the resulting share links. Preset/expiry/passcode settings stay
-collapsed by default. The redundant “Sharing email / Connect sharing email”
-heading pair and the three-step connection guide are omitted; the manual
-connection-code form is labelled **Use a connection code to create a link** and
-remains collapsed as a fallback. Page 2, **Plans & quota**, contains only
-current sharing quota, then monthly, annual, and independent seven-day
-experience-pass plans (CNY 0.99, one credit per continuous experience cycle,
-one active experience link). All four plan cards are equal-weight static
-information: none is clickable, preselected, or styled as a radio option. The
-split keeps package and quota details off the quick-create path without
-changing email verification or the one-time connection-code contract.
+it, direct email-code sign-in lets the sharer create links on this computer;
+the same module explains that a project on another computer can use a one-time
+connection code obtained from the signed-in account. Goal selection, preview,
+creation, and existing share links stay on the primary path. Preset, expiry,
+and passcode settings stay collapsed, and the manual connection-code form
+remains collapsed as a fallback. Plans and quota are not duplicated in the
+local dialog: sign in and open `seekskills.online/billing/` for the account
+view. The sign-in proxy sends only the email and verification code during
+authentication and never uploads project data.
 Subscription and experience time remain independent and can coexist; any
 verified sharing email can buy either.
 On the public homepage and billing page, the verified sharing email owns one
 shared top-right account popover. Hover, focus, or click/tap reveals current
 plan classification, verified email, entitlement status, expiry, active links,
-remaining new-link credits, logout, and created-link renew/revoke actions. The
-billing body owns plan → email → payment → local-board connection. Opening
-billing from a local dashboard performs an origin-checked browser handshake
-that receives up to five board names plus the loopback origin for one-click
-return; no progress, status, update time, internal ID, path, task, log, source,
-or project content is exchanged. The billing module shows this exact privacy
-boundary and keeps the handshake only in the current browser tab. A manual
-one-time connection code remains a collapsed fallback. Selecting a board sends
-the one-time code and board name through the loopback URL fragment; the local
-dashboard consumes it, clears the fragment, opens the Share dialog, and
-preselects the board.
-The public homepage presents the same product in a concise business layout:
-outcome, value points, capabilities, workflow, plans, and next action.
-Once connected, the local Share dialog refreshes the sharer entitlement from
-the verified sharing-email session and shows remaining new-link credits,
-active links against the active limit, and sharing-entitlement expiry. If the
-session is missing or expired, the quota section is hidden or reports that
-reconnection is required; viewer pages never expose it.
+remaining new-link credits, a one-time connection-code generator and copy
+control for non-local boards, logout, and created-link renew/revoke actions.
+The page at `seekskills.online/billing/` is titled **订阅额度**. Signed-out
+visitors log in first; signed-in visitors see up to five local task-goal board
+names above the plan/recharge section. Each board offers **直接创建分享链接**
+only when a new-link credit exists, plus **用一次性连接码创建分享链接**.
+Direct creation returns to the local board and opens the Share dialog without
+skipping local disclosure confirmation. Opening billing from a local dashboard
+performs an origin-checked browser handshake that receives only board names
+plus the loopback origin; no progress, status, update time, internal ID, path,
+task, log, source, or project content is exchanged. The handshake stays only in
+the current browser tab.
+The public homepage is limited to an outcome hero, three value points, a
+three-step workflow, three static quota plans, and one **查看订阅额度** action.
+Once signed in, the local Share dialog refreshes the verified sharing-email
+session for share authorization and active-link limits. Plans, remaining
+credits, active links, and entitlement expiry stay in the signed-in account at
+`seekskills.online/billing/`; viewer pages never expose them.
 Secure links and passcodes are masked by default with sharer reveal/copy
 controls and are never emitted by Agent-facing CLI output.
 

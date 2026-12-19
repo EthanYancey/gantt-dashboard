@@ -1385,3 +1385,67 @@ and PPTX.
 - Verification: 228/228 local tests, 72/72 Relay tests, 26/26 browser tests,
   guarded FluentTalk acceptance, 61.1 MB idle RSS, 119.6 ms median
   `workflow inspect`, and a 73-file, 0.76 MB npm package.
+
+## 2026-12-20 — v2.6.6 Local Email-Code Sign-In
+
+### Durable lessons
+
+1. **Put authentication where the user takes the action.** Creating a local
+   share link should not require leaving the local dialog for billing first.
+   Email-code sign-in now lives directly on **Create link**, while plans and
+   quota remain in the billing account.
+2. **Explain both local and cross-device paths together.** The sign-in module
+   states that verification enables local link creation and that another
+   computer can use a one-time connection code obtained from the signed-in
+   account.
+3. **Proxy authentication without exposing the long-lived session.** The local
+   server completes Relay verification, extracts the HttpOnly session cookie,
+   stores it only in local application data, and returns only connected
+   identity to the browser.
+4. **Keep one canonical commercial surface.** Removing the duplicate quota page
+   from the Share dialog keeps link creation focused and leaves plans, quota,
+   account status, and billing management on `seekskills.online/billing/`.
+5. **Test recovery, not only success.** Browser coverage verifies invalid-code
+   recovery, successful email-code sign-in, sign-out, manual connection-code
+   fallback, and local-board handoff in one flow.
+6. **Authenticate before exposing operational controls.** The **订阅额度**
+   page shows no local boards, plans, or payment until email sign-in succeeds;
+   an existing session enters directly.
+7. **Order the signed-in page by daily use.** Local boards stay above
+   plan/recharge. Each board exposes a credit-gated direct return plus a
+   one-time-code return, while the account popover owns cross-device code
+   generation and copy.
+8. **Do not bypass local consent.** Billing can route back to a local board,
+   but share creation still stops at the local disclosure preview and explicit
+   confirmation.
+9. **Remove repeated homepage narratives.** The homepage now has one primary
+   install CTA, three outcome points, three workflow steps, static quota plans,
+   and one shared subscription CTA; duplicate capability and final CTA sections
+   were removed.
+
+### Where lessons live
+
+- Local email sign-in proxy and session boundary:
+  `skills/gantt-dashboard/scripts/lib/share-relay-client.mjs`,
+  `share-service.mjs`, `server.mjs`.
+- Share dialog UI and copy:
+  `skills/gantt-dashboard/assets/dashboard/share-dashboard.html`,
+  `share-dashboard.js`, `i18n.js`, `styles.css`.
+- Regression:
+  `test/share-server.test.mjs`,
+  `browser-tests/share-dashboard.spec.mjs`,
+  `relay/test/server.test.mjs`,
+  `browser-tests/relay-billing.spec.mjs`,
+  `browser-tests/relay-site.spec.mjs`.
+- Public subscription-quota UI:
+  `relay/assets/billing/index.html`, `app.js`, `styles.css`,
+  `relay/assets/shared/account.js`, `chrome.css`,
+  `relay/assets/site/index.html`, `styles.css`.
+- Spec and tickets: `SPEC.md`,
+  `docs/tickets/T60-local-email-code-sign-in.md`,
+  `docs/tickets/T61-billing-login-first-dashboard.md`.
+- Release: `docs/releases/v2.6.6.md`.
+- Verification: 229 local tests (228 passed, 1 guarded skip), guarded
+  FluentTalk acceptance passed, 72 Relay tests, 28 browser tests, 60.9 MB
+  idle RSS, 117.9 ms median `workflow inspect`, and
+  a 73-file, 0.76 MB npm package.

@@ -8,6 +8,7 @@ import { startServer } from '../skills/gantt-dashboard/scripts/lib/server.mjs';
 import { createShareRelayClient } from '../skills/gantt-dashboard/scripts/lib/share-relay-client.mjs';
 import { prepareLocalShare } from '../skills/gantt-dashboard/scripts/lib/share-service.mjs';
 import { readShareRequest } from '../skills/gantt-dashboard/scripts/lib/share-requests.mjs';
+import { readShareRelaySession } from '../skills/gantt-dashboard/scripts/lib/share-store.mjs';
 import { initWorkspace } from '../skills/gantt-dashboard/scripts/lib/workspace.mjs';
 
 const NOW = new Date('2026-12-18T00:00:00.000Z');
@@ -235,6 +236,45 @@ test('Owner dashboard API connects once, creates a share, and exposes secrets on
           headers: { 'content-type': 'application/json' },
         });
       }
+      if (requestUrl.pathname === '/api/billing/email/request') {
+        if (body.email !== 'owner@example.com') {
+          return new Response(JSON.stringify({
+            error: 'A valid email address is required.',
+            code: 'invalid_email',
+          }), {
+            status: 400,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        return new Response(JSON.stringify({
+          accepted: true,
+          email: 'owner@example.com',
+          expiresAt: '2026-12-18T00:10:00.000Z',
+        }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (requestUrl.pathname === '/api/billing/email/verify') {
+        if (body.code !== '123456') {
+          return new Response(JSON.stringify({
+            error: 'Verification code is invalid or expired.',
+            code: 'invalid_code',
+          }), {
+            status: 401,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        return new Response(JSON.stringify({
+          account: { email: 'owner@example.com' },
+        }), {
+          status: 200,
+          headers: {
+            'content-type': 'application/json',
+            'set-cookie': `gd_owner_session=${sessionToken}; Path=/; HttpOnly; Secure; SameSite=Strict`,
+          },
+        });
+      }
       if (requestUrl.pathname === '/api/billing/account') {
         return new Response(JSON.stringify({
           account: { email: 'owner@example.com' },
@@ -348,7 +388,7 @@ test('Owner dashboard API connects once, creates a share, and exposes secrets on
       409,
       JSON.stringify(disconnectedCreate.body),
     );
-    assert.match(disconnectedCreate.body.error, /not connected/i);
+    assert.match(disconnectedCreate.body.error, /not signed in/i);
     assert.equal(relayCalls.length, 0);
 
     const connected = await api('/api/share/connect', 'POST', {
@@ -408,6 +448,55 @@ test('Owner dashboard API connects once, creates a share, and exposes secrets on
     });
     assert.equal(revoked.response.status, 200);
     assert.equal((await api('/api/share/overview', 'GET')).body.shares.length, 0);
+
+    const disconnected = await api('/api/share/disconnect', 'POST', {});
+    assert.equal(disconnected.response.status, 200);
+    assert.equal(disconnected.body.connected, false);
+
+    const invalidEmail = await api('/api/share/email/request', 'POST', {
+      email: 'not-an-email',
+    });
+    assert.equal(invalidEmail.response.status, 400);
+    assert.equal(invalidEmail.body.code, 'invalid_email');
+    assert.equal(JSON.stringify(invalidEmail.body).includes(sessionToken), false);
+
+    const requestedCode = await api('/api/share/email/request', 'POST', {
+      email: 'owner@example.com',
+    });
+    assert.equal(requestedCode.response.status, 200);
+    assert.equal(requestedCode.body.accepted, true);
+    assert.equal(requestedCode.body.email, 'owner@example.com');
+    assert.equal(JSON.stringify(requestedCode.body).includes(sessionToken), false);
+    const emailRequestCall = relayCalls.filter((call) => (
+      call.path === '/api/billing/email/request'
+    )).at(-1);
+    assert.deepEqual(emailRequestCall.body, {
+      email: 'owner@example.com',
+      purpose: 'checkout',
+    });
+
+    const invalidCode = await api('/api/share/email/verify', 'POST', {
+      email: 'owner@example.com',
+      code: '000000',
+    });
+    assert.equal(invalidCode.response.status, 400);
+    assert.equal(invalidCode.body.code, 'invalid_code');
+    assert.equal(readShareRelaySession({ root: shareRoot }), null);
+
+    const verifiedCode = await api('/api/share/email/verify', 'POST', {
+      email: 'owner@example.com',
+      code: '123456',
+    });
+    assert.equal(verifiedCode.response.status, 200);
+    assert.equal(verifiedCode.body.connected, true);
+    assert.equal(verifiedCode.body.email, 'owner@example.com');
+    assert.equal(JSON.stringify(verifiedCode.body).includes(sessionToken), false);
+    assert.equal(readShareRelaySession({ root: shareRoot }).sessionToken, sessionToken);
+
+    const signedInOverview = await api('/api/share/overview', 'GET');
+    assert.equal(signedInOverview.response.status, 200);
+    assert.equal(signedInOverview.body.connected, true);
+    assert.equal(signedInOverview.body.sharingEmail, 'owner@example.com');
   } finally {
     await fixture?.close();
     fs.rmSync(root, { recursive: true, force: true });

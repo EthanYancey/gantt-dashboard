@@ -28,11 +28,13 @@ import {
   prepareLocalShare,
   prepareLocalShareSync,
   readLocalShareRequest,
+  requestHostedEmailCode,
   renewHostedShare,
   revokeHostedShare,
   rotateHostedSharePasscode,
   shareDashboardOverview,
   syncHostedShare,
+  verifyHostedEmailCode,
 } from './share-service.mjs';
 import { resolveShareOwnerRoot } from './share-store.mjs';
 
@@ -725,6 +727,8 @@ export async function startServer({
       '/api/share/renew',
       '/api/share/revoke',
       '/api/share/passcode',
+      '/api/share/email/request',
+      '/api/share/email/verify',
       '/api/share/connect',
       '/api/share/disconnect',
     ]);
@@ -855,6 +859,19 @@ export async function startServer({
               fetchImpl: shareFetchImpl,
             }),
           };
+        } else if (pathname === '/api/share/email/request') {
+          result = await requestHostedEmailCode({
+            email: body.email,
+            fetchImpl: shareFetchImpl,
+          });
+        } else if (pathname === '/api/share/email/verify') {
+          result = await verifyHostedEmailCode({
+            email: body.email,
+            code: body.code,
+            root: shareRoot,
+            now: now(),
+            fetchImpl: shareFetchImpl,
+          });
         } else if (pathname === '/api/share/connect') {
           result = await connectHostedAccount({
             code: body.code,

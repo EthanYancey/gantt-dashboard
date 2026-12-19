@@ -29,6 +29,8 @@ import {
 import {
   createShareRelayClient,
   exchangeLocalConnectCode,
+  requestShareEmailCode,
+  verifyShareEmailCode,
 } from './share-relay-client.mjs';
 import { buildShareSnapshot, listShareableGoals } from './share-snapshot.mjs';
 import {
@@ -489,6 +491,7 @@ export async function shareDashboardOverview({
   let connected = false;
   let connectionError = null;
   let sessionToken = null;
+  let sharingEmail = null;
   try {
     const session = readShareRelaySession({ root });
     connected = Boolean(session);
@@ -501,7 +504,10 @@ export async function shareDashboardOverview({
   if (connected) {
     try {
       const client = relayClientFor({ root, sessionToken, fetchImpl });
-      entitlement = hostedEntitlementView(await client.getAccount());
+      const accountState = await client.getAccount();
+      const email = String(accountState?.account?.email ?? '').trim();
+      sharingEmail = email && email.length <= 320 ? email : null;
+      entitlement = hostedEntitlementView(accountState);
     } catch (error) {
       entitlementError = error?.code ?? 'entitlement_unavailable';
     }
@@ -511,6 +517,7 @@ export async function shareDashboardOverview({
     : 5;
   return {
     connected,
+    sharingEmail,
     connectionError,
     entitlement,
     entitlementError,
@@ -542,6 +549,33 @@ export async function connectHostedAccount({
     connected: true,
     connectedAt: current.toISOString(),
     expiresAt: exchanged.expiresAt,
+  };
+}
+
+export async function requestHostedEmailCode({
+  email,
+  fetchImpl = fetch,
+} = {}) {
+  return requestShareEmailCode({ email, fetchImpl });
+}
+
+export async function verifyHostedEmailCode({
+  email,
+  code,
+  root = resolveShareOwnerRoot(),
+  now = new Date(),
+  fetchImpl = fetch,
+} = {}) {
+  const current = validDate(now);
+  const verified = await verifyShareEmailCode({ email, code, fetchImpl });
+  await writeShareRelaySession(verified.sessionToken, {
+    root,
+    now: current,
+  });
+  return {
+    connected: true,
+    email: verified.email,
+    connectedAt: current.toISOString(),
   };
 }
 

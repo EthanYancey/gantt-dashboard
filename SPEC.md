@@ -1176,42 +1176,43 @@ Sharer subscription and commercial quotas:
   V2.0.0 has no free real-time-share trial; free usage has no share-link
   quota and supports only local tracking, the live dashboard, and
   HTML/PNG/PDF/PPTX exports.
-- The single billing purchase and sharing-email surface is
-  `https://seekskills.online/billing/`. It shows monthly, annual, and single
-  experience plans first, advances to billing-email verification after plan selection, reveals
-  payment only after verification, redirects to Alipay checkout, and returns
-  to the same page after payment. Codes, payment credentials, and provider
-  responses never pass through the Agent or CLI.
+- The single subscription-quota and sharing-email surface is
+  `https://seekskills.online/billing/`, titled **订阅额度**. Signed-out
+  visitors verify the sharing email first; local-board contents, plan cards,
+  and payment stay hidden until verification succeeds. A valid session enters
+  the signed-in dashboard directly. After sign-in, local task-goal boards are
+  rendered above the plan/recharge section. Payment redirects to Alipay
+  checkout and returns to the same page. Codes, payment credentials, and
+  provider responses never pass through the Agent or CLI.
 - The public homepage and billing page share one top-right account trigger when
   a sharing-email session is present. Hover, keyboard focus, or click/tap opens
-  one compact account popover containing verified email, current plan
+  one compact account popover containing verified email, a one-time connection
+  code generator with copy control for non-local boards, current plan
   classification (monthly, annual, experience, or active combinations),
   subscription/experience expiry, active links against the limit, remaining
   new-link credits, logout, and created-link renew/revoke actions. Billing does
   not repeat a standalone entitlement card, verified-account row, or
-  created-links section in the main purchase flow. Its main flow is
-  plan → email → payment.
-- After the sharing email is verified, the billing body exposes one independent
-  **local task-goal boards** section. Before payment it is a compact locked
-  state. After payment it lists up to five shareable goals received from the
-  local dashboard through an origin-checked browser handshake. Project data in
-  the handshake is **board names only**—no progress, status, update time,
-  internal ID, file path, task, log, source, or project content. The browser
-  also retains the loopback origin as routing metadata for one-click return.
+  created-links section in the main purchase flow.
+- After the sharing email is verified, the billing body renders the
+  **local task-goal boards** section before the plan/recharge section. It lists
+  up to five shareable goal names received from the local dashboard through an
+  origin-checked browser handshake. Project data in the handshake is **board
+  names only**—no progress, status, update time, internal ID, file path, task,
+  log, source, or project content. The browser also retains the loopback origin
+  as routing metadata for one-click return.
   The local dashboard serves its HTML/assets with `Referrer-Policy:
   no-referrer`, so opening billing never leaks the loopback URL through a
   Referer header. Legacy or unnamed goals whose display title falls back to the
   registry ID are omitted from the handshake.
-  If one board is available, one card is shown; if several are available, the
-  same vertical card list shows each board. Selecting **Connect this board**
-  creates a one-time local connection code and opens the loopback dashboard
-  with the code and selected board name in the URL fragment; the local
-  dashboard consumes it, connects the sharing email, clears the fragment,
-  opens the Share dialog, and preselects the matching board. The module visibly
-  states the exact loaded fields and promises that names and routing origin
+  Each board card exposes two actions. **直接创建分享链接** is enabled only
+  when the signed-in account has a new-link credit; it returns to the local
+  board with a non-secret share-action fragment and opens the Share dialog
+  without bypassing local disclosure confirmation. **用一次性连接码创建分享链接**
+  creates a local connection code and returns with the code and selected board
+  in the URL fragment. The module visibly states the loaded fields and promises
+  that names and routing origin
   stay in the current browser tab, are not uploaded to the Relay, and are not
-  written into billing storage. A manual connection-code fallback remains in
-  the billing body.
+  written into billing storage.
 - Email must be verified before order creation. Receipts, plan/quota details,
   expiry and renewal reminders, and security notices go to the verified
   address. Marketing email is opt-in. Email change requires verifying both old
@@ -1307,10 +1308,10 @@ Sharer subscription and commercial quotas:
   exact response-node bytes in their declared charset, including GBK. A
   production Relay requires a stable `GANTT_BILLING_CODE_SECRET` so sharer
   sessions and verification codes survive service restarts.
-  The billing page displays plan selection immediately, reveals
-  payment controls only after the subscription email is verified, and returns
-  to the same page after payment. The verified email receives bills, quota
-  updates, expiry, and renewal reminders.
+  The billing page verifies the subscription email before revealing local
+  boards, plan selection, or payment; signed-in visitors enter directly. It
+  returns to the same page after payment. The verified email receives bills,
+  quota updates, expiry, and renewal reminders.
 - Multi-person collaboration, contributor statistics, and collaborator limits
   are post-V2.0.0 work recorded in T48.
 
@@ -1406,25 +1407,23 @@ Lifecycle, sync, refresh, and UI:
   renew, revoke, rotate-password, and expiry controls. Secrets are stored
   under platform app data with restrictive permissions, not in the project
   directory or repository.
-- The live dashboard exposes this flow through one two-page **Share** dialog.
-  An authenticated sharer at `seekskills.online/billing/` can issue a
-  short-lived, one-time connection code; the local dashboard exchanges it
-  server-side for a 30-day sharing-email session stored only in local app data.
-  The long-lived session never enters browser output or Agent/CLI JSON.
-- Page 1, **Create link**, starts with a collapsed **Before you create a share
+- The live dashboard exposes this flow through one single-page **Share**
+  dialog. The local server proxies the existing Relay email verification
+  request and verification calls, stores the returned 30-day sharing-email
+  session only in local app data, and never returns the session token to the
+  browser or Agent/CLI output. A project on another computer may instead use a
+  short-lived one-time connection code obtained from the signed-in account.
+- The **Create link** page starts with a collapsed **Before you create a share
   link** disclosure. Expanding it shows four equal-weight informational cards
   for link/credit, end-to-end encryption, sharer-paid/free viewing, and
-  verified-email setup; the cards are not controls. Connection, goal selection,
-  link creation, and existing share-link cards stay on the primary path, with
-  share settings collapsed. The redundant “Sharing email / Connect sharing
-  email” heading pair and the three-step connection guide are omitted; the
-  primary billing link and privacy explanation stay visible, and the manual
-  connection-code path is labelled **Use a connection code to create a link**.
-  Page 2, **Plans & quota**,
-  contains only current sharing quota and free, monthly, annual, and independent
-  seven-day experience-pass limits. Those four plan cards are equal-weight
-  static information cards: none is clickable, preselected, or styled as a
-  radio option. Connecting a sharing email does not upload project data.
+  verified-email setup; the cards are not controls. The primary email-code
+  sign-in module explains that login enables local link creation and that a
+  non-local project can use a one-time connection code. Goal selection, link
+  creation, and existing share-link cards stay on the primary path, with share
+  settings collapsed. The manual connection-code path is labelled **Use a
+  one-time connection code for another computer**. Plans, quota, and account
+  management stay on `seekskills.online/billing/`; the local dialog contains no
+  plans/quota page. Email sign-in never uploads project data.
 - Sharer cards mask the complete viewer link and passcode by default. Reveal
   and copy are explicit sharer actions; the local card also shows pending-sync
   status, expiry, sync time, and retry-publish state. Creation and every sync
@@ -1446,18 +1445,18 @@ Relay boundary, deployment, and operations:
   `101.201.208.170`. The service is public only through HTTPS; Node binds
   localhost behind Caddy. Security groups restrict SSH.
 - `GET /` serves the public product homepage. `GET /billing/` is the single
-  plan, email-verification, checkout, and sharing-email page. Legacy `/pricing/`
+  **订阅额度** page for email sign-in, local-board return actions, quota plans,
+  and checkout. Legacy `/pricing/`
   links redirect permanently to `/billing/`. Marketing pages are indexable;
   billing and viewer pages remain `noindex`. All public Relay pages display
   the approved ICP filing
   `皖ICP备2026041999号-1` with a link to
   `https://beian.miit.gov.cn/`.
-- The homepage hero presents the free local-start path first and the paid
-  sharing-plan path second; opening billing is not required to discover that
-  local tracking and exports are free.
+- The homepage hero has one free local-start action; the header provides the
+  **订阅额度** entry. Local tracking and exports are visibly free.
 - The homepage information architecture is concise and business-oriented:
-  outcome hero with product preview, three value points, four capability
-  cards, a three-step workflow, three plans, and one final action band.
+  outcome hero with product preview, three value points, a three-step workflow,
+  three static quota plans, and one shared **查看订阅额度** action.
   Decorative scroll reveals are omitted; only task evidence selection and the
   shared account menu remain interactive.
 - Storefront assets are static files served by the Relay with the same strict
@@ -2203,41 +2202,45 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
      operator address; they report the total pending refund amount and are
      suppressed for 24 hours unless the total increases or manual review is
      reached.
-126. The local **Share** dialog keeps the existing email-verification and
-     one-time connection-code backend unchanged. It uses two pages in English
-     and Chinese: **Create link** contains the collapsed four-fact disclosure,
-     a primary link that opens billing for the origin-checked board-name
-     handshake, a collapsed manual connection-code fallback, goal selection,
-     link creation, and existing links, with share settings collapsed; the
-     disclosure expands to four equal-weight static cards with no fake primary
-     action. There is no separate connection heading pair and no three-step
-     guide module in the primary path. **Plans & quota** contains only current
-     quota and the free, monthly, annual, and independent seven-day
-     experience-pass plans. Its four plan cards are equal-weight static
-     information cards with no click, hover, selected, or radio semantics.
-127. `/pricing/` redirects to `/billing/`. `/billing/` presents one ordered
-     card flow: checkout progress, plan selection, email verification, payment,
-     and local task-board connection. Detailed stacking rules stay collapsed.
-     Selecting a plan advances the user to email verification, payment appears
-     only after email verification, checkout redirects to Alipay in the same
-     tab, and payment return lands back on the page with a live/pending/success
-     entitlement status. Current entitlement and created links stay in the
-     account popover rather than repeating as main-flow cards.
-128. After the local sharer connection is established, the local **Share**
-     dialog reads the sharing email entitlement through the stored sharer
-     session and shows remaining new-link credits, active links against the
-     active limit, and sharing-entitlement expiry. Unconnected devices and
-     third-party viewer pages never see that quota section.
+126. The local **Share** dialog uses one **Create link** page in English and
+     Chinese. It contains the collapsed four-fact disclosure, email-code
+     sign-in, a visible explanation that login enables link creation, a visible
+     explanation that another computer can use a one-time connection code from
+     the signed-in account, goal selection, link creation, and existing links,
+     with share settings collapsed. The manual connection-code fallback stays
+     collapsed. `POST /api/share/email/request` and
+     `POST /api/share/email/verify` proxy the existing Relay verification
+     routes; verification stores the Relay session locally and returns no
+     session token to browser output. The local dialog has no plans/quota page
+     and links to `https://seekskills.online/billing/` for plans, quota, and
+     account management.
+127. `/pricing/` redirects to `/billing/`. The page title and navigation label
+     are **订阅额度**. Signed-out visitors see email verification first and no
+     local boards, plans, or payment. Signed-in visitors enter directly and see
+     local task-goal boards above the plan/recharge and payment sections.
+     Received board cards have both **直接创建分享链接** and **用一次性连接码创建分享链接**
+     actions; the direct action is disabled without a new-link credit and never
+     skips local disclosure confirmation. The account popover owns the
+     one-time connection-code generator and copy control. Checkout redirects to
+     Alipay in the same tab, and payment return lands back on the page with a
+     live/pending/success entitlement status.
+128. After local email-code sign-in or one-time-code connection, the stored
+     sharer session may read the verified sharing email and entitlement for
+     share authorization and active-link limits. The local **Share** dialog
+     does not render a separate quota or plan surface; remaining credits,
+     active links, expiry, and plan classification remain available in the
+     signed-in account at `https://seekskills.online/billing/`.
 129. The public homepage, billing console, and refund page load the same
      `/shared/chrome.css`, use the same brand/header/navigation/footer markup
      and dimensions, and share one typography, surface, border, and button
      language. The homepage and billing page also load one shared
      `/shared/account.js` account menu; its account popover opens on hover,
      focus, and click/tap, exposes plan classification, verified email,
-     logout, entitlement, and created-link management, and fits within a
+     one-time connection-code generation/copy, logout, entitlement, and
+     created-link management, and fits within a
      390 px viewport. Mutations force a fresh share-list read so an older
      in-flight read cannot restore a renewed or revoked row. The billing body
-     owns the local-task-goal-board list and connection action; local goal
+     owns the local-task-goal-board list and its two return actions; local goal
      metadata beyond board names never crosses the browser boundary, and board
      names never cross into Relay storage. The handshake receiver rejects
      non-loopback origins, wrong `event.source`, wrong request IDs, extra

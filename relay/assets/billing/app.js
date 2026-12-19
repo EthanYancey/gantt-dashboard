@@ -10,12 +10,12 @@ const LOCAL_BOARD_MESSAGE_TYPES = Object.freeze({
 const state = {
   account: null,
   plan: 'monthly',
-  planChosen: false,
   email: '',
   localBoards: [],
   localBoardsOrigin: '',
   localBoardsReceived: false,
   localBoardsPending: false,
+  localBoardsRequested: false,
 };
 
 const byId = (id) => document.getElementById(id);
@@ -119,6 +119,31 @@ function restoreLocalBoardHandshake() {
   }
 }
 
+function ensureLocalBoardsLoaded() {
+  if (state.localBoardsPending) {
+    renderLocalBoards();
+    return;
+  }
+  if (!state.localBoardsRequested && billingOpener && !billingOpener.closed) {
+    requestLocalBoardNames();
+    return;
+  }
+  if (state.localBoardsReceived) {
+    renderLocalBoards();
+    return;
+  }
+  if (state.localBoardsRequested) {
+    renderLocalBoards();
+    return;
+  }
+  restoreLocalBoardHandshake();
+  if (state.localBoardsReceived) {
+    renderLocalBoards();
+    return;
+  }
+  requestLocalBoardNames();
+}
+
 function clearLocalBoardHandshake() {
   clearTimeout(localBoardRequestTimer);
   localBoardRequestId = null;
@@ -126,6 +151,7 @@ function clearLocalBoardHandshake() {
   state.localBoardsOrigin = '';
   state.localBoardsReceived = false;
   state.localBoardsPending = false;
+  state.localBoardsRequested = false;
   persistLocalBoardHandshake();
 }
 
@@ -143,13 +169,15 @@ function setPaymentEnabled(enabled) {
 
 function updateSteps() {
   const verified = Boolean(state.account);
-  const active = Boolean(state.account?.entitlement?.active);
-  const planReady = state.planChosen || verified;
+  const entitlement = state.account?.entitlement ?? {};
+  const active = Boolean(entitlement.active);
+  const hasCredits = active && Number(entitlement.newLinkCredits) > 0;
+  const received = state.localBoardsReceived;
   const states = {
-    'step-plan': planReady ? 'done' : 'active',
-    'step-email': !planReady ? 'pending' : (verified ? 'done' : 'active'),
-    'step-pay': active ? 'done' : (verified && planReady ? 'active' : 'pending'),
-    'step-local': active ? 'active' : 'pending',
+    'step-email': verified ? 'done' : 'active',
+    'step-local': !verified ? 'pending' : (received ? 'done' : 'active'),
+    'step-plan': !verified || !received ? 'pending' : (active ? 'done' : 'active'),
+    'step-link': !verified || !received ? 'pending' : (hasCredits ? 'active' : 'pending'),
   };
   for (const [id, nextState] of Object.entries(states)) {
     const element = byId(id);
@@ -165,19 +193,23 @@ function renderLocalBoards() {
     return;
   }
   section.hidden = false;
-  const active = Boolean(state.account.entitlement?.active);
-  byId('local-boards-locked').hidden = active;
-  byId('local-boards-ready').hidden = !active;
-  if (!active) return;
-
+  const entitlement = state.account.entitlement ?? {};
+  const credits = Math.max(0, Number(entitlement.newLinkCredits) || 0);
+  const canCreateDirectly = Boolean(entitlement.active) && credits > 0;
   const received = state.localBoardsReceived;
   const pending = !received && state.localBoardsPending;
   byId('local-boards-pending').hidden = !pending;
   byId('local-boards-empty').hidden = received || pending;
   const summary = byId('local-boards-summary');
+  const creditNote = byId('local-boards-credit-note');
   const list = byId('local-boards-list');
   list.replaceChildren();
   list.dataset.count = String(state.localBoards.length);
+  creditNote.hidden = false;
+  creditNote.dataset.state = canCreateDirectly ? 'ready' : 'empty';
+  creditNote.textContent = canCreateDirectly
+    ? `当前有 ${credits} 次新建额度，可直接回到本机看板确认并创建分享链接。`
+    : '当前没有可用新建额度。请先在下方选择套餐充值，再使用“直接创建分享链接”。';
 
   if (received) {
     byId('local-privacy-copy').textContent = state.localBoards.length
@@ -192,12 +224,25 @@ function renderLocalBoards() {
       card.className = 'local-board-card';
       const title = document.createElement('strong');
       title.textContent = name;
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'button dark';
-      button.textContent = '连接此看板';
-      button.addEventListener('click', () => connectLocalBoard(name, button));
-      card.append(title, button);
+      const actions = document.createElement('div');
+      actions.className = 'local-board-actions';
+      const direct = document.createElement('button');
+      direct.type = 'button';
+      direct.className = 'button dark';
+      direct.textContent = '直接创建分享链接';
+      direct.disabled = !canCreateDirectly;
+      direct.setAttribute('aria-describedby', 'local-boards-credit-note');
+      if (!canCreateDirectly) {
+        direct.title = '当前没有可用新建额度，请先选择下方套餐。';
+      }
+      direct.addEventListener('click', () => openLocalBoardForCreate(name));
+      const codeButton = document.createElement('button');
+      codeButton.type = 'button';
+      codeButton.className = 'button subtle';
+      codeButton.textContent = '用一次性连接码创建分享链接';
+      codeButton.addEventListener('click', () => connectLocalBoard(name, codeButton));
+      actions.append(direct, codeButton);
+      card.append(title, actions);
       list.append(card);
     }
   } else {
@@ -205,10 +250,16 @@ function renderLocalBoards() {
     summary.hidden = true;
     summary.textContent = '';
   }
+  updateSteps();
 }
 
 function requestLocalBoardNames() {
-  if (!billingOpener || billingOpener.closed) return;
+  state.localBoardsRequested = true;
+  if (!billingOpener || billingOpener.closed) {
+    state.localBoardsPending = false;
+    renderLocalBoards();
+    return;
+  }
   const requestId = globalThis.crypto?.randomUUID?.()
     ?? `local-${Date.now()}-${Math.random().toString(36).slice(2)}`;
   localBoardRequestId = requestId;
@@ -233,14 +284,42 @@ function requestLocalBoardNames() {
   renderLocalBoards();
 }
 
-async function connectLocalBoard(boardName, button) {
+function openLoopbackWindow() {
   setMessage('local-boards-message', '');
   byId('local-boards-message').removeAttribute('data-state');
   const target = window.open('about:blank', '_blank');
   if (!target) {
     setMessage('local-boards-message', '浏览器拦截了新标签页。请允许弹窗后重试。');
-    return;
+    byId('local-boards-message').dataset.state = 'error';
+    return null;
   }
+  return target;
+}
+
+function returnToLocalBoard(target, boardName, fragment, successMessage) {
+  const targetUrl = new URL(state.localBoardsOrigin);
+  targetUrl.hash = new URLSearchParams({ ...fragment, board: boardName }).toString();
+  target.opener = null;
+  target.location.replace(targetUrl.href);
+  byId('local-boards-message').hidden = false;
+  byId('local-boards-message').dataset.state = 'success';
+  byId('local-boards-message').textContent = successMessage;
+}
+
+function openLocalBoardForCreate(boardName) {
+  const target = openLoopbackWindow();
+  if (!target) return;
+  returnToLocalBoard(
+    target,
+    boardName,
+    { 'gd-share': '1' },
+    `已打开本机看板“${boardName}”，请确认披露后创建分享链接。`,
+  );
+}
+
+async function connectLocalBoard(boardName, button) {
+  const target = openLoopbackWindow();
+  if (!target) return;
   setBusy(button, true);
   try {
     const { response, body } = await api('/api/billing/connect-code', {
@@ -250,16 +329,12 @@ async function connectLocalBoard(boardName, button) {
     if (!response.ok || !body?.code) {
       throw new Error('无法生成本地连接码，请稍后重试。');
     }
-    const targetUrl = new URL(state.localBoardsOrigin);
-    targetUrl.hash = new URLSearchParams({
-      'gd-connect': body.code,
-      board: boardName,
-    }).toString();
-    target.opener = null;
-    target.location.replace(targetUrl.href);
-    byId('local-boards-message').hidden = false;
-    byId('local-boards-message').dataset.state = 'success';
-    byId('local-boards-message').textContent = `已打开本机看板，正在连接并定位“${boardName}”。`;
+    returnToLocalBoard(
+      target,
+      boardName,
+      { 'gd-connect': body.code },
+      `已打开本机看板，正在登录并定位“${boardName}”。`,
+    );
   } catch (error) {
     try { target.close(); } catch { /* blank tab already closed */ }
     setMessage('local-boards-message', error.message || '连接失败，请稍后重试。');
@@ -316,7 +391,6 @@ function selectPlan(plan, { userInitiated = false } = {}) {
   let normalized = ['monthly', 'annual', 'single'].includes(plan) ? plan : 'monthly';
   if (normalized === 'single' && byId('plan-single')?.disabled) normalized = 'monthly';
   state.plan = normalized;
-  if (userInitiated) state.planChosen = true;
   for (const button of document.querySelectorAll('.plan-option')) {
     const selected = button.dataset.plan === state.plan;
     button.classList.toggle('selected', selected);
@@ -350,22 +424,30 @@ function applyAccount(accountState, { syncMenu = true } = {}) {
   if (syncMenu) accountMenu.update(accountState);
   byId('account-section').hidden = true;
   byId('auth-form-area').hidden = true;
+  byId('local-boards-section').hidden = false;
+  byId('plans-section').hidden = false;
   byId('payment-section').hidden = false;
   setPaymentEnabled(true);
   syncPlanAvailability();
   renderSelectedPlan();
   updateSteps();
-  renderLocalBoards();
+  ensureLocalBoardsLoaded();
 }
 
 function clearAccount({ syncMenu = true } = {}) {
   state.account = null;
   state.email = '';
   if (syncMenu) accountMenu.clear();
+  clearLocalBoardHandshake();
   byId('account-section').hidden = false;
   byId('auth-form-area').hidden = false;
   byId('code-form').hidden = true;
+  byId('email').value = '';
   byId('code').value = '';
+  byId('code-hint').textContent = '';
+  setMessage('auth-error', '');
+  byId('local-boards-section').hidden = true;
+  byId('plans-section').hidden = true;
   byId('payment-section').hidden = true;
   const single = byId('plan-single');
   if (single) {
@@ -378,7 +460,6 @@ function clearAccount({ syncMenu = true } = {}) {
 }
 
 function resetSignedOutView() {
-  state.planChosen = false;
   const notice = byId('payment-return-notice');
   notice.hidden = true;
   notice.textContent = '';
@@ -404,46 +485,6 @@ async function loadAccount() {
   clearAccount();
   return false;
 }
-
-byId('generate-connect-code').addEventListener('click', async (event) => {
-  const button = event.currentTarget;
-  setBusy(button, true);
-  setMessage('connect-local-error', '');
-  try {
-    const { response, body } = await api('/api/billing/connect-code', {
-      method: 'POST',
-      body: JSON.stringify({}),
-    });
-    if (!response.ok || !body?.code) {
-      throw new Error('无法生成连接码，请稍后重试。');
-    }
-    byId('connect-code').textContent = body.code;
-    byId('connect-local-note').textContent = `有效至 ${new Date(body.expiresAt).toLocaleTimeString('zh-CN', {
-      hour: '2-digit',
-      minute: '2-digit',
-    })}`;
-    byId('manual-code-panel').hidden = false;
-  } catch (error) {
-    setMessage('connect-local-error', error.message);
-  } finally {
-    setBusy(button, false);
-  }
-});
-
-byId('copy-connect-code').addEventListener('click', async (event) => {
-  const button = event.currentTarget;
-  const code = byId('connect-code').textContent;
-  try {
-    await navigator.clipboard.writeText(code);
-    button.textContent = '已复制';
-    byId('manual-code-panel').hidden = true;
-    byId('connect-code').textContent = '';
-    setTimeout(() => { button.textContent = '复制连接码'; }, 1600);
-  } catch {
-    button.textContent = '请手动复制';
-    setTimeout(() => { button.textContent = '复制连接码'; }, 1600);
-  }
-});
 
 byId('email-form').addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -489,7 +530,9 @@ byId('code-form').addEventListener('submit', async (event) => {
     });
     if (!response.ok) throw new Error(body?.message || '验证码无效或已过期。');
     applyAccount(body);
-    byId('payment-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    requestAnimationFrame(() => {
+      byId('local-boards-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
   } catch (error) {
     setMessage('auth-error', error.message);
   } finally {
@@ -550,18 +593,18 @@ const requestedPlan = params.get('plan');
 const requestedPlanIsValid = ['monthly', 'annual', 'single'].includes(requestedPlan);
 selectPlan(requestedPlanIsValid ? requestedPlan : 'monthly');
 if (requestedPlanIsValid) {
-  state.planChosen = true;
   updateSteps();
 }
 setPaymentEnabled(false);
 
 (async () => {
-  restoreLocalBoardHandshake();
-  requestLocalBoardNames();
   const verified = await loadAccount().catch(() => {
     clearAccount();
     return false;
   });
+  if (!verified) {
+    byId('email').focus({ preventScroll: true });
+  }
   if (requestedPlanIsValid) {
     if (verified) {
       byId('payment-section').scrollIntoView({ block: 'start' });

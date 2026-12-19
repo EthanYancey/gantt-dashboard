@@ -50,6 +50,8 @@ relayTest('public storefront serves home and redirects pricing to billing', asyn
     assert.match(html, /href="https:\/\/github\.com\/EthanYancey\/gantt-dashboard#install"/);
     assert.match(html, /class="button secondary" href="\/billing\/"/);
     assert.match(html, /href="\/billing\/"/);
+    assert.doesNotMatch(html, /id="features"|class="cta-band"|class="plan-note"/);
+    assert.equal(html.match(/class="button secondary" href="\/billing\/"/g)?.length, 1);
     assert.doesNotMatch(html, /href="\/pricing\/"/);
     assert.match(html, /href="\/shared\/chrome\.css"/);
     assert.match(html, /<header class="site-header">/);
@@ -376,7 +378,7 @@ relayTest('verified provider webhook activates entitlement exposed by the accoun
   }
 });
 
-relayTest('hosted billing page discloses price, quotas, and refund rules under strict CSP', async () => {
+relayTest('hosted subscription quota page discloses price, quotas, and refund rules under strict CSP', async () => {
   const fixture = await startRelay(() => {});
   try {
     const response = await fetch(`${fixture.baseUrl}/billing/`);
@@ -398,20 +400,24 @@ relayTest('hosted billing page discloses price, quotas, and refund rules under s
     assert.doesNotMatch(html, /id="connect-local-button"/);
     assert.match(html, /id="local-boards-section"/);
     assert.match(html, /id="local-privacy-copy"/);
+    assert.match(html, /id="local-boards-credit-note"/);
     assert.match(html, /项目数据只收录看板名称，最多 5 个；另保存本机页面地址用于一键回连/);
     assert.match(html, /不会读取或接收进度、状态、更新时间、内部编号、文件路径、任务、日志或源代码/);
     assert.match(html, /id="step-local"/);
-    assert.match(html, /id="local-manual-connect"/);
-    assert.match(html, /订阅或体验邮箱就是接收账单的邮箱/);
-    assert.match(html, /账单、额度、到期和续费提醒/);
-    assert.match(html, /完成邮箱验证后才能创建支付订单/);
-    assert.match(html, /订阅或体验邮箱 \/ 接收账单邮箱（同一个邮箱）/);
+    assert.doesNotMatch(html, /id="local-manual-connect"/);
+    assert.match(html, /<h1>订阅额度<\/h1>/);
+    assert.match(html, /分享邮箱同时接收账单/);
+    assert.match(html, /使用验证码登录后，本页会显示本地看板和套餐/);
+    assert.match(html, /账单、额度、到期与续费提醒/);
+    assert.match(html, /分享邮箱 \/ 接收账单邮箱（同一个邮箱）/);
     assert.match(html, /id="plans-section" class="setting-row plan-row"/);
     assert.match(html, /href="\/shared\/chrome\.css"/);
     assert.match(html, /id="account-pill" class="account-pill" hidden/);
     assert.doesNotMatch(html, /id="entitlement-section"/);
-    assert.ok(html.indexOf('id="plans-section"') < html.indexOf('id="account-section"'));
-    assert.doesNotMatch(html, /id="plans-section"[^>]*\shidden/);
+    assert.ok(html.indexOf('id="account-section"') < html.indexOf('id="local-boards-section"'));
+    assert.ok(html.indexOf('id="local-boards-section"') < html.indexOf('id="plans-section"'));
+    assert.ok(html.indexOf('id="plans-section"') < html.indexOf('id="payment-section"'));
+    assert.match(html, /id="plans-section"[^>]*\shidden/);
     assert.match(html, /id="payment-section" class="setting-row" hidden/);
     assert.match(html, /id="checkout-steps"/);
     assert.match(html, /选择月付/);
@@ -441,7 +447,7 @@ relayTest('hosted billing page discloses price, quotas, and refund rules under s
     assert.equal(accountScript.status, 200);
     const accountText = await accountScript.text();
     assert.equal(accountText.includes('connect-local-button'), false);
-    assert.equal(accountText.includes('/api/billing/connect-code'), false);
+    assert.equal(accountText.includes('/api/billing/connect-code'), true);
   } finally {
     await fixture.close();
   }

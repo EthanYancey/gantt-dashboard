@@ -449,7 +449,7 @@ test('create requires a connected sharer session and retries the same share id a
       '--json',
     ], root, shareRoot, offline.fetchImpl);
     assert.equal(noSession.code, 2);
-    assert.match(noSession.error(), /not connected/i);
+    assert.match(noSession.error(), /not signed in/i);
     assert.equal(offline.requests.length, 0);
     assert.equal(readShareOwnerState({ root: shareRoot }).shares.length, 0);
 

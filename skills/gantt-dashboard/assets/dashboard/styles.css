@@ -2503,44 +2503,6 @@ h1 {
   letter-spacing: -0.035em;
 }
 
-.share-dialog-tabs {
-  display: inline-flex;
-  width: fit-content;
-  gap: 4px;
-  padding: 4px;
-  border: 1px solid var(--border);
-  border-radius: 13px;
-  background: var(--surface-2);
-}
-
-.share-dialog-tab {
-  min-height: 38px;
-  padding: 0 15px;
-  border: 0;
-  border-radius: 9px;
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 760;
-  cursor: pointer;
-}
-
-.share-dialog-tab:hover {
-  color: var(--text);
-}
-
-.share-dialog-tab[aria-selected="true"] {
-  background: var(--surface);
-  color: var(--blue);
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.1);
-}
-
-.share-dialog-tab:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--focus) 32%, transparent);
-  outline-offset: 1px;
-}
-
 .share-pane {
   display: grid;
   gap: 16px;
@@ -2647,26 +2609,6 @@ h1 {
   line-height: 1.48;
 }
 
-.share-pricing-section {
-  display: grid;
-  gap: 14px;
-  padding: 18px;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  background: var(--surface-2);
-}
-
-.share-info-section-heading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 14px;
-}
-
-.share-info-section-heading .share-eyebrow {
-  margin-bottom: 2px;
-}
-
 .share-summary-copy strong {
   font-size: 13px;
   line-height: 1.35;
@@ -2676,12 +2618,6 @@ h1 {
   color: var(--muted);
   font-size: 11px;
   line-height: 1.4;
-}
-
-.share-pricing-summary-subtitle {
-  margin: 0;
-  color: var(--muted);
-  font-size: 12px;
 }
 
 .share-expand-chevron {
@@ -2705,61 +2641,6 @@ h1 {
   margin-top: 12px;
   padding: 14px 12px 12px;
   border-top: 1px solid var(--border);
-}
-
-.share-pricing-content {
-  display: grid;
-  gap: 12px;
-}
-
-.share-plan-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 9px;
-}
-
-.share-plan-card {
-  display: grid;
-  align-content: start;
-  gap: 4px;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 11px;
-  background: var(--surface);
-}
-
-.share-plan-name {
-  color: var(--muted);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-}
-
-.share-plan-price {
-  color: var(--text);
-  font-size: 17px;
-  letter-spacing: -0.02em;
-}
-
-.share-plan-card p,
-.share-pricing-rules {
-  margin: 0;
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1.45;
-}
-
-.share-pricing-link {
-  width: fit-content;
-  color: var(--blue);
-  font-size: 11px;
-  font-weight: 760;
-  text-decoration: none;
-}
-
-.share-pricing-link:hover {
-  text-decoration: underline;
 }
 
 .share-eyebrow {
@@ -2788,6 +2669,47 @@ h1 {
   letter-spacing: -0.02em;
 }
 
+.share-login-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.share-login-head .share-eyebrow {
+  margin-bottom: 6px;
+}
+
+.share-login-benefits {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.share-login-benefits p {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 12px 13px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--surface);
+}
+
+.share-login-benefits strong {
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.share-login-benefits span {
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
 .share-help,
 .share-local-secret-note,
 .share-connected-bar p,
@@ -2802,6 +2724,36 @@ h1 {
 .share-connect-form {
   display: grid;
   gap: 8px;
+}
+
+.share-login-code-form {
+  padding-top: 2px;
+}
+
+.share-login-privacy {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.share-login-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.share-login-footer > span {
+  min-width: 0;
 }
 
 .share-manual-body {
@@ -2853,17 +2805,6 @@ h1 {
   text-decoration: underline;
 }
 
-.share-connect-toolbar {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.share-connect-toolbar .share-help {
-  max-width: 640px;
-}
-
 .share-connected-bar {
   padding: 14px 16px;
   border: 1px solid color-mix(in srgb, var(--green) 28%, var(--border));
@@ -2897,67 +2838,6 @@ h1 {
   border-radius: 50%;
   background: var(--green);
   box-shadow: 0 0 0 5px color-mix(in srgb, var(--green) 16%, transparent);
-}
-
-.share-quota-card {
-  display: grid;
-  gap: 12px;
-  padding: 16px;
-  border: 1px solid color-mix(in srgb, var(--blue) 22%, var(--border));
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--blue-soft) 36%, var(--surface));
-}
-
-.share-quota-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 14px;
-}
-
-.share-quota-help {
-  margin: 0;
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.share-quota-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.share-quota-metric {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface);
-}
-
-.share-quota-metric span {
-  color: var(--muted);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-}
-
-.share-quota-metric strong {
-  overflow-wrap: anywhere;
-  font-size: 18px;
-  line-height: 1.2;
-  font-variant-numeric: tabular-nums;
-}
-
-.share-quota-error {
-  margin: 0;
-  padding: 10px 12px;
-  border-radius: 9px;
-  background: #fff0ee;
-  color: #8f2525;
-  font-size: 12px;
 }
 
 .share-button {
@@ -3475,41 +3355,17 @@ h1 {
     font-size: 22px;
   }
 
-  .share-dialog-tabs {
-    display: grid;
-    width: 100%;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .share-dialog-tab {
-    width: 100%;
-    padding: 0 10px;
-  }
-
   .share-trust-grid,
-  .share-plan-grid,
-  .share-quota-grid {
+  .share-login-benefits {
     grid-template-columns: 1fr;
   }
 
-  .share-quota-head {
-    flex-direction: column;
-    gap: 6px;
-  }
-
-  .share-info-section-heading {
-    flex-direction: column;
-    gap: 8px;
-  }
-
   .share-card,
-  .share-connect-card,
-  .share-pricing-section {
+  .share-connect-card {
     padding: 16px;
   }
 
   .share-section-heading,
-  .share-connect-toolbar,
   .share-connected-bar {
     align-items: flex-start;
     flex-direction: column;
@@ -3517,6 +3373,12 @@ h1 {
 
   .share-connected-actions {
     justify-content: flex-start;
+  }
+
+  .share-login-footer {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
   }
 
   .share-inline-form,

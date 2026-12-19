@@ -13,9 +13,12 @@ let pendingPreview = null;
 let actionHandler = null;
 let noticeTimer = null;
 let forceConnect = false;
-let activeShareTab = 'create';
 let billingWindow = null;
 let requestedBoardName = null;
+let requestedLoginEmail = '';
+let emailLoginRequested = false;
+let loginCooldownUntil = 0;
+let loginCooldownTimer = null;
 const revealState = new Map();
 const SHARE_ERROR_KEYS = {
   relaySession: 'share_error_reconnect',
@@ -26,6 +29,8 @@ const SHARE_ERROR_KEYS = {
   active_link_limit: 'share_error_active_limit',
   creation_quota_exhausted: 'share_error_quota',
   invalid_connect_code: 'share_error_connect_code',
+  invalid_email: 'share_error_email',
+  invalid_code: 'share_error_code',
   share_not_found: 'share_error_link',
   share_unavailable: 'share_error_link',
 };
@@ -102,7 +107,6 @@ function shareErrorMessage(error, fallbackKey = 'share_error_action') {
 function handleFailure(error, fallbackKey = 'share_error_action') {
   if (['relaySession', 'invalid_session', 'authentication_required'].includes(error?.code)) {
     forceConnect = true;
-    activeShareTab = 'create';
     render();
   }
   showError(shareErrorMessage(error, fallbackKey));
@@ -155,9 +159,6 @@ function renderStaticText() {
   setText('share-dialog-kicker', t('share_kicker'));
   setText('share-dialog-title', t('share_title'));
   byId('share-close')?.setAttribute('aria-label', t('share_close'));
-  byId('share-dialog-tabs')?.setAttribute('aria-label', t('share_tabs_label'));
-  setText('share-tab-create', t('share_tab_create'));
-  setText('share-tab-info', t('share_tab_info'));
 
   setText('share-disclosure-title', t('share_disclosure_title'));
   setText('share-disclosure-lede', t('share_disclosure_lede'));
@@ -171,40 +172,30 @@ function renderStaticText() {
   setText('share-trust-email-title', t('share_trust_email_title'));
   setText('share-trust-email-body', t('share_trust_email_body'));
 
-  setText('share-pricing-title', t('share_pricing_title'));
-  setText('share-pricing-subtitle', t('share_pricing_subtitle'));
-  setText('share-plan-free', t('share_plan_free'));
-  setText('share-plan-free-price', t('share_plan_free_price'));
-  setText('share-plan-free-meta', t('share_plan_free_meta'));
-  setText('share-plan-monthly', t('share_plan_monthly'));
-  setText('share-plan-monthly-price', t('share_plan_monthly_price'));
-  setText('share-plan-monthly-meta', t('share_plan_monthly_meta'));
-  setText('share-plan-annual', t('share_plan_annual'));
-  setText('share-plan-annual-price', t('share_plan_annual_price'));
-  setText('share-plan-annual-meta', t('share_plan_annual_meta'));
-  setText('share-plan-single', t('share_plan_single'));
-  setText('share-plan-single-price', t('share_plan_single_price'));
-  setText('share-plan-single-meta', t('share_plan_single_meta'));
-  setText('share-pricing-rules', t('share_pricing_rules'));
-  setText('share-pricing-link', t('share_pricing_link'));
-
-  setText('share-connect-help', t('share_connect_help'));
+  setText('share-login-kicker', t('share_login_kicker'));
+  setText('share-login-title', t('share_login_title'));
+  setText('share-login-lede', t('share_login_lede'));
+  setText('share-login-local-title', t('share_login_local_title'));
+  setText('share-login-local-body', t('share_login_local_body'));
+  setText('share-login-remote-title', t('share_login_remote_title'));
+  setText('share-login-remote-body', t('share_login_remote_body'));
+  setText('share-login-email-label', t('share_login_email_label'));
+  byId('share-login-email')?.setAttribute('placeholder', t('share_login_email_placeholder'));
+  setText('share-login-code-label', t('share_login_code_label'));
+  byId('share-login-code')?.setAttribute('placeholder', t('share_login_code_placeholder'));
+  setText('share-login-verify', t('share_login_verify'));
+  setText('share-login-billing', t('share_login_billing'));
+  setText('share-login-privacy', t('share_login_privacy'));
   setText('share-connect-label', t('share_connect_code'));
   byId('share-connect-code')?.setAttribute('placeholder', t('share_connect_placeholder'));
   setText('share-connect-submit', t('share_connect_action'));
-  setText('share-portal-link', t('share_connect_portal'));
+  setText('share-portal-link', t('share_login_link'));
   setText('share-portal-link-connected', t('share_manage_portal'));
   setText('share-connect-manual', t('share_connect_manual'));
 
   setText('share-connected-title', t('share_connected'));
   setText('share-connected-help', t('share_connected_help'));
   setText('share-disconnect', t('share_disconnect'));
-  setText('share-quota-kicker', t('share_quota_kicker'));
-  setText('share-quota-help', t('share_quota_help'));
-  setText('share-quota-credits-label', t('share_quota_credits'));
-  setText('share-quota-links-label', t('share_quota_links'));
-  setText('share-quota-expiry-label', t('share_quota_expiry'));
-  setText('share-quota-manage', t('share_quota_manage'));
 
   setText('share-settings-title', t('share_settings_title'));
   setText('share-manage-kicker', t('share_new_link_kicker'));
@@ -304,77 +295,79 @@ function renderCreateForm() {
   );
 }
 
-function renderShareTabs() {
-  for (const tab of document.querySelectorAll('[data-share-tab]')) {
-    const selected = tab.dataset.shareTab === activeShareTab;
-    tab.setAttribute('aria-selected', String(selected));
-    tab.tabIndex = selected ? 0 : -1;
-  }
-  byId('share-pane-create').hidden = activeShareTab !== 'create';
-  byId('share-pane-info').hidden = activeShareTab !== 'info';
+function currentLoginEmail() {
+  return String(byId('share-login-email')?.value ?? '').trim().toLowerCase();
 }
 
-function setShareTab(tab, { focus = false } = {}) {
-  activeShareTab = tab === 'info' ? 'info' : 'create';
-  renderShareTabs();
-  if (focus) byId(`share-tab-${activeShareTab}`)?.focus();
+function stopLoginCooldown({ reset = false } = {}) {
+  clearInterval(loginCooldownTimer);
+  loginCooldownTimer = null;
+  if (reset) loginCooldownUntil = 0;
+}
+
+function renderEmailLoginState() {
+  const codeForm = byId('share-login-code-form');
+  if (!codeForm) return;
+  const email = currentLoginEmail();
+  if (emailLoginRequested && email !== requestedLoginEmail) {
+    emailLoginRequested = false;
+    requestedLoginEmail = '';
+    stopLoginCooldown({ reset: true });
+    const code = byId('share-login-code');
+    if (code) code.value = '';
+  }
+  const requested = emailLoginRequested && email === requestedLoginEmail;
+  codeForm.hidden = !requested;
+  const remaining = Math.max(
+    0,
+    Math.ceil((loginCooldownUntil - Date.now()) / 1000),
+  );
+  if (remaining === 0 && loginCooldownTimer) {
+    clearInterval(loginCooldownTimer);
+    loginCooldownTimer = null;
+  }
+  const send = byId('share-login-send');
+  if (send) {
+    send.disabled = remaining > 0;
+    send.textContent = remaining > 0
+      ? t('share_login_resend_wait', { seconds: remaining })
+      : requested
+        ? t('share_login_resend')
+        : t('share_login_send_code');
+  }
+  if (remaining > 0 && !loginCooldownTimer) {
+    loginCooldownTimer = setInterval(() => renderEmailLoginState(), 1000);
+  }
+}
+
+function startLoginCooldown(seconds = 60) {
+  loginCooldownUntil = Date.now() + seconds * 1000;
+  stopLoginCooldown();
+  renderEmailLoginState();
+}
+
+function resetEmailLogin() {
+  emailLoginRequested = false;
+  requestedLoginEmail = '';
+  stopLoginCooldown({ reset: true });
+  const code = byId('share-login-code');
+  if (code) code.value = '';
+  renderEmailLoginState();
 }
 
 function renderStatusTree() {
   const connected = Boolean(overview?.connected) && !forceConnect;
   byId('share-connect-section').hidden = connected;
   byId('share-connected-section').hidden = !connected;
-  byId('share-quota-section').hidden = !connected;
   byId('share-create-view').hidden = !connected || Boolean(pendingPreview);
   byId('share-confirm-view').hidden = !pendingPreview;
   const hasShares = (overview?.shares?.length ?? 0) > 0;
   byId('share-links-view').hidden = !connected && !hasShares;
   byId('share-local-secret-note').hidden = !hasShares;
-}
-
-function renderQuota() {
-  const connected = Boolean(overview?.connected) && !forceConnect;
-  const section = byId('share-quota-section');
-  if (!section) return;
-  section.hidden = !connected;
-  if (!connected) return;
-  const entitlement = overview?.entitlement;
-  const error = byId('share-quota-error');
-  const grid = byId('share-quota-grid');
-  if (overview?.entitlementError || !entitlement) {
-    grid.hidden = true;
-    error.hidden = false;
-    error.textContent = t(
-      SHARE_ERROR_KEYS[overview?.entitlementError] ?? 'share_quota_error',
-    );
-    return;
-  }
-  error.hidden = true;
-  error.textContent = '';
-  grid.hidden = false;
-  setText('share-quota-credits', entitlement.newLinkCredits);
+  const email = String(overview?.sharingEmail ?? '').trim();
   setText(
-    'share-quota-links',
-    `${entitlement.activeLinks} / ${overview?.limits?.maxActiveLinks ?? 5}`,
-  );
-  const expiries = [];
-  if (entitlement.subscription?.active && entitlement.subscription.activeUntil) {
-    expiries.push(
-      `${t('share_quota_subscription_short')} ${formatDate(entitlement.subscription.activeUntil)}`,
-    );
-  }
-  if (entitlement.experience?.active && entitlement.experience.activeUntil) {
-    expiries.push(
-      `${t('share_quota_experience_short')} ${formatDate(entitlement.experience.activeUntil)}`,
-    );
-  }
-  setText(
-    'share-quota-expiry',
-    expiries.length
-      ? expiries.join(' · ')
-      : entitlement.active && entitlement.activeUntil
-        ? formatDate(entitlement.activeUntil)
-        : t('share_quota_inactive'),
+    'share-connected-help',
+    email ? t('share_connected_help_email', { email }) : t('share_connected_help'),
   );
 }
 
@@ -691,10 +684,9 @@ function renderShares() {
 
 function render() {
   renderStaticText();
-  renderShareTabs();
+  renderEmailLoginState();
   if (!overview) return;
   renderStatusTree();
-  renderQuota();
   renderCreateForm();
   if (pendingPreview) renderConfirmView();
   renderShares();
@@ -708,19 +700,11 @@ async function refreshOverview() {
   overview = next;
   const portal = byId('share-portal-link');
   const connectedPortal = byId('share-portal-link-connected');
-  const pricingLink = byId('share-pricing-link');
-  const quotaManage = byId('share-quota-manage');
   if (portal && overview.relayOrigin) {
     portal.href = `${overview.relayOrigin}/billing/`;
   }
   if (connectedPortal && overview.relayOrigin) {
     connectedPortal.href = `${overview.relayOrigin}/billing/`;
-  }
-  if (pricingLink && overview.relayOrigin) {
-    pricingLink.href = `${overview.relayOrigin}/billing/`;
-  }
-  if (quotaManage && overview.relayOrigin) {
-    quotaManage.href = `${overview.relayOrigin}/billing/`;
   }
   const shareable = new Set((overview.shareableGoals ?? []).map((goal) => goal.id));
   for (const id of [...selectedGoalIds]) {
@@ -809,18 +793,20 @@ function handleLocalBoardMessage(event) {
   }, relayOrigin);
 }
 
-function incomingLocalConnect() {
+function incomingLocalAction() {
   const params = new URLSearchParams(window.location.hash.replace(/^#/, ''));
   const code = String(params.get('gd-connect') ?? '').trim();
-  if (!code) return null;
+  const directShare = params.get('gd-share') === '1';
+  if (!code && !directShare) return null;
   return {
-    code,
+    code: code || null,
+    directShare,
     board: String(params.get('board') ?? '').trim().slice(0, 200) || null,
   };
 }
 
 async function consumeIncomingLocalConnect() {
-  const incoming = incomingLocalConnect();
+  const incoming = incomingLocalAction();
   if (!incoming) return false;
   window.history.replaceState(
     null,
@@ -829,11 +815,13 @@ async function consumeIncomingLocalConnect() {
   );
   requestedBoardName = incoming.board;
   try {
-    await api('/api/share/connect', {
-      method: 'POST',
-      body: { code: incoming.code },
-    });
-    forceConnect = false;
+    if (incoming.code) {
+      await api('/api/share/connect', {
+        method: 'POST',
+        body: { code: incoming.code },
+      });
+      forceConnect = false;
+    }
     await openShareDialog();
     if (incoming.board && overview) {
       const match = (overview.shareableGoals ?? [])
@@ -844,7 +832,20 @@ async function consumeIncomingLocalConnect() {
         render();
       }
     }
-    showNotice(t('share_notice_connected'));
+    if (incoming.directShare) {
+      showNotice(t(
+        overview?.connected && !forceConnect
+          ? 'share_notice_direct_ready'
+          : 'share_notice_direct_sign_in',
+      ));
+      if (overview?.connected && !forceConnect) {
+        requestAnimationFrame(() => {
+          byId('share-create-view')?.scrollIntoView({ block: 'start' });
+        });
+      }
+    } else {
+      showNotice(t('share_notice_connected'));
+    }
   } catch (error) {
     try {
       await openShareDialog();
@@ -858,8 +859,6 @@ async function consumeIncomingLocalConnect() {
 
 async function openShareDialog() {
   clearMessages();
-  activeShareTab = 'create';
-  renderShareTabs();
   const dialog = byId('share-dialog');
   if (!dialog.open) dialog.showModal();
   try {
@@ -867,6 +866,60 @@ async function openShareDialog() {
     if (overview.connectionError) showError(t('share_error_unavailable'));
   } catch (error) {
     handleFailure(error, 'share_error_unavailable');
+  }
+}
+
+async function requestEmailLoginCode() {
+  clearMessages();
+  const form = byId('share-login-form');
+  const input = byId('share-login-email');
+  const button = byId('share-login-send');
+  if (!form?.reportValidity() || !input || !button) return;
+  const email = input.value.trim();
+  let normalizedEmail = email;
+  try {
+    await withBusy(button, async () => {
+      const result = await api('/api/share/email/request', {
+        method: 'POST',
+        body: { email },
+      });
+      normalizedEmail = String(result.email ?? email).trim();
+    });
+    input.value = normalizedEmail;
+    requestedLoginEmail = normalizedEmail.toLowerCase();
+    emailLoginRequested = true;
+    byId('share-login-code').value = '';
+    startLoginCooldown(60);
+    showNotice(t('share_notice_code_sent', { email: normalizedEmail }));
+    byId('share-login-code')?.focus();
+  } catch (error) {
+    handleFailure(error, 'share_error_email_request');
+  }
+}
+
+async function verifyEmailLoginCode() {
+  clearMessages();
+  const form = byId('share-login-code-form');
+  const emailInput = byId('share-login-email');
+  const codeInput = byId('share-login-code');
+  const button = byId('share-login-verify');
+  if (!form?.reportValidity() || !emailInput || !codeInput || !button) return;
+  try {
+    await withBusy(button, async () => {
+      await api('/api/share/email/verify', {
+        method: 'POST',
+        body: {
+          email: emailInput.value.trim(),
+          code: codeInput.value.trim(),
+        },
+      });
+    });
+    resetEmailLogin();
+    forceConnect = false;
+    await refreshOverview();
+    showNotice(t('share_notice_signed_in'));
+  } catch (error) {
+    handleFailure(error, 'share_error_email_verify');
   }
 }
 
@@ -993,31 +1046,25 @@ async function initShareDashboard() {
   }
   window.addEventListener('message', handleLocalBoardMessage);
   byId('share-close')?.addEventListener('click', () => dialog.close());
-  for (const tab of document.querySelectorAll('[data-share-tab]')) {
-    tab.addEventListener('click', () => setShareTab(tab.dataset.shareTab));
-  }
-  byId('share-dialog-tabs')?.addEventListener('keydown', (event) => {
-    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-    event.preventDefault();
-    if (event.key === 'Home') {
-      setShareTab('create', { focus: true });
-      return;
-    }
-    if (event.key === 'End') {
-      setShareTab('info', { focus: true });
-      return;
-    }
-    const next = activeShareTab === 'create' ? 'info' : 'create';
-    setShareTab(next, { focus: true });
-  });
   dialog.addEventListener('click', (event) => {
     if (event.target === dialog) dialog.close();
   });
   dialog.addEventListener('close', () => {
     pendingPreview = null;
+    resetEmailLogin();
     clearMessages();
     render();
   });
+
+  byId('share-login-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    await requestEmailLoginCode();
+  });
+  byId('share-login-code-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    await verifyEmailLoginCode();
+  });
+  byId('share-login-email')?.addEventListener('input', renderEmailLoginState);
 
   byId('share-connect-form')?.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -1045,6 +1092,7 @@ async function initShareDashboard() {
       onConfirm: async () => {
         await api('/api/share/disconnect', { method: 'POST', body: {} });
         forceConnect = false;
+        resetEmailLogin();
         await refreshOverview();
         showNotice(t('share_notice_disconnected'));
       },

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow,noarchive">
-  <title>订阅与账单 · Gantt Dashboard</title>
+  <title>订阅额度 · Gantt Dashboard</title>
   <link rel="stylesheet" href="/shared/chrome.css">
   <link rel="stylesheet" href="/billing/styles.css">
   <script type="module" src="/billing/app.js"></script>
@@ -20,7 +20,7 @@
       <div class="site-header-actions">
         <nav class="site-nav" aria-label="主导航">
           <a href="/">首页</a>
-          <a class="nav-action" href="/billing/" aria-current="page">订阅与账单</a>
+          <a class="nav-action" href="/billing/" aria-current="page">订阅额度</a>
         </nav>
         <div id="account-pill" class="account-pill" hidden></div>
       </div>
@@ -30,42 +30,99 @@
   <main id="main-content" class="canvas">
     <header class="page-title">
       <div>
-        <p class="page-kicker">方案与账单</p>
-        <h1>订阅与账单</h1>
-        <p>选择套餐、验证接收账单邮箱，再完成支付宝付款。免费版无分享额度，仅支持本地追踪与导出；付费后额度会绑定到已验证邮箱。</p>
+        <p class="page-kicker">分享额度</p>
+        <h1>订阅额度</h1>
+        <p>登录分享邮箱后，查看本地任务目标看板并按需选择套餐补充新建额度。查看者免费；免费版无分享额度，仅支持本地追踪与导出。</p>
       </div>
-      <ul class="page-meta" aria-label="账单规则">
+      <ul class="page-meta" aria-label="额度规则">
         <li>手动续费</li>
         <li>不自动续费、不自动扣款</li>
       </ul>
     </header>
 
-    <ol class="checkout-steps" id="checkout-steps" aria-label="订阅流程">
-      <li id="step-plan" data-state="active">
+    <ol class="checkout-steps" id="checkout-steps" aria-label="分享与充值流程">
+      <li id="step-email" data-state="active">
         <span class="step-number">01</span>
-        <div><strong>选择方案</strong><small>月付、年付或体验包</small></div>
-      </li>
-      <li id="step-email" data-state="pending">
-        <span class="step-number">02</span>
-        <div><strong>验证邮箱</strong><small>接收验证码和账单</small></div>
-      </li>
-      <li id="step-pay" data-state="pending">
-        <span class="step-number">03</span>
-        <div><strong>支付宝付款</strong><small>成功后返回本页</small></div>
+        <div><strong>登录分享邮箱</strong><small>接收验证码与账单</small></div>
       </li>
       <li id="step-local" data-state="pending">
+        <span class="step-number">02</span>
+        <div><strong>选择本地看板</strong><small>最多 5 个有效名称</small></div>
+      </li>
+      <li id="step-plan" data-state="pending">
+        <span class="step-number">03</span>
+        <div><strong>按需充值套餐</strong><small>月付、年付或体验包</small></div>
+      </li>
+      <li id="step-link" data-state="pending">
         <span class="step-number">04</span>
-        <div><strong>连接本地看板</strong><small>选择看板名称后自动连接</small></div>
+        <div><strong>创建分享链接</strong><small>端到端加密后分享</small></div>
       </li>
     </ol>
 
     <p id="payment-return-notice" class="payment-return-notice" role="status" hidden></p>
 
-    <section id="plans-section" class="setting-row plan-row">
+    <section id="account-section" class="setting-row">
       <div class="setting-label">
-        <p class="section-label">套餐方案</p>
-        <h2>选择订阅或体验方案</h2>
-        <p>选择适合的周期；确认后继续验证账单邮箱。</p>
+        <p class="section-label">邮箱登录</p>
+        <h2>登录接收账单的邮箱</h2>
+        <p><strong>分享邮箱同时接收账单。</strong>使用验证码登录后，本页会显示本地看板和套餐；账单、额度、到期与续费提醒都会发送到这个已验证邮箱。</p>
+      </div>
+      <div class="setting-panel account-panel">
+        <div id="auth-form-area">
+          <form id="email-form" class="field-group">
+            <label for="email">分享邮箱 / 接收账单邮箱（同一个邮箱）</label>
+            <div class="input-action">
+              <input id="email" name="email" type="email" autocomplete="email" required>
+              <button class="button dark" type="submit">发送验证码</button>
+            </div>
+          </form>
+          <form id="code-form" class="field-group" hidden>
+            <label for="code">邮箱验证码</label>
+            <div class="input-action">
+              <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="6 位数字" required>
+              <button class="button dark" type="submit">验证邮箱</button>
+            </div>
+            <p id="code-hint" class="field-hint"></p>
+          </form>
+          <p id="auth-error" class="form-error" role="alert" hidden></p>
+        </div>
+      </div>
+    </section>
+
+    <section id="local-boards-section" class="setting-row" hidden>
+      <div class="setting-label">
+        <p class="section-label">本地任务目标看板</p>
+        <h2>选择看板并创建分享链接</h2>
+        <p>最多显示 5 个有效看板名称。直接创建会回到本机分享面板确认披露；当前没有新建额度时，可先在下方选择套餐。</p>
+      </div>
+      <div class="setting-panel local-boards-panel">
+        <div class="local-privacy-card" id="local-privacy-card">
+          <span class="local-privacy-mark" aria-hidden="true"></span>
+          <div>
+            <strong>数据保密承诺</strong>
+            <p id="local-privacy-copy">项目数据只收录看板名称，最多 5 个；另保存本机页面地址用于一键回连。不会读取或接收进度、状态、更新时间、内部编号、文件路径、任务、日志或源代码；这些信息仅保存在当前浏览器标签页，不上传云端，也不写入账单服务。</p>
+          </div>
+        </div>
+        <div id="local-boards-pending" class="local-boards-state" hidden>
+          <strong>正在读取本机看板名称…</strong>
+          <p>只接收名称，不读取其他项目数据。</p>
+        </div>
+        <div id="local-boards-empty" class="local-boards-state" hidden>
+          <strong>尚未收到本机看板名称</strong>
+          <p>从本机 Gantt Dashboard 的分享面板打开本页后，这里会显示最多 5 个看板名称。非本机看板可在右上角个人模块生成一次性连接码。</p>
+        </div>
+        <div id="local-boards-summary" class="local-boards-summary" hidden></div>
+        <p id="local-boards-credit-note" class="local-boards-credit-note" hidden></p>
+        <div id="local-boards-list" class="local-boards-list"></div>
+        <p id="local-boards-message" class="local-boards-message" role="status" hidden></p>
+      </div>
+    </section>
+
+    <section id="plans-section" class="setting-row plan-row" hidden>
+      <div class="setting-label">
+        <p class="section-label">套餐与充值</p>
+        <h2>选择套餐，补充新建额度</h2>
+        <p>按需选择周期；支付成功后套餐和额度会绑定到当前分享邮箱。</p>
       </div>
       <div class="setting-panel plan-panel" role="radiogroup" aria-label="订阅或体验方案">
         <button id="plan-monthly" class="plan-option selected" type="button" data-plan="monthly" role="radio" aria-checked="true">
@@ -102,34 +159,6 @@
       </details>
     </section>
 
-    <section id="account-section" class="setting-row">
-      <div class="setting-label">
-        <p class="section-label">邮箱验证</p>
-        <h2>验证接收账单邮箱</h2>
-        <p><strong>订阅或体验邮箱就是接收账单的邮箱。</strong>账单、额度、到期和续费提醒都会发送到这个已验证邮箱；完成邮箱验证后才能创建支付订单。</p>
-      </div>
-      <div class="setting-panel account-panel">
-        <div id="auth-form-area">
-          <form id="email-form" class="field-group">
-            <label for="email">订阅或体验邮箱 / 接收账单邮箱（同一个邮箱）</label>
-            <div class="input-action">
-              <input id="email" name="email" type="email" autocomplete="email" required>
-              <button class="button dark" type="submit">发送验证码</button>
-            </div>
-          </form>
-          <form id="code-form" class="field-group" hidden>
-            <label for="code">邮箱验证码</label>
-            <div class="input-action">
-              <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="6 位数字" required>
-              <button class="button dark" type="submit">验证邮箱</button>
-            </div>
-            <p id="code-hint" class="field-hint"></p>
-          </form>
-          <p id="auth-error" class="form-error" role="alert" hidden></p>
-        </div>
-      </div>
-    </section>
-
     <section id="payment-section" class="setting-row" hidden>
       <div class="setting-label">
         <p class="section-label">付款</p>
@@ -163,53 +192,6 @@
       </div>
     </section>
 
-    <section id="local-boards-section" class="setting-row" hidden>
-      <div class="setting-label">
-        <p class="section-label">本地任务看板</p>
-        <h2>连接本地任务目标看板</h2>
-        <p>付款成功后，从本机看板列表中选择一个名称。连接后会自动回到本机，定位到对应目标并打开分享面板。</p>
-      </div>
-      <div class="setting-panel local-boards-panel">
-        <div id="local-boards-locked" class="local-boards-state">
-          <strong>付款后可连接本地看板</strong>
-          <p>完成支付宝付款后，这里会显示本机可分享的看板名称。</p>
-        </div>
-        <div id="local-boards-ready" hidden>
-          <div class="local-privacy-card" id="local-privacy-card">
-            <span class="local-privacy-mark" aria-hidden="true"></span>
-            <div>
-              <strong>数据保密承诺</strong>
-              <p id="local-privacy-copy">项目数据只收录看板名称，最多 5 个；另保存本机页面地址用于一键回连。不会读取或接收进度、状态、更新时间、内部编号、文件路径、任务、日志或源代码；这些信息仅保存在当前浏览器标签页，不上传云端，也不写入账单服务。</p>
-            </div>
-          </div>
-          <div id="local-boards-pending" class="local-boards-state" hidden>
-            <strong>正在读取本机看板名称…</strong>
-            <p>只接收名称，不读取其他项目数据。</p>
-          </div>
-          <div id="local-boards-empty" class="local-boards-state" hidden>
-            <strong>尚未收到本机看板名称</strong>
-            <p>请从本机 Gantt Dashboard 的分享面板打开本页；账单页无法直接扫描本机文件。</p>
-          </div>
-          <div id="local-boards-summary" class="local-boards-summary" hidden></div>
-          <div id="local-boards-list" class="local-boards-list"></div>
-          <p id="local-boards-message" class="local-boards-message" role="status" hidden></p>
-          <details id="local-manual-connect" class="local-manual-connect">
-            <summary>使用连接码连接</summary>
-            <p>如果本页不是从本机看板打开，可生成一次性连接码，再回到本机分享面板粘贴。连接码 10 分钟内有效，只能使用一次。</p>
-            <div class="local-manual-actions">
-              <button id="generate-connect-code" class="button subtle" type="button">生成连接码</button>
-              <div id="manual-code-panel" class="local-manual-code" hidden>
-                <code id="connect-code"></code>
-                <button id="copy-connect-code" class="button dark" type="button">复制连接码</button>
-              </div>
-              <p id="connect-local-note" class="field-hint"></p>
-              <p id="connect-local-error" class="form-error" role="alert" hidden></p>
-            </div>
-          </details>
-        </div>
-      </div>
-    </section>
-
   </main>
   <footer class="site-footer">
     <div class="footer-grid">
@@ -222,7 +204,7 @@
       </div>
       <nav class="footer-links" aria-label="页脚导航">
         <a href="/">首页</a>
-        <a href="/billing/">订阅与账单</a>
+        <a href="/billing/">订阅额度</a>
       </nav>
       <div class="footer-meta">
         <span>Gantt Dashboard</span>

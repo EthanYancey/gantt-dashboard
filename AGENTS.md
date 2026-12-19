@@ -20,9 +20,11 @@
 ## Safety and privacy
 
 - Keep runtime local by default: bind `127.0.0.1`, make no external requests,
-  and do not add CDN assets or telemetry. The only allowed outbound path is an
+  and do not add CDN assets or telemetry. Allowed outbound paths are:
+  an explicit user-initiated email verification-code request to the configured
+  Relay that sends only the email address and verification code; and an
   explicit Owner-approved encrypted snapshot sync to the configured Relay
-  while sharing is active.
+  while sharing is active. Email sign-in never sends project data.
 - Shared snapshots use an allowlist, are E2E encrypted, and keep the key only
   in the URL fragment and local Owner store. No plaintext fallback. Agent
   output must never contain the share key, passcode, or complete secret link.

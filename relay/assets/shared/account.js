@@ -43,6 +43,21 @@ const MENU_TEMPLATE = `
         <button id="logout-button" class="account-action account-action-quiet" type="button">退出登录</button>
       </div>
 
+      <div class="account-connect-code">
+        <div class="account-section-head">
+          <strong>一次性连接码</strong>
+          <span>跨设备</span>
+        </div>
+        <p class="account-connect-copy">用于非本机目标任务看板。生成后复制到本机分享面板粘贴；10 分钟内有效，只能使用一次。</p>
+        <button id="account-generate-connect-code" class="account-action account-action-primary" type="button">生成一次性连接码</button>
+        <div id="account-connect-code-panel" class="account-connect-code-panel" hidden>
+          <code id="account-connect-code-value"></code>
+          <button id="account-copy-connect-code" class="account-link-action" type="button">复制</button>
+        </div>
+        <p id="account-connect-code-note" class="account-empty" hidden></p>
+        <p id="account-connect-code-error" class="account-error" role="alert" hidden></p>
+      </div>
+
       <div class="account-shares">
         <div class="account-section-head">
           <strong>已创建链接</strong>
@@ -96,6 +111,12 @@ export function createAccountMenu(root, options = {}) {
   const sharesEmpty = root.querySelector('#shares-empty');
   const sharesCount = root.querySelector('#shares-count');
   const sharesMessage = root.querySelector('#shares-message');
+  const generateConnectCodeButton = root.querySelector('#account-generate-connect-code');
+  const connectCodePanel = root.querySelector('#account-connect-code-panel');
+  const connectCodeValue = root.querySelector('#account-connect-code-value');
+  const copyConnectCodeButton = root.querySelector('#account-copy-connect-code');
+  const connectCodeNote = root.querySelector('#account-connect-code-note');
+  const connectCodeError = root.querySelector('#account-connect-code-error');
   let closeTimer = null;
   let mousePressOpened = false;
   let suppressFocusOpen = false;
@@ -103,6 +124,7 @@ export function createAccountMenu(root, options = {}) {
   let shares = [];
   let sharesRequest = null;
   let sharesVersion = 0;
+  let connectCodeRequestVersion = 0;
 
   const isOpen = () => root.dataset.open === 'true';
 
@@ -242,6 +264,55 @@ export function createAccountMenu(root, options = {}) {
     }
   }
 
+  async function generateConnectCode() {
+    const version = ++connectCodeRequestVersion;
+    setMessage(connectCodeError, '');
+    setBusy(generateConnectCodeButton, true);
+    try {
+      const { response, body } = await requestJson('/api/billing/connect-code', {
+        method: 'POST',
+        body: JSON.stringify({}),
+      });
+      if (version !== connectCodeRequestVersion || !accountState?.account?.email) return;
+      if (response.status === 401) {
+        clear();
+        options.onLogout?.();
+        return;
+      }
+      if (!response.ok || !body?.code) {
+        throw new Error(body?.message || '无法生成连接码，请稍后重试。');
+      }
+      connectCodeValue.textContent = body.code;
+      connectCodePanel.hidden = false;
+      connectCodeNote.hidden = false;
+      connectCodeNote.textContent = `有效至 ${new Date(body.expiresAt).toLocaleTimeString('zh-CN', {
+        hour: '2-digit',
+        minute: '2-digit',
+      })}，只能使用一次。`;
+      copyConnectCodeButton.textContent = '复制';
+    } catch (error) {
+      if (version !== connectCodeRequestVersion || !accountState?.account?.email) return;
+      setMessage(connectCodeError, error.message || '无法生成连接码，请稍后重试。');
+    } finally {
+      if (version === connectCodeRequestVersion) {
+        setBusy(generateConnectCodeButton, false);
+      }
+    }
+  }
+
+  async function copyConnectCode() {
+    const code = connectCodeValue.textContent;
+    if (!code) return;
+    setMessage(connectCodeError, '');
+    try {
+      await navigator.clipboard.writeText(code);
+      copyConnectCodeButton.textContent = '已复制';
+    } catch {
+      copyConnectCodeButton.textContent = '请手动复制';
+    }
+    setTimeout(() => { copyConnectCodeButton.textContent = '复制'; }, 1600);
+  }
+
   function update(nextAccountState) {
     const account = nextAccountState?.account;
     const entitlement = nextAccountState?.entitlement ?? {};
@@ -311,12 +382,20 @@ export function createAccountMenu(root, options = {}) {
     shares = [];
     sharesRequest = null;
     sharesVersion += 1;
+    connectCodeRequestVersion += 1;
     setOpen(false);
     root.hidden = true;
     root.querySelector('#account-email').textContent = '';
     root.querySelector('#account-popover-email').textContent = '';
     trigger.removeAttribute('aria-label');
     setMessage(sharesMessage, '');
+    setMessage(connectCodeError, '');
+    connectCodePanel.hidden = true;
+    connectCodeValue.textContent = '';
+    connectCodeNote.hidden = true;
+    connectCodeNote.textContent = '';
+    copyConnectCodeButton.textContent = '复制';
+    setBusy(generateConnectCodeButton, false);
     sharesList.replaceChildren();
     sharesCount.textContent = '0';
     sharesEmpty.hidden = false;
@@ -373,6 +452,9 @@ export function createAccountMenu(root, options = {}) {
       setBusy(logoutButton, false);
     }
   });
+
+  generateConnectCodeButton.addEventListener('click', generateConnectCode);
+  copyConnectCodeButton.addEventListener('click', copyConnectCode);
 
   document.addEventListener('pointerdown', (event) => {
     if (!root.hidden && isOpen() && !root.contains(event.target)) setOpen(false);

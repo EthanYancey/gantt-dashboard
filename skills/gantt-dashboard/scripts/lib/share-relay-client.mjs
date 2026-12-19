@@ -3,13 +3,15 @@ import { normalizeBase64Url, normalizeShareId } from './share-crypto.mjs';
 import { normalizeShareRelayOrigin, SHARE_RELAY_ORIGIN } from './share-policy.mjs';
 
 const OWNER_SESSION_COOKIE = 'gd_owner_session';
+// Relay reuses this verification namespace to create a verified-email session.
+const EMAIL_SIGN_IN_PURPOSE = 'checkout';
 const REQUEST_TIMEOUT_MS = 15_000;
 
 function requireSessionToken(value) {
   const text = String(value ?? '').trim();
   if (!text) {
     throw new ValidationError(
-      'Sharing email is not connected on this device. Connect the sharing email and the local Gantt Dashboard first.',
+      'Sharing email is not signed in on this device. Sign in with the sharing email in the local Gantt Dashboard first.',
       'relaySession',
     );
   }
@@ -38,7 +40,7 @@ function relayError(status, body, fallback) {
     || (typeof body?.error === 'string' && body.error)
     || `http_${status}`;
   const safeMessages = {
-    authentication_required: 'Sharing email connection expired. Reconnect it in the local sharer dashboard.',
+    authentication_required: 'Sharing email sign-in expired. Sign in again in the local sharer dashboard.',
     subscription_required: 'An active subscription or experience pass is required to create new share links.',
     hosting_entitlement_required: 'An active subscription or experience pass is required to create new share links.',
     active_link_limit: 'This sharing email has reached its active share-link limit.',
@@ -46,8 +48,11 @@ function relayError(status, body, fallback) {
     share_not_found: 'Share link was not found or is no longer active.',
     share_unavailable: 'Share link is no longer available.',
     invalid_share_envelope: 'Relay rejected the encrypted snapshot format.',
-    invalid_connect_code: 'The local connection code is invalid or expired. Create a new code in the sharing email portal.',
-    invalid_session: 'Sharing email connection expired. Reconnect it in the local sharer dashboard.',
+    invalid_connect_code: 'The local connection code is invalid or expired. Create a new code in the sharing email account.',
+    invalid_session: 'Sharing email sign-in expired. Sign in again in the local sharer dashboard.',
+    invalid_email: 'Enter a valid sharing email.',
+    invalid_code: 'The verification code is invalid or expired.',
+    invalid_purpose: 'Email verification purpose is unavailable.',
   };
   const error = new ValidationError(
     safeMessages[code] ?? `Relay request failed (${status}${fallback ? `: ${fallback}` : ''}).`,
@@ -55,6 +60,121 @@ function relayError(status, body, fallback) {
   );
   error.code = code;
   return error;
+}
+
+function requestSignal() {
+  return typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+    ? AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+    : undefined;
+}
+
+async function requestRelayJson({
+  origin,
+  method,
+  pathname,
+  headers = {},
+  body,
+  fetchImpl,
+}) {
+  if (typeof fetchImpl !== 'function') {
+    throw new ValidationError('Relay client requires fetch.', 'fetchImpl');
+  }
+  const response = await fetchImpl(new URL(pathname, origin), {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: requestSignal(),
+  });
+  const parsed = await readResponseBody(response);
+  return { response, parsed };
+}
+
+function sessionTokenFromHeaders(headers) {
+  const cookieHeaders = [];
+  if (typeof headers?.getSetCookie === 'function') {
+    cookieHeaders.push(...headers.getSetCookie());
+  }
+  const combined = headers?.get?.('set-cookie');
+  if (combined) cookieHeaders.push(combined);
+  for (const header of cookieHeaders) {
+    const match = /(?:^|[;,])\s*gd_owner_session=([^;,\s]+)/i.exec(String(header));
+    if (match) return match[1];
+  }
+  return null;
+}
+
+async function postEmailVerification({
+  pathname,
+  email,
+  code,
+  relayOrigin,
+  fetchImpl,
+}) {
+  const origin = normalizeShareRelayOrigin(relayOrigin);
+  const body = {
+    email: String(email ?? '').trim(),
+    purpose: EMAIL_SIGN_IN_PURPOSE,
+  };
+  if (code !== undefined) body.code = String(code ?? '').trim();
+  const { response, parsed } = await requestRelayJson({
+    origin,
+    method: 'POST',
+    pathname,
+    headers: { 'content-type': 'application/json' },
+    body,
+    fetchImpl,
+  });
+  if (!response.ok) {
+    throw relayError(response.status, parsed, response.statusText);
+  }
+  return { response, parsed };
+}
+
+export async function requestShareEmailCode({
+  email,
+  relayOrigin = SHARE_RELAY_ORIGIN,
+  fetchImpl = fetch,
+} = {}) {
+  const { parsed } = await postEmailVerification({
+    pathname: '/api/billing/email/request',
+    email,
+    relayOrigin,
+    fetchImpl,
+  });
+  if (parsed?.accepted !== true) {
+    throw new ValidationError('Relay did not accept the email verification request.', 'invalid_email');
+  }
+  return {
+    accepted: true,
+    email: String(parsed.email ?? email ?? '').trim(),
+    expiresAt: validExpiresAt(parsed.expiresAt),
+  };
+}
+
+export async function verifyShareEmailCode({
+  email,
+  code,
+  relayOrigin = SHARE_RELAY_ORIGIN,
+  fetchImpl = fetch,
+} = {}) {
+  const { response, parsed } = await postEmailVerification({
+    pathname: '/api/billing/email/verify',
+    email,
+    code,
+    relayOrigin,
+    fetchImpl,
+  });
+  const sessionToken = sessionTokenFromHeaders(response.headers);
+  if (!sessionToken) {
+    throw new ValidationError(
+      'Relay did not return a sharing-email session.',
+      'invalid_session',
+    );
+  }
+  return {
+    sessionToken: requireSessionToken(sessionToken),
+    email: String(parsed?.account?.email ?? email ?? '').trim(),
+  };
 }
 
 export function createShareRelayClient({
@@ -69,18 +189,17 @@ export function createShareRelayClient({
   }
 
   async function request(method, pathname, body = null) {
-    const response = await fetchImpl(new URL(pathname, origin), {
+    const { response, parsed } = await requestRelayJson({
+      origin,
       method,
+      pathname,
       headers: {
         cookie: `${OWNER_SESSION_COOKIE}=${token}`,
         ...(body == null ? {} : { 'content-type': 'application/json' }),
       },
-      body: body == null ? undefined : JSON.stringify(body),
-      signal: typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
-        ? AbortSignal.timeout(REQUEST_TIMEOUT_MS)
-        : undefined,
+      body: body == null ? undefined : body,
+      fetchImpl,
     });
-    const parsed = await readResponseBody(response);
     if (!response.ok) {
       throw relayError(response.status, parsed, response.statusText);
     }
@@ -139,15 +258,14 @@ export async function exchangeLocalConnectCode({
   if (typeof fetchImpl !== 'function') {
     throw new ValidationError('Relay client requires fetch.', 'fetchImpl');
   }
-  const response = await fetchImpl(new URL('/api/billing/connect-session', origin), {
+  const { response, parsed } = await requestRelayJson({
+    origin,
     method: 'POST',
+    pathname: '/api/billing/connect-session',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ code: normalizedCode }),
-    signal: typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
-      ? AbortSignal.timeout(REQUEST_TIMEOUT_MS)
-      : undefined,
+    body: { code: normalizedCode },
+    fetchImpl,
   });
-  const parsed = await readResponseBody(response);
   if (!response.ok) {
     throw relayError(response.status, parsed, response.statusText);
   }

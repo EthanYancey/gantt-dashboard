@@ -8,15 +8,10 @@
       <button type="button" class="icon-button" id="share-close" aria-label="Close sharing">×</button>
     </header>
 
-    <div class="share-dialog-tabs" role="tablist" aria-label="Share dialog sections" id="share-dialog-tabs">
-      <button class="share-dialog-tab" id="share-tab-create" type="button" role="tab" data-share-tab="create" aria-selected="true" aria-controls="share-pane-create" tabindex="0">Create link</button>
-      <button class="share-dialog-tab" id="share-tab-info" type="button" role="tab" data-share-tab="info" aria-selected="false" aria-controls="share-pane-info" tabindex="-1">Plans &amp; quota</button>
-    </div>
-
     <p class="share-error" id="share-error" role="alert" hidden></p>
     <p class="share-notice" id="share-notice" role="status" hidden></p>
 
-    <div class="share-pane" id="share-pane-create" role="tabpanel" aria-labelledby="share-tab-create">
+    <div class="share-pane" id="share-pane-create">
       <details class="share-expand-details share-disclosure-details" id="share-disclosure-details">
         <summary>
           <span class="share-summary-copy share-disclosure-summary-copy">
@@ -52,14 +47,46 @@
         </div>
       </details>
 
-      <section class="share-connect-card" id="share-connect-section">
-        <div class="share-connect-toolbar">
-          <p class="share-help" id="share-connect-help"></p>
-          <a class="share-link-button" id="share-portal-link" href="#" target="_blank" rel="noopener noreferrer">Open billing to connect</a>
+      <section class="share-connect-card" id="share-connect-section" aria-labelledby="share-login-title">
+        <div class="share-login-head">
+          <div>
+            <p class="share-eyebrow" id="share-login-kicker">Email code sign-in</p>
+            <h3 id="share-login-title">Sign in to share</h3>
+            <p class="share-help" id="share-login-lede"></p>
+          </div>
+        </div>
+        <div class="share-login-benefits">
+          <p>
+            <strong id="share-login-local-title">This computer</strong>
+            <span id="share-login-local-body"></span>
+          </p>
+          <p>
+            <strong id="share-login-remote-title">Another computer</strong>
+            <span id="share-login-remote-body"></span>
+          </p>
+        </div>
+        <form class="share-connect-form share-login-form" id="share-login-form">
+          <label for="share-login-email" id="share-login-email-label">Sharing email</label>
+          <div class="share-inline-form">
+            <input id="share-login-email" name="share-login-email" type="email" autocomplete="email" inputmode="email" spellcheck="false" maxlength="254" placeholder="name@example.com" required>
+            <button class="share-button primary" id="share-login-send" type="submit">Send code</button>
+          </div>
+        </form>
+        <form class="share-connect-form share-login-code-form" id="share-login-code-form" hidden>
+          <label for="share-login-code" id="share-login-code-label">Verification code</label>
+          <div class="share-inline-form">
+            <input id="share-login-code" name="share-login-code" type="text" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="6-digit code" required>
+            <button class="share-button primary" id="share-login-verify" type="submit">Verify and sign in</button>
+          </div>
+        </form>
+        <p class="share-login-privacy" id="share-login-privacy"></p>
+        <div class="share-login-footer">
+          <span id="share-login-billing"></span>
+          <a class="share-link-button" id="share-portal-link" href="https://seekskills.online/billing/" target="_blank" rel="noopener noreferrer">View plans and quota</a>
         </div>
         <details class="share-expand-details share-manual-details" id="share-manual-details">
           <summary>
-            <span id="share-connect-manual">Use a connection code to create a link</span>
+            <span id="share-connect-manual">Use a one-time connection code for another computer</span>
             <span class="share-expand-chevron" aria-hidden="true"></span>
           </summary>
           <div class="share-manual-body">
@@ -67,7 +94,7 @@
               <label for="share-connect-code" id="share-connect-label">One-time connection code</label>
               <div class="share-inline-form">
                 <input id="share-connect-code" name="share-connect-code" type="text" autocomplete="one-time-code" spellcheck="false" maxlength="64">
-                <button class="share-button primary" id="share-connect-submit" type="submit">Connect</button>
+                <button class="share-button primary" id="share-connect-submit" type="submit">Connect this computer</button>
               </div>
             </form>
           </div>
@@ -83,8 +110,8 @@
           </div>
         </div>
         <div class="share-connected-actions">
-          <a class="share-link-button" id="share-portal-link-connected" href="#" target="_blank" rel="noopener noreferrer">Open billing &amp; account</a>
-          <button class="share-button subtle" id="share-disconnect" type="button">Disconnect</button>
+          <a class="share-link-button" id="share-portal-link-connected" href="https://seekskills.online/billing/" target="_blank" rel="noopener noreferrer">Plans and quota</a>
+          <button class="share-button subtle" id="share-disconnect" type="button">Sign out</button>
         </div>
       </section>
 
@@ -224,69 +251,6 @@
         <p class="share-empty" id="share-links-empty">No local share links yet.</p>
         <div class="share-links-list" id="share-links-list"></div>
       </section>
-    </div>
-
-    <div class="share-pane" id="share-pane-info" role="tabpanel" aria-labelledby="share-tab-info" hidden>
-      <section class="share-quota-card" id="share-quota-section" aria-live="polite" hidden>
-        <div class="share-quota-head">
-          <div>
-            <p class="share-eyebrow" id="share-quota-kicker">Sharer's sharing quota</p>
-            <p class="share-quota-help" id="share-quota-help"></p>
-          </div>
-          <a class="share-link-button" id="share-quota-manage" href="#" target="_blank" rel="noopener noreferrer">Manage subscription</a>
-        </div>
-        <p class="share-quota-error" id="share-quota-error" role="alert" hidden></p>
-        <div class="share-quota-grid" id="share-quota-grid">
-          <div class="share-quota-metric">
-            <span id="share-quota-credits-label">New-link credits</span>
-            <strong id="share-quota-credits">—</strong>
-          </div>
-          <div class="share-quota-metric">
-            <span id="share-quota-links-label">Active links</span>
-            <strong id="share-quota-links">—</strong>
-          </div>
-          <div class="share-quota-metric">
-            <span id="share-quota-expiry-label">Sharing entitlement until</span>
-            <strong id="share-quota-expiry">—</strong>
-          </div>
-        </div>
-      </section>
-
-      <section class="share-pricing-section" id="share-pricing-details" aria-labelledby="share-pricing-title">
-        <div class="share-info-section-heading">
-          <div>
-            <p class="share-eyebrow" id="share-pricing-title">Plans and quotas</p>
-            <p class="share-pricing-summary-subtitle" id="share-pricing-subtitle">Sharers pay · viewing is free</p>
-          </div>
-          <a class="share-link-button" id="share-pricing-link" href="https://seekskills.online/billing/" target="_blank" rel="noopener noreferrer"></a>
-        </div>
-        <div class="share-pricing-content">
-          <div class="share-plan-grid">
-            <article class="share-plan-card">
-              <span class="share-plan-name" id="share-plan-free">Free</span>
-              <strong class="share-plan-price" id="share-plan-free-price">CNY 0</strong>
-              <p id="share-plan-free-meta"></p>
-            </article>
-            <article class="share-plan-card">
-              <span class="share-plan-name" id="share-plan-monthly">Monthly</span>
-              <strong class="share-plan-price" id="share-plan-monthly-price">CNY 19</strong>
-              <p id="share-plan-monthly-meta"></p>
-            </article>
-            <article class="share-plan-card">
-              <span class="share-plan-name" id="share-plan-annual">Annual</span>
-              <strong class="share-plan-price" id="share-plan-annual-price">CNY 128</strong>
-              <p id="share-plan-annual-meta"></p>
-            </article>
-            <article class="share-plan-card">
-              <span class="share-plan-name" id="share-plan-single">7-day experience pass</span>
-              <strong class="share-plan-price" id="share-plan-single-price">CNY 0.99</strong>
-              <p id="share-plan-single-meta"></p>
-            </article>
-          </div>
-          <p class="share-pricing-rules" id="share-pricing-rules"></p>
-        </div>
-      </section>
-
     </div>
 
     <p class="share-local-secret-note" id="share-local-secret-note" hidden></p>

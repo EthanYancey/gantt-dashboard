@@ -4,24 +4,27 @@ The optional sharing Relay serves encrypted read-only progress shares at
 `https://seekskills.online`. Local tracking, exports, and previews do not
 require it.
 
-The same Relay serves the public product homepage at `/`, the plan and
-refund-policy page is combined with the sharer billing console at `/billing/`.
+The same Relay serves the public product homepage at `/`; `/billing/` is the
+**订阅额度** page for email sign-in, local-board return actions, quota plans,
+checkout, and refund policy.
 `/pricing/` redirects to `/billing/`. These public pages are static and make no
 external request. The homepage, billing console, and receipt-linked refund
 page share `/shared/chrome.css` so the brand header, navigation, footer,
 typography, and product spacing stay identical across all public surfaces.
 The homepage and billing console also share `/shared/account.js` for the
 top-right account menu; signed-in users open one account popover by hover,
-keyboard focus, or click/tap. It carries plan classification, verified email,
-entitlement, logout, and created-link renew/revoke actions without duplicating
-those controls in the purchase flow. The billing body owns local-board
-connection: an origin-checked browser handshake receives up to five board names
+keyboard focus, or click/tap. It carries a one-time connection-code generator
+and copy control, plan classification, verified email, entitlement, logout, and
+created-link renew/revoke actions. After sign-in, the billing body places the
+local-board list above the plan/recharge section: an origin-checked browser
+handshake receives up to five board names
 plus the loopback routing origin, with visible privacy disclosure and
 tab-scoped storage only. The Relay never receives or stores that manifest.
-Selecting a board sends a one-time code through the loopback URL fragment and
-the local dashboard completes the connection.
-The homepage uses a concise business layout: outcome hero, value strip,
-capability cards, three-step workflow, plan summary, and final action.
+Each board card exposes a credit-gated direct-create action and a one-time-code
+action. Signed-out visitors verify the sharing email before boards, plans, or
+payment are revealed.
+The homepage uses a concise business layout: outcome hero, three value points,
+three-step workflow, three static quota plans, and one subscription CTA.
 
 ## Boundary
 

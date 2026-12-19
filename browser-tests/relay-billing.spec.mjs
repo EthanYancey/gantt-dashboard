@@ -31,43 +31,29 @@ test('owner verifies email, confirms terms, and starts Alipay checkout', async (
 
   try {
     await page.goto(`${baseUrl}/billing/`);
-    await expect(page.locator('h1')).toHaveText('订阅与账单');
+    await expect(page.locator('h1')).toHaveText('订阅额度');
     const sectionOrder = await page.locator('main .setting-row').evaluateAll(
       (sections) => sections.map((section) => section.id),
     );
     expect(sectionOrder).toEqual([
-      'plans-section',
       'account-section',
-      'payment-section',
       'local-boards-section',
+      'plans-section',
+      'payment-section',
     ]);
     await expect(page.locator('.site-footer')).toContainText('皖ICP备2026041999号-1');
     await expect(page.locator('.site-footer a[href="https://beian.miit.gov.cn/"]')).toHaveCount(1);
-    await expect(page.locator('#account-section')).toContainText('订阅或体验邮箱就是接收账单的邮箱');
-    await expect(page.locator('#account-section')).toContainText('账单、额度、到期和续费提醒都会发送到这个已验证邮箱');
-    await expect(page.locator('#account-section')).toContainText('完成邮箱验证后才能创建支付订单');
-    await expect(page.locator('label[for="email"]')).toHaveText('订阅或体验邮箱 / 接收账单邮箱（同一个邮箱）');
-    await expect(page.locator('#plans-section')).toBeVisible();
-    await expect(page.locator('#plan-single')).toBeVisible();
-    await expect(page.locator('#plan-single')).toContainText('¥0.99');
-    await expect(page.locator('#plan-single')).toContainText('最多 1 个活跃链接');
+    await expect(page.locator('#account-section')).toContainText('分享邮箱同时接收账单');
+    await expect(page.locator('#account-section')).toContainText('使用验证码登录后，本页会显示本地看板和套餐');
+    await expect(page.locator('label[for="email"]')).toHaveText('分享邮箱 / 接收账单邮箱（同一个邮箱）');
     await expect(page.locator('#account-section')).toBeVisible();
+    await expect(page.locator('#local-boards-section')).toBeHidden();
+    await expect(page.locator('#plans-section')).toBeHidden();
     await expect(page.locator('#payment-section')).toBeHidden();
     await expect(page.locator('#pay-wechat')).toHaveCount(0);
     await expect(page.locator('#account-pill')).toBeHidden();
     await expect(page.locator('#pay-alipay')).toBeDisabled();
     await expect(page.locator('#plan-monthly')).toHaveAttribute('aria-checked', 'true');
-
-    await page.locator('#plan-single').click();
-    await expect(page.locator('#plan-single')).toHaveAttribute('aria-checked', 'true');
-    await expect(page.locator('#selected-plan-summary')).toContainText('7 天体验包');
-    await expect(page.locator('#selected-plan-summary')).toContainText('¥0.99');
-
-    await page.locator('#plan-annual').click();
-    await expect(page.locator('#plan-annual')).toHaveAttribute('aria-checked', 'true');
-    await expect(page.locator('#plan-monthly')).toHaveAttribute('aria-checked', 'false');
-    await expect(page.locator('#plan-annual')).toContainText('365 次新建额度');
-    await expect(page.locator('#plan-annual')).not.toContainText('约 ¥');
     await expect(page.locator('#email')).toBeFocused();
 
     await page.locator('#email').fill('owner@example.com');
@@ -88,13 +74,28 @@ test('owner verifies email, confirms terms, and starts Alipay checkout', async (
     await expect(page.locator('#account-plan-labels')).toHaveText('未开通');
     await expect(page.locator('#active-links-limit')).toHaveText('0');
     await expect(page.locator('#connect-local-button')).toHaveCount(0);
+    await expect(page.locator('#account-generate-connect-code')).toHaveText('生成一次性连接码');
     await expect(page.locator('#local-boards-section')).toBeVisible();
-    await expect(page.locator('#local-boards-locked')).toBeVisible();
-    await expect(page.locator('#local-boards-locked')).toContainText('付款后可连接本地看板');
-    await page.keyboard.press('Escape');
-    await expect(page.locator('#account-popover')).toBeHidden();
+    await expect(page.locator('#local-boards-empty')).toBeVisible();
+    await expect(page.locator('#local-boards-credit-note')).toContainText('当前没有可用新建额度');
     await expect(page.locator('#plans-section')).toBeVisible();
     await expect(page.locator('#payment-section')).toBeVisible();
+    const signedInOrder = await page.locator('#local-boards-section, #plans-section, #payment-section').evaluateAll(
+      (sections) => sections.map((section) => section.id),
+    );
+    expect(signedInOrder).toEqual(['local-boards-section', 'plans-section', 'payment-section']);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#account-popover')).toBeHidden();
+
+    await page.locator('#plan-single').click();
+    await expect(page.locator('#plan-single')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('#selected-plan-summary')).toContainText('7 天体验包');
+    await expect(page.locator('#selected-plan-summary')).toContainText('¥0.99');
+    await page.locator('#plan-annual').click();
+    await expect(page.locator('#plan-annual')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('#plan-monthly')).toHaveAttribute('aria-checked', 'false');
+    await expect(page.locator('#plan-annual')).toContainText('365 次新建额度');
+    await expect(page.locator('#plan-annual')).not.toContainText('约 ¥');
     await expect(page.locator('#selected-plan-summary')).toContainText('年付');
     await expect(page.locator('#selected-plan-summary')).toContainText('¥128');
     await expect(page.locator('#pay-alipay')).toBeEnabled();
@@ -129,21 +130,21 @@ test('owner verifies email, confirms terms, and starts Alipay checkout', async (
     await expect(page.locator('#creation-credits')).toHaveText('365');
     await expect(page.locator('#plan-single')).toBeEnabled();
     await expect(page.locator('#plan-single')).toContainText('选择体验包');
-    await expect(page.locator('#local-boards-ready')).toBeVisible();
     await expect(page.locator('#local-privacy-copy')).toContainText('项目数据只收录看板名称，最多 5 个；另保存本机页面地址用于一键回连');
     await expect(page.locator('#local-privacy-copy')).toContainText('不上传云端，也不写入账单服务');
     await expect(page.locator('#local-boards-empty')).toBeVisible();
-    await page.locator('#local-manual-connect summary').click();
-    await page.locator('#generate-connect-code').click();
-    await expect(page.locator('#connect-code')).toHaveText(/^[A-Za-z0-9_-]{16}$/);
+    await expect(page.locator('#local-boards-credit-note')).toContainText('当前有 365 次新建额度');
+    await expect(page.locator('#local-manual-connect')).toHaveCount(0);
+    await page.locator('#account-generate-connect-code').click();
+    await expect(page.locator('#account-connect-code-value')).toHaveText(/^[A-Za-z0-9_-]{16}$/);
     await page.locator('#account-trigger').hover();
     await expect(page.locator('#account-popover')).toBeVisible();
     await page.locator('#logout-button').click();
     await expect(page.locator('#account-pill')).toBeHidden();
     await expect(page.locator('#account-section')).toBeVisible();
     await expect(page.locator('#auth-form-area')).toBeVisible();
-    await expect(page.locator('#plans-section')).toBeVisible();
-    await expect(page.locator('#plan-single')).toBeEnabled();
+    await expect(page.locator('#local-boards-section')).toBeHidden();
+    await expect(page.locator('#plans-section')).toBeHidden();
     await expect(page.locator('#payment-section')).toBeHidden();
   } finally {
     await new Promise((resolve) => relay.server.close(resolve));
@@ -220,7 +221,10 @@ test('independent 7-day experience pass creates a CNY 0.99 checkout with one lin
   expect(pageErrors).toEqual([]);
 });
 
-test('account menu shows entitlement on billing and home with hover, keyboard, and mobile layouts', async ({ page }) => {
+test('account menu shows entitlement on billing and home with hover, keyboard, and mobile layouts', async ({
+  page,
+  context,
+}) => {
   const pageErrors = [];
   let randomSequence = 0;
   page.on('pageerror', (error) => pageErrors.push(error.message));
@@ -242,6 +246,9 @@ test('account menu shows entitlement on billing and home with hover, keyboard, a
   });
   await new Promise((resolve) => relay.server.listen(0, '127.0.0.1', resolve));
   const baseUrl = `http://127.0.0.1:${relay.server.address().port}`;
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], {
+    origin: baseUrl,
+  });
 
   try {
     relay.billing.requestEmailVerification({ email: 'owner@example.com' });
@@ -298,6 +305,14 @@ test('account menu shows entitlement on billing and home with hover, keyboard, a
     await expect(page.locator('#account-plan-labels')).toHaveText('月付');
     await expect(page.locator('#active-links-limit')).toHaveText('5');
     await expect(page.locator('#creation-credits')).toHaveText('30');
+    await page.locator('#account-generate-connect-code').click();
+    await expect(page.locator('#account-connect-code-value')).toHaveText(
+      /^[A-Za-z0-9_-]{16}$/,
+    );
+    await expect(page.locator('#account-connect-code-note')).toContainText('只能使用一次');
+    await page.locator('#account-copy-connect-code').click();
+    const copiedCode = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copiedCode).toBe(await page.locator('#account-connect-code-value').textContent());
     expect(shareReads).toBe(1);
     await page.locator('#logout-button').focus();
     await page.waitForTimeout(60);
@@ -410,8 +425,118 @@ test('account menu shows entitlement on billing and home with hover, keyboard, a
     await expect(page.locator('#account-plan-labels')).toContainText('月付');
     await expect(page.locator('#account-plan-labels')).toContainText('7 天体验包');
     await expect(page.locator('#active-links-limit')).toHaveText('5');
+    await expect(page.locator('#account-generate-connect-code')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   } finally {
+    await new Promise((resolve) => relay.server.close(resolve));
+    relay.close();
+  }
+  expect(pageErrors).toEqual([]);
+});
+
+test('in-flight connection code response cannot reappear after sign-out', async ({
+  page,
+}) => {
+  const pageErrors = [];
+  const relay = createRelayServer({
+    databasePath: ':memory:',
+    deliverEmail: () => {},
+    generateCode: () => '123456',
+    randomBytes: (size) => crypto.randomBytes(size),
+  });
+  await new Promise((resolve) => relay.server.listen(0, '127.0.0.1', resolve));
+  const baseUrl = `http://127.0.0.1:${relay.server.address().port}`;
+  try {
+    relay.billing.requestEmailVerification({ email: 'owner@example.com' });
+    const verified = relay.billing.verifyEmailCode({
+      email: 'owner@example.com',
+      code: '123456',
+    });
+    await page.context().addCookies([{
+      name: 'gd_owner_session',
+      value: verified.sessionToken,
+      url: baseUrl,
+    }]);
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+    await page.route('**/api/billing/connect-code', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      await route.continue();
+    });
+    await page.goto(`${baseUrl}/billing/`);
+    await page.locator('#account-trigger').hover();
+    await expect(page.locator('#account-popover')).toBeVisible();
+    await page.locator('#account-generate-connect-code').click();
+    await page.locator('#logout-button').click();
+    await expect(page.locator('#account-pill')).toBeHidden();
+    await page.waitForTimeout(350);
+    await expect(page.locator('#account-connect-code-panel')).toBeHidden();
+    expect(await page.locator('#account-connect-code-value').textContent()).toBe('');
+  } finally {
+    await page.unroute('**/api/billing/connect-code');
+    await new Promise((resolve) => relay.server.close(resolve));
+    relay.close();
+  }
+  expect(pageErrors).toEqual([]);
+});
+
+test('billing requests local board names only after email sign-in', async ({
+  page,
+  context,
+}) => {
+  const deliveries = [];
+  const pageErrors = [];
+  const relay = createRelayServer({
+    databasePath: ':memory:',
+    deliverEmail: (message) => deliveries.push(message),
+    generateCode: () => '123456',
+    randomBytes: (size) => crypto.randomBytes(size),
+  });
+  await new Promise((resolve) => relay.server.listen(0, '127.0.0.1', resolve));
+  const baseUrl = `http://127.0.0.1:${relay.server.address().port}`;
+  const localServer = http.createServer((request, response) => {
+    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    response.end(`<!doctype html>
+      <button id="open-billing" type="button">Open billing</button>
+      <script>
+        window.__requests = [];
+        window.addEventListener('message', (event) => {
+          if (!event.data || event.data.type !== 'gantt-dashboard:local-board-request') return;
+          window.__requests.push(event.data);
+        });
+        document.getElementById('open-billing').addEventListener('click', () => {
+          window.__billing = window.open(${JSON.stringify(`${baseUrl}/billing/`)}, 'gantt-dashboard-billing');
+        });
+      </script>`);
+  });
+  try {
+    await new Promise((resolve) => localServer.listen(0, '127.0.0.1', resolve));
+    const localOrigin = `http://127.0.0.1:${localServer.address().port}`;
+    await page.goto(localOrigin);
+    const popupPromise = context.waitForEvent('page');
+    await page.locator('#open-billing').click();
+    const billing = await popupPromise;
+    billing.on('pageerror', (error) => pageErrors.push(error.message));
+    await billing.waitForURL(`${baseUrl}/billing/`);
+
+    await expect(billing.locator('#account-section')).toBeVisible();
+    await expect(billing.locator('#local-boards-section')).toBeHidden();
+    await expect(billing.locator('#plans-section')).toBeHidden();
+    await billing.waitForTimeout(350);
+    expect(await page.evaluate(() => window.__requests.length)).toBe(0);
+
+    await billing.locator('#email').fill('owner@example.com');
+    await billing.locator('#email-form button[type="submit"]').click();
+    await expect(billing.locator('#code-form')).toBeVisible();
+    await billing.locator('#code').fill(deliveries[0].code);
+    await billing.locator('#code-form button[type="submit"]').click();
+    await expect(billing.locator('#local-boards-section')).toBeVisible();
+    await expect(billing.locator('#plans-section')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.__requests.length)).toBe(1);
+    const request = await page.evaluate(() => window.__requests[0]);
+    expect(request.type).toBe('gantt-dashboard:local-board-request');
+    expect(request.requestId).toBeTruthy();
+  } finally {
+    await new Promise((resolve) => localServer.close(resolve));
     await new Promise((resolve) => relay.server.close(resolve));
     relay.close();
   }
@@ -477,22 +602,6 @@ test('billing lists only local board names and sends a one-time code back to the
       email: 'owner@example.com',
       code: '123456',
     });
-    const order = relay.billing.createSubscriptionOrder({
-      sessionToken: verified.sessionToken,
-      plan: 'monthly',
-      provider: 'alipay',
-      termsVersion: 'v1',
-      acceptedTerms: true,
-    });
-    relay.billing.recordVerifiedPayment({
-      provider: 'alipay',
-      providerEventId: 'evt_local_board_handshake',
-      orderId: order.orderId,
-      providerTransactionId: 'txn_local_board_handshake',
-      amountFen: order.amountFen,
-      currency: 'CNY',
-      status: 'succeeded',
-    });
     await context.addCookies([{
       name: 'gd_owner_session',
       value: verified.sessionToken,
@@ -506,7 +615,6 @@ test('billing lists only local board names and sends a one-time code back to the
     billing.on('pageerror', (error) => pageErrors.push(error.message));
     await billing.waitForURL(`${baseUrl}/billing/`);
     await expect(billing.locator('#local-boards-section')).toBeVisible();
-    await expect(billing.locator('#local-boards-ready')).toBeVisible();
     await expect.poll(() => page.evaluate(() => window.__requestId)).not.toBeNull();
     const requestId = await page.evaluate(() => window.__requestId);
     const invalidMessages = [
@@ -543,6 +651,23 @@ test('billing lists only local board names and sends a one-time code back to the
     await expect(billing.locator('#local-boards-summary')).toContainText('只加载了 2 个看板名称');
     await expect(billing.locator('#local-privacy-copy')).toContainText('已安全接收 2 个看板名称，另保存本机页面地址用于回连');
     await expect(billing.locator('.local-board-card').first()).not.toContainText(/进度|状态|更新时间|路径|日志|源代码/);
+    await expect(billing.locator('.local-board-card').first().getByRole(
+      'button',
+      { name: '直接创建分享链接' },
+    )).toBeDisabled();
+    await expect(billing.locator('.local-board-card').first().getByRole(
+      'button',
+      { name: '用一次性连接码创建分享链接' },
+    )).toBeEnabled();
+    await expect(billing.locator('#local-boards-credit-note')).toContainText('当前没有可用新建额度');
+    for (const width of [1440, 1120, 390]) {
+      await billing.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      const overflow = await billing.locator('body').evaluate(
+        (body) => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      expect(overflow, `subscription quota layout at ${width}px`).toBeLessThanOrEqual(1);
+    }
+    await billing.setViewportSize({ width: 1440, height: 900 });
 
     const stored = await billing.evaluate(() => (
       JSON.parse(sessionStorage.getItem('gdt-local-billing-board-names-v1') || 'null')
@@ -557,7 +682,7 @@ test('billing lists only local board names and sends a one-time code back to the
     await expect(billing.locator('#local-boards-list')).toHaveAttribute('data-count', '1');
 
     const returnPromise = context.waitForEvent('page');
-    await billing.getByRole('button', { name: '连接此看板' }).click();
+    await billing.getByRole('button', { name: '用一次性连接码创建分享链接' }).click();
     const localReturn = await returnPromise;
     await localReturn.waitForURL((url) => (
       url.origin === localOrigin
@@ -567,6 +692,41 @@ test('billing lists only local board names and sends a one-time code back to the
     const hash = new URLSearchParams(new URL(localReturn.url()).hash.slice(1));
     expect(hash.get('gd-connect')).toMatch(/^[A-Za-z0-9_-]{16}$/);
     expect(hash.get('board')).toBe('Solo Board');
+    await localReturn.close();
+
+    const order = relay.billing.createSubscriptionOrder({
+      sessionToken: verified.sessionToken,
+      plan: 'monthly',
+      provider: 'alipay',
+      termsVersion: 'v1',
+      acceptedTerms: true,
+    });
+    relay.billing.recordVerifiedPayment({
+      provider: 'alipay',
+      providerEventId: 'evt_local_board_handshake',
+      orderId: order.orderId,
+      providerTransactionId: 'txn_local_board_handshake',
+      amountFen: order.amountFen,
+      currency: 'CNY',
+      status: 'succeeded',
+    });
+    await billing.reload();
+    await expect(billing.locator('.local-board-card')).toHaveCount(1);
+    await expect(billing.locator('#local-boards-credit-note')).toContainText('当前有 30 次新建额度');
+    const directButton = billing.getByRole('button', { name: '直接创建分享链接' });
+    await expect(directButton).toBeEnabled();
+    const directPromise = context.waitForEvent('page');
+    await directButton.click();
+    const directReturn = await directPromise;
+    await directReturn.waitForURL((url) => (
+      url.origin === localOrigin
+      && url.hash.includes('gd-share=1')
+      && url.hash.includes('board=Solo+Board')
+    ));
+    const directHash = new URLSearchParams(new URL(directReturn.url()).hash.slice(1));
+    expect(directHash.get('gd-share')).toBe('1');
+    expect(directHash.get('board')).toBe('Solo Board');
+    await directReturn.close();
   } finally {
     await new Promise((resolve) => localServer.close(resolve));
     await new Promise((resolve) => relay.server.close(resolve));

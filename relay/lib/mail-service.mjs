@@ -123,7 +123,7 @@ function receiptTemplate(message) {
   const refundLines = refundUrl ? [
     '',
     '退款申请：',
-    '支付后 7 天内，未使用任何新建额度且没有活跃托管链接时，可申请全额退款。',
+    '支付后 7 天内，未使用任何新建额度且没有活跃分享链接时，可申请全额退款。',
     '同一购买邮箱在任意一次成功退款后的滚动 30 天内，仅可退款一次。',
     `退款链接：${refundUrl.toString()}`,
     ...(refundExpiresAt ? [`退款链接有效期至：${refundExpiresAt.toISOString()}`] : []),
@@ -132,7 +132,7 @@ function receiptTemplate(message) {
     ? [
       '<hr style="border:0;border-top:1px solid #e5e7eb;margin:20px 0">',
       '<h3 style="font-size:16px;margin-bottom:8px">申请全额退款</h3>',
-      '<p>支付后 7 天内，未使用任何新建额度且没有活跃托管链接时，可申请全额退款。</p>',
+      '<p>支付后 7 天内，未使用任何新建额度且没有活跃分享链接时，可申请全额退款。</p>',
       '<p>同一购买邮箱在任意一次成功退款后的滚动 30 天内，仅可退款一次。</p>',
       `<p><a href="${escapeHtml(refundUrl.toString())}" style="color:#0f6bdc">打开退款申请页</a></p>`,
       ...(refundExpiresAt
@@ -219,14 +219,14 @@ function renewalReminderTemplate({ activeUntil }) {
       '你的 Gantt Dashboard 托管权益即将到期。',
       `当前有效期至：${expiry.toISOString()}`,
       '',
-      '不会自动续费或自动扣款。请在需要时重新订阅或购买 7 天体验包；权益到期后无法新建托管链接，已有链接仍可使用、续期、同步、改密或撤销。',
+      '不会自动续费或自动扣款。请在需要时重新订阅或购买 7 天体验包；权益到期后无法新建分享链接，已有链接仍可使用、续期、同步、改密或撤销。',
     ].join('\n'),
     html: [
       '<div style="font-family:Arial,sans-serif;color:#111827;line-height:1.6">',
       '<h2 style="font-size:20px">托管权益即将到期</h2>',
       `<p>当前有效期至：<strong>${escapeHtml(expiry.toISOString())}</strong></p>`,
       '<p>不会自动续费或自动扣款。请在需要时重新订阅或购买 7 天体验包。</p>',
-      '<p style="color:#6b7280">权益到期后无法新建托管链接，已有链接仍可使用、续期、同步、改密或撤销。</p>',
+      '<p style="color:#6b7280">权益到期后无法新建分享链接，已有链接仍可使用、续期、同步、改密或撤销。</p>',
       '</div>',
     ].join(''),
   };
@@ -241,14 +241,14 @@ function expiryNoticeTemplate({ activeUntil }) {
       '你的 Gantt Dashboard 托管权益已到期。',
       `原有效期至：${expiry.toISOString()}`,
       '',
-      '现在无法新建托管链接。已有链接仍可在各自到期日前只读访问，并可免费续期、同步、改密或撤销。',
+      '现在无法新建分享链接。已有链接仍可在各自到期日前只读访问，并可免费续期、同步、改密或撤销。',
       '如需继续新建，请重新订阅或购买 7 天体验包。',
     ].join('\n'),
     html: [
       '<div style="font-family:Arial,sans-serif;color:#111827;line-height:1.6">',
       '<h2 style="font-size:20px">托管权益已到期</h2>',
       `<p>原有效期至：<strong>${escapeHtml(expiry.toISOString())}</strong></p>`,
-      '<p>现在无法新建托管链接。已有链接仍可在各自到期日前只读访问，并可免费续期、同步、改密或撤销。</p>',
+      '<p>现在无法新建分享链接。已有链接仍可在各自到期日前只读访问，并可免费续期、同步、改密或撤销。</p>',
       '<p style="color:#6b7280">如需继续新建，请重新订阅或购买 7 天体验包。</p>',
       '</div>',
     ].join(''),

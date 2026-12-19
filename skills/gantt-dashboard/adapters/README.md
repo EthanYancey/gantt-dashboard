@@ -87,18 +87,18 @@ read-only link”, “external view”, and equivalent Chinese phrases such as
   `share prepare --share-id ID` and require the Owner to confirm that refreshed
   local preview; then run `share sync --request ID --confirm`. Local changes
   never auto-upload. Missing goals are removed; zero remaining goals produces
-  a revocation preview and revokes the hosted link after confirmation.
+  a revocation preview and revokes the share link after confirmation.
 - Agent-visible text and JSON must never include the optional passcode,
   256-bit encryption key, management token, or complete `#k=` viewer link.
   Secrets appear only in the local Owner **Share** panel, where cards mask
   links and passcodes by default and require an explicit reveal/copy action.
-- The hosted account connection uses a short-lived one-time code generated at
+- The sharing email connection uses a short-lived one-time code generated at
   `seekskills.online/billing/`; the long-lived session is stored only in
   local app data and never passes through Agent output.
 - Only confirmed or completed goals are shareable. Unconfirmed, draft,
   archived, deleted, and out-of-dashboard goals are rejected. Hosted Relay
   storage is ciphertext-only; third-party viewing is free, while creating a new
-  hosted link may require an active Owner subscription or experience pass.
+  share link may require an active Owner subscription or experience pass.
   Existing active, unrevoked links can still be renewed, synced,
   passcode-rotated, or revoked for free.
 

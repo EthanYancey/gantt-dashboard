@@ -9,7 +9,7 @@ function requireSessionToken(value) {
   const text = String(value ?? '').trim();
   if (!text) {
     throw new ValidationError(
-      'Hosted sharing is not connected on this device. Open the hosted account portal and connect the local Gantt Dashboard first.',
+      'Sharing email is not connected on this device. Connect the sharing email and the local Gantt Dashboard first.',
       'relaySession',
     );
   }
@@ -38,16 +38,16 @@ function relayError(status, body, fallback) {
     || (typeof body?.error === 'string' && body.error)
     || `http_${status}`;
   const safeMessages = {
-    authentication_required: 'Hosted account connection expired. Reconnect it in the local Owner dashboard.',
-    subscription_required: 'An active subscription or experience pass is required to create new hosted links.',
-    hosting_entitlement_required: 'An active subscription or experience pass is required to create new hosted links.',
-    active_link_limit: 'The account has reached its active hosted-link limit.',
+    authentication_required: 'Sharing email connection expired. Reconnect it in the local Owner dashboard.',
+    subscription_required: 'An active subscription or experience pass is required to create new share links.',
+    hosting_entitlement_required: 'An active subscription or experience pass is required to create new share links.',
+    active_link_limit: 'The account has reached its active share-link limit.',
     creation_quota_exhausted: 'No new-link credits remain in the active subscription or experience entitlement.',
     share_not_found: 'Hosted share was not found or is no longer active.',
     share_unavailable: 'Hosted share is no longer available.',
     invalid_share_envelope: 'Relay rejected the encrypted snapshot format.',
-    invalid_connect_code: 'The local connection code is invalid or expired. Create a new code in the hosted account portal.',
-    invalid_session: 'Hosted account connection expired. Reconnect it in the local Owner dashboard.',
+    invalid_connect_code: 'The local connection code is invalid or expired. Create a new code in the sharing email portal.',
+    invalid_session: 'Sharing email connection expired. Reconnect it in the local Owner dashboard.',
   };
   const error = new ValidationError(
     safeMessages[code] ?? `Relay request failed (${status}${fallback ? `: ${fallback}` : ''}).`,
@@ -132,7 +132,7 @@ export async function exchangeLocalConnectCode({
   const normalizedCode = String(code ?? '').trim();
   if (!/^[A-Za-z0-9_-]{16,64}$/.test(normalizedCode)) {
     throw new ValidationError(
-      'The local connection code is invalid or expired. Create a new code in the hosted account portal.',
+      'The local connection code is invalid or expired. Create a new code in the sharing email portal.',
       'invalid_connect_code',
     );
   }

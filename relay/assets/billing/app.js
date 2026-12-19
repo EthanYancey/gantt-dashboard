@@ -164,7 +164,7 @@ async function loadShares() {
   setMessage('shares-message', '');
   const { response, body } = await api('/api/shares');
   if (!response.ok) {
-    setMessage('shares-message', '无法读取托管链接。');
+    setMessage('shares-message', '无法读取分享链接。');
     return;
   }
   const list = byId('shares-list');

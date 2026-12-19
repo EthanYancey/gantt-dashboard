@@ -1157,7 +1157,7 @@ Scope and non-goals:
     or unselected goals.
 - No multi-person/multi-agent contribution, comments, or cross-project
   portfolio merge in V2.0.0.
-- Hosted live sharing is an Owner-paid feature. Free usage has no hosted-link
+- Hosted live sharing is an Owner-paid feature. Free usage has no share-link
   quota; it supports only local tracking, the live dashboard, and
   HTML/PNG/PDF/PPTX exports. Third-party reading remains free and requires no
   account. The installed local Skill remains zero-dependency and makes no
@@ -1173,7 +1173,7 @@ Owner subscription and commercial quotas:
 
 - Publishing a new hosted live share requires an active Owner subscription or
   experience pass. Third-party viewing remains free and requires no account.
-  V2.0.0 has no free real-time-share trial; free usage has no hosted-link
+  V2.0.0 has no free real-time-share trial; free usage has no share-link
   quota and supports only local tracking, the live dashboard, and
   HTML/PNG/PDF/PPTX exports.
 - The single billing purchase and account surface is
@@ -1219,7 +1219,7 @@ Owner subscription and commercial quotas:
   cycle. Switching monthly to annual keeps remaining subscription days and
   grants the new credits without proration.
 - A seven-day self-service full refund is available only while no creation
-  credit has been consumed and no active hosted link exists. After any paid
+  credit has been consumed and no active share link exists. After any paid
   use, only duplicate or abnormal charges are reviewed manually. The payment
   surface must show the rule and obtain explicit confirmation before an order
   can be created.
@@ -1381,12 +1381,12 @@ Lifecycle, sync, refresh, and UI:
   server-side for a 30-day account session stored only in local app data.
   The long-lived session never enters browser output or Agent/CLI JSON.
 - Before connection, the **Share** dialog discloses four facts: publication
-  creates one hosted link and consumes one new-link credit; snapshots are
+  creates one share link and consumes one new-link credit; snapshots are
   end-to-end encrypted before upload; the sharer pays while viewing is free;
   and account setup needs one verified billing email. A collapsed
   **Plans and quotas** disclosure shows free, monthly, and annual limits
   plus the independent seven-day experience-pass limits without adding
-  another required decision. Opening the hosted account does not upload
+  another required decision. Connecting a sharing email does not upload
   project data.
 - Owner cards mask the complete viewer link and passcode by default. Reveal
   and copy are explicit Owner actions; the local card also shows pending-sync
@@ -2160,7 +2160,7 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
      reached.
 126. The local **Share** dialog keeps the existing email-verification and
      one-time connection-code backend unchanged, while visibly explaining the
-     hosted-link creation, end-to-end encryption, payer model, email
+     share-link creation, end-to-end encryption, payer model, email
      verification path, three connection steps, and collapsed plan/quota
      disclosure in English and Chinese.
 127. `/pricing/` redirects to `/billing/`. `/billing/` shows plan cards before
@@ -2169,7 +2169,7 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
      redirects to Alipay in the same tab, and payment return lands back on the
      unified page with a live/pending/success entitlement status.
 128. After the local Owner connection is established, the local **Share**
-     dialog reads the hosted account entitlement through the stored Owner
+     dialog reads the sharing email entitlement through the stored Owner
      session and shows remaining new-link credits, active links against the
      active limit, and hosting-entitlement expiry. Unconnected devices and third-party viewer pages
      never see that quota card.

@@ -1005,7 +1005,7 @@ export function createBillingService({
     }
     if (eligibility.reasons.includes('active_links') || eligibility.reasons.includes('credits_used')) {
       throw new BillingError(
-        'Refund is unavailable after creating a hosted link or consuming paid capability.',
+        'Refund is unavailable after creating a share link or consuming paid capability.',
         'refund_not_available',
         409,
       );
@@ -1790,7 +1790,7 @@ export function createBillingService({
         const entitlement = entitlementFromAccount(refreshed, current);
         if (!entitlement.active) {
           throw new BillingError(
-            'An active subscription or experience pass is required to create a hosted link.',
+            'An active subscription or experience pass is required to create a share link.',
             'hosting_entitlement_required',
             402,
           );
@@ -1799,7 +1799,7 @@ export function createBillingService({
         const activeLinkLimit = entitlement.activeLinkLimit;
         if (activeLinks >= activeLinkLimit) {
           throw new BillingError(
-            `The account has reached its active hosted link limit (${activeLinkLimit}).`,
+            `The account has reached its active share-link limit (${activeLinkLimit}).`,
             'active_link_limit',
             409,
           );

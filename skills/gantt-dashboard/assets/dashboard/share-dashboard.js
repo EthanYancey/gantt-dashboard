@@ -193,6 +193,7 @@ function renderStaticText() {
   byId('share-connect-code')?.setAttribute('placeholder', t('share_connect_placeholder'));
   setText('share-connect-submit', t('share_connect_action'));
   setText('share-portal-link', t('share_connect_portal'));
+  setText('share-portal-link-connected', t('share_connect_portal'));
 
   setText('share-connected-title', t('share_connected'));
   setText('share-connected-help', t('share_connected_help'));

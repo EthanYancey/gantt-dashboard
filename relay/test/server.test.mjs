@@ -376,7 +376,7 @@ relayTest('hosted billing page discloses price, quotas, and refund rules under s
     assert.match(html, /不自动续费/);
     assert.match(html, /7 天内/);
     assert.match(html, /未使用任何新建额度/);
-    assert.match(html, /没有活跃托管链接/);
+    assert.match(html, /没有活跃分享链接/);
     assert.match(html, /\/billing\/styles\.css/);
     assert.match(html, /\/billing\/app\.js/);
     assert.doesNotMatch(html, /\{\{[A-Z0-9_]+\}\}/);

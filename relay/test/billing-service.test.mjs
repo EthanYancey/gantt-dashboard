@@ -279,7 +279,7 @@ relayTest('experience pass grants seven days and repeated purchases extend days 
       sessionToken,
       shareId: 'sh_single_000002',
     }),
-    /active hosted link limit/i,
+    /active share-link limit/i,
   );
 
   billing.releaseShare({ sessionToken, shareId: 'sh_single_000001' });
@@ -811,7 +811,7 @@ relayTest('new shares consume credits, cap five active links, and keep orders no
       sessionToken,
       shareId: 'sh_active_00000006',
     }),
-    /active hosted link limit/i,
+    /active share-link limit/i,
   );
 
   billing.releaseShare({ sessionToken, shareId: shareIds[0] });

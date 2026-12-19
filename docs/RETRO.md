@@ -1106,3 +1106,24 @@ and PPTX.
   `skills/gantt-dashboard/assets/dashboard/i18n.js`.
 - Regression: `browser-tests/share-dashboard.spec.mjs`.
 - Release: `docs/releases/v2.4.1.md`.
+
+## 2026-12-19 — v2.4.2 Share Terminology Simplification
+
+### Durable lessons
+
+1. **Use the user's mental model on every current surface.** Share-facing copy
+   uses “分享链接”, “分享邮箱”, and “云端”; internal `hosted` identifiers and
+   Relay architecture names remain unchanged.
+2. **Do not replace unrelated domain terms.** “托管链接” can describe local
+   filesystem symlinks in installer documentation, so terminology updates must
+   be scoped by product context instead of raw text substitution.
+
+### Where lessons live
+
+- Local Share UI: `skills/gantt-dashboard/assets/dashboard/i18n.js`,
+  `skills/gantt-dashboard/assets/dashboard/share-dashboard.html`.
+- Share-facing billing and mail copy: `relay/assets/billing/*`,
+  `relay/lib/mail-service.mjs`, `relay/lib/billing-service.mjs`.
+- Regression: `browser-tests/share-dashboard.spec.mjs`,
+  `relay/test/server.test.mjs`.
+- Release: `docs/releases/v2.4.2.md`.

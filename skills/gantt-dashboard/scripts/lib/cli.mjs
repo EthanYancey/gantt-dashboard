@@ -2131,7 +2131,7 @@ async function runShare(flags, positional, cwd, io, now, {
       `Expires: ${result.preview.expiresAt}`,
       `Password protected: ${result.preview.passwordProtected ? 'yes' : 'no'}`,
       ...(result.preview.result === 'revoke'
-        ? ['Result: No shareable goals remain; confirming will revoke the hosted link.']
+        ? ['Result: No shareable goals remain; confirming will revoke the share link.']
         : []),
       `Revocation: ${result.preview.revocation.revoke}`,
       `Expiry: ${result.preview.revocation.expiry}`,
@@ -2143,7 +2143,7 @@ async function runShare(flags, positional, cwd, io, now, {
       `Preview hash: ${result.previewHash}`,
       `Local confirmation: ${result.confirmationUrl ?? result.confirmationPath}`,
       result.confirmationUrl
-        ? 'Open the local confirmation page and explicitly approve before creating the hosted link.'
+        ? 'Open the local confirmation page and explicitly approve before creating the share link.'
         : 'Run "gantt-dashboard serve" for this project, then open the confirmation path in the local dashboard.',
       'No network request was made.',
       '',

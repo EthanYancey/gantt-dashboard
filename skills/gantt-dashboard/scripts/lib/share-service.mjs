@@ -601,7 +601,7 @@ async function syncHostedShareUnlocked({
     || request.preview.passwordProtected !== record.passwordProtected
   ) {
     throw new ValidationError(
-      'Share sync confirmation does not match the current hosted link. Prepare and confirm a new sync preview.',
+      'Share sync confirmation does not match the current share link. Prepare and confirm a new sync preview.',
       'preview',
     );
   }

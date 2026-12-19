@@ -207,11 +207,14 @@ test('Owner share panel creates, reveals, syncs, renews, rotates, revokes, and s
     expect(await page.locator('body').textContent()).not.toContain('#k=');
     await page.locator('#share-open').click();
     await expect(page.locator('#share-dialog')).toBeVisible();
+    await expect(page.locator('#share-dialog-title')).toHaveText('Create a link, share progress');
     await expect(page.locator('#share-connect-section')).toBeVisible();
+    await expect(page.locator('#share-connect-title')).toHaveText('Connect sharing email');
+    await expect(page.locator('#share-portal-link')).toHaveText('Connect sharing email');
     await expect(page.locator('#share-quota-section')).toBeHidden();
     await expect(page.locator('#share-create-view')).toBeHidden();
     await expect(page.locator('.share-trust-card')).toHaveCount(4);
-    await expect(page.locator('.share-trust-card.primary')).toContainText('Creates one hosted link');
+    await expect(page.locator('.share-trust-card.primary')).toContainText('Creates one share link');
     await expect(page.locator('.share-trust-card.primary')).toContainText('uses one new-link credit');
     await expect(page.locator('.share-trust-card').filter({ hasText: 'End-to-end encrypted data privacy' })).toContainText('ciphertext and routing metadata only');
     await expect(page.locator('.share-trust-card').filter({ hasText: 'Sharers pay, viewing is free' })).toContainText('Viewers open links free');
@@ -243,12 +246,18 @@ test('Owner share panel creates, reveals, syncs, renews, rotates, revokes, and s
     await expect(page.locator('#share-quota-expiry')).toContainText('Subscription');
     await expect(page.locator('#share-quota-expiry')).toContainText('Experience');
     await page.evaluate(() => window.__ganttDashboard.setLanguage('zh'));
-    await expect(page.locator('#share-dialog-title')).toHaveText('分享项目进度');
-    await expect(page.locator('#share-disclosure-title')).toHaveText('创建托管链接前先确认');
+    await expect(page.locator('#share-dialog-title')).toHaveText('创建链接，分享进展');
+    await expect(page.locator('#share-disclosure-title')).toHaveText('创建分享链接前先确认');
+    await expect(page.locator('#share-trust-link-title')).toHaveText('创建一个分享链接');
+    await expect(page.locator('#share-trust-encryption-body')).toHaveText('快照上传前加密。云端只保存密文和路由元数据，不保存本地项目文件或原始日志。');
     await expect(page.locator('#share-trust-encryption-title')).toHaveText('端到端加密数据保密');
     await expect(page.locator('#share-trust-payer-title')).toHaveText('分享者付费，查看者免费');
     await expect(page.locator('#share-trust-email-title')).toHaveText('只需邮箱快速分享');
     await expect(page.locator('#share-pricing-subtitle')).toHaveText('分享者付费 · 查看者免费');
+    await expect(page.locator('#share-connect-kicker')).toHaveText('分享邮箱');
+    await expect(page.locator('#share-connect-title')).toHaveText('连接分享邮箱');
+    await expect(page.locator('#share-connect-help')).toHaveText('请先创建完成并分享邮箱的验证；这个弹窗只负责完成本机绑定和加密链接创建。');
+    await expect(page.locator('#share-portal-link-connected')).toHaveText('连接分享邮箱');
     await expect(page.locator('#share-pricing-title')).toHaveText('套餐与额度');
     await expect(page.locator('#share-plan-annual-meta')).toContainText('365 次新建额度');
     await expect(page.locator('#share-plan-single-meta')).toContainText('最多 1 个活跃链接');
@@ -257,7 +266,7 @@ test('Owner share panel creates, reveals, syncs, renews, rotates, revokes, and s
     await expect(page.locator('#share-quota-kicker')).toHaveText('Owner 托管额度');
     await expect(page.locator('#share-review-create')).toHaveText('检查披露内容');
     await page.evaluate(() => window.__ganttDashboard.setLanguage('en'));
-    await expect(page.locator('#share-dialog-title')).toHaveText('Share project progress');
+    await expect(page.locator('#share-dialog-title')).toHaveText('Create a link, share progress');
 
     await expect(page.locator('#share-goal-options input')).toHaveCount(2);
     const secondCheckbox = page.locator('#share-goal-options input[value="second"]');
@@ -275,7 +284,7 @@ test('Owner share panel creates, reveals, syncs, renews, rotates, revokes, and s
     await expect(page.locator('#share-confirm-excluded')).toContainText('Raw evidence, source paths, and logs');
     await page.locator('#share-confirm-action').click();
 
-    await expect(page.locator('#share-notice')).toContainText('Hosted link created');
+    await expect(page.locator('#share-notice')).toContainText('Share link created');
     const card = page.locator('.share-link-card').first();
     await expect(card).toBeVisible();
     const linkInput = card.locator('input[aria-label="Secure viewer link"]');
@@ -332,7 +341,7 @@ test('Owner share panel creates, reveals, syncs, renews, rotates, revokes, and s
     await page.locator('.share-renew-select').selectOption('30');
     await page.getByRole('button', { name: 'Renew', exact: true }).click();
     await page.locator('#share-action-confirm').click();
-    await expect(page.locator('#share-notice')).toContainText('Hosted link renewed');
+    await expect(page.locator('#share-notice')).toContainText('Share link renewed');
     expect(relayCalls.some((call) => (
       call.path.endsWith('/renew') && call.body?.expiresDays === 30
     ))).toBe(true);
@@ -345,7 +354,7 @@ test('Owner share panel creates, reveals, syncs, renews, rotates, revokes, and s
 
     await page.getByRole('button', { name: 'Revoke', exact: true }).click();
     await page.locator('#share-action-confirm').click();
-    await expect(page.locator('#share-notice')).toContainText('Hosted link revoked');
+    await expect(page.locator('#share-notice')).toContainText('Share link revoked');
     await expect(page.locator('.share-link-card')).toHaveCount(0);
     await expect(page.locator('#share-links-empty')).toBeVisible();
 

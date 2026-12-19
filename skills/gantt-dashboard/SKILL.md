@@ -157,10 +157,10 @@ $GD share create --home "$PWD" --request sr_... --confirm --json
 ```
 
 The live local dashboard exposes the same flow from **Share**: connect the
-hosted account with a one-time code from `seekskills.online/billing/`,
+sharing email with a one-time code from `seekskills.online/billing/`,
 select goals and disclosure preset, review the exact preview, then manage the
 resulting cards. Before connection, the dialog shows four facts: publication
-creates one hosted link, snapshots are end-to-end encrypted, the sharer pays
+creates one share link, snapshots are end-to-end encrypted, the sharer pays
 while viewing is free, and account setup uses one verified billing email.
 The three ordered steps and a collapsed plan/quota disclosure stay visible
 without changing the email-verification or one-time connection-code contract.
@@ -188,7 +188,7 @@ $GD share sync --home "$PWD" --share-id sh_... --request sr_... --confirm --json
 ```
 
   Missing goals are removed on sync. If zero goals remain, the confirmation
-  page explains that sync will revoke the hosted link.
+  page explains that sync will revoke the share link.
 - Renew, revoke, and passcode rotation are explicit Owner actions:
 
 ```bash
@@ -203,7 +203,7 @@ Agent-facing output must never contain the passcode, encryption key,
 management token, or a complete `#k=` viewer link. Those secrets stay only
 in the local Owner dashboard under platform app data. The hosted Relay
 receives ciphertext, never snapshot plaintext. Third-party viewing is free;
-creating a new hosted link requires an active subscription or experience
+creating a new share link requires an active subscription or experience
 entitlement. Renewing, syncing, rotating the passcode, and revoking an existing
 active, unrevoked link remain free and never trigger `402`. Any verified account can buy the seven-day experience
 pass; repeat purchases add seven days only and do not add credits or active

@@ -27,7 +27,7 @@ export const BILLING_PLANS = Object.freeze({
     plan: 'single',
     entitlementKind: 'experience',
     receiptLabel: '7 天体验包',
-    checkoutSubject: 'Gantt Dashboard 7-day hosted-link pass',
+    checkoutSubject: 'Gantt Dashboard 7-day share-link pass',
     days: 7,
     credits: 1,
     activeLinkLimit: 1,

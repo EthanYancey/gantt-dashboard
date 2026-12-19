@@ -859,3 +859,22 @@ and PPTX.
 - Deployment contract: `relay/deploy/README.md`,
   `relay/deploy/relay.env.example`, `SPEC.md`.
 - Release: `docs/releases/v2.0.6.md`.
+
+## 2026-12-19 — v2.0.7 Progressive Billing Disclosure
+
+### Durable lessons
+
+1. **Do not show payment controls before the account is eligible.** The
+   billing page reveals plan selection and payment only after email
+   verification, while keeping the verified email bound to the subscription.
+2. **Mirror server eligibility in the interface.** Order creation already
+   required a verified Owner session; hiding the payment section removes the
+   misleading disabled state before verification.
+
+### Where lessons live
+
+- UI: `relay/assets/billing/index.html`,
+  `relay/assets/billing/app.js`.
+- Regression coverage: `browser-tests/relay-billing.spec.mjs`,
+  `relay/test/server.test.mjs`.
+- Release: `docs/releases/v2.0.7.md`.

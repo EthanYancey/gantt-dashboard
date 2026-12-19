@@ -87,7 +87,7 @@ Six copyable walkthroughs live in [recipes/README.md](recipes/README.md), each w
 
 ### Verified evidence
 
-Verified in **v2.0.6** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
+Verified in **v2.0.7** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
 
 | Area | Verified evidence | Scope |
 |---|---|---|

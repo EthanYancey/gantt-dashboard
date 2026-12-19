@@ -34,6 +34,8 @@ test('owner verifies email, confirms terms, and starts Alipay checkout', async (
     await expect(page.locator('#account-section')).toContainText('账单、额度、到期和续费提醒都会发送到这个已验证邮箱');
     await expect(page.locator('#account-section')).toContainText('完成邮箱验证后才能创建支付订单');
     await expect(page.locator('label[for="email"]')).toHaveText('订阅账号 / 接收账单邮箱（同一个邮箱）');
+    await expect(page.locator('#plans-section')).toBeHidden();
+    await expect(page.locator('#payment-section')).toBeHidden();
     await expect(page.locator('#pay-wechat')).toHaveCount(0);
     await expect(page.locator('#entitlement-section')).toBeHidden();
     await expect(page.locator('#pay-alipay')).toBeDisabled();
@@ -48,6 +50,8 @@ test('owner verifies email, confirms terms, and starts Alipay checkout', async (
     await page.locator('#code-form button[type="submit"]').click();
     await expect(page.locator('#verified-email')).toHaveText('owner@example.com');
     await expect(page.locator('#entitlement-section')).toBeVisible();
+    await expect(page.locator('#plans-section')).toBeVisible();
+    await expect(page.locator('#payment-section')).toBeVisible();
     await expect(page.locator('#pay-alipay')).toBeEnabled();
     await page.locator('#connect-local-button').click();
     await expect(page.locator('#connect-local-panel')).toBeVisible();
@@ -69,6 +73,8 @@ test('owner verifies email, confirms terms, and starts Alipay checkout', async (
     await expect(page.locator('#checkout-link')).toHaveAttribute('href', /^https:\/\/pay\.example\.test\/alipay\/ord_/);
     await page.locator('#logout-button').click();
     await expect(page.locator('#auth-form-area')).toBeVisible();
+    await expect(page.locator('#plans-section')).toBeHidden();
+    await expect(page.locator('#payment-section')).toBeHidden();
   } finally {
     await new Promise((resolve) => relay.server.close(resolve));
     relay.close();

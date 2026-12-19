@@ -55,7 +55,9 @@ function applyAccount(accountState) {
   byId('auth-form-area').hidden = true;
   byId('verified-account').hidden = false;
   byId('entitlement-section').hidden = false;
+  byId('plans-section').hidden = false;
   byId('shares-section').hidden = false;
+  byId('payment-section').hidden = false;
   setMessage('connect-local-error', '');
   setPaymentEnabled(true);
   renderEntitlement(accountState.entitlement);
@@ -70,7 +72,9 @@ function clearAccount() {
   byId('connect-local-panel').hidden = true;
   setMessage('connect-local-error', '');
   byId('entitlement-section').hidden = true;
+  byId('plans-section').hidden = true;
   byId('shares-section').hidden = true;
+  byId('payment-section').hidden = true;
   setPaymentEnabled(false);
 }
 

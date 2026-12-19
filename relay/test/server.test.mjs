@@ -342,6 +342,8 @@ relayTest('hosted billing page discloses price, quotas, and refund rules under s
     assert.match(html, /账单、额度、到期和续费提醒/);
     assert.match(html, /完成邮箱验证后才能创建支付订单/);
     assert.match(html, /订阅账号 \/ 接收账单邮箱（同一个邮箱）/);
+    assert.match(html, /id="plans-section" class="setting-row" hidden/);
+    assert.match(html, /id="payment-section" class="setting-row" hidden/);
     assert.match(html, /¥19/);
     assert.match(html, /¥128/);
     assert.match(html, /不自动续费/);

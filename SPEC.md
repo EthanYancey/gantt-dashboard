@@ -1224,6 +1224,10 @@ Owner subscription and commercial quotas:
   exact response-node bytes in their declared charset, including GBK. A
   production Relay requires a stable `GANTT_BILLING_CODE_SECRET` so Owner
   sessions and verification codes survive service restarts.
+  The hosted billing page reveals plan selection and payment controls only
+  after the subscription email is verified; the verified email is the
+  subscription account and receives bills, quota updates, expiry, and renewal
+  reminders.
 - Multi-person collaboration, contributor statistics, and collaborator limits
   are post-V2.0.0 work recorded in T48.
 

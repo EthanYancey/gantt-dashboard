@@ -46,7 +46,6 @@ const PLAN_COPY_TOKENS = Object.freeze({
   ANNUAL_DAYS: String(BILLING_PLANS.annual.days),
   ANNUAL_CREDITS: String(BILLING_PLANS.annual.credits),
   ANNUAL_PRICE: priceLabel(BILLING_PLANS.annual.amountFen),
-  ANNUAL_MONTHLY_PRICE: `¥${(BILLING_PLANS.annual.amountFen / 100 / 12).toFixed(1)}`,
 });
 
 function renderPlanCopy(html) {

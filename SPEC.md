@@ -1157,10 +1157,11 @@ Scope and non-goals:
     or unselected goals.
 - No multi-person/multi-agent contribution, comments, or cross-project
   portfolio merge in V2.0.0.
-- Hosted live sharing is an Owner-paid feature. Local tracking, local exports,
-  and third-party reading remain free. The installed local Skill remains
-  zero-dependency and makes no network request until the Owner starts an
-  explicitly approved share flow.
+- Hosted live sharing is an Owner-paid feature. Free usage has no hosted-link
+  quota; it supports only local tracking, the live dashboard, and
+  HTML/PNG/PDF/PPTX exports. Third-party reading remains free and requires no
+  account. The installed local Skill remains zero-dependency and makes no
+  network request until the Owner starts an explicitly approved share flow.
 - Owner secrets and share keys stay local. Users may back up local app data;
   there is no cloud account recovery. Lost local state means active shares
   cannot be renewed, revoked, synced, or rotated until their maximum 30-day
@@ -1172,8 +1173,9 @@ Owner subscription and commercial quotas:
 
 - Publishing or renewing a hosted live share requires an active Owner
   subscription. Third-party viewing remains free and requires no account.
-  V2.0.0 has no free real-time-share trial; local tracking, local export, and
-  local share preview remain free.
+  V2.0.0 has no free real-time-share trial; free usage has no hosted-link
+  quota and supports only local tracking, the live dashboard, and
+  HTML/PNG/PDF/PPTX exports.
 - The subscription purchase surface appears only after the Owner creates a
   local share preview and explicitly chooses to publish a hosted link. The
   Owner completes email verification and payment on
@@ -1189,8 +1191,10 @@ Owner subscription and commercial quotas:
 - V2.0.0 offers manual 30-day monthly and 365-day annual purchases without
   automatic renewal or automatic debit. Initial configurable prices are CNY
   19 monthly and CNY 128 annual; existing orders retain purchase-time price.
+  Pricing surfaces show the direct plan price and term without synthesized
+  monthly-equivalent estimates.
 - Early renewal adds its purchased days to the later of payment time or
-  current expiry and immediately adds its 30/360 creation credits. Unused
+  current expiry and immediately adds its 30/365 creation credits. Unused
   credits accumulate until account expiry. Switching monthly to annual keeps
   remaining days and grants the new credits without proration.
 - A seven-day self-service full refund is available only while no creation
@@ -1223,7 +1227,7 @@ Owner subscription and commercial quotas:
 - Monthly and annual subscriptions both allow at most five active hosted share
   links.
 - Monthly allows up to 30 new share-link creations per billing cycle. Annual
-  allows up to 360 new share-link creations per billing cycle.
+  allows up to 365 new share-link creations per billing cycle.
 - Updating an existing share through `Sync to share` does not consume the
   commercial creation quota. Renewal, revocation, and passcode rotation never
   consume quota and remain available when creation quota is exhausted.
@@ -2076,7 +2080,7 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
      and zero external calls when sharing is inactive remain intact.
 120. V2.0.0 hosted link publishing and renewal require an active Owner monthly
      or annual subscription; third-party reading remains free. Both plans
-     allow five active links; monthly/annual creation quotas are 30/360.
+     allow five active links; monthly/annual creation quotas are 30/365.
      Existing-link sync, renewal, revocation, and passcode rotation do not
      consume creation quota. V2.0.0 exposes only the Alipay server-side
      provider adapter; the provider-neutral contract remains ready for a later

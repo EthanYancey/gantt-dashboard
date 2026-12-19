@@ -57,6 +57,9 @@ test('public pricing page explains plans, refund terms, and Alipay-only checkout
     await expect(page.locator('.plan-block')).toHaveCount(2);
     await expect(page.locator('body')).toContainText('¥19');
     await expect(page.locator('body')).toContainText('¥128');
+    await expect(page.locator('body')).toContainText('365 次');
+    await expect(page.locator('body')).toContainText('免费版无托管额度');
+    await expect(page.locator('body')).not.toContainText('约 ¥');
     await expect(page.locator('body')).toContainText('7 天内');
     await expect(page.locator('body')).not.toContainText('微信支付');
     await expect(page.locator('a[href="/billing/?plan=annual"]')).toBeVisible();

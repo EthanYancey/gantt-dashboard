@@ -17,7 +17,7 @@ acceptance.
 
 - Done: SQLite-backed Owner email verification and sessions, account-global
   entitlement ledger, pending orders, idempotent verified payment/refund
-  ingestion, stacked monthly/annual terms, five-active-link and 30/360
+  ingestion, stacked monthly/annual terms, five-active-link and 30/365
   creation quotas, lapsed-credit expiry, seven-day conditional refunds,
   verified email change, and restrictive database permissions.
 - Done after the original slice: explicit logout/session revoke, 30-day portal
@@ -68,7 +68,7 @@ Skill's zero-network, zero-dependency, no-account default.
 - Initial server-configured prices are CNY 19 monthly and CNY 128 annual.
   Existing orders and terms retain the purchase-time price.
 - Every paid order starts from the later of payment time or current expiry and
-  adds its purchased days. Its 30 or 360 new-link credits are added
+  adds its purchased days. Its 30 or 365 new-link credits are added
   immediately and can accumulate until account expiry. Unused credits expire
   with the subscription. Switching monthly to annual does not forfeit
   remaining days and has no proration credit or automatic refund.
@@ -83,7 +83,7 @@ Skill's zero-network, zero-dependency, no-account default.
 - Monthly and annual subscriptions both allow at most five active hosted share
   links.
 - Monthly includes up to 30 new share-link creations per billing cycle.
-- Annual includes up to 360 new share-link creations per billing cycle.
+- Annual includes up to 365 new share-link creations per billing cycle.
 - Updating an existing share with `Sync to share` does not consume commercial
   quota. Ordinary accounting is governed only by transport abuse limits.
 - Renewing, revoking, or rotating a passcode never consumes quota and must
@@ -174,7 +174,7 @@ interfaces.
 - No hosted link can be created or renewed without an active entitlement;
   local tracking, local preview, local export, and third-party viewing remain
   free.
-- Entitlement tests enforce five active links and 30/360 new-link quotas under
+- Entitlement tests enforce five active links and 30/365 new-link quotas under
   concurrent requests without changing existing-link sync behavior.
 - Early renewal stacks days and credits from the later of payment time or
   current expiry. Expired unused credits do not return after later renewal.

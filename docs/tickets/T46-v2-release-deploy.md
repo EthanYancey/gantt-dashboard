@@ -64,7 +64,7 @@
 
 - Local Relay integration passes on clean Node runtime with synthetic data.
 - Subscription entitlement gates new hosted link creation; monthly/annual
-  five-active-link and 30/360 new-link quotas pass without metering existing
+  five-active-link and 30/365 new-link quotas pass without metering existing
   link syncs, renewals, revocations, or passcode rotation.
 - Full `npm test`, `npm run test:browser`, Skill validation, relay tests, and
   hardening tests pass before deploy.

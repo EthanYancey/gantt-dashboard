@@ -53,6 +53,8 @@ relayTest('public storefront serves home and pricing pages', async () => {
     assert.doesNotMatch(html, /\{\{[A-Z0-9_]+\}\}/);
     assert.match(html, new RegExp(`¥${BILLING_PLANS.monthly.amountFen / 100}`));
     assert.match(html, new RegExp(`¥${BILLING_PLANS.annual.amountFen / 100}`));
+    assert.match(html, /365 次新建额度/);
+    assert.match(html, /免费版无托管额度/);
     assert.doesNotMatch(html, /微信支付|pay-wechat/);
 
     const pricing = await fetch(`${relay.baseUrl}/pricing/`);
@@ -60,6 +62,9 @@ relayTest('public storefront serves home and pricing pages', async () => {
     const pricingHtml = await pricing.text();
     assert.match(pricingHtml, /¥19/);
     assert.match(pricingHtml, /¥128/);
+    assert.match(pricingHtml, /365 次/);
+    assert.match(pricingHtml, /免费版无托管额度/);
+    assert.doesNotMatch(pricingHtml, /约\s*¥/);
     assert.match(pricingHtml, /支付宝电脑网站支付/);
     assert.match(pricingHtml, /7 天内/);
     assert.doesNotMatch(pricingHtml, /\{\{[A-Z0-9_]+\}\}/);
@@ -315,7 +320,7 @@ relayTest('verified provider webhook activates entitlement exposed by the accoun
     assert.equal(stateResponse.status, 200);
     const state = await stateResponse.json();
     assert.equal(state.entitlement.active, true);
-    assert.equal(state.entitlement.newLinkCredits, 360);
+    assert.equal(state.entitlement.newLinkCredits, 365);
   } finally {
     for (const item of fixtures) await item.close();
   }
@@ -346,6 +351,9 @@ relayTest('hosted billing page discloses price, quotas, and refund rules under s
     assert.match(html, /id="payment-section" class="setting-row" hidden/);
     assert.match(html, /¥19/);
     assert.match(html, /¥128/);
+    assert.match(html, /365 次新建额度/);
+    assert.doesNotMatch(html, /约\s*¥/);
+    assert.doesNotMatch(html, /ANNUAL_MONTHLY_PRICE/);
     assert.match(html, /不自动续费/);
     assert.match(html, /7 天内/);
     assert.match(html, /未使用任何新建额度/);

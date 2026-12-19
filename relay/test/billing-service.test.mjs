@@ -195,7 +195,7 @@ relayTest('early renewal and monthly-to-annual purchase stack days and credits',
   });
   assert.equal(annual.amountFen, 12800);
   assert.equal(annual.days, 365);
-  assert.equal(annual.credits, 360);
+  assert.equal(annual.credits, 365);
 
   const paid = billing.recordVerifiedPayment({
     provider: 'alipay',
@@ -207,7 +207,7 @@ relayTest('early renewal and monthly-to-annual purchase stack days and credits',
     status: 'succeeded',
   });
   assert.equal(paid.entitlement.activeUntil, '2028-01-17T08:05:00.000Z');
-  assert.equal(paid.entitlement.newLinkCredits, 390);
+  assert.equal(paid.entitlement.newLinkCredits, 395);
 
   billing.close();
 });

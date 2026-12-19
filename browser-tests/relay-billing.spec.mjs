@@ -60,6 +60,8 @@ test('owner verifies email, confirms terms, and starts Alipay checkout', async (
     await page.locator('#plan-annual').click();
     await expect(page.locator('#plan-annual')).toHaveAttribute('aria-checked', 'true');
     await expect(page.locator('#plan-monthly')).toHaveAttribute('aria-checked', 'false');
+    await expect(page.locator('#plan-annual')).toContainText('365 次新建额度');
+    await expect(page.locator('#plan-annual')).not.toContainText('约 ¥');
 
     await page.locator('#pay-alipay').click();
     await expect(page.locator('#payment-message')).toContainText('请先确认');

@@ -87,13 +87,13 @@ Six copyable walkthroughs live in [recipes/README.md](recipes/README.md), each w
 
 ### Verified evidence
 
-Verified in **v2.1.1** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
+Verified in **v2.1.2** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
 
 | Area | Verified evidence | Scope |
 |---|---|---|
 | Automated tests | `npm test`: 228 local tests, 227 passed, 1 guarded local acceptance test skipped; `npm run test:relay`: 60 passed | Node.js 20/22/24 local CI + Node.js 24 Relay CI |
 | Browser regressions | `npm run test:browser`: 20 passed; dashboard, sharing, billing, refund confirmation, viewer, responsive layout, exports, and offline demo | Playwright Chromium + CI |
-| Performance | Idle dashboard server: **60.4 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **115.6 ms** median | macOS arm64 + Node.js 26, local observation |
+| Performance | Idle dashboard server: **60.5 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **120.7 ms** median | macOS arm64 + Node.js 26, local observation |
 | Package size | npm tarball: **0.75 MB**, **~1.92 MB** unpacked; **73 files** | `npm pack` on macOS arm64 + Node.js 26 |
 | Responsive layout | 1440 / 1120 / 390 px: no horizontal overflow in dashboard, sharing, public refund, workflow, and viewer surfaces | Playwright Chromium + CI |
 | Offline exports | Interactive HTML, PNG, PDF, and editable PPTX; PNG grows beyond 40 tasks and reports overflow explicitly | Automated + browser tests |
@@ -258,9 +258,9 @@ Use the collapsible tabs below. `$GD` means `node /absolute/path/to/current/scri
 
 | Plan | Price | Term | Active hosted links | New hosted-link creations |
 |---|---|---|---|---|
-| **Free** | **CNY 0** | Forever | None | Local tracking, live dashboard, HTML/PNG/PDF/PPTX export, local share preview, and third-party viewing are free |
+| **Free** | **CNY 0** | Forever | None | No hosted-link quota (local tracking, live dashboard, and HTML/PNG/PDF/PPTX exports only) |
 | **Monthly** | **CNY 19** | 30 days | Up to 5 | 30 credits |
-| **Annual** | **CNY 128** | 365 days | Up to 5 | 360 credits |
+| **Annual** | **CNY 128** | 365 days | Up to 5 | 365 credits |
 
 - Hosted links require an active Owner subscription. Viewing a link is always free and needs no account.
 - V2.0.0 has no hosted-share trial. Alipay is supported; WeChat Pay is deferred.

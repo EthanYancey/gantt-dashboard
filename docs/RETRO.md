@@ -930,3 +930,28 @@ and PPTX.
 - Specification: `SPEC.md` and
   `docs/tickets/T52-refund-page-redesign.md`.
 - Release: `docs/releases/v2.1.1.md`.
+
+## 2026-12-19 — v2.1.2 Annual 365 Credits and Pricing Copy
+
+### Durable lessons
+
+1. **Keep plan duration and quota language aligned.** Annual duration and
+   annual creation credits are now both 365, which removes an avoidable
+   support question.
+2. **Do not synthesize derived price estimates on the checkout surface.**
+   Direct price and term are enough for comparison; monthly-equivalent copy
+   adds noise and can drift from the real billing terms.
+3. **Describe the free plan by its actual limits.** Use the explicit “no
+   hosted-link quota” wording instead of listing hosted-related features in
+   the free-plan cell.
+
+### Where lessons live
+
+- Plan configuration: `relay/lib/billing-plans.mjs`.
+- Pricing surfaces: `relay/assets/site/pricing.html`,
+  `relay/assets/site/index.html`, `relay/assets/billing/index.html`.
+- Regression: `relay/test/billing-service.test.mjs`,
+  `relay/test/server.test.mjs`, `browser-tests/relay-site.spec.mjs`,
+  `browser-tests/relay-billing.spec.mjs`.
+- Documentation: `README.md`, `README.zh-CN.md`, `SPEC.md`.
+- Release: `docs/releases/v2.1.2.md`.

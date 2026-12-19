@@ -11,7 +11,7 @@ export const BILLING_PLANS = Object.freeze({
   annual: Object.freeze({
     plan: 'annual',
     days: 365,
-    credits: 360,
+    credits: 365,
     amountFen: 12800,
     currency: 'CNY',
   }),

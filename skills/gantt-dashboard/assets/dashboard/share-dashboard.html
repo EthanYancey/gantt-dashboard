@@ -8,6 +8,66 @@
       <button type="button" class="icon-button" id="share-close" aria-label="Close sharing">×</button>
     </header>
 
+    <section class="share-disclosure-strip" aria-labelledby="share-disclosure-title">
+      <div class="share-disclosure-heading">
+        <p class="share-eyebrow" id="share-disclosure-title">Before you create a hosted link</p>
+        <p class="share-disclosure-lede" id="share-disclosure-lede"></p>
+      </div>
+      <div class="share-trust-grid">
+        <article class="share-trust-card primary">
+          <span class="share-trust-number">01</span>
+          <strong id="share-trust-link-title">Creates one hosted link</strong>
+          <p id="share-trust-link-body"></p>
+        </article>
+        <article class="share-trust-card">
+          <span class="share-trust-number">02</span>
+          <strong id="share-trust-encryption-title">End-to-end encrypted</strong>
+          <p id="share-trust-encryption-body"></p>
+        </article>
+        <article class="share-trust-card">
+          <span class="share-trust-number">03</span>
+          <strong id="share-trust-payer-title">Owner pays, viewers free</strong>
+          <p id="share-trust-payer-body"></p>
+        </article>
+        <article class="share-trust-card">
+          <span class="share-trust-number">04</span>
+          <strong id="share-trust-email-title">Email + code only</strong>
+          <p id="share-trust-email-body"></p>
+        </article>
+      </div>
+    </section>
+
+    <details class="share-pricing-details" id="share-pricing-details">
+      <summary>
+        <span class="share-pricing-summary-copy">
+          <span class="share-pricing-summary-title" id="share-pricing-title">Plans and quotas</span>
+          <span class="share-pricing-summary-subtitle" id="share-pricing-subtitle">Owner pays, viewers free</span>
+        </span>
+        <span class="share-pricing-chevron" aria-hidden="true"></span>
+      </summary>
+      <div class="share-pricing-content">
+        <div class="share-plan-grid">
+          <article class="share-plan-card">
+            <span class="share-plan-name" id="share-plan-free">Free</span>
+            <strong class="share-plan-price" id="share-plan-free-price">CNY 0</strong>
+            <p id="share-plan-free-meta"></p>
+          </article>
+          <article class="share-plan-card featured">
+            <span class="share-plan-name" id="share-plan-monthly">Monthly</span>
+            <strong class="share-plan-price" id="share-plan-monthly-price">CNY 19</strong>
+            <p id="share-plan-monthly-meta"></p>
+          </article>
+          <article class="share-plan-card">
+            <span class="share-plan-name" id="share-plan-annual">Annual</span>
+            <strong class="share-plan-price" id="share-plan-annual-price">CNY 128</strong>
+            <p id="share-plan-annual-meta"></p>
+          </article>
+        </div>
+        <p class="share-pricing-rules" id="share-pricing-rules"></p>
+        <a class="share-pricing-link" id="share-pricing-link" href="https://seekskills.online/pricing/" target="_blank" rel="noopener noreferrer"></a>
+      </div>
+    </details>
+
     <p class="share-error" id="share-error" role="alert" hidden></p>
     <p class="share-notice" id="share-notice" role="status" hidden></p>
 
@@ -17,9 +77,32 @@
           <p class="share-eyebrow" id="share-connect-kicker">Hosted account</p>
           <h3 id="share-connect-title">Connect your hosted account</h3>
         </div>
-        <a class="share-link-button" id="share-portal-link" href="#" target="_blank" rel="noopener noreferrer">Open hosted account</a>
+        <a class="share-button primary" id="share-portal-link" href="#" target="_blank" rel="noopener noreferrer">Open hosted account</a>
       </div>
       <p class="share-help" id="share-connect-help"></p>
+      <ol class="share-flow-steps">
+        <li class="share-flow-step">
+          <span class="share-flow-step-number" aria-hidden="true">1</span>
+          <div>
+            <strong id="share-step-email-title">Verify billing email</strong>
+            <p id="share-step-email-body"></p>
+          </div>
+        </li>
+        <li class="share-flow-step">
+          <span class="share-flow-step-number" aria-hidden="true">2</span>
+          <div>
+            <strong id="share-step-code-title">Copy one-time code</strong>
+            <p id="share-step-code-body"></p>
+          </div>
+        </li>
+        <li class="share-flow-step">
+          <span class="share-flow-step-number" aria-hidden="true">3</span>
+          <div>
+            <strong id="share-step-publish-title">Create encrypted link</strong>
+            <p id="share-step-publish-body"></p>
+          </div>
+        </li>
+      </ol>
       <form class="share-connect-form" id="share-connect-form">
         <label for="share-connect-code" id="share-connect-label">One-time connection code</label>
         <div class="share-inline-form">

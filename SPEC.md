@@ -1352,6 +1352,13 @@ Lifecycle, sync, refresh, and UI:
   short-lived, one-time connection code; the local dashboard exchanges it
   server-side for a 30-day account session stored only in local app data.
   The long-lived session never enters browser output or Agent/CLI JSON.
+- Before connection, the **Share** dialog discloses four facts: publication
+  creates one hosted link and consumes one new-link credit; snapshots are
+  end-to-end encrypted before upload; the Owner pays while viewers remain
+  free; and account setup needs one verified billing email. A collapsed
+  **Plans and quotas** disclosure shows free, monthly, and annual limits
+  without adding another required decision. Opening the hosted account does
+  not upload project data.
 - Owner cards mask the complete viewer link and passcode by default. Reveal
   and copy are explicit Owner actions; the local card also shows pending-sync
   status, expiry, sync time, and retry-publish state. Creation and every sync
@@ -2114,6 +2121,11 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
      operator address; they report the total pending refund amount and are
      suppressed for 24 hours unless the total increases or manual review is
      reached.
+126. The local **Share** dialog keeps the existing email-verification and
+     one-time connection-code backend unchanged, while visibly explaining the
+     hosted-link creation, end-to-end encryption, payer model, email
+     verification path, three connection steps, and collapsed plan/quota
+     disclosure in English and Chinese.
 
 ## 9. Rollout, Rollback, and Migration
 

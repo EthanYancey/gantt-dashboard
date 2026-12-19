@@ -151,9 +151,40 @@ function renderStaticText() {
   setText('share-dialog-title', t('share_title'));
   byId('share-close')?.setAttribute('aria-label', t('share_close'));
 
+  setText('share-disclosure-title', t('share_disclosure_title'));
+  setText('share-disclosure-lede', t('share_disclosure_lede'));
+  setText('share-trust-link-title', t('share_trust_link_title'));
+  setText('share-trust-link-body', t('share_trust_link_body'));
+  setText('share-trust-encryption-title', t('share_trust_encryption_title'));
+  setText('share-trust-encryption-body', t('share_trust_encryption_body'));
+  setText('share-trust-payer-title', t('share_trust_payer_title'));
+  setText('share-trust-payer-body', t('share_trust_payer_body'));
+  setText('share-trust-email-title', t('share_trust_email_title'));
+  setText('share-trust-email-body', t('share_trust_email_body'));
+
+  setText('share-pricing-title', t('share_pricing_title'));
+  setText('share-pricing-subtitle', t('share_pricing_subtitle'));
+  setText('share-plan-free', t('share_plan_free'));
+  setText('share-plan-free-price', t('share_plan_free_price'));
+  setText('share-plan-free-meta', t('share_plan_free_meta'));
+  setText('share-plan-monthly', t('share_plan_monthly'));
+  setText('share-plan-monthly-price', t('share_plan_monthly_price'));
+  setText('share-plan-monthly-meta', t('share_plan_monthly_meta'));
+  setText('share-plan-annual', t('share_plan_annual'));
+  setText('share-plan-annual-price', t('share_plan_annual_price'));
+  setText('share-plan-annual-meta', t('share_plan_annual_meta'));
+  setText('share-pricing-rules', t('share_pricing_rules'));
+  setText('share-pricing-link', t('share_pricing_link'));
+
   setText('share-connect-kicker', t('share_hosted_account_kicker'));
   setText('share-connect-title', t('share_connect_title'));
   setText('share-connect-help', t('share_connect_help'));
+  setText('share-step-email-title', t('share_step_email_title'));
+  setText('share-step-email-body', t('share_step_email_body'));
+  setText('share-step-code-title', t('share_step_code_title'));
+  setText('share-step-code-body', t('share_step_code_body'));
+  setText('share-step-publish-title', t('share_step_publish_title'));
+  setText('share-step-publish-body', t('share_step_publish_body'));
   setText('share-connect-label', t('share_connect_code'));
   byId('share-connect-code')?.setAttribute('placeholder', t('share_connect_placeholder'));
   setText('share-connect-submit', t('share_connect_action'));
@@ -590,11 +621,15 @@ async function refreshOverview() {
   overview = next;
   const portal = byId('share-portal-link');
   const connectedPortal = byId('share-portal-link-connected');
+  const pricingLink = byId('share-pricing-link');
   if (portal && overview.relayOrigin) {
     portal.href = `${overview.relayOrigin}/billing/`;
   }
   if (connectedPortal && overview.relayOrigin) {
     connectedPortal.href = `${overview.relayOrigin}/billing/`;
+  }
+  if (pricingLink && overview.relayOrigin) {
+    pricingLink.href = `${overview.relayOrigin}/pricing/`;
   }
   const shareable = new Set((overview.shareableGoals ?? []).map((goal) => goal.id));
   for (const id of [...selectedGoalIds]) {

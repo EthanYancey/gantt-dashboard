@@ -2512,6 +2512,209 @@ h1 {
   letter-spacing: -0.035em;
 }
 
+.share-disclosure-strip {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid color-mix(in srgb, var(--blue) 22%, var(--border));
+  border-radius: 16px;
+  background:
+    radial-gradient(circle at 92% 8%, color-mix(in srgb, var(--blue) 12%, transparent), transparent 34%),
+    color-mix(in srgb, var(--blue-soft) 46%, var(--surface));
+}
+
+.share-disclosure-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.share-disclosure-heading .share-eyebrow {
+  margin: 0;
+  flex: 0 0 auto;
+}
+
+.share-disclosure-lede {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: right;
+}
+
+.share-trust-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.share-trust-card {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-height: 126px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--surface);
+  box-shadow: 0 1px 0 rgba(15, 23, 42, 0.03);
+}
+
+.share-trust-card.primary {
+  border-color: color-mix(in srgb, var(--blue) 82%, #000);
+  background:
+    radial-gradient(circle at 88% 8%, rgba(255, 255, 255, 0.22), transparent 32%),
+    var(--blue);
+  color: #fff;
+  box-shadow: 0 14px 30px color-mix(in srgb, var(--blue) 24%, transparent);
+}
+
+.share-trust-number {
+  color: color-mix(in srgb, var(--blue) 72%, var(--muted));
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+
+.share-trust-card.primary .share-trust-number {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.share-trust-card strong {
+  font-size: 13px;
+  line-height: 1.25;
+}
+
+.share-trust-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.48;
+}
+
+.share-trust-card.primary p {
+  color: rgba(255, 255, 255, 0.84);
+}
+
+.share-pricing-details {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.share-pricing-details > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 13px 15px;
+  color: var(--text);
+  cursor: pointer;
+  list-style: none;
+}
+
+.share-pricing-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.share-pricing-details > summary:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--focus) 36%, transparent);
+  outline-offset: -3px;
+}
+
+.share-pricing-summary-copy {
+  display: grid;
+  gap: 2px;
+}
+
+.share-pricing-summary-title {
+  font-size: 13px;
+  font-weight: 780;
+}
+
+.share-pricing-summary-subtitle {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.share-pricing-chevron {
+  flex: 0 0 auto;
+  width: 9px;
+  height: 9px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(45deg);
+  transition: transform 160ms ease;
+}
+
+.share-pricing-details[open] .share-pricing-chevron {
+  transform: rotate(225deg) translate(-2px, -2px);
+}
+
+.share-pricing-content {
+  display: grid;
+  gap: 12px;
+  padding: 0 15px 15px;
+  border-top: 1px solid var(--border);
+}
+
+.share-plan-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  padding-top: 14px;
+}
+
+.share-plan-card {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--surface);
+}
+
+.share-plan-card.featured {
+  border-color: color-mix(in srgb, var(--blue) 42%, var(--border));
+  background: color-mix(in srgb, var(--blue-soft) 54%, var(--surface));
+}
+
+.share-plan-name {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.share-plan-price {
+  color: var(--text);
+  font-size: 17px;
+  letter-spacing: -0.02em;
+}
+
+.share-plan-card p,
+.share-pricing-rules {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.share-pricing-link {
+  width: fit-content;
+  color: var(--blue);
+  font-size: 11px;
+  font-weight: 760;
+  text-decoration: none;
+}
+
+.share-pricing-link:hover {
+  text-decoration: underline;
+}
+
 .share-eyebrow {
   margin: 0 0 5px;
   color: var(--blue);
@@ -2552,6 +2755,55 @@ h1 {
 .share-connect-form {
   display: grid;
   gap: 8px;
+}
+
+.share-flow-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.share-flow-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.share-flow-step-number {
+  display: inline-grid;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--blue-soft);
+  color: var(--blue);
+  font-size: 11px;
+  font-weight: 820;
+}
+
+.share-flow-step > div {
+  display: grid;
+  gap: 3px;
+}
+
+.share-flow-step strong {
+  font-size: 12px;
+  line-height: 1.25;
+}
+
+.share-flow-step p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.42;
 }
 
 .share-connect-form label,
@@ -3147,6 +3399,26 @@ h1 {
 
   .share-dialog-head h2 {
     font-size: 22px;
+  }
+
+  .share-disclosure-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .share-disclosure-lede {
+    text-align: left;
+  }
+
+  .share-trust-grid,
+  .share-plan-grid,
+  .share-flow-steps {
+    grid-template-columns: 1fr;
+  }
+
+  .share-trust-card {
+    min-height: 0;
   }
 
   .share-card,
@@ -3829,9 +4101,38 @@ h1 {
     share_kicker: 'Encrypted external sharing',
     share_title: 'Share read-only progress',
     share_close: 'Close sharing',
+    share_disclosure_title: 'Before you create a hosted link',
+    share_disclosure_lede: 'Four details matter before anything is uploaded. Opening the hosted account does not publish data.',
+    share_trust_link_title: 'Creates one hosted link',
+    share_trust_link_body: 'Publishing creates one read-only hosted link and uses one new-link credit. Sync, renew, passcode changes, and revoke do not use new credits.',
+    share_trust_encryption_title: 'End-to-end encrypted',
+    share_trust_encryption_body: 'Snapshots are encrypted before upload. Relay stores ciphertext and routing metadata only, never local project files or raw logs.',
+    share_trust_payer_title: 'Owner pays, viewers free',
+    share_trust_payer_body: 'An active Owner subscription is required to create or manage links. Viewers open links free and need no account.',
+    share_trust_email_title: 'Email + code only',
+    share_trust_email_body: 'Use one billing email and its verification code, copy the one-time local connection code, then paste it here to create the hosted link.',
+    share_pricing_title: 'Plans and quotas',
+    share_pricing_subtitle: 'Owner pays · viewers free',
+    share_plan_free: 'Free',
+    share_plan_free_price: 'CNY 0',
+    share_plan_free_meta: 'No hosted quota · local tracking and exports only',
+    share_plan_monthly: 'Monthly',
+    share_plan_monthly_price: 'CNY 19',
+    share_plan_monthly_meta: '30 days · up to 5 active links · 30 new-link credits',
+    share_plan_annual: 'Annual',
+    share_plan_annual_price: 'CNY 128',
+    share_plan_annual_meta: '365 days · up to 5 active links · 365 new-link credits',
+    share_pricing_rules: 'Viewers open links free and need no account. One new hosted link consumes one credit; sync, renew, passcode change, and revoke do not consume new credits.',
+    share_pricing_link: 'See full pricing and refund terms',
     share_connect_title: 'Connect your hosted account',
     share_hosted_account_kicker: 'Hosted account',
-    share_connect_help: 'Hosted links are created through seekskills.online. Sign in there, choose Connect local dashboard, then paste the one-time code here.',
+    share_connect_help: 'Start in the hosted account. Billing email verification happens there; this dialog only finishes the local connection and encrypted link creation.',
+    share_step_email_title: 'Verify billing email',
+    share_step_email_body: 'Open the hosted account, enter one billing email address, and verify the emailed code. Receipts, quota, expiry, and renewal notices use that address.',
+    share_step_code_title: 'Copy one-time code',
+    share_step_code_body: 'Choose Connect local dashboard and copy the 16-character code. It only binds this computer to that hosted account.',
+    share_step_publish_title: 'Create encrypted link',
+    share_step_publish_body: 'Paste the code here, choose goals and disclosure scope, review the local preview, then confirm publish.',
     share_connect_code: 'One-time connection code',
     share_connect_placeholder: 'Paste the 16-character code',
     share_connect_action: 'Connect',
@@ -4223,9 +4524,38 @@ h1 {
     share_kicker: '加密外部分享',
     share_title: '分享只读进展',
     share_close: '关闭分享面板',
+    share_disclosure_title: '创建托管链接前先确认',
+    share_disclosure_lede: '上传前先看清四件事。打开托管账号不会发布任何项目数据。',
+    share_trust_link_title: '创建一个托管链接',
+    share_trust_link_body: '发布后创建一个只读托管链接，并消耗 1 次新建额度。同步、续期、改密和撤销不消耗新建额度。',
+    share_trust_encryption_title: '端到端加密',
+    share_trust_encryption_body: '快照上传前加密。托管方只保存密文和路由元数据，不保存本地项目文件或原始日志。',
+    share_trust_payer_title: 'Owner 付费，查看免费',
+    share_trust_payer_body: '创建和管理链接需要 Owner 有效订阅。查看方免费打开链接，无需账号。',
+    share_trust_email_title: '只需邮箱 + 验证码',
+    share_trust_email_body: '只需填写一个账单邮箱并完成邮箱验证码校验，再复制一次性本地连接码，回这里粘贴即可完成托管链接创建。',
+    share_pricing_title: '套餐与额度',
+    share_pricing_subtitle: 'Owner 付费 · 查看免费',
+    share_plan_free: '免费',
+    share_plan_free_price: 'CNY 0',
+    share_plan_free_meta: '无托管额度 · 仅本地追踪与导出',
+    share_plan_monthly: '月付',
+    share_plan_monthly_price: 'CNY 19',
+    share_plan_monthly_meta: '30 天 · 最多 5 个活跃链接 · 30 次新建额度',
+    share_plan_annual: '年付',
+    share_plan_annual_price: 'CNY 128',
+    share_plan_annual_meta: '365 天 · 最多 5 个活跃链接 · 365 次新建额度',
+    share_pricing_rules: '查看方免费打开链接且无需账号。每新建一个托管链接消耗 1 次新建额度；同步、续期、改密和撤销不消耗新建额度。',
+    share_pricing_link: '查看完整价格与退款规则',
     share_connect_title: '连接托管账号',
     share_hosted_account_kicker: '托管账号',
-    share_connect_help: '托管链接通过 seekskills.online 创建。请先在那里登录，点击“连接本地看板”，再把一次性连接码粘贴到这里。',
+    share_connect_help: '请先在托管账号中完成账单邮箱验证；这个弹窗只负责完成本机绑定和加密链接创建。',
+    share_step_email_title: '验证账单邮箱',
+    share_step_email_body: '打开托管账号，填写一个账单邮箱地址并输入邮箱验证码。账单、额度、到期和续费提醒都使用这个邮箱。',
+    share_step_code_title: '复制一次性连接码',
+    share_step_code_body: '点击“连接本地看板”，复制 16 位连接码。它只用于绑定这台电脑和该托管账号。',
+    share_step_publish_title: '创建加密链接',
+    share_step_publish_body: '把连接码粘贴到这里，选择目标和披露范围，核对本地预览后确认发布。',
     share_connect_code: '一次性连接码',
     share_connect_placeholder: '粘贴 16 位连接码',
     share_connect_action: '连接',

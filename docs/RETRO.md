@@ -955,3 +955,29 @@ and PPTX.
   `browser-tests/relay-billing.spec.mjs`.
 - Documentation: `README.md`, `README.zh-CN.md`, `SPEC.md`.
 - Release: `docs/releases/v2.1.2.md`.
+
+## 2026-12-19 — v2.1.3 Share Disclosure Modal
+
+### Durable lessons
+
+1. **Explain the hosting model before asking for a connection code.** The
+   local dialog must say who creates a link, who pays, what is encrypted, and
+   what account verification needs before the Owner leaves for the hosted
+   account.
+2. **Keep pricing discoverable without forcing another decision.** A native
+   collapsed disclosure shows plan, quota, and refund terms while keeping the
+   primary path focused on email verification and link creation.
+3. **Keep the bridge explicit.** Email verification happens in the hosted
+   account; the 16-character code only binds this computer to that account.
+   Copy must not imply that the code is the share link or that email is sent
+   to Relay by the local dashboard.
+
+### Where lessons live
+
+- UI: `skills/gantt-dashboard/assets/dashboard/share-dashboard.*`,
+  `skills/gantt-dashboard/assets/dashboard/styles.css`.
+- Localization: `skills/gantt-dashboard/assets/dashboard/i18n.js`.
+- Regression: `browser-tests/share-dashboard.spec.mjs`.
+- Specification: `SPEC.md` and
+  `docs/tickets/T54-share-disclosure-modal.md`.
+- Release: `docs/releases/v2.1.3.md`.

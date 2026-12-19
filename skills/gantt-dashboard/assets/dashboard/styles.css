@@ -2503,6 +2503,209 @@ h1 {
   letter-spacing: -0.035em;
 }
 
+.share-disclosure-strip {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid color-mix(in srgb, var(--blue) 22%, var(--border));
+  border-radius: 16px;
+  background:
+    radial-gradient(circle at 92% 8%, color-mix(in srgb, var(--blue) 12%, transparent), transparent 34%),
+    color-mix(in srgb, var(--blue-soft) 46%, var(--surface));
+}
+
+.share-disclosure-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.share-disclosure-heading .share-eyebrow {
+  margin: 0;
+  flex: 0 0 auto;
+}
+
+.share-disclosure-lede {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: right;
+}
+
+.share-trust-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.share-trust-card {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-height: 126px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--surface);
+  box-shadow: 0 1px 0 rgba(15, 23, 42, 0.03);
+}
+
+.share-trust-card.primary {
+  border-color: color-mix(in srgb, var(--blue) 82%, #000);
+  background:
+    radial-gradient(circle at 88% 8%, rgba(255, 255, 255, 0.22), transparent 32%),
+    var(--blue);
+  color: #fff;
+  box-shadow: 0 14px 30px color-mix(in srgb, var(--blue) 24%, transparent);
+}
+
+.share-trust-number {
+  color: color-mix(in srgb, var(--blue) 72%, var(--muted));
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+
+.share-trust-card.primary .share-trust-number {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.share-trust-card strong {
+  font-size: 13px;
+  line-height: 1.25;
+}
+
+.share-trust-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.48;
+}
+
+.share-trust-card.primary p {
+  color: rgba(255, 255, 255, 0.84);
+}
+
+.share-pricing-details {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.share-pricing-details > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 13px 15px;
+  color: var(--text);
+  cursor: pointer;
+  list-style: none;
+}
+
+.share-pricing-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.share-pricing-details > summary:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--focus) 36%, transparent);
+  outline-offset: -3px;
+}
+
+.share-pricing-summary-copy {
+  display: grid;
+  gap: 2px;
+}
+
+.share-pricing-summary-title {
+  font-size: 13px;
+  font-weight: 780;
+}
+
+.share-pricing-summary-subtitle {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.share-pricing-chevron {
+  flex: 0 0 auto;
+  width: 9px;
+  height: 9px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(45deg);
+  transition: transform 160ms ease;
+}
+
+.share-pricing-details[open] .share-pricing-chevron {
+  transform: rotate(225deg) translate(-2px, -2px);
+}
+
+.share-pricing-content {
+  display: grid;
+  gap: 12px;
+  padding: 0 15px 15px;
+  border-top: 1px solid var(--border);
+}
+
+.share-plan-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  padding-top: 14px;
+}
+
+.share-plan-card {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--surface);
+}
+
+.share-plan-card.featured {
+  border-color: color-mix(in srgb, var(--blue) 42%, var(--border));
+  background: color-mix(in srgb, var(--blue-soft) 54%, var(--surface));
+}
+
+.share-plan-name {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.share-plan-price {
+  color: var(--text);
+  font-size: 17px;
+  letter-spacing: -0.02em;
+}
+
+.share-plan-card p,
+.share-pricing-rules {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.share-pricing-link {
+  width: fit-content;
+  color: var(--blue);
+  font-size: 11px;
+  font-weight: 760;
+  text-decoration: none;
+}
+
+.share-pricing-link:hover {
+  text-decoration: underline;
+}
+
 .share-eyebrow {
   margin: 0 0 5px;
   color: var(--blue);
@@ -2543,6 +2746,55 @@ h1 {
 .share-connect-form {
   display: grid;
   gap: 8px;
+}
+
+.share-flow-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.share-flow-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.share-flow-step-number {
+  display: inline-grid;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--blue-soft);
+  color: var(--blue);
+  font-size: 11px;
+  font-weight: 820;
+}
+
+.share-flow-step > div {
+  display: grid;
+  gap: 3px;
+}
+
+.share-flow-step strong {
+  font-size: 12px;
+  line-height: 1.25;
+}
+
+.share-flow-step p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.42;
 }
 
 .share-connect-form label,
@@ -3138,6 +3390,26 @@ h1 {
 
   .share-dialog-head h2 {
     font-size: 22px;
+  }
+
+  .share-disclosure-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .share-disclosure-lede {
+    text-align: left;
+  }
+
+  .share-trust-grid,
+  .share-plan-grid,
+  .share-flow-steps {
+    grid-template-columns: 1fr;
+  }
+
+  .share-trust-card {
+    min-height: 0;
   }
 
   .share-card,

@@ -266,3 +266,43 @@ test('Alipay payment query signs the request and maps TRADE_SUCCESS', async () =
     true,
   );
 });
+
+test('Alipay query verifies GBK responses from exact raw bytes', async () => {
+  const node = Buffer.concat([
+    Buffer.from('{"msg":"', 'ascii'),
+    Buffer.from([0xbd, 0xbb, 0xd2, 0xd7, 0xb3, 0xc9, 0xb9, 0xa6]),
+    Buffer.from(
+      '","code":"10000","trade_no":"2026121822001450000000000001",'
+      + '"out_trade_no":"ord_abc123","trade_status":"TRADE_SUCCESS",'
+      + '"total_amount":"19.00"}',
+      'ascii',
+    ),
+  ]);
+  const signer = crypto.createSign('RSA-SHA256');
+  signer.update(node);
+  signer.end();
+  const signature = signer.sign(alipayPrivateKey, 'base64');
+  const body = Buffer.concat([
+    Buffer.from('{"alipay_trade_query_response":', 'ascii'),
+    node,
+    Buffer.from(`,"sign":"${signature}"}`, 'ascii'),
+  ]);
+  const adapter = createAlipayAdapter({
+    appId: '2026000000000001',
+    sellerId: '2088000000000001',
+    merchantPrivateKey: merchantPrivateKey.export({ type: 'pkcs8', format: 'pem' }),
+    alipayPublicKey: alipayPublicKey.export({ type: 'spki', format: 'pem' }),
+    notifyUrl: 'https://seekskills.online/api/webhooks/alipay',
+    returnUrl: 'https://seekskills.online/billing/return',
+    fetchImpl: async () => new Response(body, {
+      status: 200,
+      headers: { 'content-type': 'text/html;charset=GBK' },
+    }),
+  });
+
+  const result = await adapter.queryPayment({
+    order: { orderId: 'ord_abc123' },
+  });
+  assert.equal(result.status, 'succeeded');
+  assert.equal(result.transactionId, '2026121822001450000000000001');
+});

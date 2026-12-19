@@ -9,6 +9,9 @@ This directory contains the server-side deployment shape for
 3. Install the application checkout at `/opt/gantt-dashboard`.
 4. Copy `relay.env.example` to `/etc/gantt-relay/relay.env`, replace values,
    and keep the file readable only by the service account.
+   Generate `GANTT_BILLING_CODE_SECRET` once with 32 random bytes encoded as
+   base64url and keep it stable; changing it invalidates pending verification
+   codes, Owner sessions, and local connection codes.
 5. Put payment and email secrets in root-owned `0600` files or the
    environment; never in the repository or browser bundle.
 6. Install `gantt-relay.service` under `/etc/systemd/system/`, then run

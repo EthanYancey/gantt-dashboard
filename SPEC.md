@@ -1220,6 +1220,10 @@ Owner subscription and commercial quotas:
   SkillHub `402` is added
   only if the marketplace explicitly requires it. Provider secrets never
   enter the local Skill, browser client, project state, or Agent output.
+  Alipay synchronous query and refund responses are verified against the
+  exact response-node bytes in their declared charset, including GBK. A
+  production Relay requires a stable `GANTT_BILLING_CODE_SECRET` so Owner
+  sessions and verification codes survive service restarts.
 - Multi-person collaboration, contributor statistics, and collaborator limits
   are post-V2.0.0 work recorded in T48.
 

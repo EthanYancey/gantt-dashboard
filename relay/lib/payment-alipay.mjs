@@ -45,39 +45,66 @@ function canonicalizeRequestParams(params) {
   return canonicalizeParams(params, { includeSignType: true });
 }
 
-function extractRawObject(raw, key) {
-  const marker = JSON.stringify(key);
+function responseCharset(response) {
+  const header = String(response?.headers?.get?.('content-type') ?? '');
+  const match = /charset\s*=\s*([^;]+)/i.exec(header);
+  return (match?.[1] ?? 'utf-8').trim().toLowerCase();
+}
+
+function decodeResponse(raw, charset) {
+  const label = ['gbk', 'gb2312', 'gb18030'].includes(charset) ? 'gbk' : 'utf-8';
+  try {
+    return new TextDecoder(label).decode(raw);
+  } catch {
+    return raw.toString('utf8');
+  }
+}
+
+function extractRawObjectBytes(raw, key, { gbk = false } = {}) {
+  const marker = Buffer.from(JSON.stringify(key), 'ascii');
   const markerIndex = raw.indexOf(marker);
   if (markerIndex < 0) throw new Error('Alipay response node is missing.');
-  const colon = raw.indexOf(':', markerIndex + marker.length);
+  const colon = raw.indexOf(0x3a, markerIndex + marker.length);
   let start = colon + 1;
-  while (/\s/u.test(raw[start])) start += 1;
-  if (raw[start] !== '{') throw new Error('Alipay response node is invalid.');
+  while (start < raw.length && [0x09, 0x0a, 0x0d, 0x20].includes(raw[start])) start += 1;
+  if (raw[start] !== 0x7b) throw new Error('Alipay response node is invalid.');
   let depth = 0;
   let inString = false;
   let escaped = false;
   for (let index = start; index < raw.length; index += 1) {
-    const char = raw[index];
+    const byte = raw[index];
+    if (gbk && byte >= 0x81 && byte <= 0xfe && index + 1 < raw.length) {
+      index += 1;
+      continue;
+    }
     if (escaped) {
       escaped = false;
       continue;
     }
-    if (char === '\\') {
+    if (byte === 0x5c) {
       escaped = true;
       continue;
     }
-    if (char === '"') {
+    if (byte === 0x22) {
       inString = !inString;
       continue;
     }
     if (inString) continue;
-    if (char === '{') depth += 1;
-    if (char === '}') {
+    if (byte === 0x7b) depth += 1;
+    if (byte === 0x7d) {
       depth -= 1;
-      if (depth === 0) return raw.slice(start, index + 1);
+      if (depth === 0) return raw.subarray(start, index + 1);
     }
   }
   throw new Error('Alipay response node is truncated.');
+}
+
+async function readResponse(response) {
+  const raw = Buffer.from(await response.arrayBuffer());
+  const charset = responseCharset(response);
+  const text = decodeResponse(raw, charset);
+  const gbk = ['gbk', 'gb2312', 'gb18030'].includes(charset);
+  return { raw, text, gbk };
 }
 
 export function createAlipayAdapter({
@@ -209,17 +236,17 @@ export function createAlipayAdapter({
         headers: { 'content-type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams(params).toString(),
       });
-      const raw = await response.text();
+      const { raw, text, gbk } = await readResponse(response);
       let parsed;
       try {
-        parsed = JSON.parse(raw);
+        parsed = JSON.parse(text);
       } catch {
         throw new Error('Alipay refund response was not JSON.');
       }
-      const nodeRaw = extractRawObject(raw, 'alipay_trade_refund_response');
+      const nodeRaw = extractRawObjectBytes(raw, 'alipay_trade_refund_response', { gbk });
       if (!parsed?.sign) throw new Error('Alipay refund response signature is missing.');
       const verifier = crypto.createVerify('RSA-SHA256');
-      verifier.update(nodeRaw, 'utf8');
+      verifier.update(nodeRaw);
       verifier.end();
       if (!verifier.verify(publicKey, Buffer.from(parsed.sign, 'base64'))) {
         throw new Error('Alipay refund response signature verification failed.');
@@ -258,17 +285,17 @@ export function createAlipayAdapter({
         headers: { 'content-type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams(params).toString(),
       });
-      const raw = await response.text();
+      const { raw, text, gbk } = await readResponse(response);
       let parsed;
       try {
-        parsed = JSON.parse(raw);
+        parsed = JSON.parse(text);
       } catch {
         throw new Error('Alipay query response was not JSON.');
       }
-      const nodeRaw = extractRawObject(raw, 'alipay_trade_query_response');
+      const nodeRaw = extractRawObjectBytes(raw, 'alipay_trade_query_response', { gbk });
       if (!parsed?.sign) throw new Error('Alipay query response signature is missing.');
       const verifier = crypto.createVerify('RSA-SHA256');
-      verifier.update(nodeRaw, 'utf8');
+      verifier.update(nodeRaw);
       verifier.end();
       if (!verifier.verify(publicKey, Buffer.from(parsed.sign, 'base64'))) {
         throw new Error('Alipay query response signature verification failed.');

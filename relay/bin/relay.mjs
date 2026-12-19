@@ -91,6 +91,7 @@ export async function startRelayFromEnv(env = process.env) {
   }
   const relay = createRelayServer({
     databasePath: config.databasePath,
+    codeSecret: config.billingCodeSecret,
     mailQueue,
     paymentProviders,
   });

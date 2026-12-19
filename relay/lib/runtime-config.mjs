@@ -26,6 +26,11 @@ export function loadRelayRuntimeConfig(env = process.env) {
     throw new Error('GANTT_RELAY_PORT must be a valid TCP port.');
   }
   const databasePath = text(env, 'GANTT_RELAY_DB', '/var/lib/gantt-relay/relay.sqlite');
+  const nodeEnv = text(env, 'NODE_ENV', 'development').toLowerCase();
+  const billingCodeSecret = text(env, 'GANTT_BILLING_CODE_SECRET');
+  if (nodeEnv === 'production' && !billingCodeSecret) {
+    throw new Error('GANTT_BILLING_CODE_SECRET is required in production.');
+  }
 
   let mail = null;
   const mailProvider = text(env, 'GANTT_MAIL_PROVIDER').toLowerCase();
@@ -88,5 +93,12 @@ export function loadRelayRuntimeConfig(env = process.env) {
       notifyUrl: text(env, 'GANTT_WECHAT_NOTIFY_URL', 'https://seekskills.online/api/webhooks/wechat'),
     };
   }
-  return { host, port, databasePath, mail, paymentProviders };
+  return {
+    host,
+    port,
+    databasePath,
+    billingCodeSecret: billingCodeSecret || undefined,
+    mail,
+    paymentProviders,
+  };
 }

@@ -835,3 +835,27 @@ and PPTX.
 - Implementation: `relay/lib/payment-alipay.mjs`.
 - Regression + live proof: `relay/test/payment-alipay.test.mjs`,
   `docs/releases/v2.0.5.md`.
+
+## 2026-12-19 — v2.0.6 Raw Alipay Response Verification
+
+### Durable lessons
+
+1. **Verify provider signatures over the original bytes, not a re-encoded
+   string.** Alipay can return GBK JSON even when the request declares UTF-8.
+   Decode for parsing, but verify the exact response-node bytes.
+2. **Parse the declared charset, then preserve raw bytes.** GBK multibyte
+   sequences can contain bytes that resemble JSON syntax when scanned as
+   ASCII; the raw-node extractor must skip those bytes.
+3. **Production secrets must be stable across restarts.** Requiring
+   `GANTT_BILLING_CODE_SECRET` in production prevents silent invalidation of
+   verification codes, Owner sessions, and local connection codes.
+
+### Where lessons live
+
+- Implementation: `relay/lib/payment-alipay.mjs`,
+  `relay/lib/runtime-config.mjs`.
+- Regression coverage: `relay/test/payment-alipay.test.mjs`,
+  `relay/test/runtime-config.test.mjs`.
+- Deployment contract: `relay/deploy/README.md`,
+  `relay/deploy/relay.env.example`, `SPEC.md`.
+- Release: `docs/releases/v2.0.6.md`.

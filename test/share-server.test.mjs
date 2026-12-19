@@ -5,6 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 
 import { startServer } from '../skills/gantt-dashboard/scripts/lib/server.mjs';
+import { createShareRelayClient } from '../skills/gantt-dashboard/scripts/lib/share-relay-client.mjs';
 import { prepareLocalShare } from '../skills/gantt-dashboard/scripts/lib/share-service.mjs';
 import { readShareRequest } from '../skills/gantt-dashboard/scripts/lib/share-requests.mjs';
 import { initWorkspace } from '../skills/gantt-dashboard/scripts/lib/workspace.mjs';
@@ -17,6 +18,24 @@ const PLAN = {
     tasks: [{ id: 'T01', title: 'Core task', effort: 2 }],
   }],
 };
+
+test('share relay client maps server error envelopes to domain codes', async () => {
+  const client = createShareRelayClient({
+    sessionToken: 'A'.repeat(43),
+    fetchImpl: async () => new Response(JSON.stringify({
+      error: 'hosting_entitlement_required',
+      message: 'An active entitlement is required.',
+    }), {
+      status: 402,
+      headers: { 'content-type': 'application/json' },
+    }),
+  });
+  await assert.rejects(
+    () => client.getAccount(),
+    (error) => error?.code === 'hosting_entitlement_required'
+      && /subscription or 30-day single pass/i.test(error.message),
+  );
+});
 
 function tempDir(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -221,8 +240,10 @@ test('Owner dashboard API connects once, creates a share, and exposes secrets on
           account: { email: 'owner@example.com' },
           entitlement: {
             active: true,
+            kind: 'single',
             activeUntil: '2027-01-17T00:00:00.000Z',
             activeLinks: 1,
+            activeLinkLimit: 1,
             newLinkCredits: 7,
           },
         }), {
@@ -338,8 +359,11 @@ test('Owner dashboard API connects once, creates a share, and exposes secrets on
     const overview = await api('/api/share/overview', 'GET');
     assert.equal(overview.body.connected, true);
     assert.equal(overview.body.entitlement.active, true);
+    assert.equal(overview.body.entitlement.kind, 'single');
     assert.equal(overview.body.entitlement.newLinkCredits, 7);
     assert.equal(overview.body.entitlement.activeLinks, 1);
+    assert.equal(overview.body.entitlement.activeLinkLimit, 1);
+    assert.equal(overview.body.limits.maxActiveLinks, 1);
     assert.equal(overview.body.shares.length, 1);
     const ownerShare = overview.body.shares[0];
     assert.match(ownerShare.link, /^https:\/\/seekskills\.online\/s\/sh_.*#k=/);

@@ -1012,3 +1012,41 @@ and PPTX.
 - Specification: `SPEC.md`, `docs/tickets/T55-unified-billing-flow.md`,
   `docs/tickets/T56-share-quota-visibility.md`.
 - Release: `docs/releases/v2.2.0.md`.
+
+## 2026-12-19 — v2.3.0 Standalone Single Pass
+
+### Durable lessons
+
+1. **Do not overload an experience pass as a subscription add-on.** A CNY 0.99
+   single purchase is a standalone 30-day, one-credit, one-active-link
+   experience product. If an account already has an active subscription, the
+   single pass is unavailable instead of silently extending the subscription.
+2. **Derive the active-link cap from the active product.** Monthly and annual
+   plans allow five links; a single-pass-only entitlement allows one. The cap
+   belongs with the entitlement calculation, not a global constant.
+3. **Separate life-cycle operations from paid creation/renewal.** Existing-link
+   sync, passcode rotation, and revocation remain free. Creating or renewing a
+   link requires an active subscription or active single-pass entitlement, and
+   never consumes another creation credit on renewal.
+4. **Four default surfaces share one offer.** `/billing/`, the public pricing
+   strip, the local Share disclosure, and receipts/reminders must present the
+   same CNY 0.99 / 30-day / 1-credit / 1-link terms.
+5. **Normalize Relay error envelopes at the client boundary.** Relay returns
+   `{ error, message }`; the local client accepts both `code` and `error` so
+   domain failures such as `hosting_entitlement_required` reach the dashboard
+   copy instead of becoming a generic `INVALID_INPUT`.
+
+### Where lessons live
+
+- Billing catalog and entitlement: `relay/lib/billing-plans.mjs`,
+  `relay/lib/billing-service.mjs`, `relay/lib/server.mjs`.
+- Billing and public UI: `relay/assets/billing/*`, `relay/assets/site/*`.
+- Local Share disclosure: `skills/gantt-dashboard/assets/dashboard/share-dashboard.*`,
+  `skills/gantt-dashboard/assets/dashboard/i18n.js`,
+  `skills/gantt-dashboard/assets/dashboard/styles.css`.
+- Regression: `relay/test/billing-service.test.mjs`,
+  `relay/test/server.test.mjs`, `browser-tests/relay-billing.spec.mjs`,
+  `browser-tests/relay-site.spec.mjs`, `browser-tests/share-dashboard.spec.mjs`.
+- Specification and ticket: `SPEC.md`,
+  `docs/tickets/T57-single-experience-pass.md`.
+- Release: `docs/releases/v2.3.0.md`.

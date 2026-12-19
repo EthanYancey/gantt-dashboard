@@ -61,6 +61,16 @@ test('Alipay page checkout signs the exact order with RSA2', () => {
   assert.equal(bizContent.subject, 'Gantt Dashboard monthly subscription');
   assert.equal(bizContent.product_code, 'FAST_INSTANT_TRADE_PAY');
 
+  const single = adapter.createCheckout({
+    orderId: 'ord_single123',
+    plan: 'single',
+    amountFen: 99,
+    currency: 'CNY',
+  });
+  const singleBizContent = JSON.parse(new URL(single.checkoutUrl).searchParams.get('biz_content'));
+  assert.equal(singleBizContent.total_amount, '0.99');
+  assert.equal(singleBizContent.subject, 'Gantt Dashboard 30-day hosted-link pass');
+
   const verified = crypto.verify(
     'RSA-SHA256',
     Buffer.from(canonicalizeRequest(params), 'utf8'),

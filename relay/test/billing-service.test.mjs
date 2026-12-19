@@ -58,6 +58,7 @@ relayTest('verified email creates an Owner account without exposing the code', (
   });
   assert.equal(subscription.account.email, 'owner@example.com');
   assert.equal(subscription.entitlement.active, false);
+  assert.equal(subscription.entitlement.kind, 'none');
   assert.equal(subscription.entitlement.activeLinks, 0);
   assert.equal(subscription.entitlement.newLinkCredits, 0);
 
@@ -119,6 +120,7 @@ relayTest('accepted terms create a pending order and verified payment grants ter
   });
   assert.equal(paid.order.status, 'paid');
   assert.equal(paid.entitlement.active, true);
+  assert.equal(paid.entitlement.kind, 'subscription');
   assert.equal(paid.entitlement.activeUntil, '2027-01-17T08:05:00.000Z');
   assert.equal(paid.entitlement.newLinkCredits, 30);
   const receiptsAfterFirstPayment = deliveries.filter((message) => message.type === 'receipt');
@@ -208,6 +210,262 @@ relayTest('early renewal and monthly-to-annual purchase stack days and credits',
   });
   assert.equal(paid.entitlement.activeUntil, '2028-01-17T08:05:00.000Z');
   assert.equal(paid.entitlement.newLinkCredits, 395);
+
+  billing.close();
+});
+
+relayTest('single experience pass grants thirty days, one credit, and one active link', () => {
+  let sequence = 0;
+  let now = new Date('2026-12-18T08:05:00.000Z');
+  const deliveries = [];
+  const billing = createBillingService({
+    now: () => now,
+    deliverEmail: (message) => deliveries.push(message),
+    generateCode: () => '123456',
+    randomBytes: (size) => {
+      const bytes = Buffer.alloc(size, 7);
+      bytes[0] = sequence;
+      sequence += 1;
+      return bytes;
+    },
+  });
+
+  billing.requestEmailVerification({ email: 'trial@example.com' });
+  const { sessionToken } = billing.verifyEmailCode({
+    email: 'trial@example.com',
+    code: '123456',
+  });
+  const order = billing.createSubscriptionOrder({
+    sessionToken,
+    plan: 'single',
+    provider: 'alipay',
+    termsVersion: 'v1',
+    acceptedTerms: true,
+  });
+  assert.equal(order.plan, 'single');
+  assert.equal(order.amountFen, 99);
+  assert.equal(order.days, 30);
+  assert.equal(order.credits, 1);
+
+  const paid = billing.recordVerifiedPayment({
+    provider: 'alipay',
+    providerEventId: 'evt_single_1',
+    orderId: order.orderId,
+    providerTransactionId: 'txn_single_1',
+    amountFen: 99,
+    currency: 'CNY',
+    status: 'succeeded',
+  });
+  assert.equal(paid.entitlement.active, true);
+  assert.equal(paid.entitlement.kind, 'single');
+  assert.equal(paid.entitlement.activeUntil, '2027-01-17T08:05:00.000Z');
+  assert.equal(paid.entitlement.activeLinkLimit, 1);
+  assert.equal(paid.entitlement.newLinkCredits, 1);
+  const receipt = deliveries.find((message) => message.type === 'receipt');
+  assert.equal(receipt?.plan, 'single');
+  assert.equal(receipt?.days, 30);
+  assert.equal(receipt?.credits, 1);
+
+  const first = billing.reserveNewShare({
+    sessionToken,
+    shareId: 'sh_single_000001',
+  });
+  assert.equal(first.entitlement.activeLinks, 1);
+  assert.equal(first.entitlement.newLinkCredits, 0);
+  assert.throws(
+    () => billing.reserveNewShare({
+      sessionToken,
+      shareId: 'sh_single_000002',
+    }),
+    /active hosted link limit/i,
+  );
+
+  billing.releaseShare({ sessionToken, shareId: 'sh_single_000001' });
+  assert.throws(
+    () => billing.reserveNewShare({
+      sessionToken,
+      shareId: 'sh_single_000003',
+    }),
+    /new-link creation credits/i,
+  );
+
+  const secondOrder = billing.createSubscriptionOrder({
+    sessionToken,
+    plan: 'single',
+    provider: 'alipay',
+    termsVersion: 'v1',
+    acceptedTerms: true,
+  });
+  const renewed = billing.recordVerifiedPayment({
+    provider: 'alipay',
+    providerEventId: 'evt_single_2',
+    orderId: secondOrder.orderId,
+    providerTransactionId: 'txn_single_2',
+    amountFen: 99,
+    currency: 'CNY',
+    status: 'succeeded',
+  });
+  assert.equal(renewed.entitlement.activeUntil, '2027-02-16T08:05:00.000Z');
+  assert.equal(renewed.entitlement.activeLinkLimit, 1);
+  assert.equal(renewed.entitlement.newLinkCredits, 1);
+  const reused = billing.reserveNewShare({
+    sessionToken,
+    shareId: 'sh_single_000004',
+  });
+  assert.equal(reused.entitlement.activeLinks, 1);
+  assert.equal(reused.entitlement.newLinkCredits, 0);
+
+  billing.close();
+});
+
+relayTest('active subscriptions cannot buy a single pass, while single passes can upgrade', () => {
+  let sequence = 0;
+  let now = new Date('2026-12-18T08:05:00.000Z');
+  const billing = createBillingService({
+    now: () => now,
+    deliverEmail: () => {},
+    generateCode: () => '123456',
+    randomBytes: (size) => {
+      const bytes = Buffer.alloc(size, 7);
+      bytes[0] = sequence;
+      sequence += 1;
+      return bytes;
+    },
+  });
+
+  billing.requestEmailVerification({ email: 'member@example.com' });
+  const member = billing.verifyEmailCode({
+    email: 'member@example.com',
+    code: '123456',
+  });
+  const monthly = billing.createSubscriptionOrder({
+    sessionToken: member.sessionToken,
+    plan: 'monthly',
+    provider: 'alipay',
+    termsVersion: 'v1',
+    acceptedTerms: true,
+  });
+  billing.recordVerifiedPayment({
+    provider: 'alipay',
+    providerEventId: 'evt_member_monthly',
+    orderId: monthly.orderId,
+    providerTransactionId: 'txn_member_monthly',
+    amountFen: 1900,
+    currency: 'CNY',
+    status: 'succeeded',
+  });
+  assert.throws(
+    () => billing.createSubscriptionOrder({
+      sessionToken: member.sessionToken,
+      plan: 'single',
+      provider: 'alipay',
+      termsVersion: 'v1',
+      acceptedTerms: true,
+    }),
+    /active subscription already covers/i,
+  );
+
+  billing.requestEmailVerification({ email: 'upgrade@example.com' });
+  const trial = billing.verifyEmailCode({
+    email: 'upgrade@example.com',
+    code: '123456',
+  });
+  const single = billing.createSubscriptionOrder({
+    sessionToken: trial.sessionToken,
+    plan: 'single',
+    provider: 'alipay',
+    termsVersion: 'v1',
+    acceptedTerms: true,
+  });
+  billing.recordVerifiedPayment({
+    provider: 'alipay',
+    providerEventId: 'evt_trial_single',
+    orderId: single.orderId,
+    providerTransactionId: 'txn_trial_single',
+    amountFen: 99,
+    currency: 'CNY',
+    status: 'succeeded',
+  });
+
+  now = new Date('2026-12-18T08:10:00.000Z');
+  const upgrade = billing.createSubscriptionOrder({
+    sessionToken: trial.sessionToken,
+    plan: 'monthly',
+    provider: 'alipay',
+    termsVersion: 'v1',
+    acceptedTerms: true,
+  });
+  const upgraded = billing.recordVerifiedPayment({
+    provider: 'alipay',
+    providerEventId: 'evt_trial_upgrade',
+    orderId: upgrade.orderId,
+    providerTransactionId: 'txn_trial_upgrade',
+    amountFen: 1900,
+    currency: 'CNY',
+    status: 'succeeded',
+  });
+  assert.equal(upgraded.entitlement.activeLinkLimit, 5);
+  assert.equal(upgraded.entitlement.kind, 'subscription');
+  assert.equal(upgraded.entitlement.newLinkCredits, 31);
+  assert.equal(upgraded.entitlement.activeUntil, '2027-02-16T08:05:00.000Z');
+
+  billing.close();
+});
+
+relayTest('an unused single pass can be refunded within seven days', () => {
+  let sequence = 0;
+  let now = new Date('2026-12-18T08:05:00.000Z');
+  const billing = createBillingService({
+    now: () => now,
+    deliverEmail: () => {},
+    generateCode: () => '123456',
+    randomBytes: (size) => {
+      const bytes = Buffer.alloc(size, 7);
+      bytes[0] = sequence;
+      sequence += 1;
+      return bytes;
+    },
+  });
+
+  billing.requestEmailVerification({ email: 'refund-pass@example.com' });
+  const { sessionToken } = billing.verifyEmailCode({
+    email: 'refund-pass@example.com',
+    code: '123456',
+  });
+  const order = billing.createSubscriptionOrder({
+    sessionToken,
+    plan: 'single',
+    provider: 'alipay',
+    termsVersion: 'v1',
+    acceptedTerms: true,
+  });
+  billing.recordVerifiedPayment({
+    provider: 'alipay',
+    providerEventId: 'evt_single_refund',
+    orderId: order.orderId,
+    providerTransactionId: 'txn_single_refund',
+    amountFen: 99,
+    currency: 'CNY',
+    status: 'succeeded',
+  });
+  now = new Date('2026-12-20T08:05:00.000Z');
+  assert.equal(
+    billing.requestSelfServiceRefund({ sessionToken, orderId: order.orderId }).status,
+    'refund_pending',
+  );
+  const refunded = billing.recordVerifiedRefund({
+    provider: 'alipay',
+    providerEventId: 'evt_single_refund_done',
+    orderId: order.orderId,
+    providerRefundId: 'refund_single_done',
+    amountFen: 99,
+    currency: 'CNY',
+    status: 'succeeded',
+  });
+  assert.equal(refunded.entitlement.active, false);
+  assert.equal(refunded.entitlement.kind, 'none');
+  assert.equal(refunded.entitlement.activeLinkLimit, 0);
+  assert.equal(refunded.entitlement.newLinkCredits, 0);
 
   billing.close();
 });

@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { ACTIVE_LINK_LIMIT, BILLING_PLANS } from './billing-plans.mjs';
+import { BILLING_PLANS } from './billing-plans.mjs';
 
 export { BILLING_PLANS };
 
@@ -91,7 +91,10 @@ function defaultGenerateCode() {
 function planSpec(value) {
   const plan = String(value ?? '').trim().toLowerCase();
   if (!Object.hasOwn(BILLING_PLANS, plan)) {
-    throw new BillingError('Subscription plan must be monthly or annual.', 'invalid_plan');
+    throw new BillingError(
+      'Billing plan must be monthly, annual, or single.',
+      'invalid_plan',
+    );
   }
   return BILLING_PLANS[plan];
 }
@@ -122,6 +125,7 @@ function initializeSchema(db) {
       email TEXT NOT NULL UNIQUE,
       email_verified_at TEXT NOT NULL,
       active_until TEXT,
+      active_link_limit INTEGER NOT NULL DEFAULT 0,
       new_link_credits INTEGER NOT NULL DEFAULT 0,
       active_links INTEGER NOT NULL DEFAULT 0,
       credits_used INTEGER NOT NULL DEFAULT 0,
@@ -234,6 +238,12 @@ function initializeSchema(db) {
   addOrderColumn('refund_last_attempt_at', 'TEXT');
   addOrderColumn('refund_last_error', 'TEXT');
   addOrderColumn('refund_manual_review_at', 'TEXT');
+  const accountColumns = new Set(
+    db.prepare('PRAGMA table_info(accounts)').all().map((row) => row.name),
+  );
+  if (!accountColumns.has('active_link_limit')) {
+    db.exec('ALTER TABLE accounts ADD COLUMN active_link_limit INTEGER NOT NULL DEFAULT 0');
+  }
   db.exec(`
     CREATE TABLE IF NOT EXISTS refund_alert_state (
       id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -252,6 +262,9 @@ function initializeSchema(db) {
         SELECT accounts.email FROM accounts WHERE accounts.id = billing_orders.account_id
       )
       WHERE purchase_email IS NULL;
+    UPDATE accounts
+      SET active_link_limit = 5
+      WHERE active_link_limit = 0 AND active_until IS NOT NULL;
   `);
 }
 
@@ -315,14 +328,14 @@ export function createBillingService({
       WHERE id = ?
     `),
     findAccountByEmail: db.prepare(`
-      SELECT id, email, email_verified_at, active_until,
+      SELECT id, email, email_verified_at, active_until, active_link_limit,
              new_link_credits, active_links, credits_used,
              credit_epoch_started_at, created_at, updated_at
       FROM accounts
       WHERE email = ?
     `),
     findAccountById: db.prepare(`
-      SELECT id, email, email_verified_at, active_until,
+      SELECT id, email, email_verified_at, active_until, active_link_limit,
              new_link_credits, active_links, credits_used,
              credit_epoch_started_at, created_at, updated_at
       FROM accounts
@@ -344,7 +357,7 @@ export function createBillingService({
       VALUES (?, ?, ?, ?, ?)
     `),
     findSession: db.prepare(`
-      SELECT a.id, a.email, a.email_verified_at, a.active_until,
+      SELECT a.id, a.email, a.email_verified_at, a.active_until, a.active_link_limit,
              a.new_link_credits, a.active_links, a.credits_used,
              a.credit_epoch_started_at, a.created_at, a.updated_at
       FROM account_sessions s
@@ -458,11 +471,11 @@ export function createBillingService({
     `),
     updateAccountEntitlement: db.prepare(`
       UPDATE accounts
-      SET active_until = ?, new_link_credits = ?, updated_at = ?
+      SET active_until = ?, active_link_limit = ?, new_link_credits = ?, updated_at = ?
       WHERE id = ?
     `),
     listEntitlementOrders: db.prepare(`
-      SELECT id, paid_at, days, credits
+      SELECT id, plan, paid_at, days, credits
       FROM billing_orders
       WHERE account_id = ? AND status = 'paid'
         AND paid_at IS NOT NULL
@@ -607,6 +620,7 @@ export function createBillingService({
       email: row.email,
       emailVerifiedAt: row.email_verified_at,
       activeUntil: row.active_until,
+      activeLinkLimit: Number(row.active_link_limit ?? 0),
       newLinkCredits: Number(row.new_link_credits),
       activeLinks: Number(row.active_links),
       creditsUsed: Number(row.credits_used),
@@ -631,13 +645,21 @@ export function createBillingService({
   }
 
   function entitlementFromAccount(account, current) {
-    const active = Boolean(account.activeUntil && account.activeUntil > current);
+    const kind = entitlementKindFromAccount(account, current);
+    const active = kind !== 'none';
     return {
       active,
+      kind,
       activeUntil: active ? account.activeUntil : null,
       activeLinks: active ? account.activeLinks : 0,
+      activeLinkLimit: active ? account.activeLinkLimit : 0,
       newLinkCredits: active ? account.newLinkCredits : 0,
     };
+  }
+
+  function entitlementKindFromAccount(account, current) {
+    if (!account.activeUntil || account.activeUntil <= current) return 'none';
+    return Number(account.activeLinkLimit) > 1 ? 'subscription' : 'single';
   }
 
   function orderFromRow(row) {
@@ -698,16 +720,23 @@ export function createBillingService({
       account.creditEpochStartedAt,
     );
     let activeUntil = null;
+    let activeLinkLimit = 0;
     let purchasedCredits = 0;
     for (const order of orders) {
       const paidAt = order.paid_at;
       const startsAt = activeUntil && activeUntil > paidAt ? activeUntil : paidAt;
       activeUntil = addDays(startsAt, Number(order.days));
+      const orderPlan = BILLING_PLANS[order.plan];
+      activeLinkLimit = Math.max(
+        activeLinkLimit,
+        Number(orderPlan?.activeLinkLimit ?? 0),
+      );
       purchasedCredits += Number(order.credits);
     }
     const newLinkCredits = Math.max(0, purchasedCredits - account.creditsUsed);
     statements.updateAccountEntitlement.run(
       activeUntil,
+      activeLinkLimit,
       newLinkCredits,
       updatedAt,
       accountId,
@@ -1083,6 +1112,16 @@ export function createBillingService({
       }
       const account = accountFromSession(sessionToken);
       const spec = planSpec(plan);
+      if (
+        spec.plan === 'single'
+        && entitlementKindFromAccount(account, nowIso(now)) === 'subscription'
+      ) {
+        throw new BillingError(
+          'An active subscription already covers hosted links. Buy the single experience pass only after it expires.',
+          'active_subscription',
+          409,
+        );
+      }
       const normalizedProvider = paymentProvider(provider);
       const createdAt = nowIso(now);
       const expiryCutoff = new Date(
@@ -1515,11 +1554,20 @@ export function createBillingService({
         const current = nowIso(now);
         const refreshed = accountFromRow(statements.findAccountById.get(account.id));
         if (!refreshed.activeUntil || refreshed.activeUntil <= current) {
-          throw new BillingError('An active subscription is required to create a hosted link.', 'subscription_required', 402);
+          throw new BillingError(
+            'An active subscription or 30-day single pass is required to create a hosted link.',
+            'hosting_entitlement_required',
+            402,
+          );
         }
         const activeLinks = Number(statements.countActiveShares.get(account.id).count);
-        if (activeLinks >= ACTIVE_LINK_LIMIT) {
-          throw new BillingError('The account has reached its active hosted link limit.', 'active_link_limit', 409);
+        const activeLinkLimit = Number(refreshed.activeLinkLimit) || 1;
+        if (activeLinks >= activeLinkLimit) {
+          throw new BillingError(
+            `The account has reached its active hosted link limit (${activeLinkLimit}).`,
+            'active_link_limit',
+            409,
+          );
         }
         if (refreshed.newLinkCredits <= 0) {
           throw new BillingError('No new-link creation credits remain.', 'creation_quota_exhausted', 409);

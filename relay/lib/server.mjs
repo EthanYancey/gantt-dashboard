@@ -46,6 +46,10 @@ const PLAN_COPY_TOKENS = Object.freeze({
   ANNUAL_DAYS: String(BILLING_PLANS.annual.days),
   ANNUAL_CREDITS: String(BILLING_PLANS.annual.credits),
   ANNUAL_PRICE: priceLabel(BILLING_PLANS.annual.amountFen),
+  SINGLE_DAYS: String(BILLING_PLANS.single.days),
+  SINGLE_CREDITS: String(BILLING_PLANS.single.credits),
+  SINGLE_LINK_LIMIT: String(BILLING_PLANS.single.activeLinkLimit),
+  SINGLE_PRICE: priceLabel(BILLING_PLANS.single.amountFen),
 });
 
 function renderPlanCopy(html) {
@@ -473,7 +477,17 @@ export function createRelayServer({
       }
       const renewMatch = /^\/api\/shares\/(sh_[A-Za-z0-9_-]{16,})\/renew$/.exec(url.pathname);
       if (request.method === 'POST' && renewMatch) {
-        const account = billing.getAccountState({ sessionToken: ownerSessionToken(request) }).account;
+        const accountState = billing.getAccountState({
+          sessionToken: ownerSessionToken(request),
+        });
+        if (!accountState.entitlement.active) {
+          throw new BillingError(
+            'An active subscription or 30-day single pass is required to renew a hosted link.',
+            'hosting_entitlement_required',
+            409,
+          );
+        }
+        const account = accountState.account;
         const body = await readJsonBody(request);
         const expiresDays = Number(body.expiresDays);
         if (![7, 14, 30].includes(expiresDays)) {

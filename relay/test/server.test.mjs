@@ -53,6 +53,9 @@ relayTest('public storefront serves home and redirects pricing to billing', asyn
     assert.doesNotMatch(html, /\{\{[A-Z0-9_]+\}\}/);
     assert.match(html, new RegExp(`¥${BILLING_PLANS.monthly.amountFen / 100}`));
     assert.match(html, new RegExp(`¥${BILLING_PLANS.annual.amountFen / 100}`));
+    assert.match(html, new RegExp(`¥${BILLING_PLANS.single.amountFen / 100}`));
+    assert.match(html, /30 天单次体验包|30 天体验包/);
+    assert.match(html, /最多 1 个活跃链接/);
     assert.match(html, /365 次新建额度/);
     assert.match(html, /免费版无托管额度/);
     assert.doesNotMatch(html, /微信支付|pay-wechat/);
@@ -63,6 +66,9 @@ relayTest('public storefront serves home and redirects pricing to billing', asyn
     const pricingHtml = await (await fetch(`${relay.baseUrl}/billing/`)).text();
     assert.match(pricingHtml, /¥19/);
     assert.match(pricingHtml, /¥128/);
+    assert.match(pricingHtml, /¥0\.99/);
+    assert.match(pricingHtml, /id="plan-single"/);
+    assert.match(pricingHtml, /最多 1 个活跃链接/);
     assert.match(pricingHtml, /365 次/);
     assert.match(pricingHtml, /免费版无托管额度/);
     assert.doesNotMatch(pricingHtml, /约\s*¥/);
@@ -320,6 +326,8 @@ relayTest('verified provider webhook activates entitlement exposed by the accoun
     assert.equal(stateResponse.status, 200);
     const state = await stateResponse.json();
     assert.equal(state.entitlement.active, true);
+    assert.equal(state.entitlement.kind, 'subscription');
+    assert.equal(state.entitlement.activeLinkLimit, 5);
     assert.equal(state.entitlement.newLinkCredits, 365);
   } finally {
     for (const item of fixtures) await item.close();
@@ -340,21 +348,25 @@ relayTest('hosted billing page discloses price, quotas, and refund rules under s
     assert.match(html, /id="email-form"/);
     assert.match(html, /id="plan-monthly"/);
     assert.match(html, /id="plan-annual"/);
+    assert.match(html, /id="plan-single"/);
     assert.match(html, /id="terms-accepted"/);
     assert.match(html, /id="shares-section"/);
     assert.match(html, /id="shares-list"/);
-    assert.match(html, /订阅账号就是接收账单的邮箱/);
+    assert.match(html, /订阅或体验账号就是接收账单的邮箱/);
     assert.match(html, /账单、额度、到期和续费提醒/);
     assert.match(html, /完成邮箱验证后才能创建支付订单/);
-    assert.match(html, /订阅账号 \/ 接收账单邮箱（同一个邮箱）/);
+    assert.match(html, /订阅或体验账号 \/ 接收账单邮箱（同一个邮箱）/);
     assert.match(html, /id="plans-section" class="setting-row plan-row"/);
     assert.doesNotMatch(html, /id="plans-section"[^>]*\shidden/);
     assert.match(html, /id="payment-section" class="setting-row" hidden/);
     assert.match(html, /id="checkout-steps"/);
     assert.match(html, /选择月付/);
     assert.match(html, /选择年付/);
+    assert.match(html, /选择体验包/);
     assert.match(html, /¥19/);
     assert.match(html, /¥128/);
+    assert.match(html, /¥0\.99/);
+    assert.match(html, /最多 1 个活跃链接/);
     assert.match(html, /365 次新建额度/);
     assert.doesNotMatch(html, /约\s*¥/);
     assert.doesNotMatch(html, /ANNUAL_MONTHLY_PRICE/);
@@ -555,7 +567,7 @@ relayTest('receipt refund link renders conditions and completes refund after exp
     assert.match(pageHtml, /class="refund-summary"/);
     assert.match(pageHtml, /class="condition-list"/);
     assert.match(pageHtml, /id="refund-status"[^>]*aria-live="polite"/);
-    assert.match(pageHtml, /同一订阅邮箱/);
+    assert.match(pageHtml, /同一购买邮箱/);
     assert.match(pageHtml, /\/billing\/refund\.css/);
     assert.match(pageHtml, /\/billing\/refund\.js/);
 
@@ -781,6 +793,137 @@ relayTest('owner creates an encrypted share once and updates it without another 
     now = new Date('2026-12-26T08:00:00.000Z');
     assert.equal((await fetch(`${fixture.baseUrl}/api/shares/${protectedId}/snapshot`)).status, 404);
     assert.equal(await fixture.relay.shareStore.get(protectedId), null);
+    assert.equal(fixture.relay.billing.getAccountState({ sessionToken }).entitlement.activeLinks, 0);
+  } finally {
+    await fixture.close();
+  }
+});
+
+relayTest('expired entitlement still allows existing-link sync, passcode rotation, and revoke without 402', async () => {
+  let sequence = 0;
+  let now = new Date('2026-12-18T08:00:00.000Z');
+  const fixture = await startRelay(() => {}, {
+    now: () => now,
+    randomBytes: (size) => {
+      const bytes = Buffer.alloc(size, 13);
+      bytes[0] = sequence;
+      sequence += 1;
+      return bytes;
+    },
+  });
+  try {
+    await fetch(`${fixture.baseUrl}/api/billing/email/request`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'expired@example.com' }),
+    });
+    const verifyResponse = await fetch(`${fixture.baseUrl}/api/billing/email/verify`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'expired@example.com', code: '123456' }),
+    });
+    let cookie = verifyResponse.headers.get('set-cookie').split(';', 1)[0];
+    let sessionToken = cookie.slice('gd_owner_session='.length);
+    const order = fixture.relay.billing.createSubscriptionOrder({
+      sessionToken,
+      plan: 'monthly',
+      provider: 'alipay',
+      termsVersion: 'v1',
+      acceptedTerms: true,
+    });
+    fixture.relay.billing.recordVerifiedPayment({
+      provider: 'alipay',
+      providerEventId: 'evt_expired_entitlement',
+      orderId: order.orderId,
+      providerTransactionId: 'txn_expired_entitlement',
+      amountFen: 1900,
+      currency: 'CNY',
+      status: 'succeeded',
+    });
+
+    now = new Date('2027-01-16T08:00:00.000Z');
+    const shareId = 'sh_expiredsync000001';
+    const envelope = {
+      version: 1,
+      algorithm: 'AES-256-GCM',
+      iv: 'AAAAAAAAAAAAAAAA',
+      ciphertext: 'YWJjZA',
+      tag: 'AAAAAAAAAAAAAAAAAAAAAA',
+    };
+    const createResponse = await fetch(`${fixture.baseUrl}/api/shares/${shareId}`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({
+        preset: 'standard',
+        expiresDays: 30,
+        passwordProtected: true,
+        passcodeVerifier: 'verifier_old',
+        envelope,
+      }),
+    });
+    assert.equal(createResponse.status, 201);
+
+    now = new Date('2027-01-18T08:00:00.000Z');
+    await fetch(`${fixture.baseUrl}/api/billing/email/request`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'expired@example.com' }),
+    });
+    const refreshedVerify = await fetch(`${fixture.baseUrl}/api/billing/email/verify`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'expired@example.com', code: '123456' }),
+    });
+    assert.equal(refreshedVerify.status, 200);
+    cookie = refreshedVerify.headers.get('set-cookie').split(';', 1)[0];
+    sessionToken = cookie.slice('gd_owner_session='.length);
+
+    const blockedNew = await fetch(`${fixture.baseUrl}/api/shares/sh_expirednew0000001`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({
+        preset: 'standard',
+        expiresDays: 14,
+        passwordProtected: false,
+        envelope,
+      }),
+    });
+    assert.equal(blockedNew.status, 402);
+    assert.equal((await blockedNew.json()).error, 'hosting_entitlement_required');
+
+    const blockedRenew = await fetch(`${fixture.baseUrl}/api/shares/${shareId}/renew`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({ expiresDays: 14 }),
+    });
+    assert.equal(blockedRenew.status, 409);
+    assert.equal((await blockedRenew.json()).error, 'hosting_entitlement_required');
+
+    const synced = await fetch(`${fixture.baseUrl}/api/shares/${shareId}`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({
+        preset: 'minimal',
+        expiresDays: 14,
+        passwordProtected: true,
+        passcodeVerifier: 'verifier_old',
+        envelope: { ...envelope, ciphertext: 'ZWZnaA' },
+      }),
+    });
+    assert.equal(synced.status, 200);
+
+    const rotated = await fetch(`${fixture.baseUrl}/api/shares/${shareId}/passcode`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({ passcodeVerifier: 'verifier_new' }),
+    });
+    assert.equal(rotated.status, 200);
+
+    const revoked = await fetch(`${fixture.baseUrl}/api/shares/${shareId}`, {
+      method: 'DELETE',
+      headers: { cookie },
+    });
+    assert.equal(revoked.status, 204);
     assert.equal(fixture.relay.billing.getAccountState({ sessionToken }).entitlement.activeLinks, 0);
   } finally {
     await fixture.close();

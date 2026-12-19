@@ -2661,7 +2661,7 @@ h1 {
 
 .share-plan-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 9px;
   padding-top: 14px;
 }
@@ -4175,7 +4175,7 @@ h1 {
     share_trust_encryption_title: 'End-to-end encrypted',
     share_trust_encryption_body: 'Snapshots are encrypted before upload. Relay stores ciphertext and routing metadata only, never local project files or raw logs.',
     share_trust_payer_title: 'Owner pays, viewers free',
-    share_trust_payer_body: 'An active Owner subscription is required to create or manage links. Viewers open links free and need no account.',
+    share_trust_payer_body: 'Creating or renewing a link requires an active Owner subscription or 30-day single pass. Existing-link sync, passcode rotation, and revoke remain free. Viewers open links free and need no account.',
     share_trust_email_title: 'Email + code only',
     share_trust_email_body: 'Use one billing email and its verification code, copy the one-time local connection code, then paste it here to create the hosted link.',
     share_pricing_title: 'Plans and quotas',
@@ -4189,7 +4189,10 @@ h1 {
     share_plan_annual: 'Annual',
     share_plan_annual_price: 'CNY 128',
     share_plan_annual_meta: '365 days · up to 5 active links · 365 new-link credits',
-    share_pricing_rules: 'Viewers open links free and need no account. One new hosted link consumes one credit; sync, renew, passcode change, and revoke do not consume new credits.',
+    share_plan_single: '30-day single pass',
+    share_plan_single_price: 'CNY 0.99',
+    share_plan_single_meta: '30 days · up to 1 active link · 1 new-link credit · standalone, not an add-on',
+    share_pricing_rules: 'Viewers open links free and need no account. One new hosted link consumes one credit; sync, renew, passcode change, and revoke do not consume new credits. A single purchase is a standalone 30-day pass, not a subscription add-on.',
     share_pricing_link: 'See full pricing and refund terms',
     share_connect_title: 'Connect your hosted account',
     share_hosted_account_kicker: 'Hosted account',
@@ -4307,9 +4310,9 @@ h1 {
     share_error_connect: 'Could not connect the hosted account.',
     share_error_action: 'The action could not be completed.',
     share_error_reconnect: 'Hosted account connection expired. Reconnect this computer.',
-    share_error_subscription: 'An active subscription is required to create or renew hosted links.',
-    share_error_active_limit: 'This account already has the maximum of five active hosted links.',
-    share_error_quota: 'No new-link credits remain in the current subscription.',
+    share_error_subscription: 'Creating or renewing hosted links requires an active subscription or 30-day single pass.',
+    share_error_active_limit: 'This account has reached its active hosted-link limit.',
+    share_error_quota: 'No new-link credits remain in the current subscription or 30-day single pass.',
     share_error_connect_code: 'The connection code is invalid or expired. Create a new code in the hosted account portal.',
     share_error_link: 'Hosted link was not found or is no longer available.',
   },
@@ -4606,7 +4609,7 @@ h1 {
     share_trust_encryption_title: '端到端加密',
     share_trust_encryption_body: '快照上传前加密。托管方只保存密文和路由元数据，不保存本地项目文件或原始日志。',
     share_trust_payer_title: 'Owner 付费，查看免费',
-    share_trust_payer_body: '创建和管理链接需要 Owner 有效订阅。查看方免费打开链接，无需账号。',
+    share_trust_payer_body: '创建或续期链接需要 Owner 有效订阅或 30 天单次体验包。同步已有链接、轮换访问密码和撤销保持免费；查看方免费打开链接，无需账号。',
     share_trust_email_title: '只需邮箱 + 验证码',
     share_trust_email_body: '只需填写一个账单邮箱并完成邮箱验证码校验，再复制一次性本地连接码，回这里粘贴即可完成托管链接创建。',
     share_pricing_title: '套餐与额度',
@@ -4620,7 +4623,10 @@ h1 {
     share_plan_annual: '年付',
     share_plan_annual_price: 'CNY 128',
     share_plan_annual_meta: '365 天 · 最多 5 个活跃链接 · 365 次新建额度',
-    share_pricing_rules: '查看方免费打开链接且无需账号。每新建一个托管链接消耗 1 次新建额度；同步、续期、改密和撤销不消耗新建额度。',
+    share_plan_single: '30 天体验包',
+    share_plan_single_price: 'CNY 0.99',
+    share_plan_single_meta: '30 天 · 最多 1 个活跃链接 · 1 次新建额度 · 独立体验，不是加购',
+    share_pricing_rules: '查看方免费打开链接且无需账号。每新建一个托管链接消耗 1 次新建额度；同步、续期、改密和撤销不消耗新建额度。单次购买固定为独立 30 天体验包，不是订阅加购。',
     share_pricing_link: '查看完整价格与退款规则',
     share_connect_title: '连接托管账号',
     share_hosted_account_kicker: '托管账号',
@@ -4738,9 +4744,9 @@ h1 {
     share_error_connect: '无法连接托管账号。',
     share_error_action: '操作未能完成。',
     share_error_reconnect: '托管账号连接已失效，请重新连接这台电脑。',
-    share_error_subscription: '创建或续期托管链接需要有效的订阅。',
-    share_error_active_limit: '该账号已有最多 5 个活跃托管链接。',
-    share_error_quota: '当前订阅已没有剩余的新建链接额度。',
+    share_error_subscription: '创建或续期托管链接需要有效的订阅或 30 天单次体验包。',
+    share_error_active_limit: '该账号已达到活跃托管链接上限。',
+    share_error_quota: '当前订阅或 30 天体验包已没有剩余的新建链接额度。',
     share_error_connect_code: '连接码无效或已过期，请在托管账号页面重新生成。',
     share_error_link: '托管链接不存在或已不可用。',
   },

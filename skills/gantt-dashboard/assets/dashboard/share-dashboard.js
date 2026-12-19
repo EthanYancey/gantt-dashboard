@@ -19,6 +19,7 @@ const SHARE_ERROR_KEYS = {
   invalid_session: 'share_error_reconnect',
   authentication_required: 'share_error_reconnect',
   subscription_required: 'share_error_subscription',
+  hosting_entitlement_required: 'share_error_subscription',
   active_link_limit: 'share_error_active_limit',
   creation_quota_exhausted: 'share_error_quota',
   invalid_connect_code: 'share_error_connect_code',
@@ -173,6 +174,9 @@ function renderStaticText() {
   setText('share-plan-annual', t('share_plan_annual'));
   setText('share-plan-annual-price', t('share_plan_annual_price'));
   setText('share-plan-annual-meta', t('share_plan_annual_meta'));
+  setText('share-plan-single', t('share_plan_single'));
+  setText('share-plan-single-price', t('share_plan_single_price'));
+  setText('share-plan-single-meta', t('share_plan_single_meta'));
   setText('share-pricing-rules', t('share_pricing_rules'));
   setText('share-pricing-link', t('share_pricing_link'));
 
@@ -576,7 +580,11 @@ function renderShares() {
       }
       const renew = element('button', 'share-button subtle', t('share_renew'));
       renew.type = 'button';
-      renew.disabled = !overview.connected;
+      renew.disabled = !overview.connected
+        || Boolean(overview.entitlement && !overview.entitlement.active);
+      if (renew.disabled && overview.connected) {
+        renew.title = t('share_error_subscription');
+      }
       renew.addEventListener('click', () => {
         const days = Number(renewSelect.value);
         openActionDialog({

@@ -489,7 +489,7 @@ a { color: inherit; }
 
 .pricing-strip {
   display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  grid-template-columns: 1fr;
   align-items: stretch;
   gap: 24px;
 }
@@ -513,11 +513,11 @@ a { color: inherit; }
 }
 .price-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
 }
 .price-option {
-  padding: 30px;
+  padding: 24px;
   background: var(--surface);
   border-radius: var(--radius);
 }

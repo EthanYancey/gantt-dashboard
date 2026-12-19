@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { checkoutSubjectForPlan } from './billing-plans.mjs';
 
 function requireString(value, field) {
   const text = String(value ?? '').trim();
@@ -82,7 +83,7 @@ export function createWechatPayAdapter({
       const body = JSON.stringify({
         appid: normalizedAppId,
         mchid: normalizedMchId,
-        description: `Gantt Dashboard ${plan} subscription`,
+        description: checkoutSubjectForPlan(plan),
         out_trade_no: orderId,
         notify_url: normalizedNotifyUrl,
         amount: {

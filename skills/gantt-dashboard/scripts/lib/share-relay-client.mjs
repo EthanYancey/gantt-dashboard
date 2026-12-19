@@ -34,22 +34,27 @@ async function readResponseBody(response) {
 }
 
 function relayError(status, body, fallback) {
-  const code = typeof body?.code === 'string' && body.code ? body.code : `http_${status}`;
+  const code = (typeof body?.code === 'string' && body.code)
+    || (typeof body?.error === 'string' && body.error)
+    || `http_${status}`;
   const safeMessages = {
     authentication_required: 'Hosted account connection expired. Reconnect it in the local Owner dashboard.',
-    subscription_required: 'An active subscription is required to create or renew hosted links.',
-    active_link_limit: 'The account already has the maximum of five active hosted links.',
-    creation_quota_exhausted: 'No new-link credits remain in the current subscription.',
+    subscription_required: 'An active subscription or 30-day single pass is required to create or renew hosted links.',
+    hosting_entitlement_required: 'An active subscription or 30-day single pass is required to create or renew hosted links.',
+    active_link_limit: 'The account has reached its active hosted-link limit.',
+    creation_quota_exhausted: 'No new-link credits remain in the current subscription or 30-day single pass.',
     share_not_found: 'Hosted share was not found or is no longer active.',
     share_unavailable: 'Hosted share is no longer available.',
     invalid_share_envelope: 'Relay rejected the encrypted snapshot format.',
     invalid_connect_code: 'The local connection code is invalid or expired. Create a new code in the hosted account portal.',
     invalid_session: 'Hosted account connection expired. Reconnect it in the local Owner dashboard.',
   };
-  return new ValidationError(
+  const error = new ValidationError(
     safeMessages[code] ?? `Relay request failed (${status}${fallback ? `: ${fallback}` : ''}).`,
     code,
   );
+  error.code = code;
+  return error;
 }
 
 export function createShareRelayClient({

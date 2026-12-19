@@ -87,13 +87,13 @@ Six copyable walkthroughs live in [recipes/README.md](recipes/README.md), each w
 
 ### Verified evidence
 
-Verified in **v2.2.0** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
+Verified in **v2.3.0** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
 
 | Area | Verified evidence | Scope |
 |---|---|---|
-| Automated tests | `npm test`: 228 local tests, 227 passed, 1 guarded local acceptance test skipped; `npm run test:relay`: 60 passed | Node.js 20/22/24 local CI + Node.js 24 Relay CI |
-| Browser regressions | `npm run test:browser`: 20 passed; dashboard, sharing, billing, refund confirmation, viewer, responsive layout, exports, and offline demo | Playwright Chromium + CI |
-| Performance | Idle dashboard server: **60.9 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **122.8 ms** median | macOS arm64 + Node.js 26, local observation |
+| Automated tests | `npm test`: 229 local tests, 228 passed, 1 guarded local acceptance test skipped; `npm run test:relay`: 65 passed | Node.js 20/22/24 local CI + Node.js 24 Relay CI |
+| Browser regressions | `npm run test:browser`: 22 passed; dashboard, sharing, billing, refund confirmation, viewer, responsive layout, exports, and offline demo | Playwright Chromium + CI |
+| Performance | Idle dashboard server: **58.6 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **116.0 ms** median | macOS arm64 + Node.js 26, local observation |
 | Package size | npm tarball: **0.76 MB**, **~1.94 MB** unpacked; **73 files** | `npm pack` on macOS arm64 + Node.js 26 |
 | Responsive layout | 1440 / 1120 / 390 px: no horizontal overflow in dashboard, sharing, public refund, workflow, and viewer surfaces | Playwright Chromium + CI |
 | Offline exports | Interactive HTML, PNG, PDF, and editable PPTX; PNG grows beyond 40 tasks and reports overflow explicitly | Automated + browser tests |
@@ -261,9 +261,10 @@ Use the collapsible tabs below. `$GD` means `node /absolute/path/to/current/scri
 | **Free** | **CNY 0** | Forever | None | No hosted-link quota (local tracking, live dashboard, and HTML/PNG/PDF/PPTX exports only) |
 | **Monthly** | **CNY 19** | 30 days | Up to 5 | 30 credits |
 | **Annual** | **CNY 128** | 365 days | Up to 5 | 365 credits |
+| **Single pass** | **CNY 0.99** | 30 days | Up to 1 | 1 credit |
 
-- Hosted links require an active Owner subscription. Viewing a link is always free and needs no account.
-- V2.0.0 has no hosted-share trial. Alipay is supported; WeChat Pay is deferred.
+- Creating or renewing a hosted link requires an active Owner monthly/annual subscription or 30-day single pass. The single pass is a standalone experience product, not a subscription add-on; active subscribers cannot buy it. Syncing an existing link, rotating its passcode, and revoking it remain free. Viewing a link is always free and needs no account.
+- Alipay is supported; WeChat Pay is deferred.
 - Paid receipts include a scoped refund link that opens a responsive, no-login confirmation page with the amount, dates, eligibility conditions, and live processing state. A full self-service refund is available within 7 days only when no new-link credit has been used and no hosted link is active, with one successful refund per purchase email in any rolling 30 days. If Alipay balance is insufficient, the refund queues, paid benefits freeze, retries run every 15 minutes for up to 7 days, and the operator email receives the total pending refund amount.
 - Plans, prices, quotas, refund rules, email verification, and checkout live on one page at [seekskills.online/billing](https://seekskills.online/billing/).
 
@@ -284,7 +285,7 @@ Multiple goals, plan moves, and archived scope stay isolated under one `.gantt-d
 
 ### Encrypted sharing
 
-Sharing is explicit and manual. The local **Share** dialog first explains that publishing creates one hosted link, snapshots are end-to-end encrypted, the Owner pays while viewers are free, and account setup uses one verified billing email; plans and quotas stay folded until opened. After connection, it shows the verified Owner’s remaining new-link credits, active links, and subscription expiry. `share prepare` makes no upload; the Owner reviews the exact included fields on the local confirmation page. Each sync needs a fresh confirmation, and removing every shareable goal revokes the link.
+Sharing is explicit and manual. The local **Share** dialog first explains that publishing creates one hosted link, snapshots are end-to-end encrypted, the Owner pays while viewers are free, and account setup uses one verified billing email; plans and quotas—including the 30-day single pass—stay folded until opened. After connection, it shows the verified Owner’s remaining new-link credits, active-link limit, and hosting-entitlement expiry. `share prepare` makes no upload; the Owner reviews the exact included fields on the local confirmation page. Each sync needs a fresh confirmation, and removing every shareable goal revokes the link.
 
 ```bash
 $GD share prepare --home "$PWD" --goals main,website --expires-days 14 --password --json
@@ -384,7 +385,7 @@ npx playwright install chromium
 npm run test:browser
 ```
 
-`npm test` runs 228 local tests on Node.js 20+; one guarded local-project acceptance remains skipped unless enabled. Relay uses `node:sqlite` on Node.js 24+. Playwright is a devDependency; it is excluded from the npm tarball.
+`npm test` runs 229 local tests on Node.js 20+; one guarded local-project acceptance remains skipped unless enabled. Relay uses `node:sqlite` on Node.js 24+. Playwright is a devDependency; it is excluded from the npm tarball.
 
 ### Automated npm releases
 

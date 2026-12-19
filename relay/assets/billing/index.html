@@ -29,7 +29,7 @@
     <header class="page-title">
       <div>
         <h1>订阅与账单</h1>
-        <p>选择月付或年付，验证接收账单的邮箱，再前往支付宝付款。支付成功后自动回到本页。免费版无托管额度，仅支持本地追踪、实时看板、HTML/PNG/PDF/PPTX 导出。</p>
+        <p>选择月付、年付或 30 天单次体验包，验证接收账单的邮箱，再前往支付宝付款。支付成功后自动回到本页。免费版无托管额度，仅支持本地追踪、实时看板、HTML/PNG/PDF/PPTX 导出。</p>
       </div>
       <p class="page-note">手动续费 · 不自动续费、不自动扣款 · 支付后返回本页</p>
     </header>
@@ -37,7 +37,7 @@
     <ol class="checkout-steps" id="checkout-steps" aria-label="订阅流程">
       <li id="step-plan" data-state="active">
         <span class="step-number">01</span>
-        <div><strong>选择套餐</strong><small>月付或年付</small></div>
+        <div><strong>选择方案</strong><small>月付、年付或单次体验包</small></div>
       </li>
       <li id="step-email" data-state="pending">
         <span class="step-number">02</span>
@@ -54,11 +54,11 @@
     <section id="plans-section" class="setting-row plan-row">
       <div class="setting-label">
         <p class="step-kicker">第 1 步</p>
-        <h2>选择订阅周期</h2>
-        <p>月付和年付都包含 {{ACTIVE_LINK_LIMIT}} 个活跃托管链接。提前续费会顺延天数并累加额度，过期后旧额度失效。</p>
-        <p>同步已有链接、续期、撤销和修改密码不消耗新建额度。</p>
+        <h2>选择订阅或体验方案</h2>
+        <p>月付和年付最多 {{ACTIVE_LINK_LIMIT}} 个活跃链接；单次购买固定为 30 天独立体验包，包含 {{SINGLE_CREDITS}} 次新建额度，最多 {{SINGLE_LINK_LIMIT}} 个活跃链接。</p>
+        <p>单次体验包不是订阅加购。同步已有链接、有效权益期内续期、撤销和修改密码不消耗新建额度。</p>
       </div>
-      <div class="setting-panel plan-panel" role="radiogroup" aria-label="订阅套餐">
+      <div class="setting-panel plan-panel" role="radiogroup" aria-label="订阅或体验方案">
         <button id="plan-monthly" class="plan-option selected" type="button" data-plan="monthly" role="radio" aria-checked="true">
           <span class="radio-mark" aria-hidden="true"></span>
           <span class="plan-copy">
@@ -77,6 +77,15 @@
           <span class="plan-price"><b>{{ANNUAL_PRICE}}</b><small>{{ANNUAL_DAYS}} 天</small></span>
           <span class="plan-cta">选择年付</span>
         </button>
+        <button id="plan-single" class="plan-option" type="button" data-plan="single" role="radio" aria-checked="false">
+          <span class="radio-mark" aria-hidden="true"></span>
+          <span class="plan-copy">
+            <span class="plan-name">30 天体验包<small>独立体验</small></span>
+            <span class="plan-detail">{{SINGLE_DAYS}} 天 · {{SINGLE_CREDITS}} 次新建额度 · 最多 {{SINGLE_LINK_LIMIT}} 个活跃链接</span>
+          </span>
+          <span class="plan-price"><b>{{SINGLE_PRICE}}</b><small>{{SINGLE_DAYS}} 天</small></span>
+          <span class="plan-cta">选择体验包</span>
+        </button>
       </div>
     </section>
 
@@ -84,13 +93,13 @@
       <div class="setting-label">
         <p class="step-kicker">第 2 步</p>
         <h2>验证接收账单邮箱</h2>
-        <p><strong>订阅账号就是接收账单的邮箱。</strong>填写一个邮箱地址和邮箱验证码，确认邮箱可用。账单、额度、到期和续费提醒都会发送到这个已验证邮箱。</p>
+        <p><strong>订阅或体验账号就是接收账单的邮箱。</strong>填写一个邮箱地址和邮箱验证码，确认邮箱可用。账单、额度、到期和续费提醒都会发送到这个已验证邮箱。</p>
         <p>完成邮箱验证后才能创建支付订单，并进入支付宝付款步骤。</p>
       </div>
       <div class="setting-panel account-panel">
         <div id="auth-form-area">
           <form id="email-form" class="field-group">
-            <label for="email">订阅账号 / 接收账单邮箱（同一个邮箱）</label>
+            <label for="email">订阅或体验账号 / 接收账单邮箱（同一个邮箱）</label>
             <div class="input-action">
               <input id="email" name="email" type="email" autocomplete="email" required>
               <button class="button dark" type="submit">发送验证码</button>
@@ -140,17 +149,17 @@
         <p>额度按账号全局计算。同步已有链接、续期、撤销和修改密码不消耗新建额度。</p>
       </div>
       <div class="setting-panel">
-        <div class="entitlement-strip" aria-label="当前订阅权益">
+        <div class="entitlement-strip" aria-label="当前托管权益">
           <div class="metric">
-            <span>订阅状态</span>
-            <strong id="subscription-status">未订阅</strong>
+            <span>托管权益</span>
+            <strong id="subscription-status">未开通</strong>
           </div>
           <div class="metric">
             <span>有效期至</span>
             <strong id="subscription-expiry">—</strong>
           </div>
           <div class="metric metric-usage">
-            <div class="metric-line"><span>活跃链接</span><strong><b id="active-links">0</b> / 5</strong></div>
+            <div class="metric-line"><span>活跃链接</span><strong><b id="active-links">0</b> / <span id="active-links-limit">5</span></strong></div>
             <div class="meter" aria-hidden="true"><i id="active-links-meter"></i></div>
           </div>
           <div class="metric">
@@ -165,7 +174,7 @@
       <div class="setting-label">
         <p class="step-kicker">第 3 步</p>
         <h2>确认并付款</h2>
-        <p>当前一期支持支付宝电脑网站支付。支付前请确认套餐、权益和退款规则；支付成功后，订阅立即绑定到当前已验证邮箱，并自动回到本页。</p>
+        <p>当前一期支持支付宝电脑网站支付。支付前请确认方案、权益和退款规则；支付成功后，权益立即绑定到当前已验证邮箱，并自动回到本页。</p>
       </div>
       <div class="setting-panel payment-panel">
         <div id="selected-plan-summary" class="selected-plan-summary" aria-live="polite"></div>
@@ -173,7 +182,7 @@
         <label class="terms-row" for="terms-accepted">
           <input id="terms-accepted" type="checkbox" disabled>
           <span>
-            <strong>我已阅读并同意订阅权益、额度和退款规则。</strong>
+            <strong>我已阅读并同意本次购买的权益、额度和退款规则。</strong>
             <small>7 天内，仅当未使用任何新建额度且没有活跃托管链接时可自助全额退款；创建链接或使用付费权益后不再自动退款。重复扣款或异常支付人工处理。</small>
           </span>
         </label>

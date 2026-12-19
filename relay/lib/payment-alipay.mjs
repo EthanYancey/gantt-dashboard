@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { checkoutSubjectForPlan } from './billing-plans.mjs';
 
 function requireString(value, field) {
   const text = String(value ?? '').trim();
@@ -139,7 +140,7 @@ export function createAlipayAdapter({
       const bizContent = JSON.stringify({
         out_trade_no: orderId,
         total_amount: yuanFromFen(amountFen),
-        subject: `Gantt Dashboard ${plan} subscription`,
+        subject: checkoutSubjectForPlan(plan),
         product_code: 'FAST_INSTANT_TRADE_PAY',
       });
       const params = {

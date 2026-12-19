@@ -164,9 +164,12 @@ creates one hosted link, snapshots are end-to-end encrypted, the Owner pays
 while viewers are free, and account setup uses one verified billing email.
 The three ordered steps and a collapsed plan/quota disclosure stay visible
 without changing the email-verification or one-time connection-code contract.
+The disclosure includes monthly, annual, and the standalone 30-day single pass
+(CNY 0.99, one credit, one active link); the single pass is not a subscription
+add-on.
 Once connected, the local Share dialog refreshes the Owner entitlement from
 the verified hosted session and shows remaining new-link credits, active
-links, and subscription expiry. If the session is missing or expired, the
+links against the active limit, and hosting-entitlement expiry. If the session is missing or expired, the
 quota card is hidden or reports that reconnection is required; viewer pages
 never expose it.
 Secure links and passcodes are masked by default with Owner reveal/copy
@@ -199,7 +202,9 @@ Agent-facing output must never contain the passcode, encryption key,
 management token, or a complete `#k=` viewer link. Those secrets stay only
 in the local Owner dashboard under platform app data. The hosted Relay
 receives ciphertext, never snapshot plaintext. Third-party viewing is free;
-creating or renewing a hosted link may require an active Owner subscription.
+creating or renewing a hosted link requires an active Owner subscription or
+active 30-day single pass. Active subscribers cannot buy the single pass as an
+add-on.
 Paid receipts can include a scoped refund link that opens a responsive,
 no-login confirmation page showing the order amount, dates, eligibility
 conditions, and live processing state. Eligible self-service refunds are

@@ -1176,9 +1176,9 @@ Owner subscription and commercial quotas:
   V2.0.0 has no free real-time-share trial; free usage has no hosted-link
   quota and supports only local tracking, the live dashboard, and
   HTML/PNG/PDF/PPTX exports.
-- The single subscription purchase and account surface is
-  `https://seekskills.online/billing/`. It shows monthly and annual plans
-  first, advances to billing-email verification after plan selection, reveals
+- The single billing purchase and account surface is
+  `https://seekskills.online/billing/`. It shows monthly, annual, and single
+  experience plans first, advances to billing-email verification after plan selection, reveals
   payment only after verification, redirects to Alipay checkout, and returns
   to the same page after payment. Codes, payment credentials, and provider
   responses never pass through the Agent or CLI.
@@ -1189,13 +1189,21 @@ Owner subscription and commercial quotas:
   eligibility.
 - V2.0.0 has no login-device cap. A new device requires email verification.
   Subscription and quotas are account-global; content keys remain local.
-- V2.0.0 offers manual 30-day monthly and 365-day annual purchases without
-  automatic renewal or automatic debit. Initial configurable prices are CNY
-  19 monthly and CNY 128 annual; existing orders retain purchase-time price.
-  Pricing surfaces show the direct plan price and term without synthesized
+- Manual paid options are monthly (CNY 19, 30 days, 30 creation credits, up to
+  five active links), annual (CNY 128, 365 days, 365 creation credits, up to
+  five active links), and a standalone 30-day single pass (CNY 0.99, one
+  creation credit, up to one active link). No option auto-renews or
+  auto-debits, and existing orders retain purchase-time price.
+- The single pass is an independent experience product, not a subscription
+  add-on. An account with an active monthly or annual subscription cannot
+  purchase it. An account with a single pass can upgrade to monthly or annual;
+  repeat single-pass purchases and upgrades stack days and credits through the
+  existing entitlement calculation, while the active-link limit becomes five
+  only when a subscription is present.
+- Pricing surfaces show direct prices and terms without synthesized
   monthly-equivalent estimates.
 - Early renewal adds its purchased days to the later of payment time or
-  current expiry and immediately adds its 30/365 creation credits. Unused
+  current expiry and immediately adds its 30/365/1 creation credits. Unused
   credits accumulate until account expiry. Switching monthly to annual keeps
   remaining days and grants the new credits without proration.
 - A seven-day self-service full refund is available only while no creation
@@ -1226,12 +1234,17 @@ Owner subscription and commercial quotas:
 - V2.0.0 sends electronic receipts and entitlement statements. Automated tax
   invoicing is not included.
 - Monthly and annual subscriptions both allow at most five active hosted share
-  links.
+  links. A single-pass-only entitlement allows at most one active hosted share
+  link.
 - Monthly allows up to 30 new share-link creations per billing cycle. Annual
-  allows up to 365 new share-link creations per billing cycle.
+  allows up to 365 new share-link creations per billing cycle. The single pass
+  grants one new-link creation credit for its 30-day entitlement.
 - Updating an existing share through `Sync to share` does not consume the
   commercial creation quota. Renewal, revocation, and passcode rotation never
-  consume quota and remain available when creation quota is exhausted.
+  consume quota and remain free while an active subscription or single-pass
+  entitlement covers the account. Renewal and new-link creation require an
+  active hosting entitlement; sync, passcode rotation, and revocation remain
+  available for an existing link without consuming quota.
 - Revoking or expiring a link releases an active-link slot. It does not refund
   a creation already consumed in the current billing cycle.
 - Every share retains a 7, 14, or 30-day expiry choice; subscriptions do not
@@ -1358,8 +1371,8 @@ Lifecycle, sync, refresh, and UI:
   end-to-end encrypted before upload; the Owner pays while viewers remain
   free; and account setup needs one verified billing email. A collapsed
   **Plans and quotas** disclosure shows free, monthly, and annual limits
-  without adding another required decision. Opening the hosted account does
-  not upload project data.
+  plus the standalone 30-day single-pass limits without adding another
+  required decision. Opening the hosted account does not upload project data.
 - Owner cards mask the complete viewer link and passcode by default. Reveal
   and copy are explicit Owner actions; the local card also shows pending-sync
   status, expiry, sync time, and retry-publish state. Creation and every sync
@@ -2087,16 +2100,19 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 119. Local runtime v1 behavior, offline exports, multi-goal state, CLI
      compatibility, Node 20+ local package, zero Skill runtime dependencies,
      and zero external calls when sharing is inactive remain intact.
-120. V2.0.0 hosted link publishing and renewal require an active Owner monthly
-     or annual subscription; third-party reading remains free. Both plans
-     allow five active links; monthly/annual creation quotas are 30/365.
-     Existing-link sync, renewal, revocation, and passcode rotation do not
-     consume creation quota. V2.0.0 exposes only the Alipay server-side
+120. Hosted link publishing and renewal require an active Owner monthly/annual
+     subscription or active 30-day single pass; third-party reading remains
+     free. Monthly/annual plans allow five active links and 30/365 creation
+     credits. The single pass is a standalone CNY 0.99, 30-day, one-credit,
+     one-active-link experience product, not a subscription add-on. Existing
+     links can be synced, passcode-rotated, revoked, and renewed without
+     consuming creation credits while the entitlement is active. V2.0.0
+     exposes only the Alipay server-side
      provider adapter; the provider-neutral contract remains ready for a later
      WeChat Pay release; no provider secret enters the
      local Skill or Agent-facing output. Email verification precedes order
-     creation; there is no free trial or device cap; monthly/annual purchases
-     are manual at CNY 19/128 with stacked days and credits; receipts go by
+     creation; there is no free trial or device cap; paid purchases are manual
+     at CNY 19/128/0.99 with stacked days and credits; receipts go by
      verified email; seven-day conditional full refunds and verified email
      changes follow the rules above.
 121. Node.js 20 remains supported by the local Skill and its dependency-free
@@ -2135,8 +2151,8 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
      unified page with a live/pending/success entitlement status.
 128. After the local Owner connection is established, the local **Share**
      dialog reads the hosted account entitlement through the stored Owner
-     session and shows remaining new-link credits, active links, and
-     subscription expiry. Unconnected devices and third-party viewer pages
+     session and shows remaining new-link credits, active links against the
+     active limit, and hosting-entitlement expiry. Unconnected devices and third-party viewer pages
      never see that quota card.
 
 ## 9. Rollout, Rollback, and Migration

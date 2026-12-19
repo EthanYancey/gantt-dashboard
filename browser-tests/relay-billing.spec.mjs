@@ -33,17 +33,25 @@ test('owner verifies email, confirms terms, and starts Alipay checkout', async (
     await expect(page.locator('h1')).toHaveText('订阅与账单');
     await expect(page.locator('.site-footer')).toContainText('皖ICP备2026041999号-1');
     await expect(page.locator('.site-footer a[href="https://beian.miit.gov.cn/"]')).toHaveCount(1);
-    await expect(page.locator('#account-section')).toContainText('订阅账号就是接收账单的邮箱');
+    await expect(page.locator('#account-section')).toContainText('订阅或体验账号就是接收账单的邮箱');
     await expect(page.locator('#account-section')).toContainText('账单、额度、到期和续费提醒都会发送到这个已验证邮箱');
     await expect(page.locator('#account-section')).toContainText('完成邮箱验证后才能创建支付订单');
-    await expect(page.locator('label[for="email"]')).toHaveText('订阅账号 / 接收账单邮箱（同一个邮箱）');
+    await expect(page.locator('label[for="email"]')).toHaveText('订阅或体验账号 / 接收账单邮箱（同一个邮箱）');
     await expect(page.locator('#plans-section')).toBeVisible();
+    await expect(page.locator('#plan-single')).toBeVisible();
+    await expect(page.locator('#plan-single')).toContainText('¥0.99');
+    await expect(page.locator('#plan-single')).toContainText('最多 1 个活跃链接');
     await expect(page.locator('#account-section')).toBeVisible();
     await expect(page.locator('#payment-section')).toBeHidden();
     await expect(page.locator('#pay-wechat')).toHaveCount(0);
     await expect(page.locator('#entitlement-section')).toBeHidden();
     await expect(page.locator('#pay-alipay')).toBeDisabled();
     await expect(page.locator('#plan-monthly')).toHaveAttribute('aria-checked', 'true');
+
+    await page.locator('#plan-single').click();
+    await expect(page.locator('#plan-single')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('#selected-plan-summary')).toContainText('30 天体验包');
+    await expect(page.locator('#selected-plan-summary')).toContainText('¥0.99');
 
     await page.locator('#plan-annual').click();
     await expect(page.locator('#plan-annual')).toHaveAttribute('aria-checked', 'true');
@@ -93,10 +101,78 @@ test('owner verifies email, confirms terms, and starts Alipay checkout', async (
     await page.reload();
     await expect(page.locator('#payment-return-notice')).toContainText('支付成功');
     await expect(page.locator('#subscription-status')).toHaveText('生效中');
+    await expect(page.locator('#plan-single')).toBeDisabled();
+    await expect(page.locator('#plan-single')).toContainText('已有订阅，无需购买');
     await page.locator('#logout-button').click();
     await expect(page.locator('#auth-form-area')).toBeVisible();
     await expect(page.locator('#plans-section')).toBeVisible();
+    await expect(page.locator('#plan-single')).toBeEnabled();
     await expect(page.locator('#payment-section')).toBeHidden();
+  } finally {
+    await new Promise((resolve) => relay.server.close(resolve));
+    relay.close();
+  }
+  expect(pageErrors).toEqual([]);
+});
+
+test('standalone single pass creates a CNY 0.99 checkout with one link and one credit', async ({ page }) => {
+  const deliveries = [];
+  const pageErrors = [];
+  let baseUrl = '';
+  let createdOrder = null;
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  const relay = createRelayServer({
+    databasePath: ':memory:',
+    deliverEmail: (message) => deliveries.push(message),
+    generateCode: () => '123456',
+    randomBytes: (size) => Buffer.alloc(size, 9),
+    paymentProviders: {
+      alipay: {
+        createCheckout(order) {
+          createdOrder = order;
+          return {
+            checkoutUrl: `${baseUrl}/billing/?payment=return`,
+          };
+        },
+      },
+    },
+  });
+  await new Promise((resolve) => relay.server.listen(0, '127.0.0.1', resolve));
+  baseUrl = `http://127.0.0.1:${relay.server.address().port}`;
+
+  try {
+    await page.goto(`${baseUrl}/billing/?plan=single`);
+    await expect(page.locator('#plan-single')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('#plan-single')).toContainText('¥0.99');
+    await page.locator('#email').fill('trial@example.com');
+    await page.locator('#email-form button[type="submit"]').click();
+    await expect(page.locator('#code-form')).toBeVisible();
+    await page.locator('#code').fill(deliveries[0].code);
+    await page.locator('#code-form button[type="submit"]').click();
+    await expect(page.locator('#selected-plan-summary')).toContainText('30 天体验包');
+    await expect(page.locator('#selected-plan-summary')).toContainText('¥0.99');
+    await page.locator('#terms-accepted').check();
+    await page.locator('#pay-alipay').click();
+    await page.waitForURL(`${baseUrl}/billing/?payment=return`);
+    expect(createdOrder?.plan).toBe('single');
+    expect(createdOrder?.amountFen).toBe(99);
+    expect(createdOrder?.days).toBe(30);
+    expect(createdOrder?.credits).toBe(1);
+
+    relay.billing.recordVerifiedPayment({
+      provider: 'alipay',
+      providerEventId: 'evt_browser_single',
+      orderId: createdOrder.orderId,
+      providerTransactionId: 'txn_browser_single',
+      amountFen: createdOrder.amountFen,
+      currency: 'CNY',
+      status: 'succeeded',
+    });
+    await page.reload();
+    await expect(page.locator('#payment-return-notice')).toContainText('支付成功');
+    await expect(page.locator('#subscription-status')).toHaveText('生效中');
+    await expect(page.locator('#active-links-limit')).toHaveText('1');
+    await expect(page.locator('#creation-credits')).toHaveText('1');
   } finally {
     await new Promise((resolve) => relay.server.close(resolve));
     relay.close();

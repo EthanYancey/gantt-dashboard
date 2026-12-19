@@ -457,8 +457,12 @@ function hostedEntitlementView(payload) {
   }
   return {
     active: Boolean(entitlement.active),
+    kind: ['subscription', 'single'].includes(entitlement.kind)
+      ? entitlement.kind
+      : 'none',
     activeUntil: entitlement.activeUntil ?? null,
     activeLinks: Math.max(0, Number(entitlement.activeLinks) || 0),
+    activeLinkLimit: Math.max(0, Number(entitlement.activeLinkLimit) || 0),
     newLinkCredits: Math.max(0, Number(entitlement.newLinkCredits) || 0),
   };
 }
@@ -490,6 +494,9 @@ export async function shareDashboardOverview({
       entitlementError = error?.code ?? 'entitlement_unavailable';
     }
   }
+  const maxActiveLinks = Number(entitlement?.activeLinkLimit) > 0
+    ? Number(entitlement.activeLinkLimit)
+    : 5;
   return {
     connected,
     connectionError,
@@ -499,7 +506,7 @@ export async function shareDashboardOverview({
     shareableGoals: listShareableGoals(projectHome, { now: current }),
     shares: listLocalSharesForOwner({ root, now: current }),
     limits: {
-      maxActiveLinks: 5,
+      maxActiveLinks,
       presets: ['standard', 'minimal'],
       expiries: [7, 14, 30],
       defaultExpiry: 14,

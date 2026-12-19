@@ -173,6 +173,39 @@ test('payment receipt includes order, amount, term, credits, and active-until da
   assert.match(sent[0].html, /ord_abc123/);
 });
 
+test('single-pass receipt describes the standalone 30-day experience', async () => {
+  const sent = [];
+  const mailer = createBillingMailer({
+    fromAddress: 'no-reply@seekskills.online',
+    transport: {
+      async send(message) {
+        sent.push(message);
+        return { id: 'mail_single_receipt' };
+      },
+    },
+  });
+
+  await mailer.deliverEmail({
+    to: 'trial@example.com',
+    type: 'receipt',
+    orderId: 'ord_single123',
+    plan: 'single',
+    amountFen: 99,
+    currency: 'CNY',
+    days: 30,
+    credits: 1,
+    paidAt: '2026-12-18T08:05:00.000Z',
+    activeUntil: '2027-01-17T08:05:00.000Z',
+  });
+
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].text, /30 天单次体验包/);
+  assert.match(sent[0].text, /¥0\.99/);
+  assert.match(sent[0].text, /30 天，1 次新建额度/);
+  assert.match(sent[0].text, /2027-01-17/);
+  assert.match(sent[0].html, /30 天单次体验包/);
+});
+
 test('payment receipt includes the refund link and rolling 30-day condition', async () => {
   const sent = [];
   const mailer = createBillingMailer({

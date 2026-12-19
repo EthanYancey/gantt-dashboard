@@ -96,8 +96,10 @@ test('Owner share panel creates, reveals, syncs, renews, rotates, revokes, and s
           account: { email: 'owner@example.com' },
           entitlement: {
             active: true,
+            kind: 'subscription',
             activeUntil: '2027-01-17T00:00:00.000Z',
             activeLinks: 1,
+            activeLinkLimit: 5,
             newLinkCredits: 29,
           },
         }), {
@@ -190,9 +192,12 @@ test('Owner share panel creates, reveals, syncs, renews, rotates, revokes, and s
     await expect(pricing).toHaveAttribute('open', '');
     await expect(pricing).toContainText('CNY 19');
     await expect(pricing).toContainText('CNY 128');
+    await expect(pricing).toContainText('CNY 0.99');
     await expect(pricing).toContainText('30 new-link credits');
     await expect(pricing).toContainText('365 new-link credits');
     await expect(pricing).toContainText('up to 5 active links');
+    await expect(pricing).toContainText('up to 1 active link');
+    await expect(pricing).toContainText('standalone, not an add-on');
 
     await page.locator('#share-connect-code').fill('ABCDEFGHIJKLMNOP');
     await page.locator('#share-connect-submit').click();
@@ -208,6 +213,8 @@ test('Owner share panel creates, reveals, syncs, renews, rotates, revokes, and s
     await expect(page.locator('#share-trust-encryption-title')).toHaveText('端到端加密');
     await expect(page.locator('#share-pricing-title')).toHaveText('套餐与额度');
     await expect(page.locator('#share-plan-annual-meta')).toContainText('365 次新建额度');
+    await expect(page.locator('#share-plan-single-meta')).toContainText('最多 1 个活跃链接');
+    await expect(page.locator('#share-plan-single-meta')).toContainText('不是加购');
     await expect(page.locator('#share-quota-kicker')).toHaveText('Owner 托管额度');
     await expect(page.locator('#share-review-create')).toHaveText('检查披露内容');
     await page.evaluate(() => window.__ganttDashboard.setLanguage('en'));

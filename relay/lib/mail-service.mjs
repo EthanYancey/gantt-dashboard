@@ -76,7 +76,12 @@ function emailChangedTemplate({ newEmail, changedAt }) {
 function receiptTemplate(message) {
   const orderId = requireString(message.orderId, 'orderId', 128);
   const plan = requireString(message.plan, 'plan', 32);
-  if (!['monthly', 'annual'].includes(plan)) throw new Error('Invalid receipt plan.');
+  const planLabels = {
+    monthly: '月付',
+    annual: '年付',
+    single: '30 天单次体验包',
+  };
+  if (!Object.hasOwn(planLabels, plan)) throw new Error('Invalid receipt plan.');
   if (!Number.isInteger(message.amountFen) || message.amountFen < 0) {
     throw new Error('Invalid receipt amount.');
   }
@@ -101,12 +106,12 @@ function receiptTemplate(message) {
     throw new Error('Invalid refund link expiry.');
   }
   const amount = `¥${Math.floor(message.amountFen / 100)}.${String(message.amountFen % 100).padStart(2, '0')}`;
-  const planLabel = plan === 'annual' ? '年付' : '月付';
+  const planLabel = planLabels[plan];
   const refundLines = refundUrl ? [
     '',
     '退款申请：',
     '支付后 7 天内，未使用任何新建额度且没有活跃托管链接时，可申请全额退款。',
-    '同一订阅邮箱在任意一次成功退款后的滚动 30 天内，仅可退款一次。',
+    '同一购买邮箱在任意一次成功退款后的滚动 30 天内，仅可退款一次。',
     `退款链接：${refundUrl.toString()}`,
     ...(refundExpiresAt ? [`退款链接有效期至：${refundExpiresAt.toISOString()}`] : []),
   ] : [];
@@ -115,7 +120,7 @@ function receiptTemplate(message) {
       '<hr style="border:0;border-top:1px solid #e5e7eb;margin:20px 0">',
       '<h3 style="font-size:16px;margin-bottom:8px">申请全额退款</h3>',
       '<p>支付后 7 天内，未使用任何新建额度且没有活跃托管链接时，可申请全额退款。</p>',
-      '<p>同一订阅邮箱在任意一次成功退款后的滚动 30 天内，仅可退款一次。</p>',
+      '<p>同一购买邮箱在任意一次成功退款后的滚动 30 天内，仅可退款一次。</p>',
       `<p><a href="${escapeHtml(refundUrl.toString())}" style="color:#0f6bdc">打开退款申请页</a></p>`,
       ...(refundExpiresAt
         ? [`<p style="color:#6b7280">链接有效期至：${escapeHtml(refundExpiresAt.toISOString())}</p>`]
@@ -125,17 +130,17 @@ function receiptTemplate(message) {
   return {
     subject: 'Gantt Dashboard 付款收据',
     text: [
-      '感谢订阅 Gantt Dashboard。',
+      '感谢购买 Gantt Dashboard。',
       '',
       `订单号：${orderId}`,
       `套餐：${planLabel}`,
       `支付金额：${amount}`,
       `新增权益：${message.days} 天，${message.credits} 次新建额度`,
       `支付时间：${paidAt.toISOString()}`,
-      `有效期至：${activeUntil.toISOString()}`,
+      `托管权益有效期至：${activeUntil.toISOString()}`,
       ...refundLines,
       '',
-      '本收据仅确认订阅权益。税务发票不在自动邮件内提供。',
+      '本收据仅确认本次购买权益。税务发票不在自动邮件内提供。',
     ].join('\n'),
     html: [
       '<div style="font-family:Arial,sans-serif;color:#111827;line-height:1.6">',
@@ -145,9 +150,9 @@ function receiptTemplate(message) {
       `<p>支付金额：<strong>${escapeHtml(amount)}</strong></p>`,
       `<p>新增权益：${message.days} 天，${message.credits} 次新建额度</p>`,
       `<p>支付时间：${escapeHtml(paidAt.toISOString())}</p>`,
-      `<p>有效期至：<strong>${escapeHtml(activeUntil.toISOString())}</strong></p>`,
+      `<p>托管权益有效期至：<strong>${escapeHtml(activeUntil.toISOString())}</strong></p>`,
       refundHtml,
-      '<p style="color:#6b7280">本收据仅确认订阅权益。税务发票不在自动邮件内提供。</p>',
+      '<p style="color:#6b7280">本收据仅确认本次购买权益。税务发票不在自动邮件内提供。</p>',
       '</div>',
     ].join(''),
   };
@@ -196,19 +201,19 @@ function renewalReminderTemplate({ activeUntil }) {
   const expiry = new Date(requireString(activeUntil, 'activeUntil'));
   if (!Number.isFinite(expiry.getTime())) throw new Error('Invalid renewal expiry.');
   return {
-    subject: 'Gantt Dashboard 订阅即将到期',
+    subject: 'Gantt Dashboard 托管权益即将到期',
     text: [
-      '你的 Gantt Dashboard 订阅即将到期。',
+      '你的 Gantt Dashboard 托管权益即将到期。',
       `当前有效期至：${expiry.toISOString()}`,
       '',
-      '续费不会自动扣款。请在需要时手动续费；订阅到期后无法新建或续期托管链接，已有链接仍可使用到各自到期日。',
+      '不会自动续费或自动扣款。请在需要时重新订阅或购买 30 天单次体验包；权益到期后无法新建或续期托管链接，已有链接仍可使用到各自到期日。',
     ].join('\n'),
     html: [
       '<div style="font-family:Arial,sans-serif;color:#111827;line-height:1.6">',
-      '<h2 style="font-size:20px">订阅即将到期</h2>',
+      '<h2 style="font-size:20px">托管权益即将到期</h2>',
       `<p>当前有效期至：<strong>${escapeHtml(expiry.toISOString())}</strong></p>`,
-      '<p>续费不会自动扣款。请在需要时手动续费。</p>',
-      '<p style="color:#6b7280">到期后无法新建或续期托管链接，已有链接仍可使用到各自到期日。</p>',
+      '<p>不会自动续费或自动扣款。请在需要时重新订阅或购买 30 天单次体验包。</p>',
+      '<p style="color:#6b7280">权益到期后无法新建或续期托管链接，已有链接仍可使用到各自到期日。</p>',
       '</div>',
     ].join(''),
   };
@@ -218,20 +223,20 @@ function expiryNoticeTemplate({ activeUntil }) {
   const expiry = new Date(requireString(activeUntil, 'activeUntil'));
   if (!Number.isFinite(expiry.getTime())) throw new Error('Invalid expiry notice timestamp.');
   return {
-    subject: 'Gantt Dashboard 订阅已到期',
+    subject: 'Gantt Dashboard 托管权益已到期',
     text: [
-      '你的 Gantt Dashboard 订阅已到期。',
+      '你的 Gantt Dashboard 托管权益已到期。',
       `原有效期至：${expiry.toISOString()}`,
       '',
       '现在无法新建或续期托管链接。已有链接仍可在各自到期日前只读访问。',
-      '如需继续发布或续期，请重新购买订阅。',
+      '如需继续发布或续期，请重新订阅或购买 30 天单次体验包。',
     ].join('\n'),
     html: [
       '<div style="font-family:Arial,sans-serif;color:#111827;line-height:1.6">',
-      '<h2 style="font-size:20px">订阅已到期</h2>',
+      '<h2 style="font-size:20px">托管权益已到期</h2>',
       `<p>原有效期至：<strong>${escapeHtml(expiry.toISOString())}</strong></p>`,
       '<p>现在无法新建或续期托管链接，已有链接仍可在各自到期日前只读访问。</p>',
-      '<p style="color:#6b7280">如需继续发布或续期，请重新购买订阅。</p>',
+      '<p style="color:#6b7280">如需继续发布或续期，请重新订阅或购买 30 天单次体验包。</p>',
       '</div>',
     ].join(''),
   };

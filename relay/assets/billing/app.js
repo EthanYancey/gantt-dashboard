@@ -63,7 +63,7 @@ function updateSteps() {
 }
 
 function renderSelectedPlan() {
-  const button = byId(state.plan === 'annual' ? 'plan-annual' : 'plan-monthly');
+  const button = byId(`plan-${state.plan}`);
   if (!button) return;
   const name = button.querySelector('.plan-name')?.textContent ?? '';
   const detail = button.querySelector('.plan-detail')?.textContent ?? '';
@@ -80,7 +80,9 @@ function renderSelectedPlan() {
 }
 
 function selectPlan(plan, { userInitiated = false } = {}) {
-  state.plan = plan === 'annual' ? 'annual' : 'monthly';
+  let normalized = ['monthly', 'annual', 'single'].includes(plan) ? plan : 'monthly';
+  if (normalized === 'single' && byId('plan-single')?.disabled) normalized = 'monthly';
+  state.plan = normalized;
   if (userInitiated) state.planChosen = true;
   for (const button of document.querySelectorAll('.plan-option')) {
     const selected = button.dataset.plan === state.plan;
@@ -99,6 +101,22 @@ function selectPlan(plan, { userInitiated = false } = {}) {
   }
 }
 
+function syncPlanAvailability() {
+  const single = byId('plan-single');
+  if (!single) return;
+  const entitlement = state.account?.entitlement;
+  const subscriptionActive = entitlement?.kind === 'subscription';
+  single.disabled = subscriptionActive;
+  single.querySelector('.plan-cta').textContent = subscriptionActive
+    ? '已有订阅，无需购买'
+    : entitlement?.kind === 'single'
+      ? '再买 30 天'
+      : '选择体验包';
+  if (subscriptionActive && state.plan === 'single') {
+    selectPlan('monthly');
+  }
+}
+
 function applyAccount(accountState) {
   state.account = accountState;
   byId('account-pill').hidden = false;
@@ -111,6 +129,7 @@ function applyAccount(accountState) {
   byId('payment-section').hidden = false;
   setMessage('connect-local-error', '');
   setPaymentEnabled(true);
+  syncPlanAvailability();
   renderEntitlement(accountState.entitlement);
   renderSelectedPlan();
   updateSteps();
@@ -127,6 +146,11 @@ function clearAccount() {
   byId('entitlement-section').hidden = true;
   byId('shares-section').hidden = true;
   byId('payment-section').hidden = true;
+  const single = byId('plan-single');
+  if (single) {
+    single.disabled = false;
+    single.querySelector('.plan-cta').textContent = '选择体验包';
+  }
   setPaymentEnabled(false);
   updateSteps();
 }
@@ -137,7 +161,7 @@ function showPaymentReturnNotice(active) {
   notice.hidden = false;
   notice.dataset.state = active ? 'success' : 'pending';
   notice.textContent = active
-    ? '支付成功，订阅权益已生效。'
+    ? '支付成功，所选权益已生效。'
     : '支付已返回，权益正在确认。若当前状态尚未更新，请稍后刷新页面。';
 }
 
@@ -201,7 +225,8 @@ async function manageShare(shareId, action, button) {
 }
 
 function renderEntitlement(entitlement) {
-  byId('subscription-status').textContent = entitlement.active ? '生效中' : '未订阅';
+  const activeLinkLimit = Number(entitlement.activeLinkLimit) || 5;
+  byId('subscription-status').textContent = entitlement.active ? '生效中' : '未开通';
   byId('subscription-expiry').textContent = entitlement.activeUntil
     ? new Date(entitlement.activeUntil).toLocaleDateString('zh-CN', {
       year: 'numeric',
@@ -210,9 +235,10 @@ function renderEntitlement(entitlement) {
     })
     : '—';
   byId('active-links').textContent = String(entitlement.activeLinks ?? 0);
+  byId('active-links-limit').textContent = String(activeLinkLimit);
   byId('creation-credits').textContent = String(entitlement.newLinkCredits ?? 0);
-  const activeLinks = Math.max(0, Math.min(5, Number(entitlement.activeLinks) || 0));
-  byId('active-links-meter').style.width = `${activeLinks / 5 * 100}%`;
+  const activeLinks = Math.max(0, Math.min(activeLinkLimit, Number(entitlement.activeLinks) || 0));
+  byId('active-links-meter').style.width = `${activeLinks / activeLinkLimit * 100}%`;
 }
 
 async function loadAccount() {
@@ -327,7 +353,7 @@ for (const button of document.querySelectorAll('.plan-option')) {
 async function createCheckout(provider, button) {
   setMessage('payment-message', '');
   if (!byId('terms-accepted').checked) {
-    setMessage('payment-message', '请先确认订阅权益、额度和退款规则。');
+    setMessage('payment-message', '请先确认本次购买的权益、额度和退款规则。');
     byId('terms-accepted').focus();
     return;
   }
@@ -344,9 +370,12 @@ async function createCheckout(provider, button) {
       }),
     });
     if (!response.ok) {
-      const message = body?.message === 'Selected payment provider is unavailable.'
-        ? '支付宝电脑网站支付暂不可用，请稍后重试。'
-        : body?.message || '订单创建失败，请稍后重试。';
+      const errorCode = body?.code || body?.error;
+      const message = errorCode === 'active_subscription'
+        ? '当前账号已有有效订阅，无需再买单次体验包。'
+        : body?.message === 'Selected payment provider is unavailable.'
+          ? '支付宝电脑网站支付暂不可用，请稍后重试。'
+          : body?.message || '订单创建失败，请稍后重试。';
       throw new Error(message);
     }
     const checkout = body.checkout ?? {};
@@ -378,8 +407,9 @@ byId('logout-button').addEventListener('click', async () => {
 
 const params = new URLSearchParams(window.location.search);
 const requestedPlan = params.get('plan');
-selectPlan(requestedPlan === 'annual' ? 'annual' : 'monthly');
-if (requestedPlan === 'annual' || requestedPlan === 'monthly') {
+const requestedPlanIsValid = ['monthly', 'annual', 'single'].includes(requestedPlan);
+selectPlan(requestedPlanIsValid ? requestedPlan : 'monthly');
+if (requestedPlanIsValid) {
   state.planChosen = true;
   updateSteps();
 }
@@ -390,7 +420,7 @@ setPaymentEnabled(false);
     clearAccount();
     return false;
   });
-  if (requestedPlan === 'annual' || requestedPlan === 'monthly') {
+  if (requestedPlanIsValid) {
     if (verified) {
       byId('payment-section').scrollIntoView({ block: 'start' });
     } else {

@@ -375,7 +375,7 @@ input[type="text"]:focus {
 
 .plan-panel {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
   gap: 12px;
   padding: 0;
   background: transparent;
@@ -400,6 +400,7 @@ input[type="text"]:focus {
 }
 .plan-option:last-child { border-bottom: 1px solid var(--border); }
 .plan-option:hover { border-color: #aab3c2; }
+.plan-option[disabled] { opacity: .58; cursor: not-allowed; }
 .plan-option.selected {
   background: var(--accent-soft);
   border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
@@ -577,6 +578,7 @@ input[type="text"]:focus {
   .metric:nth-child(odd) { padding-left: 0; }
   .metric:nth-child(even) { padding-right: 0; border-right: 0; }
   .metric strong { font-size: 20px; }
+  .metric strong span { font-size: inherit; }
   .plan-panel { grid-template-columns: 1fr; }
   .plan-option { min-height: 0; padding: 16px; }
   .provider-grid { grid-template-columns: 1fr; }

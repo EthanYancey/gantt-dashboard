@@ -261,12 +261,35 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(spec, /### 3\.20 AI discovery, support clarity, zero-install demo, and goal trajectory/);
   assert.match(spec, /uninstall --with-adapters/);
   assert.match(spec, /ten evidence areas/);
+  const commands = fs.readFileSync(path.join(ROOT, 'docs/reference/commands.md'), 'utf8');
+  const commandsZh = fs.readFileSync(path.join(ROOT, 'docs/reference/commands.zh-CN.md'), 'utf8');
+  const operations = fs.readFileSync(path.join(ROOT, 'docs/reference/operations.md'), 'utf8');
+  const operationsZh = fs.readFileSync(path.join(ROOT, 'docs/reference/operations.zh-CN.md'), 'utf8');
   assert.match(readme, /--with-adapters/);
-  assert.match(readme, /ensure --home/);
-  assert.match(readme, /adapter context --fail-open/);
   assert.match(readme, /GOAL\.md/);
-  assert.match(readme, /goal inspect/);
-  assert.match(readme, /goal confirm/);
+  assert.match(readme, /plan inspect/);
+  assert.match(readme, /Why this task tree appears/);
+  assert.match(commands, /ensure --home/);
+  assert.match(commands, /goal inspect/);
+  assert.match(commands, /goal confirm/);
+  assert.match(commands, /share renew/);
+  assert.match(commandsZh, /ensure --home/);
+  assert.match(operations, /adapter context --fail-open/);
+  assert.match(operations, /version policy enable/);
+  assert.match(operations, /version install --confirm/);
+  assert.match(operations, /at most once per 24 hours/i);
+  assert.match(operations, /Rollback cannot be combined[\s\S]*with `--with-adapters`/);
+  assert.match(operations, /Library\/Application Support\/Gantt Dashboard\/installer\//);
+  assert.match(operations, /XDG_DATA_HOME/);
+  assert.match(operations, /LOCALAPPDATA/);
+  assert.match(operations, /`0 \(success\)`: no failed checks/);
+  assert.match(operations, /`1 \(fail\)`: one or more checks failed/);
+  assert.match(operations, /`2 \(invalid usage\)`: invalid CLI arguments/);
+  assert.match(operations, /## Automated npm releases/);
+  assert.match(operations, /No `NPM_TOKEN`, `NODE_AUTH_TOKEN`, OTP, or long-lived npm credential/);
+  assert.match(operations, /Playwright is a development dependency/);
+  assert.match(operationsZh, /安装路径/);
+  assert.match(operationsZh, /后台准备/);
   assert.match(skill, /Proactive tracking offer/);
   assert.match(skill, /最多可并行追踪 50 个任务/);
   assert.match(skill, /built-in browser/);
@@ -285,7 +308,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(skill, /version prompt --home/);
   assert.match(skill, /version install --home/);
   assert.match(readme, /WorkBuddy-style/);
-  assert.match(readme, /## Scenario recipes/);
+  assert.match(readme, /### Scenario recipes/);
   assert.match(readme, /recipes\/coding-project\.md/);
   assert.match(readme, /recipes\/fifty-parallel-tasks\.md/);
   assert.match(readme, /## Privacy & permissions/);
@@ -295,65 +318,42 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(readme, /How are logs handled\?/);
   assert.match(readme, /How do I uninstall\?/);
   assert.match(readme, /What happens on failure or rollback\?/);
-  assert.match(readme, /Optional five-step workflow/);
-  assert.match(readme, /WORKFLOW\.md/);
-  assert.match(readme, /Adopt the workflow mid-project/);
   assert.match(readme, /\*\*What you should see\*\*/);
   assert.match(readme, /The Agent asks one short question about the goal first\./);
-  assert.match(readme, /### Check your setup with doctor/);
   assert.match(readme, /### One-command npm install \(recommended\)/);
   assert.match(readme, /npx gantt-dashboard@latest install --global/);
   assert.match(readme, /npx gantt-dashboard@latest install --project/);
   assert.match(readme, /npx gantt-dashboard@latest install --rollback/);
   assert.match(readme, /npx gantt-dashboard@latest uninstall --global/);
-  assert.match(readme, /### Update Gantt Dashboard/);
-  assert.match(readme, /version policy enable/);
-  assert.match(readme, /version install --confirm/);
-  assert.match(readme, /at most once per 24 hours/i);
-  assert.match(readme, /Rollback[\s\S]*cannot\s+be combined with `--with-adapters`/);
-  assert.match(readme, /Library\/Application Support\/Gantt Dashboard\/installer\//);
-  assert.match(readme, /XDG_DATA_HOME/);
-  assert.match(readme, /LOCALAPPDATA/);
-  assert.match(readme, /`0 \(success\)`: no `fail` checks/);
-  assert.match(readme, /`1 \(fail\)`: one or more checks failed/);
-  assert.match(readme, /`2 \(invalid usage\)`: invalid CLI arguments/);
   const givesIndex = readme.indexOf('## What it gives you');
   const evidenceIndex = readme.indexOf('## Verified evidence');
   const installIndex = readme.indexOf('\n## Install');
-  assert.ok(givesIndex >= 0 && givesIndex < evidenceIndex && evidenceIndex < installIndex);
+  const documentationIndex = readme.indexOf('## Documentation');
+  assert.ok(givesIndex >= 0 && givesIndex < installIndex && installIndex < evidenceIndex && evidenceIndex < documentationIndex);
   assert.match(readme, new RegExp(`Verified in \\*\\*v${pkg.version.replace(/\./g, '\\.')}\\*\\*`));
   assert.match(readme, /\| Area \| Verified evidence \| Scope \|/);
   for (const area of [
     'Automated tests',
     'Browser regressions',
     'Performance',
-    'Package size',
-    'Responsive layout',
-    'Offline exports',
-    'Agent harnesses',
-    'Managed npm installer',
-    'Encrypted sharing & Relay',
-    'Real-project acceptance',
+    'Package',
+    'Responsive',
+    'Exports',
   ]) {
     assert.match(readme, new RegExp(`\\| ${area} \\|`));
   }
-  assert.match(readme, /### Automated npm releases/);
-  assert.match(readme, /No `NPM_TOKEN` or long-lived npm credential is stored in GitHub/);
-  assert.match(readme, /npm test`: 236 local tests, 235 passed, 1 guarded local acceptance test skipped/);
+  assert.match(readme, /npm test`: 236 local tests, 235 passed, 1 guarded acceptance skipped/);
   assert.match(readme, /npm run test:relay`: 76 passed/);
   assert.match(readme, /npm run test:browser`: 33 passed/);
-  assert.match(readme, /Playwright is a devDependency; it is excluded from the npm tarball/);
-  assert.match(readme, /Manual stage open\/closed choices survive live updates/);
-  assert.match(readme, /PNG grows beyond 40 tasks/);
+  assert.match(readme, /about \*\*2\.00 MB\*\* unpacked/);
+  assert.match(readme, /PNG expands past 40 tasks/);
   assert.match(spec, /8,000,000-pixel budget/);
   assert.match(skill, /8,000,000-pixel budget/);
-  assert.match(readme, /Idle dashboard server: \*\*\d+\.\d MB RSS\*\*/);
-  assert.match(readme, /real-project `workflow inspect`: \*\*\d+\.\d ms\*\*/);
-  assert.match(readme, /\| Package size \| npm tarball: \*\*0\.77 MB\*\*/);
+  assert.match(readme, /Idle server: \*\*30\.1 MB RSS\*\*/);
+  assert.match(readme, /real-project `workflow inspect`: \*\*113\.0 ms\*\* median/);
+  assert.match(readme, /\| Package \| npm tarball \*\*0\.77 MB\*\*, about \*\*2\.00 MB\*\* unpacked, 75 files/);
   assert.match(readme, /1440 \/ 1120 \/ 390 px/);
-  assert.match(readme, /Codex, Claude Code, DeepSeek harness, WorkBuddy-style harness, and arbitrary JSONL/);
-  assert.match(readme, /Private local multi-stage project/);
-  const evidenceSection = readme.slice(evidenceIndex, installIndex);
+  const evidenceSection = readme.slice(evidenceIndex, documentationIndex);
   assert.doesNotMatch(evidenceSection, /FluentTalk|Dota\s*2/i);
   assert.doesNotMatch(evidenceSection, /\b30\/45\b/);
   assert.match(agents, /## Verified evidence synchronization/);
@@ -363,16 +363,15 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(agents, /must also pass `npm run test:browser`/);
   assert.match(agents, /only job with `id-token: write`/);
   assert.match(readme, /Keep the goal aligned\. See real progress\. Know when it will finish\./);
-  assert.match(readme, /\*\*Stay aligned\.\*\*/);
-  assert.match(readme, /\*\*See real progress\.\*\*/);
-  assert.match(readme, /\*\*Know when it will finish\.\*\*/);
+  assert.match(readme, /\*\*Outcome-first tracking\.\*\*/);
+  assert.match(readme, /\*\*Evidence-gated progress\.\*\*/);
+  assert.match(readme, /\*\*One board, many goals\.\*\*/);
   assert.match(readme, /How it works:<\/strong> Five-step workflow · Live local dashboard · HTML \/ PNG \/ PDF \/ PPTX · Codex \/ Claude Code \/ DeepSeek \/ WorkBuddy · Zero-dependency local CLI/);
   assert.match(readme, /### Try it in 60 seconds/);
   assert.match(readme, /Use @gantt-dashboard to track this goal: <describe the outcome>\./);
   const valueIndex = readme.indexOf('Keep the goal aligned. See real progress. Know when it will finish.');
   const promptIndex = readme.indexOf('### Try it in 60 seconds');
-  const technicalIndex = readme.indexOf('Gantt Dashboard is a portable Agent Skill');
-  assert.ok(valueIndex >= 0 && valueIndex < promptIndex && promptIndex < technicalIndex);
+  assert.ok(valueIndex >= 0 && valueIndex < promptIndex);
   assert.match(skill, /Keep AI-assisted projects aligned from goal to finish date/);
   assert.match(skill, /Keep the goal aligned\. See real progress\. Know when it will finish\./);
   assert.match(skill, /让目标不跑偏，让进展看得懂，让完成日期有依据。/);
@@ -384,11 +383,10 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(openai, /short_description: "Keep AI projects aligned from goal to finish date with live evidence"/);
   assert.match(openai, /default_prompt: "Use \$gantt-dashboard to confirm the goal and scope, track evidence-backed progress, explain the expected finish date/);
   assert.match(skill, /V0\.25/);
-  assert.match(readme, /one stage per turn/i);
-  assert.match(readme, /plan inspect/);
-  assert.match(readme, /Why this task tree appears/);
   assert.match(readme, /### Harness support matrix/);
   assert.match(readme, /https:\/\/www\.aiyancey\.com\/gantt-dashboard\/demo\//);
+  assert.match(readme, /docs\/reference\/commands\.md/);
+  assert.match(readme, /docs\/reference\/operations\.md/);
   assert.equal(fs.existsSync(path.join(SKILL_DIR, 'adapters/README.md')), true);
   assert.equal(fs.existsSync(path.join(SKILL_DIR, 'scripts/install-adapters.mjs')), true);
   assert.equal(fs.existsSync(path.join(SKILL_DIR, 'scripts/lib/workflow.mjs')), true);
@@ -438,6 +436,8 @@ test('README language tabs switch between complete English and Chinese versions'
   const english = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
   const chinese = fs.readFileSync(path.join(ROOT, 'README.zh-CN.md'), 'utf8');
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  const commandsZh = fs.readFileSync(path.join(ROOT, 'docs/reference/commands.zh-CN.md'), 'utf8');
+  const operationsZh = fs.readFileSync(path.join(ROOT, 'docs/reference/operations.zh-CN.md'), 'utf8');
   const englishNav = [
     '<p align="center">',
     '  <strong>English</strong> &nbsp;·&nbsp; <a href="https://github.com/EthanYancey/gantt-dashboard/blob/main/README.zh-CN.md">简体中文</a>',
@@ -455,6 +455,10 @@ test('README language tabs switch between complete English and Chinese versions'
   assert.ok(chinese.startsWith(chineseNav));
   assert.deepEqual(english.match(/\p{Script=Han}+/gu) ?? [], ['简体中文']);
   assert.match(chinese, /让目标不跑偏，让进展看得懂，让完成日期有依据。/);
+  assert.ok(english.trimEnd().split('\n').length >= 180);
+  assert.ok(english.trimEnd().split('\n').length <= 220);
+  assert.ok(chinese.trimEnd().split('\n').length >= 180);
+  assert.ok(chinese.trimEnd().split('\n').length <= 220);
   const escapedVersion = pkg.version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   assert.match(english, new RegExp(`Verified in \\*\\*v${escapedVersion}\\*\\*`));
   assert.match(chinese, new RegExp(`已在 \\*\\*v${escapedVersion}\\*\\* 上验证`));
@@ -469,7 +473,7 @@ test('README language tabs switch between complete English and Chinese versions'
     '## 安装',
     '## 如何使用',
     '## 已验证证据',
-    '## 看板展示什么',
+    '## 看板会展示什么',
     '## 隐私与权限',
     '## 许可证',
   ]) {
@@ -497,8 +501,19 @@ test('README language tabs switch between complete English and Chinese versions'
   assert.doesNotMatch(chinese, /<img[^>]+src="https?:/);
   assert.doesNotMatch(english, /assets\/[^"')]+\.png/);
   assert.doesNotMatch(chinese, /assets\/[^"')]+\.png/);
-  assert.match(chinese, /`pass \(通过\)`/);
-  assert.match(chinese, /`0 \(success \/ 成功\)`/);
+  const localLinkPattern = /\]\(([^)#]+)\)/g;
+  for (const [language, source] of [['English', english], ['Chinese', chinese]]) {
+    for (const match of source.matchAll(localLinkPattern)) {
+      if (/^(?:https?:|mailto:)/.test(match[1])) continue;
+      assert.equal(
+        fs.existsSync(path.join(ROOT, match[1])),
+        true,
+        `${language} README link missing: ${match[1]}`,
+      );
+    }
+  }
+  assert.match(operationsZh, /`0 \(success\)`/);
+  assert.match(commandsZh, /share renew --home/);
   assert.ok(pkg.files.includes('README.zh-CN.md'));
 });
 

@@ -1,6 +1,6 @@
 {
   "name": "gantt-dashboard",
-  "version": "2.7.4",
+  "version": "3.0.0",
   "description": "Gantt Dashboard — local-first project progress, evidence-gated workflow tracking, and explicit encrypted read-only sharing skill for Codex, Claude Code, DeepSeek harness, WorkBuddy-style harnesses, and other shell-capable AI agents.",
   "type": "module",
   "license": "MIT",
@@ -33,7 +33,7 @@
     "url": "https://github.com/EthanYancey/gantt-dashboard/issues"
   },
   "files": [
-    "assets/*.webp",
+    "assets/dashboard-preview.webp",
     "skills/gantt-dashboard",
     "README.md",
     "README.zh-CN.md",

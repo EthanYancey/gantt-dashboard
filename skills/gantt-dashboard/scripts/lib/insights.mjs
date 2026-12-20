@@ -1,6 +1,6 @@
 import { ValidationError } from './manifest.mjs';
 
-function allStateTasks(state) {
+export function allStateTasks(state) {
   const tasks = [];
   for (const stage of state.stages ?? []) {
     tasks.push(...(stage.tasks ?? []));

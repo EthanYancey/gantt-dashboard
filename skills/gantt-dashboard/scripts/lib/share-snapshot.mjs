@@ -1,5 +1,6 @@
 import { ValidationError } from './manifest.mjs';
 import { goalStorageHome, readGoalRegistry } from './goal-registry.mjs';
+import { allStateTasks } from './insights.mjs';
 import { sha256Base64Url } from './share-crypto.mjs';
 import {
   DEFAULT_SHARE_PRESET,
@@ -37,17 +38,6 @@ function numberOrZero(value) {
 
 function percent(value) {
   return Math.max(0, Math.min(100, numberOrZero(value)));
-}
-
-function allStateTasks(state) {
-  const tasks = [];
-  for (const stage of state.stages ?? []) {
-    tasks.push(...(stage.tasks ?? []));
-    for (const group of stage.groups ?? []) {
-      tasks.push(...(group.tasks ?? []));
-    }
-  }
-  return tasks;
 }
 
 function currentStageFromState(state) {

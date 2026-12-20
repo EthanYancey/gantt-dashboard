@@ -89,7 +89,7 @@ function injectDemo(html, payload) {
   const bannerStyle = `<style>
     .demo-banner{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;padding:9px 16px;background:#0f172a;color:#e5edff;font:600 12px/1.4 Inter,system-ui,sans-serif}
     .demo-banner strong{color:#fff}.demo-banner a{color:#a9bcff;text-decoration:underline}
-    @media(max-width:620px){.demo-banner{justify-content:flex-start;padding:10px 14px}}
+    @media(max-width:620px){.demo-banner{justify-content:space-between;gap:8px;flex-wrap:nowrap;padding:7px 12px}.demo-banner span{display:none}}
   </style>`;
   return html
     .replace('</head>', () => `${bannerStyle}\n</head>`)

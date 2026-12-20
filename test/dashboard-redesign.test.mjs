@@ -292,9 +292,9 @@ test('dashboard assets use reference-inspired sections and no external resources
   assert.match(css, /\.check-row/);
   assert.match(css, /\.task-dialog/);
   assert.match(css, /--space-6:\s*24px/);
-  assert.match(css, /--page-gap:\s*var\(--space-6\)/);
+  assert.match(css, /--page-gap:\s*var\(--space-4\)/);
   assert.match(css, /--kpi-gap:\s*1px/);
-  assert.match(css, /--panel-gap:\s*var\(--space-6\)/);
+  assert.match(css, /--panel-gap:\s*var\(--space-4\)/);
   assert.match(css, /\.kpi-card\s*\{[^}]*padding:\s*var\(--card-pad-y\) var\(--card-pad-x\)/);
   assert.match(css, /\.kpi-card\s*\{[^}]*border:\s*0/);
   assert.match(css, /\.hero-title\s*\{[^}]*text-wrap:\s*balance/);

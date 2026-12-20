@@ -97,7 +97,31 @@
           </div>
         </div>
 
-        <div class="overview-kpis" id="overview-kpis" aria-label="Key project metrics">
+      </section>
+
+      <section class="panel work-panel" aria-labelledby="work-heading">
+        <div class="work-head">
+          <h2 id="work-heading" data-i18n="work_title">Task progress</h2>
+          <div class="work-controls">
+            <div class="segmented view-toggle" id="view-toggle" role="tablist" aria-label="View">
+              <button type="button" role="tab" data-view="progress" id="view-progress" aria-selected="true" aria-controls="work-progress" data-i18n="view_progress">Progress</button>
+              <button type="button" role="tab" data-view="gantt" id="view-gantt" aria-selected="false" aria-controls="work-gantt" data-i18n="view_gantt">Gantt</button>
+            </div>
+            <div class="filter-chips" id="task-filters" role="group" aria-label="Filter tasks">
+              <button type="button" class="filter-chip is-active" data-task-filter="all" data-i18n="filter_all">All</button>
+              <button type="button" class="filter-chip" data-task-filter="in_progress" data-i18n="filter_in_progress">In progress</button>
+              <button type="button" class="filter-chip" data-task-filter="blocked" data-i18n="filter_blocked">Blocked</button>
+              <button type="button" class="filter-chip" data-task-filter="done" data-i18n="filter_done">Done</button>
+              <button type="button" class="filter-chip" data-task-filter="not_started" data-i18n="filter_not_started">Not started</button>
+            </div>
+          </div>
+        </div>
+        <div id="work-progress" class="work-view" role="tabpanel" aria-labelledby="view-progress"></div>
+        <div id="work-gantt" class="work-view" role="tabpanel" aria-labelledby="view-gantt" hidden></div>
+      </section>
+
+      <section class="panel kpi-panel" aria-label="Key project metrics">
+        <div class="overview-kpis" id="overview-kpis">
           <article class="kpi-card" id="kpi-requirements">
             <div class="kpi-head">
               <span class="kpi-label" data-i18n="kpi_requirements">Requirements</span>
@@ -135,51 +159,30 @@
             </div>
           </article>
         </div>
-
-        <details class="workflow-summary" id="workflow-summary" hidden>
-          <summary>
-            <span class="workflow-summary-kicker" data-i18n="workflow_title">Five-step workflow</span>
-            <span class="workflow-summary-main">
-              <strong id="workflow-profile">—</strong>
-              <span class="workflow-summary-meta" id="workflow-meta"></span>
-            </span>
-            <span class="workflow-summary-next" id="workflow-next"></span>
-            <span class="workflow-summary-chevron" aria-hidden="true"></span>
-          </summary>
-          <div class="workflow-body" id="workflow-body"></div>
-        </details>
-
-        <details class="quick-actions-summary" id="quick-actions" hidden>
-          <summary>
-            <span class="quick-actions-kicker" data-i18n="quick_actions_title">Quick actions</span>
-            <span class="quick-actions-meta" id="quick-actions-meta"></span>
-            <span class="quick-actions-chevron" aria-hidden="true"></span>
-          </summary>
-          <p class="quick-actions-help" data-i18n="quick_actions_help">Copy a prompt and paste it into your agent.</p>
-          <div class="quick-actions-body" id="quick-actions-body"></div>
-        </details>
       </section>
 
-      <section class="panel work-panel" aria-labelledby="work-heading">
-        <div class="work-head">
-          <h2 id="work-heading" data-i18n="work_title">Task progress</h2>
-          <div class="work-controls">
-            <div class="segmented view-toggle" id="view-toggle" role="tablist" aria-label="View">
-              <button type="button" role="tab" data-view="progress" id="view-progress" aria-selected="true" aria-controls="work-progress" data-i18n="view_progress">Progress</button>
-              <button type="button" role="tab" data-view="gantt" id="view-gantt" aria-selected="false" aria-controls="work-gantt" data-i18n="view_gantt">Gantt</button>
-            </div>
-            <div class="filter-chips" id="task-filters" role="group" aria-label="Filter tasks">
-              <button type="button" class="filter-chip is-active" data-task-filter="all" data-i18n="filter_all">All</button>
-              <button type="button" class="filter-chip" data-task-filter="in_progress" data-i18n="filter_in_progress">In progress</button>
-              <button type="button" class="filter-chip" data-task-filter="blocked" data-i18n="filter_blocked">Blocked</button>
-              <button type="button" class="filter-chip" data-task-filter="done" data-i18n="filter_done">Done</button>
-              <button type="button" class="filter-chip" data-task-filter="not_started" data-i18n="filter_not_started">Not started</button>
-            </div>
-          </div>
-        </div>
-        <div id="work-progress" class="work-view" role="tabpanel" aria-labelledby="view-progress"></div>
-        <div id="work-gantt" class="work-view" role="tabpanel" aria-labelledby="view-gantt" hidden></div>
-      </section>
+      <details class="panel workflow-summary" id="workflow-summary" hidden>
+        <summary>
+          <span class="workflow-summary-kicker" data-i18n="workflow_title">Five-step workflow</span>
+          <span class="workflow-summary-main">
+            <strong id="workflow-profile">—</strong>
+            <span class="workflow-summary-meta" id="workflow-meta"></span>
+          </span>
+          <span class="workflow-summary-next" id="workflow-next"></span>
+          <span class="workflow-summary-chevron" aria-hidden="true"></span>
+        </summary>
+        <div class="workflow-body" id="workflow-body"></div>
+      </details>
+
+      <details class="panel quick-actions-summary" id="quick-actions" hidden>
+        <summary>
+          <span class="quick-actions-kicker" data-i18n="quick_actions_title">Quick actions</span>
+          <span class="quick-actions-meta" id="quick-actions-meta"></span>
+          <span class="quick-actions-chevron" aria-hidden="true"></span>
+        </summary>
+        <p class="quick-actions-help" data-i18n="quick_actions_help">Copy a prompt and paste it into your agent.</p>
+        <div class="quick-actions-body" id="quick-actions-body"></div>
+      </details>
 
       <details class="panel obsolete-panel" id="obsolete-panel" hidden>
         <summary>

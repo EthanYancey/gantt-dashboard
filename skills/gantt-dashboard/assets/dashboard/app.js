@@ -56,6 +56,7 @@ let taskFilter = 'all';
 let requirementFilter = 'all';
 let showAllRequirements = false;
 let openTaskId = null;
+let taskDialogTrigger = null;
 let dashboardGoals = [];
 let currentGoalId = null;
 let stateRequestSeq = 0;
@@ -1314,15 +1315,19 @@ function writeTaskDialogContent(content) {
   return true;
 }
 
-function openTaskDialog(taskId) {
+function openTaskDialog(taskId, trigger = null) {
   if (!snapshot) return;
   const content = buildTaskDialogContent(snapshot, taskId, lang);
   if (!content.found) return;
   if (!writeTaskDialogContent(content)) return;
   const dialog = document.getElementById('task-dialog');
   openTaskId = taskId;
+  taskDialogTrigger = trigger instanceof HTMLElement
+    ? trigger
+    : (document.activeElement instanceof HTMLElement ? document.activeElement : null);
   if (typeof dialog.showModal === 'function') dialog.showModal();
   else dialog.setAttribute('open', '');
+  document.getElementById('task-dialog-close')?.focus();
 }
 
 function closeTaskDialog() {
@@ -2004,7 +2009,22 @@ function boot() {
   document.getElementById('goal-trajectory-prev')?.addEventListener('click', () => scrollGoalTrajectory(-1));
   document.getElementById('goal-trajectory-next')?.addEventListener('click', () => scrollGoalTrajectory(1));
   document.getElementById('task-dialog-close')?.addEventListener('click', closeTaskDialog);
-  document.getElementById('task-dialog')?.addEventListener('close', () => { openTaskId = null; });
+  document.getElementById('task-dialog')?.addEventListener('close', () => {
+    const closedTaskId = openTaskId;
+    openTaskId = null;
+    const originalTrigger = taskDialogTrigger;
+    taskDialogTrigger = null;
+    const replacement = closedTaskId
+      ? [...document.querySelectorAll('[data-task-id]')].find((element) => (
+        element.getAttribute('data-task-id') === closedTaskId
+        && element.getClientRects().length > 0
+      ))
+      : null;
+    const focusTarget = originalTrigger?.isConnected
+      ? originalTrigger
+      : (replacement ?? document.getElementById('view-progress'));
+    focusTarget?.focus();
+  });
   document.getElementById('goal-select')?.addEventListener('change', (event) => {
     setGoal(event.target?.value);
   });
@@ -2018,7 +2038,7 @@ function boot() {
     }
     const taskButton = target.closest('[data-task-id]');
     if (taskButton) {
-      openTaskDialog(taskButton.getAttribute('data-task-id'));
+      openTaskDialog(taskButton.getAttribute('data-task-id'), taskButton);
       return;
     }
     const viewButton = target.closest('[data-view]');

@@ -167,9 +167,12 @@ test('open task details refresh live and close with a localized notice after rem
   const { page, root } = dashboard;
   const dialog = page.locator('#task-dialog');
   const body = page.locator('#task-dialog-body');
+  const trigger = page.locator('#work-progress [data-task-id="T02"]');
 
-  await page.locator('#work-progress [data-task-id="T02"]').click();
+  await trigger.focus();
+  await trigger.click();
   await expect(dialog).toHaveJSProperty('open', true);
+  await expect(page.locator('#task-dialog-close')).toBeFocused();
   await expect(body).toContainText('50%');
 
   updateWorkspace(root, {
@@ -184,8 +187,9 @@ test('open task details refresh live and close with a localized notice after rem
   await expect(body).toContainText('Done');
   await expect(body).toContainText('Browser regression completed');
 
-  await page.locator('#task-dialog-close').click();
+  await page.keyboard.press('Escape');
   await expect(dialog).toHaveJSProperty('open', false);
+  await expect(trigger).toBeFocused();
   await page.locator('#lang-zh').click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
 
@@ -205,8 +209,8 @@ test('open task details refresh live and close with a localized notice after rem
 test('responsive layouts stay clean and static HTML remains interactive offline', async ({ dashboard }) => {
   const { page, root, closeServer } = dashboard;
 
-  for (const width of [1440, 1120, 390]) {
-    await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
+  for (const width of [1440, 1120, 768, 390, 375]) {
+    await page.setViewportSize({ width, height: width <= 390 ? 844 : 1000 });
     const metrics = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,
       innerWidth: window.innerWidth,
@@ -234,6 +238,80 @@ test('responsive layouts stay clean and static HTML remains interactive offline'
   await page.locator('#work-progress [data-task-id="T01"]').click();
   await expect(page.locator('#task-dialog')).toHaveJSProperty('open', true);
   await expect(page.locator('#task-dialog-body')).toContainText('已完成');
+});
+
+test('the first useful task and reading hierarchy fit the first desktop and mobile viewports', async ({ dashboard }) => {
+  const { page } = dashboard;
+
+  for (const viewport of [
+    { width: 1440, height: 900, mobile: false },
+    { width: 390, height: 844, mobile: true },
+  ]) {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    const metrics = await page.evaluate(() => {
+      const visible = (element) => element
+        && element.checkVisibility?.({ checkVisibilityCSS: true })
+        && !element.closest('details:not([open])');
+      const rect = (selector) => {
+        const element = [...document.querySelectorAll(selector)].find(visible);
+        if (!element) return null;
+        const box = element.getBoundingClientRect();
+        return { top: box.top, bottom: box.bottom };
+      };
+      const leaves = [...document.querySelectorAll('body *')].filter((element) => visible(element)
+        && element.childElementCount === 0
+        && (element.textContent ?? '').trim());
+      const firstTask = rect('#work-progress .task-lane-row');
+      const height = (selector) => {
+        const element = [...document.querySelectorAll(selector)].find(visible);
+        return element ? element.getBoundingClientRect().height : 0;
+      };
+      return {
+        viewport: { width: window.innerWidth, height: window.innerHeight },
+        pageWidth: document.documentElement.scrollWidth,
+        firstTask,
+        goal: rect('#hero-goal-text'),
+        progress: rect('#hero-title'),
+        eta: rect('#eta-value'),
+        stage: rect('.hero-stage-pill'),
+        smallestType: Math.min(...leaves.map((element) => parseFloat(getComputedStyle(element).fontSize))),
+        taskTitleSize: firstTask
+          ? parseFloat(getComputedStyle(document.querySelector('#work-progress .task-lane-title')).fontSize)
+          : 0,
+        goalPickerHeight: height('#goal-picker'),
+        viewTabHeights: [...document.querySelectorAll('#view-toggle button')].map((element) => element.getBoundingClientRect().height),
+        taskRowHeight: height('#work-progress .task-lane-row'),
+        desktopSmallControls: viewport.width > 620
+          ? [...document.querySelectorAll('#app button, #app summary, #goal-picker')].filter(visible)
+            .map((element) => ({ label: element.textContent.trim().slice(0, 32), height: element.getBoundingClientRect().height }))
+            .filter((element) => element.height < 24)
+          : [],
+      };
+    });
+
+    expect(metrics.pageWidth, `${viewport.width}px page overflow`).toBeLessThanOrEqual(metrics.viewport.width);
+    expect(metrics.firstTask, `${viewport.width}px first task`).not.toBeNull();
+    expect(metrics.firstTask.top, `${viewport.width}px first task starts in view`).toBeLessThan(viewport.height);
+    expect(metrics.firstTask.bottom, `${viewport.width}px first task row is complete in view`).toBeLessThanOrEqual(viewport.height);
+    expect(metrics.smallestType, `${viewport.width}px minimum metadata type`).toBeGreaterThanOrEqual(12);
+    if (viewport.mobile) {
+      for (const [name, box] of Object.entries({
+        goal: metrics.goal,
+        progress: metrics.progress,
+        eta: metrics.eta,
+        stage: metrics.stage,
+      })) {
+        expect(box, `mobile ${name}`).not.toBeNull();
+        expect(box.bottom, `mobile ${name} is in view`).toBeLessThanOrEqual(viewport.height);
+      }
+      expect(metrics.taskTitleSize, 'mobile task title body type').toBeGreaterThanOrEqual(16);
+      expect(metrics.goalPickerHeight, 'mobile goal picker target').toBeGreaterThanOrEqual(44);
+      expect(Math.min(...metrics.viewTabHeights), 'mobile task view targets').toBeGreaterThanOrEqual(44);
+      expect(metrics.taskRowHeight, 'mobile task row target').toBeGreaterThanOrEqual(44);
+    } else {
+      expect(metrics.desktopSmallControls, 'desktop controls below 24px').toEqual([]);
+    }
+  }
 });
 
 test('goal selector, quick actions, and obsolete scope work live in one dashboard shell', async ({ dashboard }) => {

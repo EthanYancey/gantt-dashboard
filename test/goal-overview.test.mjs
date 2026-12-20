@@ -143,7 +143,7 @@ test('scope disclosure escapes content and keeps explicit empty states', () => {
   assert.doesNotMatch(local, /\/Users\/demo\/private-notes/);
 });
 
-test('dashboard keeps the complete goal inside the blue overview and collapses scope details', () => {
+test('dashboard keeps the complete goal inside the overview and collapses scope details', () => {
   const html = fs.readFileSync(path.join(DASHBOARD_DIR, 'index.html'), 'utf8');
   const css = fs.readFileSync(path.join(DASHBOARD_DIR, 'styles.css'), 'utf8');
   const heroIndex = html.indexOf('class="overview-hero"');

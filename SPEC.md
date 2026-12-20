@@ -2599,3 +2599,144 @@ Acceptance criteria:
   device before bindings existed cannot be matched until recreated. Rolling
   back ignores the additive table without affecting encrypted share data.
 
+## 10. V3.0.0 Experience, Documentation, and Package Quality
+
+### Problem
+
+The local dashboard repeats summary information before the work users came to
+inspect. At 1440×900 the task section begins below the first viewport, and on a
+390px phone the demo banner, toolbar, and goal card delay the first task by
+several screens. Small type, mixed spacing, decorative gradients, dense status
+labels, and inconsistent controls make the product look busier than its data.
+
+The README mixes product positioning, a quick start, a complete command
+reference, pricing, verification evidence, development, and release operations
+in one long document. The npm package also retains four unreferenced WebP
+assets, while repeated browser and runtime helpers make maintenance harder.
+
+### Non-goals
+
+- No change to task calculations, forecasts, workflow gates, evidence rules,
+  state schemas, goal history, CLI semantics, or export content.
+- No change to email verification, account sessions, local bridge pairing,
+  quota, payment, refund, encryption, passkey/passcode handling, or Relay
+  authorization.
+- No external fonts, CDN assets, telemetry, runtime npm dependencies, or
+  network access during normal local use.
+- No replacement of the vendored PPTX renderer and no source minification.
+- No deletion of product features to reduce package size.
+- No production deployment or production-chain test without separate
+  approval covering target, input, and cleanup.
+
+### User-visible behavior
+
+The product uses one restrained, evidence-first visual language across local
+tracking, sharing, subscription, and viewing surfaces:
+
+- Brand blue remains the primary action color. Neutral light surfaces replace
+  decorative gradients and heavy shadows. Success, warning, and danger colors
+  imply state only and are always paired with text or an icon.
+- Primary content uses at least 14px type on desktop and 16px on narrow
+  screens. Supporting metadata uses at least 12px. Spacing, radii, borders,
+  icons, focus rings, and control heights use shared semantic tokens.
+- The local dashboard shows the goal title, progress, ETA, current stage, and
+  first task row within the first viewport at 1440×900 and 390×844. Detailed
+  goal scope, trajectory, workflow, and quick actions remain available through
+  progressive disclosure.
+- The task toolbar has one clear order: view switch, filter, then compact
+  status. Selected, hover, focus, disabled, loading, error, and empty states
+  remain distinguishable without color alone.
+- Task dialogs and share dialogs have a clear title, one primary action,
+  visible close control, Escape handling, initial focus, focus trapping while
+  open, and focus restoration after close.
+- Desktop controls meet a 32px minimum height where practical and never fall
+  below the WCAG 2.2 24px target. Narrow-screen primary controls meet 44px.
+- Sharing, confirmation, encrypted viewing, public subscription, bills, and
+  refund pages keep their existing business steps and data. Only information
+  hierarchy, copy grouping, layout, responsive behavior, and visual tokens
+  change.
+
+The README becomes an action-first bilingual product entry:
+
+- Both language variants follow the same order: positioning and preview,
+  “Try it in 60 seconds,” core workflow and outcomes, installation, sharing and
+  pricing, privacy, compact verification summary, and documentation links.
+- Full command reference, maintenance, release, and architecture detail move
+  to linked documents under `docs/`.
+- `README.md` and `README.zh-CN.md` stay complete mirrors and remain within
+  approximately 180–220 lines each. The verified-evidence version continues
+  to equal `package.json`.
+
+### Architecture and data flow
+
+The redesign changes presentation and composition only. Existing state,
+snapshot, Relay, payment, and export contracts remain unchanged. DOM builders
+and event handlers keep consuming the same snapshots and APIs.
+
+Duplicate pure helpers may move to the narrowest existing shared module when
+both browser and server callers need the same behavior. Module boundaries
+remain unchanged: domain logic in `scripts/lib/`, orchestration in the CLI and
+workspace layer, presentation and local export in the browser layer.
+
+README reference content moves without changing the canonical behavior
+described by `SPEC.md` and `skills/gantt-dashboard/SKILL.md`.
+
+The npm package continues to ship readable source. Four unreferenced root
+images and any stale generated files are removed from both the repository and
+package manifest/tests. The single README preview stays local and WebP.
+
+### Interfaces, states, and failure modes
+
+- Existing CLI output, JSON fields, routes, form payloads, and state files do
+  not change.
+- Responsive checks cover 375, 390, 768, 1120, and 1440 CSS pixels with no
+  page-level horizontal overflow.
+- Essential controls expose accessible names and state. Decorative icons are
+  hidden from assistive technology. Focus remains visible and is never hidden
+  behind sticky regions.
+- Reduced-motion preferences remove nonessential transitions. Status and live
+  updates do not move focus.
+- Loading disables only the initiating action and exposes progress. Failures
+  remain near the failed action with a recovery path. Empty sections explain
+  why no content exists and what can supply it.
+- Missing or unavailable data uses the existing unavailable/empty states; the
+  redesign does not fabricate progress or a completion date.
+- Security, payment, account, and crypto copy must not claim stronger
+  guarantees than the current implementation. Existing disclosure and consent
+  text remains materially equivalent.
+
+### Acceptance criteria
+
+- `npm test`, `npm run test:relay`, and `npm run test:browser` pass.
+- New browser tests prove first-viewport task visibility, responsive reflow,
+  focus behavior, control labels, readable minimum type, and no horizontal
+  overflow on changed surfaces.
+- At 1440×900, task progress and the first task row are visible without page
+  scroll. At 390×844, goal identity, progress, ETA, current stage, and the
+  first task row are visible without page scroll.
+- All visible text meets the desktop/mobile type minimums. Essential controls
+  meet target-size requirements and keyboard operation.
+- Existing login, target selection, checkout, bill, refund, local
+  confirmation, passcode, viewer, and logout sequences still work in browser
+  coverage.
+- README and README.zh-CN.md have mirrored headings and links, stay within the
+  target length, and pass link/version checks. Detailed references exist at
+  their new linked locations.
+- Demo, recipe screenshots, and README preview assets are regenerated from
+  synthetic data.
+- `npm pack --dry-run --json` contains no unreferenced images or temporary
+  files. Tarball size is at most 0.60 MB and unpacked size at most 1.80 MB
+  without minifying source or removing features.
+- No new npm runtime dependency is added. Package contents remain portable to
+  the supported Skill locations.
+
+### Rollout, rollback, and migration
+
+- No data migration is required.
+- UI, README, and package cleanup changes are two-way-door changes. Rolling
+  back restores prior assets and presentation without touching user state,
+  encrypted shares, subscriptions, or Relay records.
+- Production deployment, release tests, and publishing remain separate
+  operational steps. Any production-chain test requires explicit approval
+  naming its target, payload/action, and cleanup evidence.
+

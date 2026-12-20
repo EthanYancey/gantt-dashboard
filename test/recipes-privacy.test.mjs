@@ -69,6 +69,7 @@ test('privacy card and recipe generator stay aligned with the repository contrac
   const skill = readText('skills/gantt-dashboard/SKILL.md');
   const pkg = JSON.parse(readText('package.json'));
   const generator = readText('scripts/generate-recipe-assets.mjs');
+  const operations = readText('docs/reference/operations.md');
 
   assert.match(readme, /## Scenario recipes/);
   for (const slug of RECIPE_SLUGS) {
@@ -87,14 +88,14 @@ test('privacy card and recipe generator stay aligned with the repository contrac
     assert.ok(readme.includes(`**${topic}**`), `README privacy card missing ${topic}`);
   }
   assert.match(readme, /127\.0\.0\.1/);
-  assert.match(readme, /KEY=value/);
-  assert.match(readme, /first 30 lines to match cwd/);
-  assert.match(readme, /platform app-data version store/);
+  assert.match(operations, /KEY=value/);
+  assert.match(operations, /first 30 lines to match cwd/);
+  assert.match(operations, /platform app-data version store/);
   assert.match(readme, /install --rollback/);
-  assert.match(readme, /Uninstall removes only owned links/);
+  assert.match(operations, /Uninstall removes only owned links/);
   assert.match(readme, /Corrupt JSON is preserved/);
-  assert.match(readme, /version policy enable/);
-  assert.match(readme, /registry\.npmjs\.org/);
+  assert.match(operations, /version policy enable/);
+  assert.match(operations, /registry\.npmjs\.org/);
   assert.match(readme, /at most once per 24 hours/i);
 
   assert.match(skill, /Read configured sources/);

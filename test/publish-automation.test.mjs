@@ -63,6 +63,7 @@ test('release version gate requires a stable tag matching package and Skill vers
 test('publish workflow uses release-triggered OIDC publishing with least privilege', () => {
   const workflow = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'publish.yml'), 'utf8');
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  const operations = fs.readFileSync(path.join(ROOT, 'docs', 'reference', 'operations.md'), 'utf8');
   assert.match(workflow, /release:\s*\n\s*types:\s*\[published\]/);
   assert.match(workflow, /permissions:\s*\n\s*contents: read\s*\n\s*id-token: write/);
   assert.match(workflow, /if: \$\{\{ !github\.event\.release\.prerelease \}\}/);
@@ -115,12 +116,13 @@ test('publish workflow uses release-triggered OIDC publishing with least privile
     && browserTestIndex < packIndex
     && packIndex < publishIndex,
   );
-  assert.match(readme, /One-time npm package setup/);
-  assert.match(readme, /Organization or user: `EthanYancey`/);
-  assert.match(readme, /Repository: `gantt-dashboard`/);
-  assert.match(readme, /Workflow filename: `publish\.yml`/);
-  assert.match(readme, /Allow npm publish/);
-  assert.match(readme, /Allow npm dist-tag/);
+  assert.match(readme, /docs\/reference\/operations\.md/);
+  assert.match(operations, /One-time npm package setup/);
+  assert.match(operations, /Organization or user: `EthanYancey`/);
+  assert.match(operations, /Repository: `gantt-dashboard`/);
+  assert.match(operations, /Workflow filename: `publish\.yml`/);
+  assert.match(operations, /Allow npm publish/);
+  assert.match(operations, /Allow npm dist-tag/);
 });
 
 test('portable Skill validator checks metadata and runtime inventory', () => {

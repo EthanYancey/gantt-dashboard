@@ -349,7 +349,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(skill, /8,000,000-pixel budget/);
   assert.match(readme, /Idle dashboard server: \*\*\d+\.\d MB RSS\*\*/);
   assert.match(readme, /real-project `workflow inspect`: \*\*\d+\.\d ms\*\*/);
-  assert.match(readme, /\| Package size \| npm tarball: \*\*0\.78 MB\*\*/);
+  assert.match(readme, /\| Package size \| npm tarball: \*\*0\.77 MB\*\*/);
   assert.match(readme, /1440 \/ 1120 \/ 390 px/);
   assert.match(readme, /Codex, Claude Code, DeepSeek harness, WorkBuddy-style harness, and arbitrary JSONL/);
   assert.match(readme, /Private local multi-stage project/);

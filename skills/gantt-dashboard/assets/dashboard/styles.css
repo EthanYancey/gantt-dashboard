@@ -2482,10 +2482,7 @@ h1 {
 .share-section-heading,
 .share-connected-bar,
 .share-primary-row,
-.share-confirm-actions,
-.share-link-head,
-.share-link-actions,
-.share-secret-row {
+.share-confirm-actions {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2506,6 +2503,12 @@ h1 {
 .share-pane {
   display: grid;
   gap: 16px;
+}
+
+.share-cloud-row {
+  display: flex;
+  justify-content: flex-end;
+  margin: -8px 0;
 }
 
 .share-expand-details {
@@ -2711,7 +2714,6 @@ h1 {
 }
 
 .share-help,
-.share-local-secret-note,
 .share-connected-bar p,
 .share-warning p,
 .share-privacy-note p,
@@ -2740,22 +2742,6 @@ h1 {
   line-height: 1.45;
 }
 
-.share-login-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
-  color: var(--muted);
-  font-size: 11.5px;
-  line-height: 1.45;
-}
-
-.share-login-footer > span {
-  min-width: 0;
-}
-
 .share-manual-body {
   padding: 0 12px 12px;
 }
@@ -2774,7 +2760,7 @@ h1 {
 }
 
 .share-inline-form input,
-.share-secret-value {
+.share-created-input-row input {
   min-width: 0;
   min-height: 42px;
   padding: 0 12px;
@@ -2783,26 +2769,46 @@ h1 {
   background: var(--surface);
   color: var(--text);
   font: inherit;
+}
+
+.share-inline-form input {
   font-size: 13px;
 }
 
 .share-inline-form input:focus,
-.share-secret-value:focus {
+.share-created-input-row input:focus {
   outline: 3px solid color-mix(in srgb, var(--focus) 30%, transparent);
   outline-offset: 1px;
   border-color: var(--blue);
 }
 
-.share-link-button {
-  color: var(--blue);
-  font-size: 12px;
-  font-weight: 740;
-  text-decoration: none;
-  white-space: nowrap;
+.share-created-grid {
+  display: grid;
+  gap: 12px;
 }
 
-.share-link-button:hover {
-  text-decoration: underline;
+.share-created-field {
+  display: grid;
+  gap: 6px;
+}
+
+.share-created-field label {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 740;
+}
+
+.share-created-input-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.share-created-input-row input {
+  flex: 1 1 240px;
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-size: 12px;
 }
 
 .share-connected-bar {
@@ -2838,31 +2844,6 @@ h1 {
   border-radius: 50%;
   background: var(--green);
   box-shadow: 0 0 0 5px color-mix(in srgb, var(--green) 16%, transparent);
-}
-
-.share-bridge-card {
-  background: var(--surface);
-}
-
-.share-bridge-status {
-  margin: 0;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 650;
-}
-
-.share-bridge-status[data-state="paired"] {
-  color: var(--green);
-}
-
-.share-bridge-status[data-state="off"] {
-  color: var(--muted);
-}
-
-.share-bridge-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
 }
 
 .share-button {
@@ -3219,124 +3200,6 @@ h1 {
   justify-content: flex-end;
 }
 
-.share-links-count {
-  padding: 5px 9px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.share-links-list {
-  display: grid;
-  gap: 12px;
-}
-
-.share-link-card {
-  display: grid;
-  gap: 14px;
-  padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: var(--surface);
-}
-
-.share-link-title {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.share-link-title strong {
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-
-.share-link-badge {
-  padding: 4px 8px;
-  border-radius: 999px;
-  background: var(--green-soft);
-  color: var(--green);
-  font-size: 10px;
-  font-weight: 760;
-}
-
-.share-link-badge.sync_pending,
-.share-link-badge.pending {
-  background: var(--amber-soft);
-  color: var(--amber);
-}
-
-.share-link-badge.error,
-.share-link-badge.expired {
-  background: var(--red-soft);
-  color: var(--red);
-}
-
-.share-link-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 14px;
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.share-secret-grid {
-  display: grid;
-  gap: 8px;
-}
-
-.share-secret-row {
-  align-items: stretch;
-}
-
-.share-secret-field {
-  display: grid;
-  grid-template-columns: 120px minmax(0, 1fr);
-  gap: 8px;
-  align-items: center;
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.share-secret-field > span {
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.share-secret-value {
-  min-height: 36px;
-  padding: 0 10px;
-  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
-  font-size: 11px;
-  background: var(--surface-2);
-}
-
-.share-link-actions {
-  justify-content: flex-start;
-  flex-wrap: wrap;
-}
-
-.share-link-actions .share-button {
-  min-height: 34px;
-  padding: 0 10px;
-}
-
-.share-renew-select {
-  min-height: 34px;
-  padding: 0 8px;
-  border: 1px solid var(--border-strong);
-  border-radius: 9px;
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-size: 11px;
-}
-
 .share-action-dialog {
   width: min(460px, calc(100vw - 32px));
   padding: 22px;
@@ -3357,11 +3220,6 @@ h1 {
   margin: 0 0 18px;
   color: var(--muted);
   font-size: 13px;
-}
-
-.share-local-secret-note {
-  padding: 0 2px;
-  font-size: 11px;
 }
 
 @media (max-width: 760px) {
@@ -3400,12 +3258,6 @@ h1 {
     justify-content: flex-start;
   }
 
-  .share-login-footer {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 8px;
-  }
-
   .share-inline-form,
   .share-goal-options,
   .share-options-grid,
@@ -3423,16 +3275,8 @@ h1 {
     border-top: 0;
   }
 
-  .share-secret-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    align-items: stretch;
-    flex-direction: initial;
-  }
-
-  .share-secret-field {
-    grid-template-columns: 1fr;
-    grid-column: 1 / -1;
+  .share-created-input-row input {
+    flex-basis: 100%;
   }
 
   .share-confirm-actions {

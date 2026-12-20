@@ -165,32 +165,37 @@ The live local dashboard exposes the same flow from **Share** as one
 **Create link** page. It starts with a collapsed **Before you create a share
 link** disclosure whose four equal-weight informational cards explain the
 link/credit, end-to-end encryption, payer model, and verified-email flow. Below
-it, opening Share without a local session first opens a short-lived Relay
-popup to reuse an existing browser email login through a one-time connection
-code. The popup URL fragment carries only the loopback origin and random
-nonce, and no project data enters the request. A signed-out popup closes
-quietly and leaves direct email-code sign-in available; the long-lived Relay
-session stays on the server side. Direct email-code sign-in lets the sharer
-create links on this computer;
-the same module explains that a project on another computer can use a one-time
+it, a right-aligned **Cloud link** button requests a one-time bridge pairing
+code and opens `seekskills.online/quota/#gd-bridge-pair=...`. It is the single
+quota and link-management entry; the old local quota card and
+sharer-management list are removed. Opening Share without a local session
+first uses a short-lived Relay popup to reuse an existing browser email login
+through a one-time connection code. The popup URL fragment carries only the
+loopback origin and random nonce, and no project data enters the request. A
+signed-out popup closes quietly and leaves direct email-code sign-in
+available; the long-lived Relay session stays on the server side. Direct
+email-code sign-in lets the sharer create links on this computer; the same
+module explains that a project on another computer can use a one-time
 connection code obtained from the signed-in account. Goal selection, preview,
-creation, and existing share links stay on the primary path. Preset, expiry,
-and passcode settings stay collapsed, and the manual connection-code form
-remains collapsed as a fallback. Plans and quota are not duplicated in the
-local dialog: sign in and open `seekskills.online/quota/` for the account
-view. The sign-in proxy sends only the email and verification code during
+and creation stay on the primary path. Preset, expiry, and passcode settings
+stay collapsed, and the manual connection-code form remains collapsed as a
+fallback. Plans, quota, and existing-link management stay on
+`seekskills.online/quota/`; the local dialog contains no plans/quota panel.
+The sign-in proxy sends only the email and verification code during
 authentication and never uploads project data. When multiple local dashboards
-are open, reconnect probes and reuses the existing loopback bridge; if that
+are open, pairing probes and reuses the existing loopback bridge; if that
 bridge is gone, the requesting dashboard attempts to take ownership of the
 fixed port before reporting failure.
 Subscription and experience time remain independent and can coexist; any
 verified sharing email can buy either.
-The local Share dialog includes a quota-page project card with connection
-status, re-pair, and disconnect controls. Active confirmed goals are enrolled
-automatically, with no checkbox or consent step. The local bridge exposes only
-their names, capped at five by recent tracking activity; progress, tasks,
-paths, logs, and source never cross that bridge. `bridge project disable`
-remains an explicit CLI-only way to hide a project.
+Active confirmed goals are enrolled automatically, with no checkbox or consent
+step. The local bridge exposes only their names, capped at five by recent
+tracking activity; progress, tasks, paths, logs, and source never cross that
+bridge. `bridge project disable` remains an explicit CLI-only way to hide a
+project. After creation, the dialog shows one compact result for the latest
+local share only: secure link plus optional passcode, masked by default with
+local reveal/copy controls. It shows no active-link counter or management
+list.
 On the public homepage, quota, and bills pages, the verified sharing email owns
 one shared top-right account popover. Hover, focus, or click/tap reveals
 current plan classification, verified email, entitlement status, expiry,
@@ -215,7 +220,7 @@ Once signed in, the local Share dialog refreshes the verified sharing-email
 session for share authorization and active-link limits. Plans, remaining
 credits, active links, and entitlement expiry stay in the signed-in account at
 `seekskills.online/quota/`; viewer pages never expose them.
-Secure links and passcodes are masked by default with sharer reveal/copy
+Secure links and passcodes are masked by default with local reveal/copy
 controls and are never emitted by Agent-facing CLI output.
 
 - A changed goal/selection/snapshot invalidates confirmation. Prepare and

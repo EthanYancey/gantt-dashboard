@@ -188,7 +188,7 @@ test('share panel falls back to OTP when browser popup is blocked', async ({
   }
 });
 
-test('sharer panel creates, reveals, syncs, renews, rotates, revokes, and stays responsive', async ({
+test('share panel signs in, creates links, and routes link management to Cloud link', async ({
   page,
   context,
 }) => {
@@ -196,7 +196,7 @@ test('sharer panel creates, reveals, syncs, renews, rotates, revokes, and stays 
   const shareRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gtd-share-owner-data-'));
   const relayCalls = [];
   const sessionToken = Buffer.alloc(32, 6).toString('base64url');
-  let authExpired = false;
+  let currentNow = NOW;
   const pageErrors = [];
   const externalRequests = [];
   let server;
@@ -242,7 +242,6 @@ test('sharer panel creates, reveals, syncs, renews, rotates, revokes, and stays 
         body,
       });
       if (requestUrl.pathname === '/api/quota/connect-session') {
-        authExpired = false;
         return new Response(JSON.stringify({
           ok: true,
           sessionToken,
@@ -272,7 +271,6 @@ test('sharer panel creates, reveals, syncs, renews, rotates, revokes, and stays 
             headers: { 'content-type': 'application/json' },
           });
         }
-        authExpired = false;
         return new Response(JSON.stringify({
           account: { email: 'owner@example.com' },
         }), {
@@ -321,35 +319,6 @@ test('sharer panel creates, reveals, syncs, renews, rotates, revokes, and stays 
           headers: { 'content-type': 'application/json' },
         });
       }
-      if (init.method === 'POST' && requestUrl.pathname.endsWith('/renew')) {
-        if (authExpired) {
-          return new Response(JSON.stringify({
-            error: 'Owner session expired.',
-            code: 'invalid_session',
-          }), {
-            status: 401,
-            headers: { 'content-type': 'application/json' },
-          });
-        }
-        const days = Number(body.expiresDays);
-        return new Response(JSON.stringify({
-          shareId: requestUrl.pathname.split('/').at(-2),
-          expiresAt: new Date(NOW.getTime() + days * 86_400_000).toISOString(),
-        }), {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        });
-      }
-      if (init.method === 'POST' && requestUrl.pathname.endsWith('/passcode')) {
-        return new Response(JSON.stringify({
-          shareId: requestUrl.pathname.split('/').at(-2),
-          updatedAt: NOW.toISOString(),
-        }), {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        });
-      }
-      if (init.method === 'DELETE') return new Response(null, { status: 204 });
       throw new Error(`Unexpected Relay call: ${init.method} ${requestUrl.pathname}`);
     };
 
@@ -377,7 +346,7 @@ test('sharer panel creates, reveals, syncs, renews, rotates, revokes, and stays 
       backgroundUpdate: false,
       shareRoot,
       shareFetchImpl,
-      now: () => NOW,
+      now: () => currentNow,
     });
     const origin = new URL(server.url).origin;
     await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
@@ -405,19 +374,18 @@ test('sharer panel creates, reveals, syncs, renews, rotates, revokes, and stays 
     await expect(page.locator('#share-pane-info')).toHaveCount(0);
     await expect(page.locator('#share-quota-section')).toHaveCount(0);
     await expect(page.locator('#share-pricing-details')).toHaveCount(0);
+    await expect(page.locator('#share-bridge-section')).toHaveCount(0);
+    await expect(page.locator('#share-links-view')).toHaveCount(0);
     await expect(page.locator('#share-pane-create')).toBeVisible();
     await expect(page.locator('#share-connect-section')).toBeVisible();
+    await expect(page.locator('#share-cloud-link')).toHaveText('Cloud link');
     await expect(page.locator('#share-login-title')).toHaveText('Sign in to share');
     await expect(page.locator('#share-login-lede')).toContainText('create share links');
-    await expect(page.locator('#share-login-local-body')).toContainText('create and manage share links on this computer');
+    await expect(page.locator('#share-login-local-body')).toContainText('create share links on this computer');
     await expect(page.locator('#share-login-remote-body')).toContainText('request a one-time connection code');
     await expect(page.locator('#share-login-email')).toBeVisible();
     await expect(page.locator('#share-login-code-form')).toBeHidden();
-    await expect(page.locator('#share-portal-link')).toHaveText('View plans and quota');
-    await expect(page.locator('#share-portal-link')).toHaveAttribute(
-      'href',
-      'https://seekskills.online/quota/',
-    );
+    await expect(page.locator('#share-portal-link')).toHaveCount(0);
     await expect(page.locator('#share-connect-manual')).toHaveText(
       'Use a one-time connection code for another computer',
     );
@@ -448,6 +416,23 @@ test('sharer panel creates, reveals, syncs, renews, rotates, revokes, and stays 
     await expect(page.locator('#share-disclosure-details')).not.toHaveAttribute('open', '');
     await expect(page.locator('#share-connect-guide-details')).toHaveCount(0);
     await expect(page.locator('.share-flow-steps')).toHaveCount(0);
+    const layout = await page.evaluate(() => {
+      const disclosure = document.querySelector('#share-disclosure-details').getBoundingClientRect();
+      const cloud = document.querySelector('#share-cloud-link').getBoundingClientRect();
+      const cloudRow = document.querySelector('.share-cloud-row').getBoundingClientRect();
+      const login = document.querySelector('#share-connect-section').getBoundingClientRect();
+      return {
+        disclosureBottom: disclosure.bottom,
+        cloudTop: cloud.top,
+        cloudBottom: cloud.bottom,
+        cloudRight: cloud.right,
+        cloudRowRight: cloudRow.right,
+        loginTop: login.top,
+      };
+    });
+    expect(layout.cloudTop).toBeGreaterThanOrEqual(layout.disclosureBottom);
+    expect(layout.cloudBottom).toBeLessThanOrEqual(layout.loginTop);
+    expect(Math.abs(layout.cloudRowRight - layout.cloudRight)).toBeLessThanOrEqual(1);
 
     await page.locator('#share-manual-details summary').click();
     await page.locator('#share-connect-code').fill('ABCDEFGHIJKLMNOP');
@@ -455,7 +440,8 @@ test('sharer panel creates, reveals, syncs, renews, rotates, revokes, and stays 
     await expect(page.locator('#share-connected-section')).toBeVisible();
     await expect(page.locator('#share-create-view')).toBeVisible();
     await expect(page.locator('#share-connected-help')).toContainText('owner@example.com');
-    await expect(page.locator('#share-portal-link-connected')).toHaveText('Plans and quota');
+    await expect(page.locator('#share-portal-link-connected')).toHaveCount(0);
+    await expect(page.locator('#share-connected-section')).not.toContainText('Plans and quota');
     await expect(page.locator('#share-connect-section')).toBeHidden();
     await page.evaluate(() => window.__ganttDashboard.setLanguage('zh'));
     await expect(page.locator('#share-dialog-title')).toHaveText('创建链接，分享进展');
@@ -467,11 +453,12 @@ test('sharer panel creates, reveals, syncs, renews, rotates, revokes, and stays 
     await expect(page.locator('#share-trust-email-title')).toHaveText('只需邮箱快速分享');
     await expect(page.locator('#share-trust-email-body')).toContainText('个人账户中获取一次性连接码');
     await expect(page.locator('#share-login-title')).toHaveText('登录分享邮箱');
-    await expect(page.locator('#share-login-local-body')).toHaveText('验证邮箱后，可直接在本机创建和管理分享链接。');
+    await expect(page.locator('#share-login-local-body')).toHaveText('验证邮箱后，可直接在本机创建分享链接；管理请进入「云链接」。');
     await expect(page.locator('#share-login-remote-body')).toHaveText('登录邮箱后，在个人账户中获取一次性连接码，再到项目所在电脑连接。');
     await expect(page.locator('#share-connect-manual')).toHaveText('非本机项目：使用一次性连接码');
-    await expect(page.locator('#share-portal-link')).toHaveText('查看套餐与额度');
-    await expect(page.locator('#share-portal-link-connected')).toHaveText('套餐与额度');
+    await expect(page.locator('#share-portal-link')).toHaveCount(0);
+    await expect(page.locator('#share-portal-link-connected')).toHaveCount(0);
+    await expect(page.locator('#share-cloud-link')).toHaveText('云链接');
     await expect(page.locator('#share-connected-title')).toHaveText('分享邮箱已登录');
     await expect(page.locator('#share-connected-help')).toContainText('owner@example.com 已在本机登录');
     await expect(page.locator('#share-disconnect')).toHaveText('退出登录');
@@ -507,30 +494,42 @@ test('sharer panel creates, reveals, syncs, renews, rotates, revokes, and stays 
     );
     await page.locator('#share-confirm-action').click();
 
-    await expect(page.locator('#share-notice')).toContainText('Share link created');
-    const card = page.locator('.share-link-card').first();
-    await expect(card).toBeVisible();
-    const linkInput = card.locator('input[aria-label="Secure viewer link"]');
-    const passcodeInput = card.locator('input[aria-label="Access passcode"]');
-    await expect(linkInput).toHaveAttribute('type', 'password');
-    await expect(passcodeInput).toHaveAttribute('type', 'password');
-    const firstPasscode = await passcodeInput.inputValue();
-    expect(firstPasscode).toMatch(/^[A-Z0-9]{4}$/);
+    await expect(page.locator('#share-notice')).toContainText(
+      'Share link created. Copy it below, or open Cloud link to manage it.',
+    );
+    await expect(page.locator('.share-link-card')).toHaveCount(0);
+    await expect(page.locator('#share-links-view')).toHaveCount(0);
+    await expect(page.locator('#share-links-empty')).toHaveCount(0);
+    await expect(page.locator('#share-created-view')).toBeVisible();
+    const createdLink = page.locator('#share-created-link');
+    const createdPasscode = page.locator('#share-created-passcode');
+    await expect(createdLink).toHaveAttribute('type', 'password');
+    await expect(createdPasscode).toHaveAttribute('type', 'password');
+    expect(await createdLink.inputValue()).toMatch(
+      /^https:\/\/seekskills\.online\/s\/sh_.*#k=/,
+    );
+    expect(await createdPasscode.inputValue()).toMatch(/^[A-Z0-9]{4}$/);
+    await page.locator('#share-created-link-reveal').click();
+    await expect(createdLink).toHaveAttribute('type', 'text');
+    await page.locator('#share-created-link-copy').click();
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toMatch(
+      /^https:\/\/seekskills\.online\/s\/sh_.*#k=/,
+    );
+    expect(relayCalls.some((call) => call.method === 'PUT')).toBe(true);
 
-    await card.getByRole('button', { name: 'Copy link' }).click();
-    const clipboard = await page.evaluate(() => navigator.clipboard.readText());
-    expect(clipboard).toMatch(/^https:\/\/seekskills\.online\/s\/sh_.*#k=/);
+    const firstCreatedLink = await createdLink.inputValue();
+    currentNow = new Date(NOW.getTime() + 1000);
+    await page.locator('#share-goal-options input[value="main"]').check();
+    await page.locator('#share-password-toggle').uncheck();
+    await page.locator('#share-review-create').click();
+    await page.locator('#share-confirm-action').click();
+    await expect(page.locator('#share-created-link')).toHaveAttribute('type', 'password');
+    expect(await page.locator('#share-created-link').inputValue()).not.toBe(firstCreatedLink);
+    await expect(page.locator('#share-created-passcode-field')).toBeHidden();
 
-    const passcodeRow = card.locator('.share-secret-row').filter({ hasText: 'Access passcode' });
-    await passcodeRow.getByRole('button', { name: 'Reveal' }).click();
-    await expect(passcodeInput).toHaveAttribute('type', 'text');
-
-    authExpired = true;
-    await page.locator('.share-renew-select').selectOption('30');
-    await page.getByRole('button', { name: 'Renew', exact: true }).click();
+    await page.locator('#share-disconnect').click();
     await page.locator('#share-action-confirm').click();
     await expect(page.locator('#share-connect-section')).toBeVisible();
-    await expect(page.locator('#share-error')).toContainText('sign-in expired');
     await page.locator('#share-login-email').fill('owner@example.com');
     await page.locator('#share-login-send').click();
     await expect(page.locator('#share-login-code-form')).toBeVisible();
@@ -567,7 +566,7 @@ test('sharer panel creates, reveals, syncs, renews, rotates, revokes, and stays 
     await expect(page.locator('#share-goal-options input[value="main"]')).not.toBeChecked();
     await expect(page.locator('#share-notice')).toContainText('Local dashboard connected');
     expect(await page.evaluate(() => window.location.hash)).toBe('');
-    await expect(page.getByRole('button', { name: 'Renew', exact: true })).toBeEnabled();
+    await expect(page.locator('#share-cloud-link')).toBeVisible();
 
     for (const width of [1440, 1120, 390]) {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
@@ -585,42 +584,12 @@ test('sharer panel creates, reveals, syncs, renews, rotates, revokes, and stays 
       now: new Date('2026-12-18T00:00:05.000Z'),
     });
     await page.locator('#share-open').click();
-    await expect(page.locator('.share-link-badge')).toHaveText('Active');
-    await page.locator('#share-close').click();
-    updateWorkspace(secondHome, {
-      taskId: 'S01',
-      progress: 65,
-      status: 'in_progress',
-      now: new Date('2026-12-18T00:00:06.000Z'),
-    });
-    await page.locator('#share-open').click();
     await expect(page.locator('#share-create-view')).toBeVisible();
-    await expect(page.locator('.share-link-badge')).toHaveText('Sync pending');
-    await page.getByRole('button', { name: 'Preview sync' }).click();
-    await expect(page.locator('#share-confirm-title')).toHaveText('Review sync before upload');
-    await page.locator('#share-confirm-action').click();
-    await expect(page.locator('#share-notice')).toContainText('Share snapshot synced');
-    await expect(page.locator('.share-link-badge')).toHaveText('Active');
-
-    await page.locator('.share-renew-select').selectOption('30');
-    await page.getByRole('button', { name: 'Renew', exact: true }).click();
-    await page.locator('#share-action-confirm').click();
-    await expect(page.locator('#share-notice')).toContainText('Share link renewed');
-    expect(relayCalls.some((call) => (
-      call.path.endsWith('/renew') && call.body?.expiresDays === 30
-    ))).toBe(true);
-
-    await page.getByRole('button', { name: 'New passcode' }).click();
-    await page.locator('#share-action-confirm').click();
-    await expect(page.locator('#share-notice')).toContainText('Passcode regenerated');
-    const rotatedPasscode = await card.locator('input[aria-label="Access passcode"]').inputValue();
-    expect(rotatedPasscode).not.toBe(firstPasscode);
-
-    await page.getByRole('button', { name: 'Revoke', exact: true }).click();
-    await page.locator('#share-action-confirm').click();
-    await expect(page.locator('#share-notice')).toContainText('Share link revoked');
+    await expect(page.locator('#share-created-view')).toBeVisible();
+    await expect(page.locator('#share-created-link')).toHaveAttribute('type', 'password');
     await expect(page.locator('.share-link-card')).toHaveCount(0);
-    await expect(page.locator('#share-links-empty')).toBeVisible();
+    await expect(page.locator('#share-links-view')).toHaveCount(0);
+    await page.locator('#share-close').click();
 
     await page.goto(`${server.url}?lang=en#gd-share=1&board=Second%20deliverable`);
     await expect(page.locator('#share-dialog')).toBeVisible();
@@ -639,7 +608,7 @@ test('sharer panel creates, reveals, syncs, renews, rotates, revokes, and stays 
   }
 });
 
-test('local share panel auto-includes projects and manages pairing, re-pair, disconnect, and legacy handshakes', async ({
+test('Cloud link opens a paired quota page without exposing legacy management UI', async ({
   page,
   context,
 }) => {
@@ -691,21 +660,21 @@ test('local share panel auto-includes projects and manages pairing, re-pair, dis
       listLocalBridgeTargets({ now: NOW }).map((target) => target.name),
     ).toEqual(['Bridge target board']);
     await page.locator('#share-open').click();
-    await expect(page.locator('#share-bridge-section')).toBeVisible();
-    await expect(page.locator('#share-bridge-enabled')).toHaveCount(0);
-    await expect(page.locator('#share-bridge-status')).toHaveText(
-      'This computer is not connected to the quota page yet.',
-    );
-    await expect(page.locator('#share-bridge-pair')).toHaveText('Connect quota page');
-    await expect(page.locator('#share-bridge-disconnect')).toBeHidden();
+    await expect(page.locator('#share-bridge-section')).toHaveCount(0);
+    await expect(page.locator('#share-links-view')).toHaveCount(0);
+    await expect(page.locator('#share-created-view')).toBeHidden();
+    await expect(page.locator('#share-cloud-link')).toBeVisible();
 
     const popupPromise = context.waitForEvent('page');
-    await page.locator('#share-bridge-pair').click();
+    await page.locator('#share-cloud-link').click();
     const quotaPopup = await popupPromise;
     await quotaPopup.waitForURL(/https:\/\/seekskills\.online\/quota\/#gd-bridge-pair=/);
     const pairingCode = new URLSearchParams(new URL(quotaPopup.url()).hash.slice(1))
       .get('gd-bridge-pair');
     expect(pairingCode).toMatch(/^[A-Za-z0-9_-]{16,128}$/);
+    await expect(page.locator('#share-notice')).toContainText(
+      'Cloud link opened in a new tab. Pairing finishes automatically.',
+    );
     await page.waitForTimeout(250);
     expect(await quotaPopup.evaluate(() => window.__received)).toBeNull();
     exchangeBridgePairingCode(pairingCode, { root: bridgeRoot, now: NOW });
@@ -713,18 +682,9 @@ test('local share panel auto-includes projects and manages pairing, re-pair, dis
 
     await page.locator('#share-close').click();
     await page.locator('#share-open').click();
-    await expect(page.locator('#share-bridge-status')).toHaveText(
-      'This computer is connected to the quota page.',
-    );
-    await expect(page.locator('#share-bridge-pair')).toHaveText('Reconnect quota page');
-    await expect(page.locator('#share-bridge-disconnect')).toBeVisible();
-
-    await page.locator('#share-bridge-disconnect').click();
-    await expect(page.locator('#share-bridge-status')).toHaveText(
-      'This computer is not connected to the quota page yet.',
-    );
-    await expect(page.locator('#share-bridge-disconnect')).toBeHidden();
-    await expect(page.locator('#share-bridge-pair')).toHaveText('Connect quota page');
+    await expect(page.locator('#share-cloud-link')).toBeVisible();
+    await expect(page.locator('#share-bridge-section')).toHaveCount(0);
+    await expect(page.locator('#share-links-view')).toHaveCount(0);
   } finally {
     await context.unroute('https://seekskills.online/quota/**');
     await server?.close();

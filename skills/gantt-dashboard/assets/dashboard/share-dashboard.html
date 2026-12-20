@@ -47,6 +47,10 @@
         </div>
       </details>
 
+      <div class="share-cloud-row">
+        <button class="share-button subtle share-cloud-link" id="share-cloud-link" type="button">Cloud link</button>
+      </div>
+
       <section class="share-connect-card" id="share-connect-section" aria-labelledby="share-login-title">
         <div class="share-login-head">
           <div>
@@ -80,10 +84,6 @@
           </div>
         </form>
         <p class="share-login-privacy" id="share-login-privacy"></p>
-        <div class="share-login-footer">
-          <span id="share-login-quota"></span>
-          <a class="share-link-button" id="share-portal-link" href="https://seekskills.online/quota/" target="_blank" rel="noopener noreferrer">View plans and quota</a>
-        </div>
         <details class="share-expand-details share-manual-details" id="share-manual-details">
           <summary>
             <span id="share-connect-manual">Use a one-time connection code for another computer</span>
@@ -110,23 +110,7 @@
           </div>
         </div>
         <div class="share-connected-actions">
-          <a class="share-link-button" id="share-portal-link-connected" href="https://seekskills.online/quota/" target="_blank" rel="noopener noreferrer">Plans and quota</a>
           <button class="share-button subtle" id="share-disconnect" type="button">Sign out</button>
-        </div>
-      </section>
-
-      <section class="share-card share-bridge-card" id="share-bridge-section" aria-labelledby="share-bridge-title">
-        <div class="share-section-heading">
-          <div>
-            <p class="share-eyebrow" id="share-bridge-kicker">Subscription quota page</p>
-            <h3 id="share-bridge-title">Quota page project list</h3>
-            <p class="share-help" id="share-bridge-help"></p>
-          </div>
-        </div>
-        <p class="share-bridge-status" id="share-bridge-status" role="status"></p>
-        <div class="share-bridge-actions">
-          <button class="share-button primary" id="share-bridge-pair" type="button">Connect quota page</button>
-          <button class="share-button subtle" id="share-bridge-disconnect" type="button" hidden>Disconnect</button>
         </div>
       </section>
 
@@ -199,6 +183,34 @@
         </div>
       </section>
 
+      <section class="share-card share-created-card" id="share-created-view" hidden aria-live="polite">
+        <div class="share-section-heading">
+          <div>
+            <p class="share-eyebrow" id="share-created-kicker">Latest share link</p>
+            <h3 id="share-created-title">Share link ready</h3>
+          </div>
+        </div>
+        <div class="share-created-grid">
+          <div class="share-created-field" id="share-created-link-field">
+            <label for="share-created-link" id="share-created-link-label">Secure viewer link</label>
+            <div class="share-created-input-row">
+              <input id="share-created-link" type="password" readonly autocomplete="off">
+              <button class="share-button subtle" id="share-created-link-reveal" type="button">Reveal</button>
+              <button class="share-button subtle" id="share-created-link-copy" type="button">Copy link</button>
+            </div>
+          </div>
+          <div class="share-created-field" id="share-created-passcode-field" hidden>
+            <label for="share-created-passcode" id="share-created-passcode-label">Access passcode</label>
+            <div class="share-created-input-row">
+              <input id="share-created-passcode" type="password" readonly autocomplete="off">
+              <button class="share-button subtle" id="share-created-passcode-reveal" type="button">Reveal</button>
+              <button class="share-button subtle" id="share-created-passcode-copy" type="button">Copy passcode</button>
+            </div>
+          </div>
+        </div>
+        <p class="share-help" id="share-created-hint"></p>
+      </section>
+
       <section class="share-card share-confirm-card" id="share-confirm-view" hidden>
         <div class="share-section-heading">
           <div>
@@ -230,7 +242,6 @@
         <div class="share-confirm-block">
           <h4 id="share-confirm-goals-label">Goals included</h4>
           <div class="share-confirm-goals" id="share-confirm-goals"></div>
-          <p class="share-inline-warning" id="share-confirm-revoke-note" hidden>No shareable goals remain. Confirming will revoke the share link immediately.</p>
           <p class="share-inline-warning" id="share-confirm-supersede-note" hidden>Creating this link disables the older active link for this goal.</p>
         </div>
 
@@ -256,20 +267,7 @@
         </div>
       </section>
 
-      <section class="share-card" id="share-links-view" hidden>
-        <div class="share-section-heading">
-          <div>
-            <p class="share-eyebrow" id="share-links-kicker">Sharer controls</p>
-            <h3 id="share-links-title">Share links</h3>
-          </div>
-          <span class="share-links-count" id="share-links-count"></span>
-        </div>
-        <p class="share-empty" id="share-links-empty">No local share links yet.</p>
-        <div class="share-links-list" id="share-links-list"></div>
-      </section>
     </div>
-
-    <p class="share-local-secret-note" id="share-local-secret-note" hidden></p>
   </div>
 </dialog>
 

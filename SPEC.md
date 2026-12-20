@@ -1417,11 +1417,12 @@ Lifecycle, sync, refresh, and UI:
   - Viewer page never polls, opens SSE/WebSocket, or runs timers. It loads the
     latest Relay snapshot on open and fetches again only when the user clicks
     Refresh. Last-updated and last-refreshed timestamps are visible.
-- Sharer local dashboard contains share selection, preview/confirmation,
-  masked/reveal passcode, copyable secure link, active/pending sync state,
-  renew, revoke, rotate-password, and expiry controls. Secrets are stored
-  under platform app data with restrictive permissions, not in the project
-  directory or repository.
+- The local Share dialog contains goal selection, preview/confirmation, and
+  link creation. It shows one compact result for the latest local link only:
+  secure link plus optional passcode, masked by default with local reveal/copy
+  controls. It contains no active-link list, active counter, renew, revoke, or
+  passcode-rotation management surface. Secrets remain under platform app data
+  with restrictive permissions, never in the project directory or repository.
 - The live dashboard exposes this flow through one single-page **Share**
   dialog. The local server proxies the existing Relay email verification
   request and verification calls, stores the returned 30-day sharing-email
@@ -1440,18 +1441,24 @@ Lifecycle, sync, refresh, and UI:
 - The **Create link** page starts with a collapsed **Before you create a share
   link** disclosure. Expanding it shows four equal-weight informational cards
   for link/credit, end-to-end encryption, sharer-paid/free viewing, and
-  verified-email setup; the cards are not controls. The primary email-code
-  sign-in module explains that login enables local link creation and that a
-  non-local project can use a one-time connection code. Goal selection, link
-  creation, and existing share-link cards stay on the primary path, with share
-  settings collapsed. The manual connection-code path is labelled **Use a
-  one-time connection code for another computer**. Plans, quota, and account
+  verified-email setup; the cards are not controls. Directly below the
+  disclosure is one right-aligned **Cloud link** button that requests a
+  one-time bridge pairing code and opens `seekskills.online/quota/`. It is the
+  single quota and link-management entry. The primary email-code sign-in
+  module explains that login enables local link creation and that a non-local
+  project can use a one-time connection code. Goal selection and link creation
+  stay on the primary path, with share settings collapsed. The manual
+  connection-code path is labelled **Use a one-time connection code for
+  another computer**. Plans, quota, account management, and existing-link
   management stay on `seekskills.online/quota/`; the local dialog contains no
-  plans/quota page. Email sign-in never uploads project data.
-- Sharer cards mask the complete viewer link and passcode by default. Reveal
-  and copy are explicit sharer actions; the local card also shows pending-sync
-  status, expiry, sync time, and retry-publish state. Creation and every sync
-  still pass through their local confirmation preview.
+  plans/quota panel, no local quota-page project card, and no sharer-management
+  list. Logged-in and signed-out views have no separate **Plans and quota**
+  link. Email sign-in never uploads project data.
+- The compact latest-link result masks the complete viewer link and passcode
+  by default. Reveal and copy are explicit local actions. The result contains
+  no active-link count, list, sync status, expiry row, or renew/rotate/revoke
+  controls; Cloud link owns management. Creation and every sync still pass
+  through their local confirmation preview.
 - Viewer requires no installation or email. It is read-only, hides all
   mutation controls, supports switching between selected goals, displays only
   the selected preset, and shows a read-only/shared-scope header.
@@ -2228,17 +2235,21 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
      suppressed for 24 hours unless the total increases or manual review is
      reached.
 126. The local **Share** dialog uses one **Create link** page in English and
-     Chinese. It contains the collapsed four-fact disclosure, email-code
-     sign-in, a visible explanation that login enables link creation, a visible
-     explanation that another computer can use a one-time connection code from
-     the signed-in account, goal selection, link creation, and existing links,
-     with share settings collapsed. The manual connection-code fallback stays
-     collapsed. `POST /api/share/email/request` and
+     Chinese. It contains the collapsed four-fact disclosure, one right-aligned
+     **Cloud link** button below it, email-code sign-in, a visible explanation
+     that login enables link creation, a visible explanation that another
+     computer can use a one-time connection code from the signed-in account,
+     goal selection, and link creation, with share settings collapsed. The
+     manual connection-code fallback stays collapsed. The old local quota-page
+     card, logged-in **Plans and quota** link, active-link counter, and
+     sharer-management list are absent. After creation, one compact result
+     shows only the latest secure link and optional passcode, masked by default
+     with reveal/copy actions. `POST /api/share/email/request` and
      `POST /api/share/email/verify` proxy the existing Relay verification
      routes; verification stores the Relay session locally and returns no
-     session token to browser output. The local dialog has no plans/quota page
-     and links to `https://seekskills.online/quota/` for plans, quota, and
-     account management.
+     session token to browser output. The local dialog has no plans/quota
+     panel and uses **Cloud link** for `https://seekskills.online/quota/`,
+     plans, quota, and account management.
 127. `/pricing/` redirects to `/quota/`. The page title and navigation label
      are **订阅额度**. Signed-out visitors see email verification first and no
      local boards, plans, or payment. Signed-in visitors enter directly and see
@@ -2252,9 +2263,9 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 128. After local email-code sign-in or one-time-code connection, the stored
      sharer session may read the verified sharing email and entitlement for
      share authorization and active-link limits. The local **Share** dialog
-     does not render a separate quota or plan surface; remaining credits,
-     active links, expiry, and plan classification remain available in the
-     signed-in account at `https://seekskills.online/quota/`.
+     does not render a quota, plan, or existing-link management surface;
+     remaining credits, active links, expiry, and plan classification remain
+     available in the signed-in account at `https://seekskills.online/quota/`.
 129. The public homepage, subscription-quota page, bills page, and refund pages load the same
      `/shared/chrome.css`, use the same brand/header/navigation/footer markup
      and dimensions, and share one typography, surface, border, and button
@@ -2360,11 +2371,14 @@ User-visible behavior:
   `bridge project disable` override persists `enabled: false` and removes all
   goals immediately; `bridge project enable` restores automatic inclusion.
 - Pairing initiation opens `/quota/#gd-bridge-pair=<one-time-code>` from the
-  local Share panel. The quota page reads the fragment, exchanges it at the
-  fixed loopback bridge for a 256-bit device token, clears the fragment, and
+  local Share dialog's **Cloud link** button. The quota page reads the
+  fragment, exchanges it at the fixed loopback bridge for a 256-bit device
+  token, clears the fragment, and
   stores the token in browser `localStorage`. The bridge stores only the
   token SHA-256 hash. Re-pairing rotates the token and invalidates the old
-  one. The local Share panel exposes paired status, re-pair, and disconnect.
+  one. The local Share dialog does not render separate paired status, re-pair,
+  or disconnect controls; **Cloud link** is the single pairing and management
+  entry.
 - On direct quota-page visits, a stored token triggers a bounded fetch to the
   fixed bridge. While the bridge is running, targets load automatically.
   If the bridge is offline or times out, only the local-target section
@@ -2507,6 +2521,29 @@ Acceptance criteria:
   daemon or automatic background polling.
 - The probe sends only a bounded loopback GET with the trusted Origin. It
   carries no target names, paths, progress, tasks, logs, or share secrets.
+
+### 3.27 V2.7.3 Simplified share dialog and Cloud link entry
+
+- Problem: the local Share dialog repeated quota information, bridge controls,
+  and a sharer-management list. Users had to parse three competing surfaces
+  before creating a link.
+- A single right-aligned **Cloud link** button now sits directly below the
+  four-fact disclosure and above email sign-in. It requests a one-time bridge
+  pairing code and opens `https://seekskills.online/quota/`; it is the sole
+  quota and existing-link management entry.
+- The local quota-page project card, paired/re-pair/disconnect controls, and
+  logged-in **Plans and quota** link are removed. The signed-out footer
+  duplicate is removed too.
+- The old active-link counter and sharer-management list are removed. A
+  compact latest-link result remains only so the sharer can retrieve the
+  newly created full link and optional passcode; both stay masked by default
+  with local reveal/copy controls, and the full key never leaves the computer.
+- The pairing endpoint, allowlisted target-name bridge, automatic enrollment,
+  LRU order, login flows, local confirmation, encrypted snapshot behavior,
+  and CLI share lifecycle remain unchanged.
+- Browser coverage verifies vertical order and right alignment, absence of
+  the removed DOM, login-state simplification, pairing popup behavior, link
+  creation, local masked reveal/copy, and 1440/1120/390 responsive overflow.
 
 ## 9. Rollout, Rollback, and Migration
 

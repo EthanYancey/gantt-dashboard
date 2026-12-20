@@ -19,7 +19,7 @@ let emailLoginRequested = false;
 let loginCooldownUntil = 0;
 let loginCooldownTimer = null;
 let pendingBrowserSessionSync = null;
-const revealState = new Map();
+const revealedShareFields = new Set();
 const SHARE_ERROR_KEYS = {
   relaySession: 'share_error_reconnect',
   invalid_session: 'share_error_reconnect',
@@ -149,11 +149,6 @@ function formatDate(value) {
   }).format(date);
 }
 
-function goalTitle(goalId) {
-  const goal = overview?.shareableGoals?.find((item) => item.id === goalId);
-  return goal?.title || goalId;
-}
-
 function renderStaticText() {
   setText('share-open', t('share_button'));
   setText('share-dialog-kicker', t('share_kicker'));
@@ -184,21 +179,16 @@ function renderStaticText() {
   setText('share-login-code-label', t('share_login_code_label'));
   byId('share-login-code')?.setAttribute('placeholder', t('share_login_code_placeholder'));
   setText('share-login-verify', t('share_login_verify'));
-  setText('share-login-quota', t('share_login_quota'));
   setText('share-login-privacy', t('share_login_privacy'));
   setText('share-connect-label', t('share_connect_code'));
   byId('share-connect-code')?.setAttribute('placeholder', t('share_connect_placeholder'));
   setText('share-connect-submit', t('share_connect_action'));
-  setText('share-portal-link', t('share_login_link'));
-  setText('share-portal-link-connected', t('share_manage_portal'));
   setText('share-connect-manual', t('share_connect_manual'));
+  setText('share-cloud-link', t('share_cloud_link'));
 
   setText('share-connected-title', t('share_connected'));
   setText('share-connected-help', t('share_connected_help'));
   setText('share-disconnect', t('share_disconnect'));
-  setText('share-bridge-kicker', t('share_bridge_kicker'));
-  setText('share-bridge-title', t('share_bridge_title'));
-  setText('share-bridge-help', t('share_bridge_help'));
 
   setText('share-settings-title', t('share_settings_title'));
   setText('share-manage-kicker', t('share_new_link_kicker'));
@@ -221,6 +211,16 @@ function renderStaticText() {
   setText('share-data-loss-body', t('share_data_loss_body'));
   setText('share-review-create', t('share_preview'));
 
+  setText('share-created-kicker', t('share_created_kicker'));
+  setText('share-created-title', t('share_created_title'));
+  setText('share-created-link-label', t('share_link_label'));
+  setText('share-created-passcode-label', t('share_passcode_label_short'));
+  setText('share-created-link-reveal', t('share_reveal'));
+  setText('share-created-link-copy', t('share_copy_link'));
+  setText('share-created-passcode-reveal', t('share_reveal'));
+  setText('share-created-passcode-copy', t('share_copy_passcode'));
+  setText('share-created-hint', t('share_created_hint'));
+
   setText('share-confirm-destination-label', t('share_confirm_destination'));
   setText('share-confirm-expires-label', t('share_confirm_expires'));
   setText('share-confirm-preset-label', t('share_confirm_preset'));
@@ -228,16 +228,10 @@ function renderStaticText() {
   setText('share-confirm-goals-label', t('share_confirm_goals'));
   setText('share-confirm-included-label', t('share_confirm_included'));
   setText('share-confirm-excluded-label', t('share_confirm_excluded'));
-  setText('share-confirm-revoke-note', t('share_confirm_revoke_preview'));
   setText('share-confirm-supersede-note', t('share_confirm_supersede_preview'));
   setText('share-confirm-privacy-label', t('share_confirm_privacy_title'));
   setText('share-confirm-privacy', t('share_confirm_privacy'));
   setText('share-confirm-back', t('share_confirm_back'));
-
-  setText('share-links-kicker', t('share_owner_controls_kicker'));
-  setText('share-links-title', t('share_links_title'));
-  setText('share-links-empty', t('share_links_empty'));
-  setText('share-local-secret-note', t('share_local_secret_note'));
 
   setText('share-action-kicker', t('share_confirm_owner_kicker'));
   setText('share-action-cancel', t('share_action_cancel'));
@@ -488,47 +482,107 @@ function renderStatusTree() {
   byId('share-connected-section').hidden = !connected;
   byId('share-create-view').hidden = !connected || Boolean(pendingPreview);
   byId('share-confirm-view').hidden = !pendingPreview;
-  const hasShares = (overview?.shares?.length ?? 0) > 0;
-  byId('share-links-view').hidden = !connected && !hasShares;
-  byId('share-local-secret-note').hidden = !hasShares;
   const email = String(overview?.sharingEmail ?? '').trim();
   setText(
     'share-connected-help',
     email ? t('share_connected_help_email', { email }) : t('share_connected_help'),
   );
-  renderBridge();
 }
 
-function renderBridge() {
-  const bridge = overview?.localBridge ?? {};
-  const status = byId('share-bridge-status');
-  const pair = byId('share-bridge-pair');
-  const disconnect = byId('share-bridge-disconnect');
-  if (!status || !pair || !disconnect) return;
-  const enabled = bridge.enabled !== false;
-  const paired = Boolean(bridge.paired);
-  pair.textContent = t(paired ? 'share_bridge_repair' : 'share_bridge_pair');
-  pair.disabled = !bridge.port;
-  pair.hidden = !enabled;
-  disconnect.hidden = !paired;
-  status.textContent = !enabled
-    ? t('share_bridge_disabled')
-    : t(paired ? 'share_bridge_paired' : 'share_bridge_unpaired');
-  status.dataset.state = !enabled ? 'off' : paired ? 'paired' : 'unpaired';
+function latestLocalShare() {
+  return [...(overview?.shares ?? [])]
+    .filter((share) => (
+      share
+      && !share.revokedAt
+      && share.link
+      && ['active', 'sync_pending'].includes(share.status)
+    ))
+    .sort((left, right) => (
+      Date.parse(right.createdAt ?? '') - Date.parse(left.createdAt ?? '')
+    ))[0] ?? null;
+}
+
+function renderCreatedShare() {
+  const view = byId('share-created-view');
+  if (!view) return;
+  const share = latestLocalShare();
+  view.hidden = !share;
+  if (!share) {
+    revealedShareFields.clear();
+    for (const field of ['link', 'passcode']) {
+      const wrapper = byId(`share-created-${field}-field`);
+      const input = byId(`share-created-${field}`);
+      const reveal = byId(`share-created-${field}-reveal`);
+      const copy = byId(`share-created-${field}-copy`);
+      if (wrapper) wrapper.hidden = true;
+      if (input) {
+        input.value = '';
+        input.type = 'password';
+      }
+      if (reveal) {
+        reveal.textContent = t('share_reveal');
+        reveal.disabled = true;
+      }
+      if (copy) copy.disabled = true;
+    }
+    return;
+  }
+
+  const fields = [
+    {
+      field: 'link',
+      value: share.link,
+      available: true,
+    },
+    {
+      field: 'passcode',
+      value: share.passcode,
+      available: Boolean(share.passwordProtected && share.passcode),
+    },
+  ];
+  for (const { field, value, available } of fields) {
+    const wrapper = byId(`share-created-${field}-field`);
+    const input = byId(`share-created-${field}`);
+    const reveal = byId(`share-created-${field}-reveal`);
+    const copy = byId(`share-created-${field}-copy`);
+    if (!wrapper || !input || !reveal || !copy) continue;
+    wrapper.hidden = !available;
+    input.value = available ? String(value ?? '') : '';
+    const revealed = revealedShareFields.has(`${share.shareId}:${field}`);
+    input.type = revealed ? 'text' : 'password';
+    reveal.textContent = t(revealed ? 'share_hide' : 'share_reveal');
+    reveal.disabled = !available;
+    copy.disabled = !available;
+  }
+}
+
+async function copyCreatedField(field, button) {
+  const input = byId(`share-created-${field}`);
+  if (!input?.value || !button) return;
+  let copied = false;
+  try {
+    await navigator.clipboard.writeText(input.value);
+    copied = true;
+  } catch {
+    input.focus();
+    input.select();
+    try {
+      copied = document.execCommand('copy');
+    } catch {
+      copied = false;
+    }
+  }
+  const previous = button.textContent;
+  button.textContent = copied ? t('share_copied') : t('share_copy_failed');
+  setTimeout(() => { button.textContent = previous; }, 1600);
 }
 
 function renderConfirmView() {
   if (!pendingPreview) return;
-  const { mode, preview } = pendingPreview;
+  const { preview } = pendingPreview;
   setText('share-confirm-kicker', t('share_confirm_owner_kicker'));
-  setText(
-    'share-confirm-title',
-    mode === 'sync' ? t('share_confirm_sync_title') : t('share_confirm_create_title'),
-  );
-  setText(
-    'share-confirm-lede',
-    mode === 'sync' ? t('share_confirm_sync_lede') : t('share_confirm_create_lede'),
-  );
+  setText('share-confirm-title', t('share_confirm_create_title'));
+  setText('share-confirm-lede', t('share_confirm_create_lede'));
   setText('share-confirm-destination', preview.relayOrigin);
   setText('share-confirm-expires', formatDate(preview.expiresAt));
   setText(
@@ -547,8 +601,7 @@ function renderConfirmView() {
     chip.append(element('code', '', goal.id), element('span', '', goal.title));
     goalContainer.append(chip);
   }
-  byId('share-confirm-revoke-note').hidden = preview.result !== 'revoke';
-  byId('share-confirm-supersede-note').hidden = mode !== 'create' || preview.result === 'revoke';
+  byId('share-confirm-supersede-note').hidden = preview.result === 'revoke';
 
   const included = byId('share-confirm-included');
   included.replaceChildren(...(preview.includedFields ?? []).map(
@@ -558,74 +611,7 @@ function renderConfirmView() {
   excluded.replaceChildren(...(preview.excludedFields ?? []).map(
     (item) => element('li', '', item),
   ));
-  setText(
-    'share-confirm-action',
-    preview.result === 'revoke'
-      ? t('share_confirm_revoke')
-      : mode === 'sync'
-        ? t('share_confirm_sync')
-        : t('share_confirm_create'),
-  );
-}
-
-function secretField({
-  share,
-  field,
-  label,
-  value,
-}) {
-  const row = element('div', 'share-secret-row');
-  const wrapper = element('label', 'share-secret-field');
-  wrapper.append(element('span', '', label));
-  const input = document.createElement('input');
-  input.className = 'share-secret-value';
-  input.type = 'password';
-  input.readOnly = true;
-  input.autocomplete = 'off';
-  input.value = value;
-  input.setAttribute('aria-label', label);
-  wrapper.append(input);
-  const revealKey = `${share.shareId}:${field}`;
-  const revealed = Boolean(revealState.get(revealKey));
-  input.type = revealed ? 'text' : 'password';
-  const revealButton = element(
-    'button',
-    'share-button subtle',
-    revealed ? t('share_hide') : t('share_reveal'),
-  );
-  revealButton.type = 'button';
-  revealButton.addEventListener('click', () => {
-    revealState.set(revealKey, !revealed);
-    renderShares();
-  });
-  const copyButton = element(
-    'button',
-    'share-button subtle',
-    field === 'link' ? t('share_copy_link') : t('share_copy_passcode'),
-  );
-  copyButton.type = 'button';
-  copyButton.addEventListener('click', () => copyField(input, copyButton));
-  row.append(wrapper, revealButton, copyButton);
-  return row;
-}
-
-async function copyField(input, button) {
-  let copied = false;
-  try {
-    await navigator.clipboard.writeText(input.value);
-    copied = true;
-  } catch {
-    input.focus();
-    input.select();
-    try {
-      copied = document.execCommand('copy');
-    } catch {
-      copied = false;
-    }
-  }
-  const previous = button.textContent;
-  button.textContent = copied ? t('share_copied') : t('share_copy_failed');
-  setTimeout(() => { button.textContent = previous; }, 1600);
+  setText('share-confirm-action', t('share_confirm_create'));
 }
 
 function openActionDialog({
@@ -651,208 +637,19 @@ function closeActionDialog() {
   byId('share-action-dialog').close();
 }
 
-function renderShares() {
-  const shares = overview?.shares ?? [];
-  const list = byId('share-links-list');
-  clear(list);
-  byId('share-links-empty').hidden = shares.length > 0;
-  const activeCount = shares.filter((share) => (
-    ['active', 'sync_pending'].includes(share.status)
-  )).length;
-  setText(
-    'share-links-count',
-    t('share_links_count', {
-      count: activeCount,
-      max: overview?.limits?.maxActiveLinks ?? 5,
-    }),
-  );
-
-  for (const share of shares) {
-    const remoteReady = ['active', 'sync_pending', 'error'].includes(share.status);
-    const card = element('article', 'share-link-card');
-    card.dataset.shareId = share.shareId;
-    const head = element('div', 'share-link-head');
-    const title = element('div', 'share-link-title');
-    title.append(
-      element('strong', '', share.goalIds.map(goalTitle).join(' · ') || share.shareId),
-      element('span', `share-link-badge ${share.status}`, t(`share_status_${share.status}`)),
-    );
-    head.append(title);
-    card.append(head);
-
-    const meta = element('div', 'share-link-meta');
-    meta.append(
-      element('span', '', t('share_expires', { time: formatDate(share.expiresAt) })),
-      element(
-        'span',
-        '',
-        share.lastSyncedAt
-          ? t('share_last_sync', { time: formatDate(share.lastSyncedAt) })
-          : t('share_never'),
-      ),
-      element('span', '', share.preset === 'minimal' ? t('share_preset_minimal') : t('share_preset_standard')),
-      element('span', '', share.passwordProtected ? t('share_confirm_passcode_on') : t('share_confirm_not_used')),
-    );
-    if (share.syncError) meta.append(element('span', '', share.syncError));
-    card.append(meta);
-
-    const secrets = element('div', 'share-secret-grid');
-    secrets.append(
-      secretField({
-        share,
-        field: 'link',
-        label: t('share_link_label'),
-        value: share.link,
-      }),
-    );
-    if (share.passwordProtected) {
-      secrets.append(
-        secretField({
-          share,
-          field: 'passcode',
-          label: t('share_passcode_label_short'),
-          value: share.passcode,
-        }),
-      );
-    }
-    card.append(secrets);
-
-    const actions = element('div', 'share-link-actions');
-    if (share.retryRequestId) {
-      const retry = element('button', 'share-button primary', t('share_retry_publish'));
-      retry.type = 'button';
-      retry.disabled = !overview.connected;
-      retry.addEventListener('click', () => {
-        openActionDialog({
-          title: t('share_retry_publish_title'),
-          body: t('share_retry_publish_body'),
-          confirmLabel: t('share_retry_publish'),
-          onConfirm: async () => {
-            await api('/api/share/create', {
-              method: 'POST',
-              body: { requestId: share.retryRequestId },
-            });
-            await refreshOverview();
-            showNotice(t('share_notice_created'));
-            requestAnimationFrame(() => {
-              byId('share-links-view')?.scrollIntoView({ block: 'start' });
-            });
-          },
-        });
-      });
-      actions.append(retry);
-    }
-    if (!share.retryRequestId && ['active', 'sync_pending', 'error'].includes(share.status)) {
-      const sync = element('button', 'share-button subtle', t('share_sync'));
-      sync.type = 'button';
-      sync.disabled = !overview.connected;
-      sync.addEventListener('click', () => previewSync(share.shareId));
-      actions.append(sync);
-    }
-    if (remoteReady) {
-      const renewSelect = element('select', 'share-renew-select');
-      renewSelect.setAttribute('aria-label', t('share_expiry_label'));
-      for (const days of overview?.limits?.expiries ?? [7, 14, 30]) {
-        const option = document.createElement('option');
-        option.value = String(days);
-        option.textContent = t('share_days', { days });
-        option.selected = days === 14;
-        renewSelect.append(option);
-      }
-      const renew = element('button', 'share-button subtle', t('share_renew'));
-      renew.type = 'button';
-      renew.disabled = !overview.connected;
-      renew.addEventListener('click', () => {
-        const days = Number(renewSelect.value);
-        openActionDialog({
-          title: t('share_action_renew_title'),
-          body: t('share_action_renew_body', { days }),
-          confirmLabel: t('share_renew'),
-          onConfirm: async () => {
-            await api('/api/share/renew', {
-              method: 'POST',
-              body: { shareId: share.shareId, expiresDays: days },
-            });
-            await refreshOverview();
-            showNotice(t('share_notice_renewed'));
-          },
-        });
-      });
-      actions.append(renewSelect, renew);
-    }
-    if (share.passwordProtected && remoteReady) {
-      const rotate = element('button', 'share-button subtle', t('share_rotate'));
-      rotate.type = 'button';
-      rotate.disabled = !overview.connected;
-      rotate.addEventListener('click', () => {
-        openActionDialog({
-          title: t('share_action_rotate_title'),
-          body: t('share_action_rotate_body'),
-          confirmLabel: t('share_rotate'),
-          onConfirm: async () => {
-            await api('/api/share/passcode', {
-              method: 'POST',
-              body: { shareId: share.shareId },
-            });
-            revealState.delete(`${share.shareId}:passcode`);
-            await refreshOverview();
-            showNotice(t('share_notice_rotated'));
-          },
-        });
-      });
-      actions.append(rotate);
-    }
-    const revoke = element('button', 'share-button danger', t('share_revoke'));
-    revoke.type = 'button';
-    revoke.disabled = !overview.connected;
-    revoke.addEventListener('click', () => {
-      openActionDialog({
-        title: t('share_action_revoke_title'),
-        body: t('share_action_revoke_body'),
-        confirmLabel: t('share_confirm_revoke'),
-        danger: true,
-        onConfirm: async () => {
-          await api('/api/share/revoke', {
-            method: 'POST',
-            body: { shareId: share.shareId },
-          });
-          revealState.delete(`${share.shareId}:link`);
-          revealState.delete(`${share.shareId}:passcode`);
-          await refreshOverview();
-          showNotice(t('share_notice_revoked'));
-        },
-      });
-    });
-    actions.append(revoke);
-    card.append(actions);
-    list.append(card);
-  }
-}
-
 function render() {
   renderStaticText();
   renderEmailLoginState();
   if (!overview) return;
   renderStatusTree();
   renderCreateForm();
+  renderCreatedShare();
   if (pendingPreview) renderConfirmView();
-  renderShares();
-  if (!overview.connected && overview.shares.length) {
-    setText('share-links-title', t('share_links_title'));
-  }
 }
 
 async function refreshOverview() {
   const next = await api('/api/share/overview');
   overview = next;
-  const portal = byId('share-portal-link');
-  const connectedPortal = byId('share-portal-link-connected');
-  if (portal && overview.relayOrigin) {
-    portal.href = `${overview.relayOrigin}/quota/`;
-  }
-  if (connectedPortal && overview.relayOrigin) {
-    connectedPortal.href = `${overview.relayOrigin}/quota/`;
-  }
   const shareable = new Set((overview.shareableGoals ?? []).map((goal) => goal.id));
   for (const id of [...selectedGoalIds]) {
     if (!shareable.has(id)) selectedGoalIds.delete(id);
@@ -870,62 +667,25 @@ async function refreshOverview() {
   render();
 }
 
-async function openQuotaPortal(event) {
-  event?.preventDefault();
-  if (!overview) {
-    try {
-      await refreshOverview();
-    } catch (error) {
-      handleFailure(error, 'share_error_unavailable');
-      return;
-    }
-  }
-  let relayOrigin;
-  try {
-    relayOrigin = new URL(overview.relayOrigin).origin;
-  } catch {
-    showError(t('share_error_unavailable'));
-    return;
-  }
-  const quotaWindow = window.open(`${relayOrigin}/quota/`, '_blank');
-  if (!quotaWindow) {
-    showError(t('share_error_unavailable'));
-    return;
-  }
-  quotaWindow.focus();
-}
-
-async function pairQuotaBridge(button) {
+async function openCloudLink(button) {
   clearMessages();
+  const popup = window.open('about:blank', '_blank');
+  if (!popup) {
+    showError(t('share_error_unavailable'));
+    return;
+  }
+  popup.opener = null;
   try {
     const result = await withBusy(button, () => api('/api/share/bridge/pair', {
       method: 'POST',
       body: {},
     }));
-    const popup = window.open(result.url, '_blank');
-    if (!popup) {
-      showError(t('share_error_unavailable'));
-      return;
-    }
-    popup.opener = null;
+    popup.location.replace(result.url);
     popup.focus();
-    showNotice(t('share_bridge_notice_paired'));
+    showNotice(t('share_cloud_notice_opened'));
   } catch (error) {
-    handleFailure(error, 'share_error_bridge');
-  }
-}
-
-async function disconnectQuotaBridge(button) {
-  clearMessages();
-  try {
-    await withBusy(button, () => api('/api/share/bridge/disconnect', {
-      method: 'POST',
-      body: {},
-    }));
-    await refreshOverview();
-    showNotice(t('share_bridge_notice_disconnected'));
-  } catch (error) {
-    handleFailure(error, 'share_error_bridge');
+    try { popup.close(); } catch { /* popup already closed */ }
+    handleFailure(error, 'share_error_cloud');
   }
 }
 
@@ -1094,7 +854,6 @@ async function previewCreate() {
         },
       });
       pendingPreview = {
-        mode: 'create',
         requestId: result.requestId,
         preview: result.preview,
       };
@@ -1103,26 +862,6 @@ async function previewCreate() {
     });
   } catch (error) {
     handleFailure(error, 'share_error_preview');
-  }
-}
-
-async function previewSync(shareId) {
-  clearMessages();
-  try {
-    const result = await api('/api/share/prepare-sync', {
-      method: 'POST',
-      body: { shareId },
-    });
-    pendingPreview = {
-      mode: 'sync',
-      shareId,
-      requestId: result.requestId,
-      preview: result.preview,
-    };
-    render();
-    byId('share-confirm-view').scrollIntoView({ block: 'start' });
-  } catch (error) {
-    handleFailure(error, 'share_error_sync_preview');
   }
 }
 
@@ -1136,34 +875,16 @@ async function confirmPreview() {
         method: 'POST',
         body: {},
       });
-      if (operation.mode === 'create') {
-        await api('/api/share/create', {
-          method: 'POST',
-          body: { requestId: operation.requestId },
-        });
-      } else {
-        await api('/api/share/sync', {
-          method: 'POST',
-          body: {
-            shareId: operation.shareId,
-            requestId: operation.requestId,
-          },
-        });
-      }
+      await api('/api/share/create', {
+        method: 'POST',
+        body: { requestId: operation.requestId },
+      });
       pendingPreview = null;
       await refreshOverview();
-      showNotice(
-        operation.mode === 'sync' && operation.preview.result === 'revoke'
-          ? t('share_notice_revoked')
-          : operation.mode === 'sync'
-            ? t('share_notice_synced')
-            : t('share_notice_created'),
-      );
-      if (operation.mode === 'create') {
-        requestAnimationFrame(() => {
-          byId('share-links-view')?.scrollIntoView({ block: 'start' });
-        });
-      }
+      showNotice(t('share_notice_created'));
+      requestAnimationFrame(() => {
+        byId('share-created-view')?.scrollIntoView({ block: 'nearest' });
+      });
     });
   } catch (error) {
     handleFailure(error, 'share_error_confirm');
@@ -1195,9 +916,9 @@ async function initShareDashboard() {
   openButton.addEventListener('click', () => {
     void openShareDialog({ syncBrowserSession: true });
   });
-  for (const id of ['share-portal-link', 'share-portal-link-connected']) {
-    byId(id)?.addEventListener('click', openQuotaPortal);
-  }
+  byId('share-cloud-link')?.addEventListener('click', (event) => {
+    void openCloudLink(event.currentTarget);
+  });
   window.addEventListener('message', handleBrowserSessionMessage);
   byId('share-close')?.addEventListener('click', () => dialog.close());
   dialog.addEventListener('click', (event) => {
@@ -1205,6 +926,7 @@ async function initShareDashboard() {
   });
   dialog.addEventListener('close', () => {
     pendingPreview = null;
+    revealedShareFields.clear();
     closeBrowserSessionSync(false);
     resetEmailLogin();
     clearMessages();
@@ -1271,12 +993,19 @@ async function initShareDashboard() {
     passwordProtected = Boolean(event.target.checked);
     renderCreateForm();
   });
-  byId('share-bridge-pair')?.addEventListener('click', (event) => {
-    void pairQuotaBridge(event.currentTarget);
-  });
-  byId('share-bridge-disconnect')?.addEventListener('click', (event) => {
-    void disconnectQuotaBridge(event.currentTarget);
-  });
+  for (const field of ['link', 'passcode']) {
+    byId(`share-created-${field}-reveal`)?.addEventListener('click', () => {
+      const share = latestLocalShare();
+      if (!share) return;
+      const key = `${share.shareId}:${field}`;
+      if (revealedShareFields.has(key)) revealedShareFields.delete(key);
+      else revealedShareFields.add(key);
+      renderCreatedShare();
+    });
+    byId(`share-created-${field}-copy`)?.addEventListener('click', (event) => {
+      void copyCreatedField(field, event.currentTarget);
+    });
+  }
   byId('share-confirm-back')?.addEventListener('click', () => {
     pendingPreview = null;
     clearMessages();

@@ -1722,3 +1722,37 @@ and PPTX.
 - Verification: 236 local tests (235 passed, 1 guarded skip), 76 Relay tests,
   33 browser tests, 28.3 MB idle RSS, 113.0 ms median `workflow inspect`, and
   a 75-file 0.78 MB npm package.
+
+## 2026-12-20 — v2.7.3 Simplified Share Dialog
+
+### Durable lessons
+
+1. **Remove duplicate surfaces without deleting the secret-retrieval path.**
+   The local dialog no longer carries a quota card or sharer-management list,
+   but creation still needs one compact result so the user can reveal and copy
+   the new full link and passcode before leaving the page.
+2. **Separate local secrets from cloud management.** The full share key must
+   remain on the owner computer and in the URL fragment, so the quota page can
+   manage lifecycle metadata but cannot become the key-recovery view. Keep a
+   single local latest-link result and make Cloud link the management entry.
+3. **Pre-open a popup before async pairing.** Requesting a pairing code is
+   asynchronous. Opening a blank window during the click preserves browser
+   user activation before the quota URL is known.
+4. **Test the visual hierarchy, not only absence.** The regression checks
+   disclosure → Cloud link → sign-in order, right alignment, removed DOM,
+   masked latest-link controls, copy behavior, pairing, and three responsive
+   widths.
+
+### Where lessons live
+
+- Share dialog assets:
+  `skills/gantt-dashboard/assets/dashboard/share-dashboard.*`,
+  `skills/gantt-dashboard/assets/dashboard/i18n.js`,
+  `skills/gantt-dashboard/assets/dashboard/styles.css`.
+- Browser guardrails: `browser-tests/share-dashboard.spec.mjs`.
+- Specification and ticket: `SPEC.md`,
+  `docs/tickets/T73-simplify-share-dialog.md`.
+- Release: `docs/releases/v2.7.3.md`.
+- Verification: 236 local tests (235 passed, 1 guarded skip), 76 Relay tests,
+  33 browser tests, guarded FluentTalk acceptance passed, 30.1 MB idle RSS,
+  113.0 ms median `workflow inspect`, and a 75-file 0.77 MB npm package.

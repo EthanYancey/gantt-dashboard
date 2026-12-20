@@ -9,6 +9,7 @@ import {
   clearBridgePairing,
   createBridgePairingCode,
   exchangeBridgePairingCode,
+  probeLocalQuotaBridge,
   startLocalQuotaBridge,
   verifyBridgeToken,
 } from '../skills/gantt-dashboard/scripts/lib/local-quota-bridge.mjs';
@@ -34,6 +35,17 @@ test('local quota bridge enforces exact Origin, one-time pairing, token rotation
     },
   });
   try {
+    assert.equal(
+      await probeLocalQuotaBridge({ port: bridge.port, allowedOrigin: ORIGIN }),
+      true,
+    );
+    assert.equal(
+      await probeLocalQuotaBridge({
+        port: bridge.port,
+        allowedOrigin: 'https://example.com',
+      }),
+      false,
+    );
     const preflight = await fetch(`${bridge.origin}/api/quota/bridge/targets`, {
       method: 'OPTIONS',
       headers: {

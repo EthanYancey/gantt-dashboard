@@ -179,7 +179,10 @@ and passcode settings stay collapsed, and the manual connection-code form
 remains collapsed as a fallback. Plans and quota are not duplicated in the
 local dialog: sign in and open `seekskills.online/quota/` for the account
 view. The sign-in proxy sends only the email and verification code during
-authentication and never uploads project data.
+authentication and never uploads project data. When multiple local dashboards
+are open, reconnect probes and reuses the existing loopback bridge; if that
+bridge is gone, the requesting dashboard attempts to take ownership of the
+fixed port before reporting failure.
 Subscription and experience time remain independent and can coexist; any
 verified sharing email can buy either.
 The local Share dialog includes a quota-page project card with connection

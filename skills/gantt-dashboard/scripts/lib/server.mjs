@@ -49,6 +49,7 @@ import {
   startLocalQuotaBridge,
   clearBridgePairing,
   createBridgePairingCode,
+  probeLocalQuotaBridge,
 } from './local-quota-bridge.mjs';
 import { SHARE_RELAY_ORIGIN } from './share-policy.mjs';
 
@@ -666,11 +667,83 @@ export async function startServer({
   let closed = false;
   let resolveClosed;
   let bridgeHandle = null;
+  let bridgeStartPromise = null;
   let bridgeInfo = {
     available: false,
+    owned: false,
     port: typeof bridgePort === 'number' ? bridgePort : null,
     origin: null,
     reason: null,
+  };
+  const startOwnedLocalBridge = async () => {
+    if (bridgeHandle) return bridgeInfo;
+    if (bridgePort === false || bridgePort == null) return bridgeInfo;
+    if (!bridgeStartPromise) {
+      bridgeStartPromise = (async () => {
+        try {
+          ensureLocalBridgeProject(resolvedHome, { now: now() });
+          bridgeHandle = await startLocalQuotaBridge({
+            port: bridgePort,
+            allowedOrigin: bridgeAllowedOrigin,
+            now,
+            getTargets: () => listLocalBridgeTargets({ now: now() }),
+            resolveTarget: (targetId) => resolveLocalBridgeTarget(targetId),
+            openTarget: async (target) => {
+              const ensured = await ensureServer({
+                home: target.projectHome,
+                goalId: target.goalId,
+                open: 'none',
+              });
+              const targetUrl = new URL(ensured.url);
+              const fragment = new URLSearchParams(targetUrl.hash.replace(/^#/, ''));
+              fragment.set('gd-share', '1');
+              targetUrl.hash = fragment.toString();
+              return targetUrl.toString();
+            },
+          });
+          bridgeInfo = {
+            available: true,
+            owned: true,
+            port: bridgeHandle.port,
+            origin: bridgeHandle.origin,
+            reason: null,
+          };
+        } catch (error) {
+          bridgeInfo = {
+            available: false,
+            owned: false,
+            port: typeof bridgePort === 'number' ? bridgePort : null,
+            origin: null,
+            reason: error?.code ?? 'unavailable',
+          };
+        }
+      })().finally(() => {
+        bridgeStartPromise = null;
+      });
+    }
+    await bridgeStartPromise;
+    return bridgeInfo;
+  };
+  const ensureLocalBridgeAvailable = async () => {
+    if (bridgeInfo.available && bridgeInfo.owned) return true;
+    const configuredPort = typeof bridgePort === 'number' ? bridgePort : null;
+    if (configuredPort == null) return false;
+    const shared = await probeLocalQuotaBridge({
+      port: configuredPort,
+      allowedOrigin: bridgeAllowedOrigin,
+    });
+    if (shared) {
+      bridgeInfo = {
+        available: true,
+        owned: false,
+        port: configuredPort,
+        origin: `http://127.0.0.1:${configuredPort}`,
+        reason: null,
+      };
+      return true;
+    }
+    const owned = await startOwnedLocalBridge();
+    return Boolean(owned.available && owned.owned);
   };
   const closedPromise = new Promise((resolve) => {
     resolveClosed = resolve;
@@ -920,7 +993,7 @@ export async function startServer({
             )),
           };
         } else if (pathname === '/api/share/bridge/pair') {
-          if (!bridgeInfo.available) {
+          if (!(await ensureLocalBridgeAvailable())) {
             throw new ValidationError(
               'Local quota bridge is unavailable. Check port 4277 and retry.',
               'bridge',
@@ -1114,41 +1187,7 @@ export async function startServer({
   const actualPort = server.address().port;
   const url = `http://${host}:${actualPort}/`;
   if (bridgePort !== false && bridgePort != null) {
-    try {
-      ensureLocalBridgeProject(resolvedHome, { now: now() });
-      bridgeHandle = await startLocalQuotaBridge({
-        port: bridgePort,
-        allowedOrigin: bridgeAllowedOrigin,
-        now,
-        getTargets: () => listLocalBridgeTargets({ now: now() }),
-        resolveTarget: (targetId) => resolveLocalBridgeTarget(targetId),
-        openTarget: async (target) => {
-          const ensured = await ensureServer({
-            home: target.projectHome,
-            goalId: target.goalId,
-            open: 'none',
-          });
-          const targetUrl = new URL(ensured.url);
-          const fragment = new URLSearchParams(targetUrl.hash.replace(/^#/, ''));
-          fragment.set('gd-share', '1');
-          targetUrl.hash = fragment.toString();
-          return targetUrl.toString();
-        },
-      });
-      bridgeInfo = {
-        available: true,
-        port: bridgeHandle.port,
-        origin: bridgeHandle.origin,
-        reason: null,
-      };
-    } catch (error) {
-      bridgeInfo = {
-        available: false,
-        port: typeof bridgePort === 'number' ? bridgePort : null,
-        origin: null,
-        reason: error?.code ?? 'unavailable',
-      };
-    }
+    await startOwnedLocalBridge();
   }
   writeServerRegistry(resolvedHome, {
     host,
@@ -1308,6 +1347,8 @@ export async function startServer({
     get clientCount() {
       return clients.size;
     },
-    bridge: bridgeInfo,
+    get bridge() {
+      return bridgeInfo;
+    },
   };
 }

@@ -2393,11 +2393,13 @@ Architecture and data flow:
   Reads and exports do not. Goal close/archive/delete immediately removes
   matching entries. Concurrent updates use a bounded machine-level file lock
   and atomic replace so projects cannot clobber each other's LRU order.
-- The existing on-demand local dashboard server process also binds
-  `127.0.0.1:4277` for the bridge. It starts and stops with that server's
-  existing idle lifecycle; no second resident process is created. If the
-  fixed port is occupied, the local dashboard still runs and reports the
-  bridge unavailable.
+- The first on-demand local dashboard server that can bind
+  `127.0.0.1:4277` owns the bridge. It starts and stops with that server's
+  existing idle lifecycle; no second resident process is created. Other
+  dashboard servers still run and, on reconnect, verify that `4277` is the
+  expected Gantt Dashboard bridge health endpoint and reuse that singleton.
+  If no valid bridge answers, the requesting server retries ownership before
+  returning an unavailable error.
 - Bridge endpoints accept only exact `Origin: https://seekskills.online`
   (plus the matching CORS preflight) and reject all other origins. Responses
   use `Access-Control-Allow-Origin` with that exact value, `Vary: Origin`,
@@ -2487,6 +2489,24 @@ Acceptance criteria:
   treating an explicit disable marker as enabled.
 - Eligibility, five-target LRU behavior, Origin validation, one-time pairing,
   hashed device tokens, and the strict target-name allowlist are unchanged.
+
+### 3.26 V2.7.2 Shared local bridge reuse
+
+- Problem: multiple dashboard servers may run at once. The first server owns
+  fixed loopback port `4277`; a second server previously treated its failed
+  bind as the whole bridge being unavailable, so its **重新连接订阅额度页**
+  action failed with `无法更新本机订阅额度桥接状态`.
+- Bridge pairing now checks `GET /api/quota/bridge/health` on the configured
+  loopback port before deciding the bridge is unavailable. A valid
+  `gantt-dashboard-local-quota-bridge` response is sufficient to create a
+  one-time code; the owning server accepts that code from the shared local
+  pairing store.
+- If the health probe fails, the requesting dashboard retries ownership of
+  `4277` before returning the generic bridge error. This lets another open
+  dashboard take over after the previous owner exits, without a resident
+  daemon or automatic background polling.
+- The probe sends only a bounded loopback GET with the trusted Origin. It
+  carries no target names, paths, progress, tasks, logs, or share secrets.
 
 ## 9. Rollout, Rollback, and Migration
 

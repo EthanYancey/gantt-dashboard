@@ -222,6 +222,41 @@ export function bridgePairingStatus({
   };
 }
 
+export async function probeLocalQuotaBridge({
+  host = '127.0.0.1',
+  port = LOCAL_QUOTA_BRIDGE_PORT,
+  allowedOrigin = SHARE_RELAY_ORIGIN,
+  timeoutMs = 750,
+  fetchImpl = fetch,
+} = {}) {
+  const numericPort = Number(port);
+  if (!Number.isInteger(numericPort) || numericPort < 1 || numericPort > 65_535) {
+    return false;
+  }
+  const trustedOrigin = normalizeAllowedOrigin(allowedOrigin);
+  const boundedTimeout = Math.max(100, Math.min(5000, Number(timeoutMs) || 750));
+  try {
+    const response = await fetchImpl(
+      `http://${host}:${numericPort}/api/quota/bridge/health`,
+      {
+        method: 'GET',
+        headers: {
+          accept: 'application/json',
+          origin: trustedOrigin,
+        },
+        cache: 'no-store',
+        signal: AbortSignal.timeout(boundedTimeout),
+      },
+    );
+    if (!response.ok) return false;
+    const body = await response.json();
+    return body?.ok === true
+      && body?.service === 'gantt-dashboard-local-quota-bridge';
+  } catch {
+    return false;
+  }
+}
+
 export function clearBridgePairing({
   root = resolveBridgeRoot(),
 } = {}) {

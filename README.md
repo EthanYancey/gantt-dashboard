@@ -87,19 +87,19 @@ Six copyable walkthroughs live in [recipes/README.md](recipes/README.md), each w
 
 ### Verified evidence
 
-Verified in **v2.7.1** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
+Verified in **v2.7.2** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
 
 | Area | Verified evidence | Scope |
 |---|---|---|
-| Automated tests | `npm test`: 235 local tests, 234 passed, 1 guarded local acceptance test skipped; `npm run test:relay`: 76 passed | Node.js 20/22/24 local CI + Node.js 24 Relay CI |
+| Automated tests | `npm test`: 236 local tests, 235 passed, 1 guarded local acceptance test skipped; `npm run test:relay`: 76 passed | Node.js 20/22/24 local CI + Node.js 24 Relay CI |
 | Browser regressions | `npm run test:browser`: 33 passed; dashboard, local bridge pairing, sharing, browser-session sync and fallback, account menu, subscription quota, bills and refund, feedback dialog, viewer, responsive layout, exports, and offline demo | Playwright Chromium + CI |
-| Performance | Idle dashboard server: **26.4 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **116.5 ms** median | macOS arm64 + Node.js 26, local observation |
+| Performance | Idle dashboard server: **28.3 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **113.0 ms** median | macOS arm64 + Node.js 26, local observation |
 | Package size | npm tarball: **0.78 MB**, **~2.02 MB** unpacked; **75 files** | `npm pack` on macOS arm64 + Node.js 26 |
 | Responsive layout | 1440 / 1120 / 390 px: no horizontal overflow in dashboard, sharing, subscription quota, public refund, workflow, and viewer surfaces | Playwright Chromium + CI |
 | Offline exports | Interactive HTML, PNG, PDF, and editable PPTX; PNG grows beyond 40 tasks and reports overflow explicitly | Automated + browser tests |
 | Agent harnesses | Codex, Claude Code, DeepSeek harness, WorkBuddy-style harness, and arbitrary JSONL share one workflow and gate contract | Contract tests + support matrix |
 | Managed npm installer | Global/project install, upgrade, rollback, uninstall, lock recovery, ownership checks, and update staging | Automated tests |
-| Encrypted sharing & Relay | Unified public chrome across home, quota, bills, and refund; login-first **Subscription quota** page with automatically enrolled paired loopback targets above plans; active-only five-target LRU; paid-email bills and protected per-order refund confirmation; shared feedback dialog; browser-session reuse through a short-lived Relay popup; one-goal-per-link enforcement, newest-link-per-goal supersession, and opaque project-goal hashes; AES-256-GCM snapshots; masked sharer secrets; passcode unlock/rotation, expiry/revoke/purge, Alipay, raw GBK verification, and email verification | Relay and browser tests; WeChat Pay deferred |
+| Encrypted sharing & Relay | Unified public chrome across home, quota, bills, and refund; login-first **Subscription quota** page with automatically enrolled paired loopback targets above plans; one shared `4277` bridge reused across open dashboards; active-only five-target LRU; paid-email bills and protected per-order refund confirmation; shared feedback dialog; browser-session reuse through a short-lived Relay popup; one-goal-per-link enforcement, newest-link-per-goal supersession, and opaque project-goal hashes; AES-256-GCM snapshots; masked sharer secrets; passcode unlock/rotation, expiry/revoke/purge, Alipay, raw GBK verification, and email verification | Relay and browser tests; WeChat Pay deferred |
 | Real-project acceptance | Private local multi-stage project guarded copy remained read-only; completion was blocked by pre-existing failing test evidence in the source project | Local macOS guarded test |
 
 Performance numbers are single-machine observations, not universal guarantees.

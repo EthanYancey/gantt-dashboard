@@ -1689,3 +1689,36 @@ and PPTX.
 - Verification: 235 local tests (234 passed, 1 guarded skip), 76 Relay tests,
   33 browser tests, 26.4 MB idle RSS, 116.5 ms median `workflow inspect`, and
   a 75-file 0.78 MB npm package.
+
+## 2026-12-20 — v2.7.2 Shared Local Bridge Reuse
+
+### Durable lessons
+
+1. **Port ownership is not bridge availability.** A second dashboard cannot
+   bind fixed port `4277`, but the first dashboard's bridge is still the
+   singleton that the browser must use. Treating the second process's
+   `EADDRINUSE` as "bridge unavailable" broke reconnect when multiple
+   dashboards were open.
+2. **Verify shared services before reusing them.** A bounded loopback health
+   probe must match the exact service marker and trusted Origin. Any unrelated
+   process on `4277` still fails closed.
+3. **Probe only on user intent and allow takeover.** Reconnect can probe the
+   existing bridge or retry ownership if the old owner exited. No polling
+   timer, resident daemon, or background network activity is added.
+4. **Test the two-server shape directly.** The regression starts a primary
+   bridge on an ephemeral port, starts a secondary dashboard with the same
+   bridge port, requests a pairing code from the secondary, and exchanges it
+   through the primary bridge.
+
+### Where lessons live
+
+- Loopback health probe: `skills/gantt-dashboard/scripts/lib/local-quota-bridge.mjs`.
+- Shared bridge selection and takeover: `skills/gantt-dashboard/scripts/lib/server.mjs`.
+- Regression coverage: `test/local-quota-bridge.test.mjs`,
+  `test/share-server.test.mjs`.
+- Specification and ticket: `SPEC.md`,
+  `docs/tickets/T72-shared-local-bridge-reuse.md`.
+- Release: `docs/releases/v2.7.2.md`.
+- Verification: 236 local tests (235 passed, 1 guarded skip), 76 Relay tests,
+  33 browser tests, 28.3 MB idle RSS, 113.0 ms median `workflow inspect`, and
+  a 75-file 0.78 MB npm package.

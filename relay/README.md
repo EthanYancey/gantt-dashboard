@@ -64,7 +64,9 @@ network request.
   one-time code exchange, a single hashed device token, and authenticated
   `/api/quota/bridge/targets` and `/api/quota/bridge/open` calls. The local
   dashboard enrolls active confirmed goals automatically before the bridge
-  starts; only opaque target ids and display names leave the bridge.
+  starts; only opaque target ids and display names leave the bridge. When one
+  dashboard owns port `4277`, other local dashboards probe and reuse that
+  singleton for pairing instead of reporting their own bind conflict.
 
 ## Runtime
 

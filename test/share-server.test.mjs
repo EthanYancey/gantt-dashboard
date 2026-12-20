@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -54,6 +55,141 @@ async function initProject(root) {
     now: NOW,
   });
 }
+
+test('a secondary dashboard reuses a valid bridge and rejects an unrelated port owner', async () => {
+  const firstRoot = tempDir('gtd-bridge-primary-');
+  const secondRoot = tempDir('gtd-bridge-secondary-');
+  const thirdRoot = tempDir('gtd-bridge-unrelated-');
+  const shareRoot = tempDir('gtd-bridge-share-');
+  const bridgeRoot = tempDir('gtd-bridge-state-');
+  const previousBridgeRoot = process.env.GANTT_DASHBOARD_BRIDGE_ROOT;
+  process.env.GANTT_DASHBOARD_BRIDGE_ROOT = bridgeRoot;
+  let primary;
+  let secondary;
+  let third;
+  let unrelated;
+  try {
+    await initProject(firstRoot);
+    await initProject(secondRoot);
+    await initProject(thirdRoot);
+    primary = await startServer({
+      home: firstRoot,
+      port: 0,
+      idleMs: 0,
+      backgroundUpdate: false,
+      bridgePort: 0,
+      shareRoot,
+      now: () => NOW,
+    });
+    assert.equal(primary.bridge.available, true);
+    assert.equal(primary.bridge.owned, true);
+
+    secondary = await startServer({
+      home: secondRoot,
+      port: 0,
+      idleMs: 0,
+      backgroundUpdate: false,
+      bridgePort: primary.bridge.port,
+      shareRoot,
+      now: () => NOW,
+    });
+    assert.equal(secondary.bridge.available, false);
+    assert.equal(secondary.bridge.owned, false);
+
+    const response = await fetch(new URL('/api/share/bridge/pair', secondary.url), {
+      method: 'POST',
+      headers: {
+        origin: new URL(secondary.url).origin,
+        'content-type': 'application/json',
+        'x-gantt-dashboard-share': '1',
+      },
+      body: '{}',
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.ok, true);
+    const pairingCode = new URLSearchParams(new URL(body.url).hash.slice(1))
+      .get('gd-bridge-pair');
+    assert.match(pairingCode, /^[A-Za-z0-9_-]{16,128}$/);
+    assert.equal(secondary.bridge.available, true);
+    assert.equal(secondary.bridge.owned, false);
+    assert.equal(secondary.bridge.port, primary.bridge.port);
+
+    const accepted = await fetch(
+      `http://127.0.0.1:${primary.bridge.port}/api/quota/bridge/pair`,
+      {
+        method: 'POST',
+        headers: {
+          origin: 'https://seekskills.online',
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ code: pairingCode }),
+      },
+    );
+    assert.equal(accepted.status, 200);
+    assert.equal((await accepted.json()).ok, true);
+
+    unrelated = http.createServer((request, response) => {
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.end(JSON.stringify({ ok: true, service: 'unrelated-service' }));
+    });
+    await new Promise((resolve) => unrelated.listen(0, '127.0.0.1', resolve));
+    third = await startServer({
+      home: thirdRoot,
+      port: 0,
+      idleMs: 0,
+      backgroundUpdate: false,
+      bridgePort: unrelated.address().port,
+      shareRoot,
+      now: () => NOW,
+    });
+    const blocked = await fetch(new URL('/api/share/bridge/pair', third.url), {
+      method: 'POST',
+      headers: {
+        origin: new URL(third.url).origin,
+        'content-type': 'application/json',
+        'x-gantt-dashboard-share': '1',
+      },
+      body: '{}',
+    });
+    assert.equal(blocked.status, 400);
+    const blockedBody = await blocked.json();
+    assert.equal(blockedBody.ok, false);
+    assert.equal(blockedBody.code, 'bridge');
+    assert.equal(third.bridge.available, false);
+    assert.equal(third.bridge.owned, false);
+
+    await new Promise((resolve) => unrelated.close(resolve));
+    unrelated = null;
+    const concurrent = await Promise.all([1, 2].map(() => fetch(
+      new URL('/api/share/bridge/pair', third.url),
+      {
+        method: 'POST',
+        headers: {
+          origin: new URL(third.url).origin,
+          'content-type': 'application/json',
+          'x-gantt-dashboard-share': '1',
+        },
+        body: '{}',
+      },
+    )));
+    assert.deepEqual(concurrent.map((response) => response.status), [200, 200]);
+    assert.equal(third.bridge.available, true);
+    assert.equal(third.bridge.owned, true);
+  } finally {
+    await third?.close();
+    if (unrelated) await new Promise((resolve) => unrelated.close(resolve));
+    await secondary?.close();
+    await primary?.close();
+    if (previousBridgeRoot == null) delete process.env.GANTT_DASHBOARD_BRIDGE_ROOT;
+    else process.env.GANTT_DASHBOARD_BRIDGE_ROOT = previousBridgeRoot;
+    fs.rmSync(firstRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+    fs.rmSync(secondRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+    fs.rmSync(thirdRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+    fs.rmSync(shareRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+    fs.rmSync(bridgeRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+  }
+});
 
 test('local confirmation API requires same-origin Owner marker and never returns its token', async () => {
   const root = tempDir('gtd-share-server-');

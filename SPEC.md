@@ -2348,14 +2348,17 @@ User-visible behavior:
   that has completed or become invalid and revokes the link when nothing
   remains.
 - The local bridge displays at most five **active, confirmed** goals from
-  projects explicitly enabled for the quota page. It uses LRU ordering:
+  automatically enrolled projects. It uses LRU ordering:
   recent real tracking mutations move a goal to the front; a sixth goal
   evicts the least recently tracked. Fewer than five entries remain fewer;
   none renders an explicit empty list. Reads, page opens, exports, status
   checks, and bridge reads never touch LRU order.
-- Project enrollment is a one-time local opt-in, default off. Enabling a
-  project makes its active confirmed goals eligible for LRU; disabling it
-  removes all of that project's goals immediately.
+- Project enrollment is automatic and default on. The local dashboard
+  registers its project before starting the bridge, and real tracking
+  mutations auto-enroll the project when no explicit CLI override exists. The
+  Share dialog has no project-level checkbox or consent step. The CLI-only
+  `bridge project disable` override persists `enabled: false` and removes all
+  goals immediately; `bridge project enable` restores automatic inclusion.
 - Pairing initiation opens `/quota/#gd-bridge-pair=<one-time-code>` from the
   local Share panel. The quota page reads the fragment, exchanges it at the
   fixed loopback bridge for a 256-bit device token, clears the fragment, and
@@ -2433,8 +2436,9 @@ Acceptance criteria:
   legacy public routes redirect with 301; no active `/api/billing/*` route is
   registered or called.
 - A fresh browser with a valid paired token loads up to five active confirmed
-  goals from enabled projects without opening the local dashboard first, while
-  the bridge is running. Empty returns `[]`, not placeholders.
+  goals from automatically enrolled projects without opening the local
+  dashboard first, while the bridge is running. Empty returns `[]`, not
+  placeholders.
 - LRU order changes only after real tracking mutations, never reads/exports;
   invalid/completed goals disappear; a sixth mutation evicts the least recent;
   project opt-out removes its entries; concurrency never loses a newer touch.
@@ -2461,6 +2465,28 @@ Acceptance criteria:
   responsive checks pass; GitHub Actions, Release, and npm publish succeed.
 - Production deployment remains blocked until explicit three-point approval
   names the deployment/verification action and cleanup/rollback evidence.
+
+### 3.25 V2.7.1 Default quota-page project inclusion
+
+- Problem: a project-level checkbox implied an extra consent decision even
+  though active, confirmed target names are expected to appear automatically
+  after the local browser bridge is paired.
+- The Share dialog removes the checkbox and its surrounding opt-in copy. It
+  keeps only connection status, **连接订阅额度页 / Connect quota page**,
+  re-pair, and disconnect actions.
+- The local dashboard automatically ensures the current project is enrolled
+  before starting the bridge. A tracking mutation also enrolls a missing
+  project record. Existing installations with no record become enabled by
+  default on the next dashboard start.
+- `bridge project disable` stores an explicit `enabled: false` project record
+  and removes its targets. Later tracking mutations do not re-enroll it.
+  `bridge project enable` clears that explicit hidden state.
+- Machine-local target state is schema version 2. The reader migrates schema-1
+  files in memory and honors their existing project records as enabled. A
+  v2.7.0 reader rejects schema 2 and disables the bridge rather than silently
+  treating an explicit disable marker as enabled.
+- Eligibility, five-target LRU behavior, Origin validation, one-time pairing,
+  hashed device tokens, and the strict target-name allowlist are unchanged.
 
 ## 9. Rollout, Rollback, and Migration
 

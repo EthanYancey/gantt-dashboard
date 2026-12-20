@@ -39,6 +39,7 @@ import {
 } from './share-service.mjs';
 import { resolveShareOwnerRoot } from './share-store.mjs';
 import {
+  ensureLocalBridgeProject,
   listLocalBridgeTargets,
   resolveLocalBridgeTarget,
   setLocalBridgeProjectEnabled,
@@ -1114,6 +1115,7 @@ export async function startServer({
   const url = `http://${host}:${actualPort}/`;
   if (bridgePort !== false && bridgePort != null) {
     try {
+      ensureLocalBridgeProject(resolvedHome, { now: now() });
       bridgeHandle = await startLocalQuotaBridge({
         port: bridgePort,
         allowedOrigin: bridgeAllowedOrigin,

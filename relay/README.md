@@ -62,7 +62,9 @@ network request.
   sessions; expiry purges rows and releases active-link capacity.
 - Local quota-page pairing uses an exact `https://seekskills.online` Origin,
   one-time code exchange, a single hashed device token, and authenticated
-  `/api/quota/bridge/targets` and `/api/quota/bridge/open` calls.
+  `/api/quota/bridge/targets` and `/api/quota/bridge/open` calls. The local
+  dashboard enrolls active confirmed goals automatically before the bridge
+  starts; only opaque target ids and display names leave the bridge.
 
 ## Runtime
 

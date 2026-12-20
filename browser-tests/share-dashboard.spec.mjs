@@ -15,6 +15,7 @@ import {
   updateWorkspace,
 } from '../skills/gantt-dashboard/scripts/lib/workspace.mjs';
 import { exchangeBridgePairingCode } from '../skills/gantt-dashboard/scripts/lib/local-quota-bridge.mjs';
+import { listLocalBridgeTargets } from '../skills/gantt-dashboard/scripts/lib/local-bridge-store.mjs';
 
 const NOW = new Date('2026-12-18T00:00:00.000Z');
 const PLAN = {
@@ -170,6 +171,7 @@ test('share panel falls back to OTP when browser popup is blocked', async ({
       port: 0,
       idleMs: 0,
       backgroundUpdate: false,
+      bridgePort: 0,
       shareRoot,
       now: () => NOW,
     });
@@ -637,7 +639,7 @@ test('sharer panel creates, reveals, syncs, renews, rotates, revokes, and stays 
   }
 });
 
-test('local share panel manages quota-page opt-in, pairing, re-pair, disconnect, and rejects legacy handshakes', async ({
+test('local share panel auto-includes projects and manages pairing, re-pair, disconnect, and legacy handshakes', async ({
   page,
   context,
 }) => {
@@ -680,20 +682,21 @@ test('local share panel manages quota-page opt-in, pairing, re-pair, disconnect,
       port: 0,
       idleMs: 0,
       backgroundUpdate: false,
+      bridgePort: 0,
       shareRoot,
       now: () => NOW,
     });
     await page.goto(`${server.url}?lang=en`);
+    expect(
+      listLocalBridgeTargets({ now: NOW }).map((target) => target.name),
+    ).toEqual(['Bridge target board']);
     await page.locator('#share-open').click();
     await expect(page.locator('#share-bridge-section')).toBeVisible();
-    await expect(page.locator('#share-bridge-enabled')).not.toBeChecked();
-    await expect(page.locator('#share-bridge-status')).toHaveText('Project sharing to the quota page is off.');
-    await expect(page.locator('#share-bridge-pair')).toHaveText('Connect quota page');
-
-    await page.locator('#share-bridge-enabled').check();
+    await expect(page.locator('#share-bridge-enabled')).toHaveCount(0);
     await expect(page.locator('#share-bridge-status')).toHaveText(
-      'This computer is not paired with the quota page yet.',
+      'This computer is not connected to the quota page yet.',
     );
+    await expect(page.locator('#share-bridge-pair')).toHaveText('Connect quota page');
     await expect(page.locator('#share-bridge-disconnect')).toBeHidden();
 
     const popupPromise = context.waitForEvent('page');
@@ -711,22 +714,17 @@ test('local share panel manages quota-page opt-in, pairing, re-pair, disconnect,
     await page.locator('#share-close').click();
     await page.locator('#share-open').click();
     await expect(page.locator('#share-bridge-status')).toHaveText(
-      'This computer is paired with the quota page.',
+      'This computer is connected to the quota page.',
     );
     await expect(page.locator('#share-bridge-pair')).toHaveText('Reconnect quota page');
     await expect(page.locator('#share-bridge-disconnect')).toBeVisible();
 
     await page.locator('#share-bridge-disconnect').click();
     await expect(page.locator('#share-bridge-status')).toHaveText(
-      'This computer is not paired with the quota page yet.',
+      'This computer is not connected to the quota page yet.',
     );
     await expect(page.locator('#share-bridge-disconnect')).toBeHidden();
     await expect(page.locator('#share-bridge-pair')).toHaveText('Connect quota page');
-
-    await page.locator('#share-bridge-enabled').uncheck();
-    await expect(page.locator('#share-bridge-status')).toHaveText(
-      'Project sharing to the quota page is off.',
-    );
   } finally {
     await context.unroute('https://seekskills.online/quota/**');
     await server?.close();

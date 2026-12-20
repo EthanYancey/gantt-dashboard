@@ -1648,3 +1648,44 @@ and PPTX.
 - Verification: 235 local tests (234 passed, 1 guarded skip), guarded
   FluentTalk acceptance passed, 76 Relay tests, 33 browser tests, 61.3 MB idle
   RSS, 119.6 ms median `workflow inspect`, and a 75-file 0.78 MB npm package.
+
+## 2026-12-20 — v2.7.1 Default Quota-page Project Inclusion
+
+### Durable lessons
+
+1. **Do not turn an automatic local default into a consent checkbox.** The
+   quota page already requires an explicit browser pairing with a one-time
+   code. A second project-level checkbox created a redundant decision; active,
+   confirmed goals should enroll automatically.
+2. **Backfill legacy installs at the server boundary under the same lock.**
+   Existing projects may have no project record in the bridge cache. The
+   idempotent ensure step runs when the dashboard server starts, and its
+   existence check plus write share one bridge-state lock so it cannot
+   overwrite a concurrent CLI disable.
+3. **Version state when absence changes meaning.** Schema version 2 stores an
+   optional `enabled: false` override; schema 1 migrates through a narrow
+   reader adapter. Older v2.7.0 readers reject schema 2 and fail closed instead
+   of silently exposing a disabled project.
+4. **Isolate tests from the user's live bridge port.** Share-panel browser
+   tests that start their own server must pass `bridgePort: 0`; otherwise a
+   developer's running dashboard on `4277` makes the test nondeterministic.
+5. **Do not hide a real-project gate failure.** The guarded FluentTalk copy
+   remained read-only but stopped at its existing failing-test evidence. Keep
+   that result visible; the release code passed all deterministic suites and
+   did not weaken the workflow gate.
+
+### Where lessons live
+
+- Default enrollment and explicit CLI override:
+  `skills/gantt-dashboard/scripts/lib/local-bridge-store.mjs`,
+  `skills/gantt-dashboard/scripts/lib/server.mjs`.
+- Share dialog: `skills/gantt-dashboard/assets/dashboard/share-dashboard.*`,
+  `skills/gantt-dashboard/assets/dashboard/i18n.js`.
+- Regression coverage: `test/local-bridge-store.test.mjs`,
+  `browser-tests/share-dashboard.spec.mjs`.
+- Specification and ticket: `SPEC.md`,
+  `docs/tickets/T71-default-quota-project.md`.
+- Release: `docs/releases/v2.7.1.md`.
+- Verification: 235 local tests (234 passed, 1 guarded skip), 76 Relay tests,
+  33 browser tests, 26.4 MB idle RSS, 116.5 ms median `workflow inspect`, and
+  a 75-file 0.78 MB npm package.

@@ -11,8 +11,10 @@ import {
   writeGoalRegistry,
 } from '../skills/gantt-dashboard/scripts/lib/goal-registry.mjs';
 import {
+  ensureLocalBridgeProject,
   listLocalBridgeTargets,
   localBridgeProjectStatus,
+  localTargetsPath,
   readLocalBridgeState,
   setLocalBridgeProjectEnabled,
 } from '../skills/gantt-dashboard/scripts/lib/local-bridge-store.mjs';
@@ -53,7 +55,7 @@ async function addConfirmedGoal(root, id, at) {
   return board;
 }
 
-test('local bridge LRU follows real tracking mutations, excludes completed goals, and respects project opt-in', async () => {
+test('local bridge auto-enrolls projects, follows real tracking LRU, and keeps explicit CLI disable', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gd-local-bridge-project-'));
   const bridgeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gd-local-bridge-state-'));
   const previous = process.env.GANTT_DASHBOARD_BRIDGE_ROOT;
@@ -68,9 +70,20 @@ test('local bridge LRU follows real tracking mutations, excludes completed goals
       );
     }
 
-    assert.deepEqual(localBridgeProjectStatus(root), { enabled: false });
-    setLocalBridgeProjectEnabled(root, true, { now: new Date('2026-12-18T00:20:00.000Z') });
+    fs.mkdirSync(bridgeRoot, { recursive: true });
+    fs.writeFileSync(localTargetsPath(bridgeRoot), `${JSON.stringify({
+      format: 'gantt-dashboard-local-targets',
+      schemaVersion: 1,
+      generatedAt: null,
+      projects: [],
+      targets: [],
+    }, null, 2)}\n`);
     assert.deepEqual(localBridgeProjectStatus(root), { enabled: true });
+    assert.equal(
+      ensureLocalBridgeProject(root, { now: new Date('2026-12-18T00:20:00.000Z') }),
+      true,
+    );
+    assert.equal(readLocalBridgeState().schemaVersion, 2);
     assert.deepEqual(
       listLocalBridgeTargets({ now: new Date('2026-12-18T00:20:00.000Z') }).map((target) => target.name),
       ['Goal g5', 'Goal g4', 'Goal g3', 'Goal g2', 'Goal g1'],
@@ -112,13 +125,30 @@ test('local bridge LRU follows real tracking mutations, excludes completed goals
 
     setLocalBridgeProjectEnabled(root, false, { now: new Date('2026-12-18T00:35:00.000Z') });
     assert.deepEqual(listLocalBridgeTargets({ now: new Date('2026-12-18T00:35:00.000Z') }), []);
-    assert.deepEqual(readLocalBridgeState(), {
-      format: 'gantt-dashboard-local-targets',
-      schemaVersion: 1,
-      generatedAt: '2026-12-18T00:35:00.000Z',
-      projects: [],
-      targets: [],
+    assert.deepEqual(localBridgeProjectStatus(root), { enabled: false });
+    const disabled = readLocalBridgeState();
+    assert.equal(disabled.schemaVersion, 2);
+    assert.equal(disabled.generatedAt, '2026-12-18T00:35:00.000Z');
+    assert.equal(disabled.projects.length, 1);
+    assert.equal(disabled.projects[0].projectHome, path.resolve(root));
+    assert.equal(disabled.projects[0].enabled, false);
+    assert.deepEqual(disabled.targets, []);
+
+    updateWorkspace(boards.get('main'), {
+      taskId: 'T01',
+      status: 'in_progress',
+      progress: 50,
+      now: new Date('2026-12-18T00:36:00.000Z'),
     });
+    assert.deepEqual(listLocalBridgeTargets({ now: new Date('2026-12-18T00:36:00.000Z') }), []);
+    assert.deepEqual(localBridgeProjectStatus(root), { enabled: false });
+
+    setLocalBridgeProjectEnabled(root, true, { now: new Date('2026-12-18T00:37:00.000Z') });
+    assert.deepEqual(localBridgeProjectStatus(root), { enabled: true });
+    assert.equal(
+      listLocalBridgeTargets({ now: new Date('2026-12-18T00:38:00.000Z') })[0].name,
+      'Goal main',
+    );
   } finally {
     if (previous == null) delete process.env.GANTT_DASHBOARD_BRIDGE_ROOT;
     else process.env.GANTT_DASHBOARD_BRIDGE_ROOT = previous;

@@ -87,20 +87,20 @@ Six copyable walkthroughs live in [recipes/README.md](recipes/README.md), each w
 
 ### Verified evidence
 
-Verified in **v2.7.0** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
+Verified in **v2.7.1** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
 
 | Area | Verified evidence | Scope |
 |---|---|---|
 | Automated tests | `npm test`: 235 local tests, 234 passed, 1 guarded local acceptance test skipped; `npm run test:relay`: 76 passed | Node.js 20/22/24 local CI + Node.js 24 Relay CI |
 | Browser regressions | `npm run test:browser`: 33 passed; dashboard, local bridge pairing, sharing, browser-session sync and fallback, account menu, subscription quota, bills and refund, feedback dialog, viewer, responsive layout, exports, and offline demo | Playwright Chromium + CI |
-| Performance | Idle dashboard server: **61.3 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **119.6 ms** median | macOS arm64 + Node.js 26, local observation |
+| Performance | Idle dashboard server: **26.4 MB RSS** (budget ≤80 MB); real-project `workflow inspect`: **116.5 ms** median | macOS arm64 + Node.js 26, local observation |
 | Package size | npm tarball: **0.78 MB**, **~2.02 MB** unpacked; **75 files** | `npm pack` on macOS arm64 + Node.js 26 |
 | Responsive layout | 1440 / 1120 / 390 px: no horizontal overflow in dashboard, sharing, subscription quota, public refund, workflow, and viewer surfaces | Playwright Chromium + CI |
 | Offline exports | Interactive HTML, PNG, PDF, and editable PPTX; PNG grows beyond 40 tasks and reports overflow explicitly | Automated + browser tests |
 | Agent harnesses | Codex, Claude Code, DeepSeek harness, WorkBuddy-style harness, and arbitrary JSONL share one workflow and gate contract | Contract tests + support matrix |
 | Managed npm installer | Global/project install, upgrade, rollback, uninstall, lock recovery, ownership checks, and update staging | Automated tests |
-| Encrypted sharing & Relay | Unified public chrome across home, quota, bills, and refund; login-first **Subscription quota** page with paired loopback targets above plans; active-only five-target LRU; paid-email bills and protected per-order refund confirmation; shared feedback dialog; browser-session reuse through a short-lived Relay popup; one-goal-per-link enforcement, newest-link-per-goal supersession, and opaque project-goal hashes; AES-256-GCM snapshots; masked sharer secrets; passcode unlock/rotation, expiry/revoke/purge, Alipay, raw GBK verification, and email verification | Relay and browser tests; WeChat Pay deferred |
-| Real-project acceptance | Private local multi-stage project passed read-only inspection, temporary-copy reviews, Retro, and exports without changing original tracking hashes | Local macOS guarded test |
+| Encrypted sharing & Relay | Unified public chrome across home, quota, bills, and refund; login-first **Subscription quota** page with automatically enrolled paired loopback targets above plans; active-only five-target LRU; paid-email bills and protected per-order refund confirmation; shared feedback dialog; browser-session reuse through a short-lived Relay popup; one-goal-per-link enforcement, newest-link-per-goal supersession, and opaque project-goal hashes; AES-256-GCM snapshots; masked sharer secrets; passcode unlock/rotation, expiry/revoke/purge, Alipay, raw GBK verification, and email verification | Relay and browser tests; WeChat Pay deferred |
+| Real-project acceptance | Private local multi-stage project guarded copy remained read-only; completion was blocked by pre-existing failing test evidence in the source project | Local macOS guarded test |
 
 Performance numbers are single-machine observations, not universal guarantees.
 
@@ -285,7 +285,7 @@ Multiple goals, plan moves, and archived scope stay isolated under one `.gantt-d
 
 ### Encrypted sharing
 
-Sharing is explicit and manual. Opening the local **Share** dialog first reuses an existing browser email login through a short-lived Relay popup and one-time code; a signed-out popup closes quietly and leaves OTP sign-in available. The **Create link** page starts with a collapsed **Before you create a share link** disclosure containing four equal-weight facts, then presents email-code sign-in when needed. A separate local bridge card lets the user opt this project into the quota page once, pair/re-pair the browser, or disconnect; only active confirmed goal names appear in the five-item LRU cache. The sign-in module explains that a project on another computer can use a one-time connection code obtained from the signed-in account, while plans and quota stay in the signed-in account at [seekskills.online/quota](https://seekskills.online/quota/). Choose exactly one goal for a link; the goal keeps all its tasks. Link creation and existing links remain on the primary path; share settings and the manual connection-code path stay collapsed. `share prepare` makes no upload; the sharer reviews the exact included fields on the local confirmation page. Creating another link for the same goal disables that goal's older active link automatically. Each sync needs a fresh confirmation, and if the selected goal is no longer shareable the link is revoked.
+Sharing is explicit and manual. Opening the local **Share** dialog first reuses an existing browser email login through a short-lived Relay popup and one-time code; a signed-out popup closes quietly and leaves OTP sign-in available. The **Create link** page starts with a collapsed **Before you create a share link** disclosure containing four equal-weight facts, then presents email-code sign-in when needed. A separate local bridge card pairs, re-pairs, or disconnects the browser. Active, confirmed goals are enrolled automatically with no checkbox or consent step; only their names appear in the five-item LRU cache. The sign-in module explains that a project on another computer can use a one-time connection code obtained from the signed-in account, while plans and quota stay in the signed-in account at [seekskills.online/quota](https://seekskills.online/quota/). Choose exactly one goal for a link; the goal keeps all its tasks. Link creation and existing links remain on the primary path; share settings and the manual connection-code path stay collapsed. `share prepare` makes no upload; the sharer reviews the exact included fields on the local confirmation page. Creating another link for the same goal disables that goal's older active link automatically. Each sync needs a fresh confirmation, and if the selected goal is no longer shareable the link is revoked.
 
 ```bash
 $GD share prepare --home "$PWD" --goal main --expires-days 14 --password --json

@@ -199,8 +199,6 @@ function renderStaticText() {
   setText('share-bridge-kicker', t('share_bridge_kicker'));
   setText('share-bridge-title', t('share_bridge_title'));
   setText('share-bridge-help', t('share_bridge_help'));
-  setText('share-bridge-enable-title', t('share_bridge_enable_title'));
-  setText('share-bridge-enable-help', t('share_bridge_enable_help'));
 
   setText('share-settings-title', t('share_settings_title'));
   setText('share-manage-kicker', t('share_new_link_kicker'));
@@ -503,16 +501,15 @@ function renderStatusTree() {
 
 function renderBridge() {
   const bridge = overview?.localBridge ?? {};
-  const checkbox = byId('share-bridge-enabled');
   const status = byId('share-bridge-status');
   const pair = byId('share-bridge-pair');
   const disconnect = byId('share-bridge-disconnect');
-  if (!checkbox || !status || !pair || !disconnect) return;
-  const enabled = Boolean(bridge.enabled);
+  if (!status || !pair || !disconnect) return;
+  const enabled = bridge.enabled !== false;
   const paired = Boolean(bridge.paired);
-  checkbox.checked = enabled;
   pair.textContent = t(paired ? 'share_bridge_repair' : 'share_bridge_pair');
   pair.disabled = !bridge.port;
+  pair.hidden = !enabled;
   disconnect.hidden = !paired;
   status.textContent = !enabled
     ? t('share_bridge_disabled')
@@ -898,23 +895,6 @@ async function openQuotaPortal(event) {
   quotaWindow.focus();
 }
 
-async function updateBridgeEnabled(enabled, checkbox) {
-  clearMessages();
-  checkbox.disabled = true;
-  try {
-    await api('/api/share/bridge', {
-      method: 'POST',
-      body: { enabled: Boolean(enabled) },
-    });
-    await refreshOverview();
-  } catch (error) {
-    checkbox.checked = !enabled;
-    handleFailure(error, 'share_error_bridge');
-  } finally {
-    checkbox.disabled = false;
-  }
-}
-
 async function pairQuotaBridge(button) {
   clearMessages();
   try {
@@ -1290,9 +1270,6 @@ async function initShareDashboard() {
   byId('share-password-toggle')?.addEventListener('change', (event) => {
     passwordProtected = Boolean(event.target.checked);
     renderCreateForm();
-  });
-  byId('share-bridge-enabled')?.addEventListener('change', (event) => {
-    void updateBridgeEnabled(event.target.checked, event.target);
   });
   byId('share-bridge-pair')?.addEventListener('click', (event) => {
     void pairQuotaBridge(event.currentTarget);

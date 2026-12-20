@@ -16,7 +16,7 @@ import { withFileLockSync } from './workspace-lock.mjs';
 
 export const LOCAL_TARGETS_FILENAME = 'local-targets.json';
 export const LOCAL_TARGETS_FORMAT = 'gantt-dashboard-local-targets';
-export const LOCAL_TARGETS_SCHEMA_VERSION = 1;
+export const LOCAL_TARGETS_SCHEMA_VERSION = 2;
 export const LOCAL_TARGET_LIMIT = 5;
 
 function localOption(options, key, fallback) {
@@ -68,7 +68,7 @@ function projectIdFor(projectHome, project) {
   return `project-${crypto.createHash('sha256').update(path.resolve(projectHome)).digest('base64url').slice(0, 22)}`;
 }
 
-function normalizeProjectRecord(input, index = 0) {
+function normalizeProjectRecord(input, index = 0, schemaVersion = LOCAL_TARGETS_SCHEMA_VERSION) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     throw new ValidationError('Local bridge project must be an object.', `projects.${index}`);
   }
@@ -80,7 +80,9 @@ function normalizeProjectRecord(input, index = 0) {
   if (!projectHome || !path.isAbsolute(projectHome)) {
     throw new ValidationError('Local bridge project path must be absolute.', `projects.${index}.projectHome`);
   }
-  return { projectId, projectHome: path.resolve(projectHome) };
+  return schemaVersion >= 2 && input.enabled === false
+    ? { projectId, projectHome: path.resolve(projectHome), enabled: false }
+    : { projectId, projectHome: path.resolve(projectHome) };
 }
 
 function normalizeTargetRecord(input, index = 0) {
@@ -127,7 +129,8 @@ export function normalizeLocalBridgeState(input) {
   if (input.format !== LOCAL_TARGETS_FORMAT) {
     throw new ValidationError('Local bridge state format marker is invalid.', 'localBridgeState');
   }
-  if (Number(input.schemaVersion) !== LOCAL_TARGETS_SCHEMA_VERSION) {
+  const schemaVersion = Number(input.schemaVersion);
+  if (![1, LOCAL_TARGETS_SCHEMA_VERSION].includes(schemaVersion)) {
     throw new ValidationError('Unsupported local bridge state schema version.', 'localBridgeState');
   }
   if (!Array.isArray(input.projects) || !Array.isArray(input.targets)) {
@@ -136,7 +139,7 @@ export function normalizeLocalBridgeState(input) {
   const projects = [];
   const projectKeys = new Set();
   for (const [index, project] of input.projects.entries()) {
-    const normalized = normalizeProjectRecord(project, index);
+    const normalized = normalizeProjectRecord(project, index, schemaVersion);
     const key = path.resolve(normalized.projectHome);
     if (projectKeys.has(key)) continue;
     projectKeys.add(key);
@@ -271,9 +274,66 @@ function targetKey(target) {
 export function localBridgeProjectStatus(projectHome, options = {}) {
   const resolved = path.resolve(projectHome);
   const state = readLocalBridgeState(options);
+  const project = projectRecordForHome(state, resolved);
   return {
-    enabled: state.projects.some((project) => path.resolve(project.projectHome) === resolved),
+    enabled: project ? project.enabled !== false : true,
   };
+}
+
+function projectRecordForHome(state, resolvedHome) {
+  return state.projects.find(
+    (item) => path.resolve(item.projectHome) === resolvedHome,
+  );
+}
+
+function disabledProjectHomes(state) {
+  return new Set(
+    state.projects
+      .filter((project) => project.enabled === false)
+      .map((project) => path.resolve(project.projectHome)),
+  );
+}
+
+function eligibleProjectTargets(projectHome, { now = new Date() } = {}) {
+  const registry = readGoalRegistry(projectHome);
+  const targets = [];
+  for (const goal of registry?.goals ?? []) {
+    if (goal.status !== 'active') continue;
+    const candidate = readEligibleTarget(projectHome, goal.id, { now });
+    if (candidate) targets.push(candidate);
+  }
+  return targets
+    .sort((left, right) => (
+      Date.parse(right.lastTrackedAt) - Date.parse(left.lastTrackedAt)
+    ))
+    .slice(0, LOCAL_TARGET_LIMIT);
+}
+
+export function ensureLocalBridgeProject(projectHome, {
+  root = resolveBridgeRoot(),
+  now = new Date(),
+} = {}) {
+  const resolved = path.resolve(projectHome);
+  let enabled = true;
+  updateLocalBridgeStateSync((current) => {
+    const project = projectRecordForHome(current, resolved);
+    if (project) {
+      enabled = project.enabled !== false;
+      return current;
+    }
+    const projectRecord = projectRecordFor(resolved, loadProject(resolved));
+    const targets = [...eligibleProjectTargets(resolved, { now }), ...current.targets]
+      .sort((left, right) => (
+        Date.parse(right.lastTrackedAt) - Date.parse(left.lastTrackedAt)
+      ))
+      .slice(0, LOCAL_TARGET_LIMIT);
+    return {
+      ...current,
+      projects: [...current.projects, projectRecord],
+      targets,
+    };
+  }, { root, now });
+  return enabled;
 }
 
 export function setLocalBridgeProjectEnabled(projectHome, enabled, {
@@ -289,23 +349,20 @@ export function setLocalBridgeProjectEnabled(projectHome, enabled, {
   }
   const projectRecord = projectRecordFor(resolved, project);
   return updateLocalBridgeStateSync((current) => {
-    const projects = current.projects.filter(
+    const otherProjects = current.projects.filter(
       (item) => path.resolve(item.projectHome) !== resolved,
     );
     const targets = current.targets.filter(
       (item) => path.resolve(item.projectHome) !== resolved,
     );
+    const projects = [
+      ...otherProjects,
+      enabled ? projectRecord : { ...projectRecord, enabled: false },
+    ];
     if (!enabled) {
       return { ...current, projects, targets };
     }
-    projects.push(projectRecord);
-    const registry = readGoalRegistry(resolved);
-    const nextTargets = [...targets];
-    for (const goal of registry?.goals ?? []) {
-      if (goal.status !== 'active') continue;
-      const candidate = readEligibleTarget(resolved, goal.id, { now });
-      if (candidate) nextTargets.push(candidate);
-    }
+    const nextTargets = [...eligibleProjectTargets(resolved, { now }), ...targets];
     nextTargets.sort((left, right) => (
       Date.parse(right.lastTrackedAt) - Date.parse(left.lastTrackedAt)
     ));
@@ -329,8 +386,17 @@ export function recordLocalTargetTouch({
   if (!goalId) return false;
   try {
     return updateLocalBridgeStateSync((current) => {
-      if (!current.projects.some((project) => path.resolve(project.projectHome) === projectHome)) {
+      const existingProject = projectRecordForHome(current, projectHome);
+      if (existingProject?.enabled === false) {
         return current;
+      }
+      let projectRecord = existingProject;
+      if (!projectRecord) {
+        try {
+          projectRecord = projectRecordFor(projectHome, loadProject(projectHome));
+        } catch {
+          return current;
+        }
       }
       const existing = current.targets.find((target) => (
         path.resolve(target.projectHome) === projectHome && target.goalId === goalId
@@ -340,6 +406,7 @@ export function recordLocalTargetTouch({
         if (!existing) return current;
         return {
           ...current,
+          projects: existingProject ? current.projects : [...current.projects, projectRecord],
           targets: current.targets.filter((target) => target !== existing),
         };
       }
@@ -354,7 +421,11 @@ export function recordLocalTargetTouch({
           Date.parse(right.lastTrackedAt) - Date.parse(left.lastTrackedAt)
         ))
         .slice(0, LOCAL_TARGET_LIMIT);
-      return { ...current, targets };
+      return {
+        ...current,
+        projects: existingProject ? current.projects : [...current.projects, projectRecord],
+        targets,
+      };
     }, { root, now });
   } catch {
     return false;
@@ -408,8 +479,8 @@ function targetPublicId(target) {
     .digest('base64url');
 }
 
-function validTargetSnapshot(target, enabledProjects) {
-  if (!enabledProjects.has(path.resolve(target.projectHome))) return null;
+function validTargetSnapshot(target, disabledProjects) {
+  if (disabledProjects.has(path.resolve(target.projectHome))) return null;
   if (!fs.existsSync(path.join(target.projectHome, '.gantt-dashboard', 'project.json'))) return null;
   const candidate = readEligibleTarget(target.projectHome, target.goalId);
   if (!candidate) return null;
@@ -425,9 +496,9 @@ export function listLocalBridgeTargets({
   prune = true,
 } = {}) {
   const loaded = readLocalBridgeState({ root });
-  const enabledProjects = new Set(loaded.projects.map((project) => path.resolve(project.projectHome)));
+  const disabledProjects = disabledProjectHomes(loaded);
   const valid = loaded.targets
-    .map((target) => validTargetSnapshot(target, enabledProjects))
+    .map((target) => validTargetSnapshot(target, disabledProjects))
     .filter(Boolean)
     .sort((left, right) => (
       Date.parse(right.lastTrackedAt) - Date.parse(left.lastTrackedAt)
@@ -438,11 +509,10 @@ export function listLocalBridgeTargets({
   if (prune && changed) {
     try {
       updateLocalBridgeStateSync((current) => {
-        const enabled = new Set(current.projects.map((project) => path.resolve(project.projectHome)));
+        const disabled = disabledProjectHomes(current);
         const nextTargets = current.targets
           .filter((target) => {
-            if (!enabled.has(path.resolve(target.projectHome))) return false;
-            return Boolean(validTargetSnapshot(target, enabled));
+            return Boolean(validTargetSnapshot(target, disabled));
           })
           .sort((left, right) => (
             Date.parse(right.lastTrackedAt) - Date.parse(left.lastTrackedAt)
@@ -466,10 +536,10 @@ export function resolveLocalBridgeTarget(targetId, {
   const wanted = String(targetId ?? '').trim();
   if (!/^[A-Za-z0-9_-]{43}$/.test(wanted)) return null;
   const state = readLocalBridgeState({ root });
-  const enabledProjects = new Set(state.projects.map((project) => path.resolve(project.projectHome)));
+  const disabledProjects = disabledProjectHomes(state);
   const target = state.targets.find((item) => targetPublicId(item) === wanted);
   if (!target) return null;
-  const valid = validTargetSnapshot(target, enabledProjects);
+  const valid = validTargetSnapshot(target, disabledProjects);
   if (!valid) return null;
   return {
     targetId: wanted,

@@ -182,11 +182,12 @@ view. The sign-in proxy sends only the email and verification code during
 authentication and never uploads project data.
 Subscription and experience time remain independent and can coexist; any
 verified sharing email can buy either.
-The local Share dialog also includes one project-level quota-page opt-in with
-paired status, re-pair, and disconnect controls. It is off by default. Enabling
-it exposes only active confirmed goal names through the local bridge, capped
-at five by recent tracking activity; progress, tasks, paths, logs, and source
-never cross that bridge.
+The local Share dialog includes a quota-page project card with connection
+status, re-pair, and disconnect controls. Active confirmed goals are enrolled
+automatically, with no checkbox or consent step. The local bridge exposes only
+their names, capped at five by recent tracking activity; progress, tasks,
+paths, logs, and source never cross that bridge. `bridge project disable`
+remains an explicit CLI-only way to hide a project.
 On the public homepage, quota, and bills pages, the verified sharing email owns
 one shared top-right account popover. Hover, focus, or click/tap reveals
 current plan classification, verified email, entitlement status, expiry,

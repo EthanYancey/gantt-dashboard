@@ -63,6 +63,27 @@ First confirm the goal, scope, and acceptance criteria with me, then prepare the
 - **实时视图与离线导出。** 本地看板自动刷新，并可导出 HTML、PNG、PDF 和可编辑 PPTX。
 - **明确确认的加密分享。** 查看者打开只读页面，无需账号，并在浏览器中使用 URL 密钥解密。
 
+## 和相近 Skill 的差异
+
+这一组覆盖受关注度较高、且工作流与规划、项目管理或任务执行相近的 Agent Skill。链接用于直接核查；列入不代表质量排名。
+
+| 相近 Skill | 值得学习的长处 | Gantt Dashboard 的差异与适用场景 | Gantt Dashboard 的不足 |
+|---|---|---|---|
+| [Superpowers](https://github.com/obra/superpowers) | 把想法推进为设计、测试先行的实施计划、子 Agent 执行、复核与验证；自动 Skill 选择覆盖多种编程 Harness。 | Gantt Dashboard 跨会话保留已确认结果和执行证据，用真实工作预测完成时间，并覆盖非代码与多目标项目。需要回答“完成了什么、还剩什么、何时完成”时选它。 | 不调度子 Agent，也没有 Superpowers 那样深入的 TDD、调试、复核和完工方法论。 |
+| [Addy Osmani Agent Skills](https://github.com/addyosmani/agent-skills) | 出色的纵向切片规划、依赖图、验收标准、风险优先检查点，以及广泛的生产工程指导。 | Gantt Dashboard 把计划连接到实时证据、计时、需求、测试、范围变更和可解释 ETA。计划已形成，且工作横跨文档、日志、Git 或非代码内容时选它。 | 不是架构、安全、CI/CD、性能、重构和代码复核等工程技艺的完整知识库。 |
+| [Alireza Rezvani Project Management Skills](https://github.com/alirezarezvani/claude-skills) | 高级项目经理与 Scrum 能力、Jira/Confluence MCP 操作、冲刺速率、组合风险、预算、干系人汇报和团队模板。 | Gantt Dashboard 不需要 Atlassian 账号或外部追踪器；本地优先、证据门禁，适合私有或非代码目标，并可隔离多个目标。 | 没有多用户角色、容量与预算规划、Jira/Confluence 操作、敏捷仪式或项目组合治理。 |
+| [PM Skills Marketplace](https://github.com/phuryn/pm-skills) | 大型产品管理知识库，通过链式工作流覆盖发现、战略、PRD、路线图、冲刺、Retro、发布、增长和指标。 | Gantt Dashboard 针对已确认目标持续追踪执行，并从证据推导状态。需要让进展和预测保持最新时选它，需要 PM 框架或文档时不选。 | 产品管理知识范围更窄：不覆盖发现、OKR、干系人地图、上市、增长或实验设计。 |
+| [CCPM](https://github.com/automazeio/ccpm) | 最接近的相邻工作流：持久上下文、PRD → Epic → 任务 → GitHub Issues、并行 Agent 与 worktree、确定性的状态/站会脚本，以及完整团队交接轨迹。 | Gantt Dashboard 不要求把 GitHub 当项目状态，支持私有与非代码工作，把含糊证据放入建议，并增加**加权进度、ETA、计时、离线导出和加密只读分享**。 | 没有 GitHub 原生团队协作、Issue/PR 同步、站会自动化或多 Agent worktree 调度。 |
+
+**Gantt Dashboard 的明确短板**
+
+- Skill 生态和 Harness 覆盖小于最大的工程 Skill 合集。
+- 不是团队 Issue 追踪器：没有负责人、角色、容量规划、评论或 Jira/Linear/GitHub Issues 同步。
+- 不实现代码，也不是 TDD/复核调度引擎；五步工作流负责追踪与门禁，不负责执行实现。
+- ETA 取决于记录下来的完成历史；样本稀疏时仍会保持低置信度或显示数据不足。
+
+**按任务选择：**深入工程执行选 Superpowers 或 Addy Osmani；团队与产品管理框架选 Alireza Rezvani 或 PM Skills；GitHub Issue 驱动的并行 Agent 选 CCPM。长期目标需要保持对齐，并让基于证据的进展、阻塞、范围变化和可解释完成日期在单个或多个本地目标中持续可见时，选 Gantt Dashboard。
+
 ### 场景配方
 
 六份合成演练展示提示词、Agent 预期行为和结果。完整目录见 [recipes/README.md](recipes/README.md)，包括[代码项目](recipes/coding-project.md)、[非代码目标](recipes/non-code-goal.md)、[多目录项目](recipes/multi-folder-project.md)、[中途加入](recipes/mid-project-adoption.md)、[目标变更](recipes/goal-change.md)和[50 个并行任务](recipes/fifty-parallel-tasks.md)。
@@ -153,14 +174,14 @@ Do not change update settings unless I explicitly agree.
 
 ## 已验证证据
 
-已在 **v3.0.0** 上验证：macOS arm64 + Node.js 26，以及 GitHub Actions 的 Node.js 20、22、24。
+已在 **v3.0.1** 上验证：macOS arm64 + Node.js 26，以及 GitHub Actions 的 Node.js 20、22、24。
 
 | 区域 | 已验证证据 | 范围 |
 |---|---|---|
 | 自动测试 | `npm test`：239 项本地测试，238 通过，1 项受保护验收跳过；`npm run test:relay`：76 通过 | Node.js 20/22/24 CI |
 | 浏览器回归 | `npm run test:browser`：34 通过；覆盖看板、分享、额度、账单、退款、反馈、查看页、响应式和离线 Demo | Playwright Chromium |
-| 性能 | 空闲服务：**68.8 MB RSS**；真实项目 `workflow inspect`：中位 **115.2 ms** | 本机 macOS 观察 |
-| 包体 | npm 压缩包 **0.52 MB**，解压约 **1.74 MB**，71 个文件 | `npm pack` |
+| 性能 | 空闲服务：**69.5 MB RSS**；真实项目 `workflow inspect`：中位 **99.0 ms** | 本机 macOS 观察 |
+| 包体 | npm 压缩包 **0.52 MB**，解压约 **1.75 MB**，71 个文件 | `npm pack` |
 | 响应式 | 看板、分享、额度、退款、工作流和查看页在 375 / 390 / 768 / 1120 / 1440 px 无整页横向溢出 | 浏览器回归 |
 | 导出 | 交互 HTML、PNG、PDF 和可编辑 PPTX；PNG 超过 40 项任务会扩展并明确报告溢出 | 自动 + 浏览器 |
 

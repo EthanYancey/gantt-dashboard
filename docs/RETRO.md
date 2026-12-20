@@ -1820,3 +1820,28 @@ and PPTX.
 - Bilingual entry points: `README.md`, `README.zh-CN.md`,
   `docs/reference/commands*.md`, `docs/reference/operations*.md`.
 - Release record: `docs/releases/v3.0.0.md`.
+
+## 2026-12-20 — v3.0.1 README Competitive Context
+
+### Durable lessons
+
+1. **Compare adjacent jobs, not just matching nouns.** No high-attention Agent
+   Skill directly duplicated Gantt Dashboard's evidence-driven progress board.
+   Comparing planning, PM, and execution Skills still makes the product's
+   position clear when each comparison names the different job.
+2. **State competitor strengths before your own advantages.** Credibility
+   improves when the comparison explains what Superpowers, Addy Osmani, PM
+   Skills, Alireza Rezvani, and CCPM genuinely do better.
+3. **Keep popularity out of durable docs.** High attention is a selection
+   criterion, but mutable star counts age quickly. Link official repositories
+   and let readers inspect current signals.
+4. **Name your own gaps in public.** Team permissions, external trackers,
+   engineering orchestration breadth, ecosystem size, and forecast prerequisites
+   are explicit limitations, not hidden footnotes.
+
+### Where lessons live
+
+- Bilingual comparison sections: `README.md`, `README.zh-CN.md`.
+- Documentation guardrails: `test/packaging.test.mjs`.
+- Ticket: `docs/tickets/T79-readme-competitive-context.md`.
+- Release: `docs/releases/v3.0.1.md`.

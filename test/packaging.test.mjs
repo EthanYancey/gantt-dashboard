@@ -346,13 +346,13 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(readme, /npm test`: 239 local tests, 238 passed, 1 guarded acceptance skipped/);
   assert.match(readme, /npm run test:relay`: 76 passed/);
   assert.match(readme, /npm run test:browser`: 34 passed/);
-  assert.match(readme, /about \*\*1\.74 MB\*\* unpacked/);
+  assert.match(readme, /about \*\*1\.75 MB\*\* unpacked/);
   assert.match(readme, /PNG expands past 40 tasks/);
   assert.match(spec, /8,000,000-pixel budget/);
   assert.match(skill, /8,000,000-pixel budget/);
-  assert.match(readme, /Idle server: \*\*68\.8 MB RSS\*\*/);
-  assert.match(readme, /real-project `workflow inspect`: \*\*115\.2 ms\*\* median/);
-  assert.match(readme, /\| Package \| npm tarball \*\*0\.52 MB\*\*, about \*\*1\.74 MB\*\* unpacked, 71 files/);
+  assert.match(readme, /Idle server: \*\*69\.5 MB RSS\*\*/);
+  assert.match(readme, /real-project `workflow inspect`: \*\*99\.0 ms\*\* median/);
+  assert.match(readme, /\| Package \| npm tarball \*\*0\.52 MB\*\*, about \*\*1\.75 MB\*\* unpacked, 71 files/);
   assert.match(readme, /375 \/ 390 \/ 768 \/ 1120 \/ 1440 px/);
   const evidenceSection = readme.slice(evidenceIndex, documentationIndex);
   assert.doesNotMatch(evidenceSection, /FluentTalk|Dota\s*2/i);
@@ -499,6 +499,33 @@ test('README language tabs switch between complete English and Chinese versions'
     assert.ok(english.includes(relativePath), `English README missing ${relativePath}`);
     assert.ok(chinese.includes(relativePath), `Chinese README missing ${relativePath}`);
   }
+
+  assert.match(english, /## How Gantt Dashboard compares/);
+  assert.match(chinese, /## 和相近 Skill 的差异/);
+  assert.match(english, /\| Comparable Skill \| Strength worth learning from \| Gantt Dashboard difference and best-fit scenario \| Where Gantt Dashboard is behind \|/);
+  assert.match(chinese, /\| 相近 Skill \| 值得学习的长处 \| Gantt Dashboard 的差异与适用场景 \| Gantt Dashboard 的不足 \|/);
+  for (const url of [
+    'https://github.com/obra/superpowers',
+    'https://github.com/addyosmani/agent-skills',
+    'https://github.com/alirezarezvani/claude-skills',
+    'https://github.com/phuryn/pm-skills',
+    'https://github.com/automazeio/ccpm',
+  ]) {
+    assert.ok(english.includes(url), `English README missing comparison link ${url}`);
+    assert.ok(chinese.includes(url), `Chinese README missing comparison link ${url}`);
+  }
+  const englishCompare = english.slice(
+    english.indexOf('## How Gantt Dashboard compares'),
+    english.indexOf('### Scenario recipes'),
+  );
+  const chineseCompare = chinese.slice(
+    chinese.indexOf('## 和相近 Skill 的差异'),
+    chinese.indexOf('### 场景配方'),
+  );
+  assert.doesNotMatch(englishCompare, /\b\d+(?:\.\d+)?\s*k?\s*(?:GitHub\s+)?stars?\b/i);
+  assert.doesNotMatch(chineseCompare, /\d+(?:\.\d+)?\s*(?:k|千|万)?\s*(?:个)?星/);
+  assert.match(englishCompare, /Honest limits of Gantt Dashboard/);
+  assert.match(chineseCompare, /Gantt Dashboard 的明确短板/);
 
   assert.doesNotMatch(english, /<img[^>]+src="https?:/);
   assert.doesNotMatch(chinese, /<img[^>]+src="https?:/);

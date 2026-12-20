@@ -63,6 +63,27 @@ First confirm the goal, scope, and acceptance criteria with me, then prepare the
 - **Live view and offline exports.** The local dashboard refreshes automatically and exports HTML, PNG, PDF, and editable PPTX.
 - **Explicit encrypted sharing.** Viewers open a read-only page, need no account, and decrypt in their browser with the URL key.
 
+## How Gantt Dashboard compares
+
+This set covers high-attention Agent Skill projects with adjacent planning, project-management, or execution workflows. Links are provided for direct inspection; inclusion is not a quality ranking.
+
+| Comparable Skill | Strength worth learning from | Gantt Dashboard difference and best-fit scenario | Where Gantt Dashboard is behind |
+|---|---|---|---|
+| [Superpowers](https://github.com/obra/superpowers) | Turns an idea into a design, test-first implementation plan, subagent-driven execution, review, and verification; automatic skill selection works across many coding harnesses. | Gantt Dashboard persists the confirmed outcome and evidence across sessions, forecasts completion from actual work, and covers non-code and multi-goal work. Choose it when the question is “what is done, what remains, and when will it finish?” | It does not orchestrate subagents or provide Superpowers' depth of TDD, debugging, review, and completion playbooks. |
+| [Addy Osmani Agent Skills](https://github.com/addyosmani/agent-skills) | Excellent vertical-slice planning, dependency mapping, acceptance criteria, risk-first checkpoints, and broad production-engineering guidance. | Gantt Dashboard connects a plan to live evidence, timers, requirements, tests, scope revisions, and an explainable ETA. Choose it after a plan exists and the project spans documents, logs, Git, and non-code work. | It is not a broad engineering craft library for architecture, security, CI/CD, performance, refactoring, and code review. |
+| [Alireza Rezvani Project Management Skills](https://github.com/alirezarezvani/claude-skills) | Senior-PM and Scrum expertise, Jira/Confluence MCP operations, sprint velocity, portfolio risk, budget, stakeholder reporting, and reusable team templates. | Gantt Dashboard needs no Atlassian account or external tracker; it is local-first, evidence-gated, suitable for private or non-code goals, and keeps multiple goals separate. | It has no multi-user roles, capacity and budget planning, Jira/Confluence operations, agile ceremonies, or portfolio governance. |
+| [PM Skills Marketplace](https://github.com/phuryn/pm-skills) | A large product-management library with chained workflows across discovery, strategy, PRDs, roadmaps, sprints, Retro, launch, growth, and metrics. | Gantt Dashboard tracks ongoing execution against an already-confirmed goal and derives status from evidence. Choose it when progress and forecast must stay current, not when a PM framework or document is needed. | Its product-management knowledge is narrower: it does not cover discovery, OKRs, stakeholder mapping, go-to-market, growth, or experiment design. |
+| [CCPM](https://github.com/automazeio/ccpm) | The closest adjacent workflow: persistent context, PRD → epic → task → GitHub Issues, parallel agents and worktrees, deterministic status/standup scripts, and full team handoff traceability. | Gantt Dashboard works without GitHub as project state, supports private and non-code work, turns ambiguous evidence into suggestions, and adds **weighted progress, ETA, timers, offline exports, and encrypted read-only sharing**. | It has no GitHub-native team collaboration, issue/PR synchronization, standup automation, or multi-agent worktree orchestration. |
+
+**Honest limits of Gantt Dashboard**
+
+- Its Skill ecosystem and harness reach are smaller than the largest engineering Skill collections.
+- It is not a team issue tracker: it has no assignees, roles, capacity planning, comments, or Jira/Linear/GitHub Issues sync.
+- It does not implement code or act as a TDD/review orchestration engine; its five-step workflow governs tracking and gates.
+- An ETA is only as good as the recorded completion history. Sparse projects stay low-confidence or show insufficient data.
+
+**Pick by job:** use Superpowers or Addy Osmani for deep engineering execution, Alireza Rezvani or PM Skills for team and product-management frameworks, and CCPM for GitHub issue-driven parallel agents. Use Gantt Dashboard when a long-running goal must stay aligned while evidence-backed progress, blockers, scope changes, and an explainable finish date remain visible across one or many local goals.
+
 ### Scenario recipes
 
 Six synthetic walkthroughs show the prompt, expected Agent behavior, and result. See [recipes/README.md](recipes/README.md) for [coding](recipes/coding-project.md), [non-code](recipes/non-code-goal.md), [multi-folder](recipes/multi-folder-project.md), [mid-project adoption](recipes/mid-project-adoption.md), [goal change](recipes/goal-change.md), and [50 parallel tasks](recipes/fifty-parallel-tasks.md).
@@ -153,14 +174,14 @@ Account, plans, local targets, bills, checkout, refund, and payment disclosure a
 
 ## Verified evidence
 
-Verified in **v3.0.0** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
+Verified in **v3.0.1** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
 
 | Area | Verified evidence | Scope |
 |---|---|---|
 | Automated tests | `npm test`: 239 local tests, 238 passed, 1 guarded acceptance skipped; `npm run test:relay`: 76 passed | Node.js 20/22/24 CI |
 | Browser regressions | `npm run test:browser`: 34 passed; dashboard, sharing, quota, bills, refund, feedback, viewer, responsive layout, and offline demo | Playwright Chromium |
-| Performance | Idle server: **68.8 MB RSS**; real-project `workflow inspect`: **115.2 ms** median | Local macOS observation |
-| Package | npm tarball **0.52 MB**, about **1.74 MB** unpacked, 71 files | `npm pack` |
+| Performance | Idle server: **69.5 MB RSS**; real-project `workflow inspect`: **99.0 ms** median | Local macOS observation |
+| Package | npm tarball **0.52 MB**, about **1.75 MB** unpacked, 71 files | `npm pack` |
 | Responsive | No page overflow at 375 / 390 / 768 / 1120 / 1440 px across dashboard, sharing, quota, refund, workflow, and viewer | Browser regression |
 | Exports | Interactive HTML, PNG, PDF, and editable PPTX; PNG expands past 40 tasks and reports overflow | Automated + browser |
 

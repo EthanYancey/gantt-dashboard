@@ -561,10 +561,10 @@ test('share panel signs in, creates links, and routes link management to Cloud l
 
     await page.goto(`${server.url}?lang=en#gd-connect=QRSTUVWXYZ012345&board=Second%20deliverable`);
     await expect(page.locator('#share-dialog')).toBeVisible();
+    await expect(page.locator('#share-notice')).toContainText('Local dashboard connected');
     await expect(page.locator('#share-connected-section')).toBeVisible();
     await expect(page.locator('#share-goal-options input[value="second"]')).toBeChecked();
     await expect(page.locator('#share-goal-options input[value="main"]')).not.toBeChecked();
-    await expect(page.locator('#share-notice')).toContainText('Local dashboard connected');
     expect(await page.evaluate(() => window.location.hash)).toBe('');
     await expect(page.locator('#share-cloud-link')).toBeVisible();
 
@@ -593,9 +593,9 @@ test('share panel signs in, creates links, and routes link management to Cloud l
 
     await page.goto(`${server.url}?lang=en#gd-share=1&board=Second%20deliverable`);
     await expect(page.locator('#share-dialog')).toBeVisible();
+    await expect(page.locator('#share-notice')).toContainText('ready for share-link creation');
     await expect(page.locator('#share-create-view')).toBeVisible();
     await expect(page.locator('#share-goal-options input[value="second"]')).toBeChecked();
-    await expect(page.locator('#share-notice')).toContainText('ready for share-link creation');
     expect(await page.evaluate(() => window.location.hash)).toBe('');
 
     expect(externalRequests).toEqual([]);

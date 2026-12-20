@@ -74,7 +74,7 @@ test('owner verifies email, confirms terms, and starts Alipay checkout', async (
     await page.locator('#code-form button[type="submit"]').click();
     await expect(page.locator('#account-section')).toBeHidden();
     await expect(page.locator('#account-pill')).toBeVisible();
-    await page.locator('#account-trigger').hover();
+    await page.locator('#account-trigger').focus();
     await expect(page.locator('#account-trigger')).toHaveAttribute('aria-expanded', 'true');
     await expect(page.locator('#account-popover')).toBeVisible();
     await expect(page.locator('#account-popover-email')).toHaveText('owner@example.com');

@@ -1756,3 +1756,27 @@ and PPTX.
 - Verification: 236 local tests (235 passed, 1 guarded skip), 76 Relay tests,
   33 browser tests, guarded FluentTalk acceptance passed, 30.1 MB idle RSS,
   113.0 ms median `workflow inspect`, and a 75-file 0.77 MB npm package.
+
+## 2026-12-20 — v2.7.4 Browser CI Stability
+
+### Durable lessons
+
+1. **Do not make race tests depend on pointer hover.** In a slow Linux runner,
+   scrolling a tall account popover can trigger pointer leave and close it
+   before logout. Focus/click keeps ownership inside the menu and tests the
+   same sign-out race without layout timing sensitivity.
+2. **Assert transient notices immediately.** A six-second notification can
+   expire before several slower DOM checks finish on CI. Poll for the notice
+   directly after navigation/dialog open, then verify slower layout details.
+3. **Keep failed public tags immutable.** After `v2.7.3` was pushed and its
+   release pipeline failed, publish a follow-up patch (`v2.7.4`) rather than
+   moving the public tag.
+
+### Where lessons live
+
+- Browser guardrails: `browser-tests/relay-quota.spec.mjs`,
+  `browser-tests/share-dashboard.spec.mjs`.
+- Ticket: `docs/tickets/T74-v2.7.4-ci-stability.md`.
+- Release: `docs/releases/v2.7.4.md`.
+- Verification: local/Relay/browser suites, guarded FluentTalk acceptance,
+  GitHub Actions, GitHub Release, and npm `2.7.4`.

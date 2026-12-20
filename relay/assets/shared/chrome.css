@@ -1,9 +1,9 @@
 :root {
-  --shared-font: "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
-  --shared-ink: #111827;
-  --shared-muted: #3f4a5a;
+  --shared-font: "Avenir Next", "SF Pro Display", "Helvetica Neue", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --shared-ink: #142033;
+  --shared-muted: #526174;
   --shared-surface: #ffffff;
-  --shared-border: #e8ecf2;
+  --shared-border: #dce3ec;
   --shared-accent: #3157ff;
   --shared-shell: min(1180px, calc(100% - 48px));
 }
@@ -1011,5 +1011,109 @@
   .account-trigger-chevron,
   .account-popover {
     transition: none;
+  }
+}
+
+/* V3 shared public chrome */
+:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--shared-accent) 45%, transparent);
+  outline-offset: 2px;
+}
+
+.site-header {
+  font-family: var(--shared-font);
+}
+
+.site-header-inner {
+  min-height: 64px;
+}
+
+.brand {
+  gap: 9px;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+.brand-mark {
+  width: 32px;
+  height: 32px;
+  gap: 3px;
+  padding: 7px;
+  border-radius: 9px;
+}
+
+.site-nav a {
+  color: var(--shared-muted);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.site-nav .nav-action {
+  min-height: 40px;
+  color: #ffffff;
+  background: var(--shared-accent);
+  border-radius: 10px;
+}
+
+.site-nav .nav-action:hover {
+  background: #2447df;
+}
+
+.account-trigger {
+  font-size: 14px;
+}
+
+.account-popover-card {
+  border-radius: 14px;
+  box-shadow: 0 12px 36px rgba(20, 32, 51, 0.14);
+}
+
+.account-popover-kicker,
+.account-summary-hint,
+.account-summary-count,
+.account-bills-link span:last-child {
+  font-size: 12px;
+}
+
+.account-bills-link,
+.account-action,
+.account-action-primary {
+  background: var(--shared-accent);
+  border-color: var(--shared-accent);
+}
+
+.account-bills-link:hover,
+.account-action:hover,
+.account-action-primary:hover {
+  background: #2447df;
+}
+
+.account-plan-row,
+.account-popover-metric,
+.account-disclosure,
+.account-disclosure-body {
+  background: #f8fafc;
+}
+
+.account-plan-row,
+.account-popover-metric,
+.account-disclosure {
+  border-color: var(--shared-border);
+  border-radius: 12px;
+}
+
+@media (max-width: 680px) {
+  .site-header-inner {
+    padding: 10px 0;
+    gap: 8px;
+  }
+
+  .site-nav a {
+    font-size: 14px;
+  }
+
+  .site-nav .nav-action {
+    min-height: 40px;
   }
 }

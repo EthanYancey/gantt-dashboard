@@ -1,18 +1,18 @@
 :root {
-  --ground: #f3f5f8;
+  --ground: #f4f6f8;
   --surface: #ffffff;
   --surface-muted: #f7f9fb;
   --surface-alt: #e8edf4;
-  --ink: #111827;
-  --muted: #526072;
-  --border: #dfe5ed;
+  --ink: #142033;
+  --muted: #526174;
+  --border: #dce3ec;
   --border-strong: #cfd8e3;
   --accent: #3157ff;
   --accent-soft: #eef3ff;
   --positive: #247b50;
-  --font: "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --font: "Avenir Next", "SF Pro Display", "Helvetica Neue", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   --shell: min(1180px, calc(100% - 48px));
-  --radius: 12px;
+  --radius: 14px;
   --fs-small: 14px;
   --fs-body: 16px;
   --fs-lead: 18px;
@@ -532,4 +532,112 @@ a { color: inherit; }
   html { scroll-behavior: auto; }
   .button,
   .task-row { transition: none; }
+}
+
+/* V3 evidence-first public home */
+body {
+  background: var(--ground);
+}
+
+.hero {
+  padding: 48px 0 56px;
+  gap: 48px;
+}
+
+.hero h1 {
+  max-width: 12em;
+  font-size: clamp(38px, 4vw, 50px);
+  line-height: 1.06;
+  letter-spacing: -0.035em;
+}
+
+.hero-lead {
+  margin-top: 18px;
+  font-size: 17px;
+  line-height: 1.6;
+}
+
+.button,
+.button:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.button:hover {
+  background: #2447df;
+  border-color: #2447df;
+}
+
+.button.secondary,
+.button.secondary:hover {
+  color: var(--ink);
+  background: var(--surface);
+  border-color: var(--border-strong);
+}
+
+.button.secondary:hover {
+  background: #f8fafc;
+  border-color: #aeb9c7;
+}
+
+.hero-stage {
+  padding: 12px;
+  background: #edf1f6;
+  border-color: var(--border-strong);
+  border-radius: 14px;
+}
+
+.product-shell {
+  border-radius: 12px;
+}
+
+.section {
+  padding: 64px 0;
+}
+
+.section-head {
+  margin-bottom: 32px;
+}
+
+.workflow-grid li,
+.price-option {
+  border-color: var(--border);
+  border-radius: 14px;
+  background: var(--surface-muted);
+}
+
+.price-option.selected {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 48%, var(--border));
+}
+
+@media (max-width: 960px) {
+  .hero {
+    gap: 36px;
+    padding: 44px 0 52px;
+  }
+}
+
+@media (max-width: 680px) {
+  .hero {
+    gap: 28px;
+    padding: 34px 0 42px;
+  }
+
+  .hero h1 {
+    font-size: clamp(32px, 9vw, 38px);
+  }
+
+  .hero-lead {
+    margin-top: 14px;
+    font-size: 16px;
+  }
+
+  .hero-actions {
+    margin-top: 22px;
+  }
+
+  .section {
+    padding: 48px 0;
+  }
 }

@@ -1,20 +1,20 @@
 :root {
-  --ground: #f2f4f7;
+  --ground: #f4f6f8;
   --surface: #ffffff;
   --panel: #f9fafb;
   --raised: #f3f4f6;
-  --border: #e5e7eb;
+  --border: #dce3ec;
   --rule: #edf0f3;
   --control: #d1d5db;
-  --text: #111827;
-  --muted: #5f6368;
-  --faint: #6b7280;
-  --primary: #1d1f20;
+  --text: #142033;
+  --muted: #526174;
+  --faint: #5f6e80;
+  --primary: #3157ff;
   --accent: #3157ff;
   --accent-soft: #edf2ff;
   --positive: #247b50;
   --negative: #c4242a;
-  --font: "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --font: "Avenir Next", "SF Pro Display", "Helvetica Neue", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
 }
 
 * { box-sizing: border-box; }
@@ -661,4 +661,110 @@ input[type="text"]:focus {
 
 .session-sync-card p[data-state="error"] {
   color: #831c1e;
+}
+
+/* V3 subscription surfaces */
+.button {
+  min-height: 44px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+.button.dark {
+  color: #ffffff;
+  background: var(--primary);
+}
+
+.button.dark:hover {
+  background: #2447df;
+}
+
+.button.subtle {
+  color: var(--text);
+  background: var(--surface);
+  border-color: var(--border);
+}
+
+.button.subtle:hover {
+  background: var(--surface-2, #f8fafc);
+  border-color: var(--border-strong, #cbd5e1);
+}
+
+.setting-row {
+  padding: 22px;
+  border-color: var(--border);
+  border-radius: 14px;
+  box-shadow: none;
+}
+
+.section-label,
+.step-number,
+.plan-price small {
+  font-size: 12px;
+}
+
+.account-panel,
+.payment-panel,
+.local-boards-panel {
+  border-color: var(--border);
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+.plan-option {
+  border-color: var(--border);
+  border-radius: 14px;
+}
+
+.plan-option:hover {
+  border-color: var(--border-strong, #cbd5e1);
+}
+
+.plan-option.selected {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  box-shadow: none;
+}
+
+.checkout-steps {
+  border-color: var(--border);
+  border-radius: 12px;
+}
+
+.quiet-notice,
+.payment-return-notice {
+  border-radius: 10px;
+}
+
+.session-sync-card {
+  border-color: var(--border);
+  border-radius: 14px;
+  box-shadow: 0 10px 30px rgba(20, 32, 51, 0.1);
+}
+
+input[type="email"],
+input[type="text"],
+input[type="number"],
+input:not([type]) {
+  min-height: 44px;
+}
+
+@media (max-width: 620px) {
+  .canvas {
+    padding: 28px 0 52px;
+  }
+
+  .page-title {
+    margin-bottom: 18px;
+  }
+
+  .page-title h1 {
+    margin-bottom: 8px;
+    font-size: 32px;
+    letter-spacing: -0.03em;
+  }
+
+  .setting-row {
+    padding: 16px;
+    border-radius: 12px;
+  }
 }

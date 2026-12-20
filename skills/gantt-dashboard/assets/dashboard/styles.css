@@ -4300,6 +4300,140 @@ h1 {
   }
 }
 
+/* V3 sharing dialogs */
+.share-dialog {
+  width: min(920px, calc(100vw - 32px));
+  max-height: min(88dvh, 900px);
+  border-color: var(--border);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+
+.share-dialog-inner {
+  gap: 14px;
+  padding: 20px;
+}
+
+.share-dialog-head h2 {
+  font-size: 22px;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+}
+
+.share-pane,
+.share-card,
+.share-connect-card {
+  gap: 14px;
+}
+
+.share-card,
+.share-connect-card {
+  padding: 16px;
+  border-color: var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.share-dialog .share-eyebrow,
+.share-dialog small,
+.share-dialog .share-disclosure-lede,
+.share-dialog .share-trust-card p,
+.share-dialog .share-summary-copy span,
+.share-dialog .share-login-benefits span,
+.share-dialog .share-help,
+.share-dialog .share-connected-bar p,
+.share-dialog .share-warning p,
+.share-dialog .share-privacy-note p,
+.share-dialog .share-empty,
+.share-dialog .share-option-copy,
+.share-dialog .share-choice small,
+.share-dialog .share-passcode-option small,
+.share-dialog .share-summary-grid span,
+.share-dialog .share-confirm-goal code,
+.share-dialog .share-disclosure-panel li {
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.share-dialog .share-trust-number {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.share-dialog .share-trust-card strong,
+.share-dialog .share-summary-copy strong,
+.share-dialog .share-login-benefits strong,
+.share-dialog .share-choice strong,
+.share-dialog .share-passcode-option strong,
+.share-dialog .share-goal-option strong {
+  font-size: 14px;
+}
+
+.share-dialog .share-expand-details,
+.share-dialog .share-goal-option,
+.share-dialog .share-choice,
+.share-dialog .share-passcode-option,
+.share-dialog .share-connected-bar,
+.share-dialog .share-trust-card,
+.share-dialog .share-disclosure-panel,
+.share-dialog .share-summary-grid {
+  border-color: var(--border);
+  border-radius: 12px;
+}
+
+.share-dialog .share-choice[aria-pressed="true"],
+.share-dialog .share-goal-option:has(input:checked) {
+  border-color: color-mix(in srgb, var(--blue) 55%, var(--border));
+  background: var(--blue-soft);
+}
+
+.share-button {
+  min-height: 44px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+
+.share-inline-form input,
+.share-created-input-row input {
+  min-height: 44px;
+  border-radius: 10px;
+}
+
+.share-action-dialog {
+  padding: 20px;
+  border-color: var(--border);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+
+@media (max-width: 760px) {
+  .share-dialog {
+    width: calc(100vw - 16px);
+    max-height: calc(100dvh - 16px);
+    border-radius: 14px;
+  }
+
+  .share-dialog-inner {
+    gap: 12px;
+    padding: 14px;
+  }
+
+  .share-dialog-head h2 {
+    font-size: 21px;
+  }
+
+  .share-card,
+  .share-connect-card {
+    padding: 14px;
+  }
+
+  .share-confirm-actions .share-button {
+    min-height: 44px;
+  }
+}
+
 @media print {
   @page {
     size: A4 landscape;

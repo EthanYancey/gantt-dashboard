@@ -502,14 +502,15 @@ test('README language tabs switch between complete English and Chinese versions'
 
   assert.match(english, /## How Gantt Dashboard compares/);
   assert.match(chinese, /## 和相近 Skill 的差异/);
-  assert.match(english, /\| Comparable Skill \| Strength worth learning from \| Gantt Dashboard difference and best-fit scenario \| Where Gantt Dashboard is behind \|/);
-  assert.match(chinese, /\| 相近 Skill \| 值得学习的长处 \| Gantt Dashboard 的差异与适用场景 \| Gantt Dashboard 的不足 \|/);
+  assert.match(english, /\| Skill \| Primary strength \| Best-fit scenario \| Main limitation or tradeoff \|/);
+  assert.match(chinese, /\| Skill \| 主要长处 \| 最佳适用场景 \| 主要局限或取舍 \|/);
   for (const url of [
     'https://github.com/obra/superpowers',
     'https://github.com/addyosmani/agent-skills',
     'https://github.com/alirezarezvani/claude-skills',
     'https://github.com/phuryn/pm-skills',
     'https://github.com/automazeio/ccpm',
+    'https://github.com/EthanYancey/gantt-dashboard',
   ]) {
     assert.ok(english.includes(url), `English README missing comparison link ${url}`);
     assert.ok(chinese.includes(url), `Chinese README missing comparison link ${url}`);
@@ -526,6 +527,14 @@ test('README language tabs switch between complete English and Chinese versions'
   assert.doesNotMatch(chineseCompare, /\d+(?:\.\d+)?\s*(?:k|千|万)?\s*(?:个)?星/);
   assert.match(englishCompare, /Honest limits of Gantt Dashboard/);
   assert.match(chineseCompare, /Gantt Dashboard 的明确短板/);
+  const englishComparisonRows = englishCompare.split('\n')
+    .filter((line) => /^\| (?:\[|\*\*\[)/.test(line));
+  const chineseComparisonRows = chineseCompare.split('\n')
+    .filter((line) => /^\| (?:\[|\*\*\[)/.test(line));
+  assert.equal(englishComparisonRows.length, 6);
+  assert.equal(chineseComparisonRows.length, 6);
+  assert.match(englishComparisonRows.at(-1), /^\| \*\*\[Gantt Dashboard\]\(https:\/\/github\.com\/EthanYancey\/gantt-dashboard\)\*\* \|/);
+  assert.match(chineseComparisonRows.at(-1), /^\| \*\*\[Gantt Dashboard\]\(https:\/\/github\.com\/EthanYancey\/gantt-dashboard\)\*\* \|/);
 
   assert.doesNotMatch(english, /<img[^>]+src="https?:/);
   assert.doesNotMatch(chinese, /<img[^>]+src="https?:/);

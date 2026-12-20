@@ -67,13 +67,14 @@ First confirm the goal, scope, and acceptance criteria with me, then prepare the
 
 这一组覆盖受关注度较高、且工作流与规划、项目管理或任务执行相近的 Agent Skill。链接用于直接核查；列入不代表质量排名。
 
-| 相近 Skill | 值得学习的长处 | Gantt Dashboard 的差异与适用场景 | Gantt Dashboard 的不足 |
+| Skill | 主要长处 | 最佳适用场景 | 主要局限或取舍 |
 |---|---|---|---|
-| [Superpowers](https://github.com/obra/superpowers) | 把想法推进为设计、测试先行的实施计划、子 Agent 执行、复核与验证；自动 Skill 选择覆盖多种编程 Harness。 | Gantt Dashboard 跨会话保留已确认结果和执行证据，用真实工作预测完成时间，并覆盖非代码与多目标项目。需要回答“完成了什么、还剩什么、何时完成”时选它。 | 不调度子 Agent，也没有 Superpowers 那样深入的 TDD、调试、复核和完工方法论。 |
-| [Addy Osmani Agent Skills](https://github.com/addyosmani/agent-skills) | 出色的纵向切片规划、依赖图、验收标准、风险优先检查点，以及广泛的生产工程指导。 | Gantt Dashboard 把计划连接到实时证据、计时、需求、测试、范围变更和可解释 ETA。计划已形成，且工作横跨文档、日志、Git 或非代码内容时选它。 | 不是架构、安全、CI/CD、性能、重构和代码复核等工程技艺的完整知识库。 |
-| [Alireza Rezvani Project Management Skills](https://github.com/alirezarezvani/claude-skills) | 高级项目经理与 Scrum 能力、Jira/Confluence MCP 操作、冲刺速率、组合风险、预算、干系人汇报和团队模板。 | Gantt Dashboard 不需要 Atlassian 账号或外部追踪器；本地优先、证据门禁，适合私有或非代码目标，并可隔离多个目标。 | 没有多用户角色、容量与预算规划、Jira/Confluence 操作、敏捷仪式或项目组合治理。 |
-| [PM Skills Marketplace](https://github.com/phuryn/pm-skills) | 大型产品管理知识库，通过链式工作流覆盖发现、战略、PRD、路线图、冲刺、Retro、发布、增长和指标。 | Gantt Dashboard 针对已确认目标持续追踪执行，并从证据推导状态。需要让进展和预测保持最新时选它，需要 PM 框架或文档时不选。 | 产品管理知识范围更窄：不覆盖发现、OKR、干系人地图、上市、增长或实验设计。 |
-| [CCPM](https://github.com/automazeio/ccpm) | 最接近的相邻工作流：持久上下文、PRD → Epic → 任务 → GitHub Issues、并行 Agent 与 worktree、确定性的状态/站会脚本，以及完整团队交接轨迹。 | Gantt Dashboard 不要求把 GitHub 当项目状态，支持私有与非代码工作，把含糊证据放入建议，并增加**加权进度、ETA、计时、离线导出和加密只读分享**。 | 没有 GitHub 原生团队协作、Issue/PR 同步、站会自动化或多 Agent worktree 调度。 |
+| [Superpowers](https://github.com/obra/superpowers) | 把想法推进为设计、测试先行的实施计划、子 Agent 执行、复核与验证；自动 Skill 选择覆盖多种编程 Harness。 | 编程 Agent 需要跨设计、TDD、并行工作、复核和完工，端到端规划和执行实现。 | 优化实现执行，不是带离线报告的多目标持久状态与 ETA 台账。 |
+| [Addy Osmani Agent Skills](https://github.com/addyosmani/agent-skills) | 出色的纵向切片规划、依赖图、验收标准、风险优先检查点，以及广泛的生产工程指导。 | 团队需要细分任务，并需要横跨架构、安全、测试、CI/CD 和复核的生产工程手册。 | 提供工程指导，不维护由证据驱动的实时进展、ETA 或范围轨迹。 |
+| [Alireza Rezvani Project Management Skills](https://github.com/alirezarezvani/claude-skills) | 高级项目经理与 Scrum 能力、Jira/Confluence MCP 操作、冲刺速率、组合风险、预算、干系人汇报和团队模板。 | 使用 Jira/Confluence 的团队需要敏捷交付、项目组合、预算、风险或干系人汇报。 | 完整价值依赖 Atlassian 集成；不是本地优先的私有或非代码进展追踪器。 |
+| [PM Skills Marketplace](https://github.com/phuryn/pm-skills) | 大型产品管理知识库，通过链式工作流覆盖发现、战略、PRD、路线图、冲刺、Retro、发布、增长和指标。 | 产品团队需要有人引导完成发现、战略、PRD、路线图、冲刺、发布、增长或指标工作。 | 提供框架和文档建议；不根据日志、Git 和文档维护交付状态，也不从完成证据推导预测。 |
+| [CCPM](https://github.com/automazeio/ccpm) | 持久上下文、PRD → Epic → 任务 → GitHub Issues、并行 Agent 与 worktree、确定性的状态/站会脚本，以及完整团队交接轨迹。 | 团队需要由 GitHub Issue 驱动的并行编码 Agent、worktree 执行、站会和人工交接。 | GitHub Issues 是事实源，重点是代码交付；完整流程依赖 GitHub，也不提供本地加密进展分享。 |
+| **[Gantt Dashboard](https://github.com/EthanYancey/gantt-dashboard)** | 确认结果、用证据约束任务变化、记录范围轨迹、推导加权进度和 ETA，并把本地实时看板、离线导出和明确确认的加密只读分享连在一起。 | 长期编码或非代码目标，尤其是多目录、多目标或私有工作；需要持续看见当前状态、阻塞和可解释完成日期时最合适。 | Skill 生态较小；没有团队角色、外部追踪器同步、容量或预算规划，也不负责代码执行调度。 |
 
 **Gantt Dashboard 的明确短板**
 
@@ -174,7 +175,7 @@ Do not change update settings unless I explicitly agree.
 
 ## 已验证证据
 
-已在 **v3.0.1** 上验证：macOS arm64 + Node.js 26，以及 GitHub Actions 的 Node.js 20、22、24。
+已在 **v3.0.2** 上验证：macOS arm64 + Node.js 26，以及 GitHub Actions 的 Node.js 20、22、24。
 
 | 区域 | 已验证证据 | 范围 |
 |---|---|---|

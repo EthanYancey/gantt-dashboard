@@ -1780,3 +1780,43 @@ and PPTX.
 - Release: `docs/releases/v2.7.4.md`.
 - Verification: local/Relay/browser suites, guarded FluentTalk acceptance,
   GitHub Actions, GitHub Release, and npm `2.7.4`.
+
+## 2026-12-20 — V3.0.0 Experience, Documentation, and Package Quality
+
+### Durable lessons
+
+1. **Fix information order before shrinking cards.** The first-viewport goal
+   became stable only after KPI cards moved below tasks and workflow/quick
+   actions moved after the board. CSS compression alone could not make the
+   first task reliably visible.
+2. **Test the rendered first task, not the first DOM match.** Collapsed stage
+   descendants still have layout boxes in browser measurements. Visibility
+   checks must exclude closed `<details>` ancestors and assert the complete row
+   bottom against the viewport.
+3. **Restore focus by stable identity after live replacement.** A live update
+   can replace the task trigger before its dialog closes. Focus restoration
+   must resolve the current node by task id and fall back to the task view tab.
+4. **Measure the packed package, not just source totals.** Four unreferenced
+   root WebP files accounted for nearly all safe package reduction. A test that
+   invokes `npm pack --dry-run` with an isolated cache now locks the real
+   0.60 MB / 1.80 MB budgets.
+5. **Do not kill a user's fixed-port bridge to make a browser suite pass.**
+   An active dashboard on `127.0.0.1:4277` owns real pairing state. Local
+   verification excludes only those two fixed-port cases; clean CI verifies
+   the complete browser suite.
+6. **README entry and reference responsibilities differ.** First-time users
+   need outcome, demo, install, and privacy; command and release detail belong
+   in linked reference documents with bilingual mirror and link tests.
+
+### Where lessons live
+
+- Product and acceptance contract: `SPEC.md` section 10.
+- Tickets: `docs/tickets/T75-local-dashboard-experience.md` through
+  `docs/tickets/T78-code-and-package-slimming.md`.
+- Rendered layout and focus guardrails: `browser-tests/dashboard.spec.mjs`.
+- Package budget and stale-asset guardrails: `test/package-size.test.mjs`,
+  `test/packaging.test.mjs`.
+- Public-surface token guardrails: `test/v3-surfaces.test.mjs`.
+- Bilingual entry points: `README.md`, `README.zh-CN.md`,
+  `docs/reference/commands*.md`, `docs/reference/operations*.md`.
+- Release record: `docs/releases/v3.0.0.md`.

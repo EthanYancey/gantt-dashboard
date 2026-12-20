@@ -237,7 +237,8 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.equal(pkg.publishConfig.access, 'public');
   assert.equal(pkg.publishConfig.registry, 'https://registry.npmjs.org/');
   assert.ok(pkg.files.includes('skills/gantt-dashboard'));
-  assert.ok(pkg.files.includes('assets/*.webp'));
+  assert.ok(pkg.files.includes('assets/dashboard-preview.webp'));
+  assert.equal(pkg.files.includes('assets/*.webp'), false);
   assert.equal(pkg.files.includes('assets'), false);
   assert.equal(pkg.files.some((entry) => entry.startsWith('test')), false);
   assert.equal(pkg.files.some((entry) => entry.startsWith('browser-tests')), false);
@@ -342,17 +343,17 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   ]) {
     assert.match(readme, new RegExp(`\\| ${area} \\|`));
   }
-  assert.match(readme, /npm test`: 236 local tests, 235 passed, 1 guarded acceptance skipped/);
+  assert.match(readme, /npm test`: 239 local tests, 238 passed, 1 guarded acceptance skipped/);
   assert.match(readme, /npm run test:relay`: 76 passed/);
-  assert.match(readme, /npm run test:browser`: 33 passed/);
-  assert.match(readme, /about \*\*2\.00 MB\*\* unpacked/);
+  assert.match(readme, /npm run test:browser`: 34 passed/);
+  assert.match(readme, /about \*\*1\.74 MB\*\* unpacked/);
   assert.match(readme, /PNG expands past 40 tasks/);
   assert.match(spec, /8,000,000-pixel budget/);
   assert.match(skill, /8,000,000-pixel budget/);
-  assert.match(readme, /Idle server: \*\*30\.1 MB RSS\*\*/);
-  assert.match(readme, /real-project `workflow inspect`: \*\*113\.0 ms\*\* median/);
-  assert.match(readme, /\| Package \| npm tarball \*\*0\.77 MB\*\*, about \*\*2\.00 MB\*\* unpacked, 75 files/);
-  assert.match(readme, /1440 \/ 1120 \/ 390 px/);
+  assert.match(readme, /Idle server: \*\*68\.8 MB RSS\*\*/);
+  assert.match(readme, /real-project `workflow inspect`: \*\*115\.2 ms\*\* median/);
+  assert.match(readme, /\| Package \| npm tarball \*\*0\.52 MB\*\*, about \*\*1\.74 MB\*\* unpacked, 71 files/);
+  assert.match(readme, /375 \/ 390 \/ 768 \/ 1120 \/ 1440 px/);
   const evidenceSection = readme.slice(evidenceIndex, documentationIndex);
   assert.doesNotMatch(evidenceSection, /FluentTalk|Dota\s*2/i);
   assert.doesNotMatch(evidenceSection, /\b30\/45\b/);
@@ -403,13 +404,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.equal(fs.existsSync(path.join(ROOT, 'demo/index.html')), true);
   assert.equal(fs.existsSync(path.join(ROOT, 'assets/dashboard-preview.png')), false);
 
-  const readmePreviewAssets = [
-    'assets/dashboard-overview.webp',
-    'assets/dashboard-goal-scope.webp',
-    'assets/dashboard-progress.webp',
-    'assets/dashboard-details.webp',
-    'assets/dashboard-preview.webp',
-  ];
+  const readmePreviewAssets = ['assets/dashboard-preview.webp'];
   let readmePreviewBytes = 0;
   for (const asset of readmePreviewAssets) {
     const fullPath = path.join(ROOT, asset);
@@ -424,6 +419,14 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
     readmePreviewBytes <= 400_000,
     `README preview images must stay within 400000 bytes; got ${readmePreviewBytes}`,
   );
+  for (const staleAsset of [
+    'assets/dashboard-overview.webp',
+    'assets/dashboard-goal-scope.webp',
+    'assets/dashboard-progress.webp',
+    'assets/dashboard-details.webp',
+  ]) {
+    assert.equal(fs.existsSync(path.join(ROOT, staleAsset)), false, `${staleAsset} is stale`);
+  }
 
   for (const logo of ['assets/logo-light.svg', 'assets/logo-dark.svg']) {
     assert.equal(fs.existsSync(path.join(SKILL_DIR, logo)), true, logo);

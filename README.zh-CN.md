@@ -153,15 +153,15 @@ Do not change update settings unless I explicitly agree.
 
 ## 已验证证据
 
-已在 **v2.7.4** 上验证：macOS arm64 + Node.js 26，以及 GitHub Actions 的 Node.js 20、22、24。
+已在 **v3.0.0** 上验证：macOS arm64 + Node.js 26，以及 GitHub Actions 的 Node.js 20、22、24。
 
 | 区域 | 已验证证据 | 范围 |
 |---|---|---|
-| 自动测试 | `npm test`：236 项本地测试，235 通过，1 项受保护验收跳过；`npm run test:relay`：76 通过 | Node.js 20/22/24 CI |
-| 浏览器回归 | `npm run test:browser`：33 通过；覆盖看板、分享、额度、账单、退款、反馈、查看页、响应式和离线 Demo | Playwright Chromium |
-| 性能 | 空闲服务：**30.1 MB RSS**；真实项目 `workflow inspect`：中位 **113.0 ms** | 本机 macOS 观察 |
-| 包体 | npm 压缩包 **0.77 MB**，解压约 **2.00 MB**，75 个文件 | `npm pack` |
-| 响应式 | 看板、分享、额度、退款、工作流和查看页在 1440 / 1120 / 390 px 无整页横向溢出 | 浏览器回归 |
+| 自动测试 | `npm test`：239 项本地测试，238 通过，1 项受保护验收跳过；`npm run test:relay`：76 通过 | Node.js 20/22/24 CI |
+| 浏览器回归 | `npm run test:browser`：34 通过；覆盖看板、分享、额度、账单、退款、反馈、查看页、响应式和离线 Demo | Playwright Chromium |
+| 性能 | 空闲服务：**68.8 MB RSS**；真实项目 `workflow inspect`：中位 **115.2 ms** | 本机 macOS 观察 |
+| 包体 | npm 压缩包 **0.52 MB**，解压约 **1.74 MB**，71 个文件 | `npm pack` |
+| 响应式 | 看板、分享、额度、退款、工作流和查看页在 375 / 390 / 768 / 1120 / 1440 px 无整页横向溢出 | 浏览器回归 |
 | 导出 | 交互 HTML、PNG、PDF 和可编辑 PPTX；PNG 超过 40 项任务会扩展并明确报告溢出 | 自动 + 浏览器 |
 
 性能数字是本机观察，不是普遍保证。

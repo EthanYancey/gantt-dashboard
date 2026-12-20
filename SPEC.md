@@ -2643,6 +2643,11 @@ tracking, sharing, subscription, and viewing surfaces:
   first task row within the first viewport at 1440×900 and 390×844. Detailed
   goal scope, trajectory, workflow, and quick actions remain available through
   progressive disclosure.
+- KPI cards follow the task board, and workflow/quick actions follow both.
+  Narrow screens keep the current-stage pill in the compact overview instead
+  of the full stage strip; stage-level progress remains available in task
+  groups and the Gantt view. This preserves the first-viewport task priority
+  without removing data or controls.
 - The task toolbar has one clear order: view switch, filter, then compact
   status. Selected, hover, focus, disabled, loading, error, and empty states
   remain distinguishable without color alone.

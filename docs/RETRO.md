@@ -1845,3 +1845,22 @@ and PPTX.
 - Documentation guardrails: `test/packaging.test.mjs`.
 - Ticket: `docs/tickets/T79-readme-competitive-context.md`.
 - Release: `docs/releases/v3.0.1.md`.
+
+## 2026-12-20 — v3.0.2 Self-Comparison Row
+
+### Durable lessons
+
+1. **A comparison table must make room for the product itself.** Columns named
+   “where Gantt is behind” cannot cleanly hold a Gantt Dashboard row.
+2. **Use product-agnostic comparison fields.** Primary strength, best-fit
+   scenario, and limitation work for every row and preserve a fair tone.
+3. **Order can express positioning.** Gantt Dashboard stays last, after the
+   adjacent products being learned from, with its own strengths and limits
+   shown in the same format.
+
+### Where lessons live
+
+- Bilingual tables: `README.md`, `README.zh-CN.md`.
+- Guardrail: `test/packaging.test.mjs`.
+- Ticket: `docs/tickets/T80-comparison-self-row.md`.
+- Release: `docs/releases/v3.0.2.md`.

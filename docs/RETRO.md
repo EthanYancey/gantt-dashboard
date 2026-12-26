@@ -1864,3 +1864,23 @@ and PPTX.
 - Guardrail: `test/packaging.test.mjs`.
 - Ticket: `docs/tickets/T80-comparison-self-row.md`.
 - Release: `docs/releases/v3.0.2.md`.
+
+## 2026-12-27 — v3.0.3 Governance Release
+
+### Durable lessons
+
+1. **Policy wording can be part of a runnable contract.** Backup-policy edits
+   must keep required runbook phrases or update the matching test in the same
+   change.
+2. **Re-measure release evidence after the version sync.** Test counts, RSS,
+   inspection latency, package size, and README claims are versioned evidence.
+3. **Do not stop a user's live dashboard to satisfy a fixed-port test.** Record
+   the local conflict and use the clean CI runner for the full browser gate.
+
+### Where lessons live
+
+- Bilingual evidence: `README.md`, `README.zh-CN.md`.
+- Evidence guardrail: `test/packaging.test.mjs`.
+- Runbook contract: `relay/README.md`, `relay/test/deploy-config.test.mjs`.
+- Ticket: `docs/tickets/T81-v3.0.3-release.md`.
+- Release: `docs/releases/v3.0.3.md` and `docs/releases/v3.0.3-retro.md`.

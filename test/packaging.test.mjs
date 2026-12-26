@@ -350,8 +350,8 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(readme, /PNG expands past 40 tasks/);
   assert.match(spec, /8,000,000-pixel budget/);
   assert.match(skill, /8,000,000-pixel budget/);
-  assert.match(readme, /Idle server: \*\*69\.5 MB RSS\*\*/);
-  assert.match(readme, /real-project `workflow inspect`: \*\*99\.0 ms\*\* median/);
+  assert.match(readme, /Idle server: \*\*71\.2 MB RSS\*\*/);
+  assert.match(readme, /real-project `workflow inspect`: \*\*98\.7 ms\*\* median/);
   assert.match(readme, /\| Package \| npm tarball \*\*0\.52 MB\*\*, about \*\*1\.75 MB\*\* unpacked, 71 files/);
   assert.match(readme, /375 \/ 390 \/ 768 \/ 1120 \/ 1440 px/);
   const evidenceSection = readme.slice(evidenceIndex, documentationIndex);

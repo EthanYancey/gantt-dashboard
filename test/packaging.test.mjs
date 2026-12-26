@@ -193,7 +193,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   const openai = fs.readFileSync(path.join(SKILL_DIR, 'agents', 'openai.yaml'), 'utf8');
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
   const spec = fs.readFileSync(path.join(ROOT, 'SPEC.md'), 'utf8');
-  const agents = fs.readFileSync(path.join(ROOT, 'AGENTS.md'), 'utf8');
+  const projectRules = fs.readFileSync(path.join(ROOT, 'docs/engineering-rules.md'), 'utf8');
   const license = fs.readFileSync(path.join(ROOT, 'LICENSE'), 'utf8');
   const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/test.yml'), 'utf8');
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
@@ -357,12 +357,12 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   const evidenceSection = readme.slice(evidenceIndex, documentationIndex);
   assert.doesNotMatch(evidenceSection, /FluentTalk|Dota\s*2/i);
   assert.doesNotMatch(evidenceSection, /\b30\/45\b/);
-  assert.match(agents, /## Verified evidence synchronization/);
-  assert.match(agents, /Every version bump must update `Verified in vX\.Y\.Z`/);
-  assert.match(agents, /test\/packaging\.test\.mjs` must fail when the README evidence version drifts/);
-  assert.match(agents, /Never add `NPM_TOKEN`, `NODE_AUTH_TOKEN`, OTPs/);
-  assert.match(agents, /must also pass `npm run test:browser`/);
-  assert.match(agents, /only job with `id-token: write`/);
+  assert.match(projectRules, /## Verified evidence synchronization/);
+  assert.match(projectRules, /Every version bump must update `Verified in vX\.Y\.Z`/);
+  assert.match(projectRules, /test\/packaging\.test\.mjs` must fail when the README evidence version drifts/);
+  assert.match(projectRules, /Never add `NPM_TOKEN`, `NODE_AUTH_TOKEN`, OTPs/);
+  assert.match(projectRules, /must also pass `npm run test:browser`/);
+  assert.match(projectRules, /only job with `id-token: write`/);
   assert.match(readme, /Keep the goal aligned\. See real progress\. Know when it will finish\./);
   assert.match(readme, /\*\*Outcome-first tracking\.\*\*/);
   assert.match(readme, /\*\*Evidence-gated progress\.\*\*/);

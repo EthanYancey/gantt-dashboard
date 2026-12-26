@@ -1,0 +1,29 @@
+project: gantt-dashboard
+
+layout:
+  language: javascript
+  package_manifest: package.json
+
+auth:
+  - path: relay/lib/quota-service.mjs
+    role: email-code verification, hashed device tokens, and owner session authorization
+  - path: relay/lib/server.mjs
+    role: authenticated Relay routes and localhost bridge checks
+
+scheduled_jobs:
+  - path: relay/lib/reminder-scheduler.mjs
+    role: schedules email reminders
+  - path: relay/lib/reconciliation-scheduler.mjs
+    role: schedules payment and quota reconciliation
+  - path: relay/lib/mail-worker.mjs
+    role: drains the durable mail queue
+  - path: relay/lib/reconciliation-worker.mjs
+    role: processes reconciliation work
+
+storage:
+  - path: skills/gantt-dashboard/scripts/lib/store.mjs
+    role: local storage for each project's .gantt-dashboard goal, task, suggestion, and evidence state
+  - path: relay/lib/share-store.mjs
+    role: shared snapshot and owner data persistence
+  - path: relay/lib/mail-queue.mjs
+    role: durable SQLite-backed mail queue

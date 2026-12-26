@@ -39,10 +39,13 @@ This directory contains the server-side deployment shape for
    explicit human approval naming the target, exact synthetic payload, and
    cleanup verification.
 
-Back up `/var/lib/gantt-relay/relay.sqlite` using SQLite online backup or a
-quiesced copy. Test restore before relying on it. Rollback: stop Caddy/service,
-remove the domain route, and keep local tracking and exports on the installed
-local release usable.
+Create a SQLite online-backup or quiesced staging snapshot, encrypt it, and copy
+it to an independent physical disk or cloud failure domain with separate
+credentials. A same-host `/var/backups` copy is not a recovery backup. Record a
+restore into an isolated target before relying on it; no completed drill is
+recorded in this repository yet. Rollback: stop Caddy/service, remove the
+domain route, and keep local tracking and exports on the installed local
+release usable.
 
 Before the v2.7.0 production restart, verify `/etc/gantt-relay/relay.env`
 uses `GANTT_QUOTA_CODE_SECRET` and keep the backed-up database. SQLite startup

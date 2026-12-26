@@ -126,16 +126,20 @@ Monitor process state, `GET /api/health`, Caddy certificate expiry, disk space,
 and SQLite/WAL growth. Alert on repeated service restarts or failed health
 checks without logging request payloads.
 
-Backup with a consistent SQLite snapshot, for example:
+Create a local staging snapshot with a consistent SQLite backup, for example:
 
 ```bash
 sqlite3 /var/lib/gantt-relay/relay.sqlite \
   ".backup '/var/backups/gantt-relay/relay-$(date +%Y%m%dT%H%M%S).sqlite'"
 ```
 
-Keep backups encrypted and access controlled. Test restore into a temporary
-path before relying on a backup. A quiesced copy after stopping the service is
-also acceptable. Never edit the live database manually.
+Encrypt the staging snapshot and copy it to an independent physical disk or
+cloud failure domain with separate credentials. The same-host
+`/var/backups` path above is only temporary and does not satisfy the backup
+policy. Record a restore into an isolated target before relying on it; no
+completed drill is recorded in this repository yet. A quiesced copy after
+stopping the service is also acceptable as the staging source. Never edit the
+live database manually.
 
 Rollback:
 

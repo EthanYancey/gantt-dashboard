@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { validateRelayArtifact } from "../../../scripts/build-relay-artifact.mjs";
 
@@ -15,6 +15,7 @@ export function extractVerifiedArtifact({ manifestPath, archivePath, destination
       mkdirSync(dirname(path), { recursive: true, mode: 0o755 });
       writeFileSync(path, entry.data, { flag: "wx", mode: 0o644 });
     }
+    chmodSync(temporary, 0o755);
     renameSync(temporary, destination);
     return { releaseId: checked.releaseId, manifest: checked.manifest, files: checked.entries.map((entry) => entry.path) };
   } catch (error) {

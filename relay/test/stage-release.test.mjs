@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
@@ -16,6 +16,7 @@ test("verified archive is extracted without following embedded links or overwrit
     const destination = join(scratch, "releases/id");
     const result = extractVerifiedArtifact({ manifestPath: join(scratch, "input/manifest.json"), archivePath: join(scratch, "input/artifact.tar.gz"), destination });
     assert.match(result.releaseId, /^[0-9a-f]{64}$/);
+    assert.equal(statSync(destination).mode & 0o777, 0o755);
     assert.equal(readFileSync(join(destination, "package.json"), "utf8"), readFileSync(join(root, "package.json"), "utf8"));
     assert.throws(() => extractVerifiedArtifact({ manifestPath: join(scratch, "input/manifest.json"), archivePath: join(scratch, "input/artifact.tar.gz"), destination }), /destination already exists/);
     assert.equal(existsSync(join(destination, "package.json")), true);

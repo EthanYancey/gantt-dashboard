@@ -10,8 +10,9 @@ test("runtime reload uses fixed systemd commands and propagates failures", () =>
 });
 
 test("health verification requires both services active and HTTP health", async () => {
-  let healthCalled = false;
-  assert.equal(await verifyRelay({ run: () => "active\n", health: async () => { healthCalled = true; } }), true);
+  let healthCalled = false; let calls = 0; let clock = 0;
+  assert.equal(await verifyRelay({ run: () => (++calls < 3 ? (() => { throw new Error("activating"); })() : "active\n"), health: async () => { healthCalled = true; }, sleep: async (ms) => { clock += ms; }, now: () => clock, deadlineMs: 100, intervalMs: 20 }), true);
   assert.equal(healthCalled, true);
-  await assert.rejects(() => verifyRelay({ run: (_n, args) => args[0] === "is-active" ? "failed\n" : "active\n", health: async () => {} }), /services not active/);
+  let tick = 0;
+  await assert.rejects(() => verifyRelay({ run: () => "failed\n", health: async () => {}, sleep: async () => { tick += 10; }, now: () => tick, deadlineMs: 10 }), /not active before deadline/);
 });

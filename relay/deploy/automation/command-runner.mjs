@@ -5,6 +5,7 @@ export const HOST_COMMANDS = Object.freeze({
   caddy: "/usr/bin/caddy",
   sqlite3: "/usr/bin/sqlite3",
   node: "/usr/bin/node",
+  ossutil: "/usr/bin/ossutil",
 });
 
 export function runChecked(name, args, { spawn = spawnSync, timeout = 30000 } = {}) {

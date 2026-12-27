@@ -11,7 +11,8 @@ export function ossBundleUris({ bucket, prefix, releaseId, endpoint }) {
   return { manifest: `${base}/manifest.json`, archive: `${base}/artifact.tar.gz`, endpoint };
 }
 
-export function ossutilDownloadArgs(uri, destination, endpoint) {
+export function ossutilDownloadArgs(uri, destination, endpoint, roleName = "gantt-release-reader") {
   if (!uri.startsWith("oss://") || !destination.startsWith("/") || destination.includes("..")) throw new Error("unsafe download arguments");
-  return ["cp", "--mode", "EcsRamRole", "-e", endpoint, uri, destination];
+  if (!/^[A-Za-z0-9-]+$/.test(roleName)) throw new Error("invalid instance role name");
+  return ["cp", "-f", "--mode", "EcsRamRole", "--ecs-role-name", roleName, "-e", endpoint, uri, destination];
 }

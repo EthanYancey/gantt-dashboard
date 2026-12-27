@@ -5,7 +5,7 @@ export async function exchangeOidcForSts({ providerArn, roleArn, oidcToken, sess
   if (!Number.isInteger(durationSeconds) || durationSeconds < 900 || durationSeconds > 43200) throw new Error("invalid STS duration");
   if (typeof oidcToken !== "string" || oidcToken.split(".").length !== 3) throw new Error("invalid OIDC token");
   if (!endpoint.startsWith("https://sts.aliyuncs.com")) throw new Error("unexpected STS endpoint");
-  const body = new URLSearchParams({ Action: "AssumeRoleWithOIDC", Version: "2015-04-01", Format: "JSON", OIDCProviderArn: providerArn, RoleArn: roleArn, OIDCToken: oidcToken, RoleSessionName: sessionName, DurationSeconds: String(durationSeconds) });
+  const body = new URLSearchParams({ Action: "AssumeRoleWithOIDC", Version: "2015-04-01", Format: "JSON", Timestamp: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"), OIDCProviderArn: providerArn, RoleArn: roleArn, OIDCToken: oidcToken, RoleSessionName: sessionName, DurationSeconds: String(durationSeconds) });
   const response = await fetchImpl(endpoint, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" }, body, redirect: "error" });
   if (!response.ok) {
     let detail = "";

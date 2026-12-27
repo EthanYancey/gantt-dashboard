@@ -22,14 +22,8 @@ let uploadedReleaseId = null;
 if (dist) {
   const manifest = readFileSync(resolve(dist, "manifest.json"));
   const releaseId = createHash("sha256").update(manifest).digest("hex");
-  const env = {
-    ...process.env,
-    OSS_ACCESS_KEY_ID: credentials.accessKeyId,
-    OSS_ACCESS_KEY_SECRET: credentials.accessKeySecret,
-    OSS_SESSION_TOKEN: credentials.securityToken,
-  };
   for (const name of ["manifest.json", "artifact.tar.gz"]) {
-    const result = spawnSync("/usr/bin/ossutil", ["cp", "-f", resolve(dist, name), `oss://gantt-delivery-staging-1826911494428928/releases/${releaseId}/${name}`, "-e", "oss-cn-beijing.aliyuncs.com"], { env, encoding: "utf8" });
+    const result = spawnSync("/usr/bin/ossutil", ["cp", "-f", resolve(dist, name), `oss://gantt-delivery-staging-1826911494428928/releases/${releaseId}/${name}`, "-e", "oss-cn-beijing.aliyuncs.com", "-i", credentials.accessKeyId, "-k", credentials.accessKeySecret, "-t", credentials.securityToken], { encoding: "utf8" });
     if (result.status !== 0) throw new Error(`staging upload failed for ${name}: ${(result.stderr || result.stdout || "").slice(0, 240)}`);
   }
   uploadedReleaseId = releaseId;

@@ -19,4 +19,10 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
-      - run: node scripts/smoke-oidc-exchange.mjs
+      - name: Build immutable staging artifact
+        run: node scripts/build-relay-artifact.mjs --out dist --tag v3.0.2 --commit "$GITHUB_SHA"
+      - name: Install official ossutil
+        run: |
+          curl -fsSL https://gosspublic.alicdn.com/ossutil/install.sh -o /tmp/install-ossutil.sh
+          sudo bash /tmp/install-ossutil.sh
+      - run: DIST_DIR=dist node scripts/smoke-oidc-exchange.mjs

@@ -7,7 +7,14 @@ export async function exchangeOidcForSts({ providerArn, roleArn, oidcToken, sess
   if (!endpoint.startsWith("https://sts.aliyuncs.com")) throw new Error("unexpected STS endpoint");
   const body = new URLSearchParams({ Action: "AssumeRoleWithOIDC", Version: "2015-04-01", Format: "JSON", OIDCProviderArn: providerArn, RoleArn: roleArn, OIDCToken: oidcToken, RoleSessionName: sessionName, DurationSeconds: String(durationSeconds) });
   const response = await fetchImpl(endpoint, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" }, body, redirect: "error" });
-  if (!response.ok) throw new Error(`STS AssumeRoleWithOIDC failed with HTTP ${response.status}`);
+  if (!response.ok) {
+    let detail = "";
+    try {
+      const failure = await response.json();
+      if (typeof failure.Code === "string") detail = ` (${failure.Code}: ${typeof failure.Message === "string" ? failure.Message.slice(0, 240) : ""})`;
+    } catch {}
+    throw new Error(`STS AssumeRoleWithOIDC failed with HTTP ${response.status}${detail}`);
+  }
   const json = await response.json();
   const credentials = json.Credentials;
   if (!credentials?.AccessKeyId?.startsWith("STS.") || !credentials.AccessKeySecret || !credentials.SecurityToken || !credentials.Expiration) throw new Error("STS response omitted temporary credentials");

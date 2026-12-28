@@ -69,7 +69,7 @@ export async function runDeployment({ operation, releaseId, paths = HOST_PATHS, 
     let switched;
     let afterSchema = beforeSchema;
     try {
-      switched = switchApp({ appRoot: paths.appRoot, releasesRoot: paths.releasesRoot, releaseId });
+      switched = switchApp({ appRoot: paths.appRoot, releasesRoot: paths.releasesRoot, releaseId, currentReleaseId: state.current });
       reload();
       await verify();
       afterSchema = schema(paths.database);
@@ -85,7 +85,7 @@ export async function runDeployment({ operation, releaseId, paths = HOST_PATHS, 
         throw new Error(`deployment failed after database change; manual intervention required: ${error.message}`);
       }
       atomicWriteJson(journalPath, { operation, releaseId, phase: "compensating", previous: state.current, legacy: switched?.legacy ?? null });
-      restoreApp({ appRoot: paths.appRoot, releasesRoot: paths.releasesRoot, previousReleaseId: state.current, legacyPath: switched?.legacy ?? null });
+      restoreApp({ appRoot: paths.appRoot, releasesRoot: paths.releasesRoot, previousReleaseId: state.current, legacyPath: switched?.legacy ?? null, currentReleaseId: releaseId });
       reload();
       await verify();
       atomicWriteJson(journalPath, { operation, releaseId, phase: "compensated", previous: state.current });

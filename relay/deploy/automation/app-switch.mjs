@@ -1,39 +1,25 @@
-import { existsSync, lstatSync, readlinkSync, renameSync, rmSync, symlinkSync } from "node:fs";
-import { basename, resolve } from "node:path";
+import { existsSync, lstatSync, renameSync } from "node:fs";
+import { resolve } from "node:path";
 
-export function switchAppRoot({ appRoot, releasesRoot, releaseId, legacyLabel = "legacy" }) {
+export function switchAppRoot({ appRoot, releasesRoot, releaseId, currentReleaseId = null }) {
   appRoot = resolve(appRoot); releasesRoot = resolve(releasesRoot);
   const target = resolve(releasesRoot, releaseId);
+  if (!existsSync(appRoot) || !lstatSync(appRoot).isDirectory() || lstatSync(appRoot).isSymbolicLink()) throw new Error("app root must be a real directory");
   if (!existsSync(target) || !lstatSync(target).isDirectory() || lstatSync(target).isSymbolicLink()) throw new Error("release directory does not exist");
-  const tempLink = `${appRoot}.next-${process.pid}`;
-  rmSync(tempLink, { force: true });
-  symlinkSync(target, tempLink, "dir");
-  let legacy = null;
-  try {
-    if (!existsSync(appRoot)) throw new Error("app root does not exist");
-    const stat = lstatSync(appRoot);
-    const existing = stat.isSymbolicLink() ? readlinkSync(appRoot) : null;
-    if (!stat.isSymbolicLink()) {
-      legacy = resolve(releasesRoot, `${legacyLabel}-${Date.now()}`);
-      renameSync(appRoot, legacy);
-    }
-    renameSync(tempLink, appRoot);
-    return { previous: existing, legacy };
-  } catch (error) {
-    rmSync(tempLink, { force: true });
-    if (legacy && !existsSync(appRoot)) renameSync(legacy, appRoot);
-    throw error;
-  }
+  const backup = currentReleaseId ? resolve(releasesRoot, currentReleaseId) : resolve(releasesRoot, `legacy-${Date.now()}`);
+  if (existsSync(backup)) throw new Error("previous release backup path already exists");
+  renameSync(appRoot, backup);
+  try { renameSync(target, appRoot); }
+  catch (error) { renameSync(backup, appRoot); throw error; }
+  return { legacy: currentReleaseId ? null : backup, previousReleaseId: currentReleaseId };
 }
 
-export function restoreAppRoot({ appRoot, releasesRoot, previousReleaseId, legacyPath }) {
+export function restoreAppRoot({ appRoot, releasesRoot, previousReleaseId, legacyPath = null, currentReleaseId }) {
   appRoot = resolve(appRoot); releasesRoot = resolve(releasesRoot);
-  if (legacyPath) {
-    if (!existsSync(legacyPath)) throw new Error("legacy app backup missing");
-    if (existsSync(appRoot) || lstatSync(appRoot).isSymbolicLink()) rmSync(appRoot, { recursive: false, force: true });
-    renameSync(legacyPath, appRoot);
-    return;
-  }
-  if (!/^[0-9a-f]{64}$/.test(previousReleaseId ?? "")) throw new Error("previous release id missing");
-  switchAppRoot({ appRoot, releasesRoot, releaseId: previousReleaseId, legacyLabel: basename(previousReleaseId) });
+  const failed = resolve(releasesRoot, currentReleaseId);
+  if (existsSync(failed)) throw new Error("failed release directory already exists");
+  renameSync(appRoot, failed);
+  const restore = legacyPath ?? resolve(releasesRoot, previousReleaseId);
+  if (!existsSync(restore)) { renameSync(failed, appRoot); throw new Error("previous runtime directory missing"); }
+  renameSync(restore, appRoot);
 }

@@ -53,8 +53,8 @@ test('Relay runbook documents backup, monitoring, rollback, redaction, and appro
   for (const phrase of [
     'encrypted read-only progress shares',
     'never plaintext snapshots, content keys, or passcodes',
-    'SQLite snapshot',
-    'Test restore',
+    'consistent SQLite backup',
+    'Record a restore',
     'Monitor process state',
     'Rollback:',
     'separate explicit human approval',

@@ -1,0 +1,143 @@
+name: Deploy Relay
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      environment:
+        type: choice
+        options: [staging, production]
+        default: staging
+      operation:
+        type: choice
+        options: [rollback, deploy]
+        default: rollback
+      release_id:
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: relay-deploy-${{ github.event_name == 'release' && 'production' || inputs.environment }}
+  cancel-in-progress: false
+jobs:
+  build:
+    if: ${{ github.event_name == 'release' && !github.event.release.prerelease }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      release_id: ${{ steps.artifact.outputs.release_id }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+      - run: npm run test:relay
+      - run: npm run test:browser
+      - id: artifact
+        run: |
+          COMMIT=$(git rev-parse HEAD)
+          node scripts/build-relay-artifact.mjs --out dist --tag "${{ github.event.release.tag_name }}" --commit "$COMMIT"
+          echo "release_id=$(cat dist/release-id)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: relay-release
+          path: dist/
+          retention-days: 1
+  deploy-release:
+    needs: build
+    if: ${{ github.event_name == 'release' && !github.event.release.prerelease }}
+    runs-on: ubuntu-24.04
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      RELAY_REGION_ID: cn-beijing
+      RELAY_INSTANCE_ID: ${{ vars.RELAY_INSTANCE_ID }}
+      RELAY_DEPLOY_COMMAND_ID: ${{ vars.RELAY_DEPLOY_COMMAND_ID }}
+      RELAY_RELEASE_BUCKET: ${{ vars.RELAY_PRODUCTION_BUCKET }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: relay-release
+          path: dist
+      - name: Install official Alibaba CLIs
+        run: |
+          curl -fsSL https://gosspublic.alicdn.com/ossutil/install.sh -o /tmp/install-ossutil.sh
+          sudo bash /tmp/install-ossutil.sh
+          curl -fsSL https://aliyuncli.alicdn.com/aliyun-cli-linux-latest-amd64.tgz -o /tmp/aliyun.tgz
+          tar -xzf /tmp/aliyun.tgz -C /tmp
+          sudo install -m 755 /tmp/aliyun /usr/local/bin/aliyun
+      - run: node scripts/cloud-deploy.mjs --operation=deploy --release-id=${{ needs.build.outputs.release_id }} --environment=production --dist-dir=dist
+  manual-staging:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.environment == 'staging' }}
+    runs-on: ubuntu-24.04
+    environment: staging
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      RELAY_REGION_ID: cn-beijing
+      RELAY_INSTANCE_ID: ${{ vars.RELAY_INSTANCE_ID }}
+      RELAY_DEPLOY_COMMAND_ID: ${{ vars.RELAY_DEPLOY_COMMAND_ID }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install official Alibaba CLIs
+        run: |
+          curl -fsSL https://gosspublic.alicdn.com/ossutil/install.sh -o /tmp/install-ossutil.sh
+          sudo bash /tmp/install-ossutil.sh
+          curl -fsSL https://aliyuncli.alicdn.com/aliyun-cli-linux-latest-amd64.tgz -o /tmp/aliyun.tgz
+          tar -xzf /tmp/aliyun.tgz -C /tmp
+          sudo install -m 755 /tmp/aliyun /usr/local/bin/aliyun
+      - run: node scripts/cloud-deploy.mjs --operation=${{ inputs.operation }} --release-id=${{ inputs.release_id }} --environment=staging
+  manual-production:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.environment == 'production' }}
+    runs-on: ubuntu-24.04
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      RELAY_REGION_ID: cn-beijing
+      RELAY_INSTANCE_ID: ${{ vars.RELAY_INSTANCE_ID }}
+      RELAY_DEPLOY_COMMAND_ID: ${{ vars.RELAY_DEPLOY_COMMAND_ID }}
+      RELAY_RELEASE_BUCKET: ${{ vars.RELAY_PRODUCTION_BUCKET }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install official Alibaba CLIs
+        run: |
+          curl -fsSL https://gosspublic.alicdn.com/ossutil/install.sh -o /tmp/install-ossutil.sh
+          sudo bash /tmp/install-ossutil.sh
+          curl -fsSL https://aliyuncli.alicdn.com/aliyun-cli-linux-latest-amd64.tgz -o /tmp/aliyun.tgz
+          tar -xzf /tmp/aliyun.tgz -C /tmp
+          sudo install -m 755 /tmp/aliyun /usr/local/bin/aliyun
+      - run: node scripts/cloud-deploy.mjs --operation=${{ inputs.operation }} --release-id=${{ inputs.release_id }} --environment=production

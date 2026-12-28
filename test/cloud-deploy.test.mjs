@@ -22,6 +22,7 @@ test("invokes only the fixed command on the fixed instance with bounded paramete
 test("polls until explicit success and rejects nonzero or terminal failure", () => {
   assert.deepEqual(classifyInvocation({ InvocationStatus: "Running" }), { state: "pending", exitCode: null });
   assert.deepEqual(classifyInvocation({ InvocationStatus: "Success", ExitCode: 0 }), { state: "success", exitCode: 0 });
+  assert.deepEqual(classifyInvocation({ InvocationStatus: "Success", ExitCode: "0" }), { state: "success", exitCode: 0 });
   assert.deepEqual(classifyInvocation({ InvocationStatus: "Success", ExitCode: 2 }), { state: "failed", exitCode: 2 });
   assert.equal(classifyInvocation({ InvocationStatus: "Failed", ExitCode: 1 }).state, "failed");
 });

@@ -36,8 +36,9 @@ export function buildInvokeArgs({ region, commandId, instanceId, operation, rele
 export function classifyInvocation(result) {
   if (!result) return { state: "pending", exitCode: null };
   const status = result.InvocationStatus;
-  if (status === "Success" && result.ExitCode === 0) return { state: "success", exitCode: 0 };
-  if (["Failed", "PartialFailed", "Stopped", "Terminating"].includes(status) || (status === "Success" && result.ExitCode !== 0)) return { state: "failed", exitCode: result.ExitCode ?? null };
+  const exitCode = result.ExitCode == null ? null : Number(result.ExitCode);
+  if (status === "Success" && exitCode === 0) return { state: "success", exitCode: 0 };
+  if (["Failed", "PartialFailed", "Stopped", "Terminating"].includes(status) || (status === "Success" && exitCode !== 0)) return { state: "failed", exitCode };
   return { state: "pending", exitCode: result.ExitCode ?? null };
 }
 

@@ -175,12 +175,12 @@ Account, plans, local targets, bills, checkout, refund, and payment disclosure a
 
 ## Verified evidence
 
-Verified in **v3.0.3** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
+Verified in **v3.0.4** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
 
 | Area | Verified evidence | Scope |
 |---|---|---|
-| Automated tests | `npm test`: 239 local tests, 238 passed, 1 guarded acceptance skipped; `npm run test:relay`: 76 passed | Node.js 20/22/24 CI |
-| Browser regressions | `npm run test:browser`: 34 passed; dashboard, sharing, quota, bills, refund, feedback, viewer, responsive layout, and offline demo | Playwright Chromium |
+| Automated tests | `npm test`: 250 local tests, 249 passed, 1 guarded acceptance skipped; `npm run test:relay`: 106 passed | Node.js 20/22/24 CI |
+| Browser regressions | `npm run test:browser`: 32/34 passed locally; 2 fixed-port tests blocked by an existing local process on `127.0.0.1:4277`, with clean-runner CI remaining the gate; dashboard, sharing, quota, bills, refund, feedback, viewer, responsive layout, and offline demo | Playwright Chromium |
 | Performance | Idle server: **71.2 MB RSS**; real-project `workflow inspect`: **98.7 ms** median | Local macOS observation |
 | Package | npm tarball **0.52 MB**, about **1.75 MB** unpacked, 71 files | `npm pack` |
 | Responsive | No page overflow at 375 / 390 / 768 / 1120 / 1440 px across dashboard, sharing, quota, refund, workflow, and viewer | Browser regression |

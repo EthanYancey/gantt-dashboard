@@ -8,11 +8,12 @@ import { extractVerifiedArtifact } from "../deploy/automation/stage-release.mjs"
 
 const root = resolve(import.meta.dirname, "../..");
 const commit = "0123456789abcdef0123456789abcdef01234567";
+const tag = "v" + JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
 
 test("verified archive is extracted without following embedded links or overwriting a destination", () => {
   const scratch = mkdtempSync(join(tmpdir(), "gd-stage-"));
   try {
-    buildRelayArtifact({ root, outDir: join(scratch, "input"), tag: "v3.0.2", commit });
+    buildRelayArtifact({ root, outDir: join(scratch, "input"), tag, commit });
     const destination = join(scratch, "releases/id");
     const result = extractVerifiedArtifact({ manifestPath: join(scratch, "input/manifest.json"), archivePath: join(scratch, "input/artifact.tar.gz"), destination });
     assert.match(result.releaseId, /^[0-9a-f]{64}$/);

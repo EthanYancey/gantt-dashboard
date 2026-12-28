@@ -1884,3 +1884,9 @@ and PPTX.
 - Runbook contract: `relay/README.md`, `relay/test/deploy-config.test.mjs`.
 - Ticket: `docs/tickets/T81-v3.0.3-release.md`.
 - Release: `docs/releases/v3.0.3.md` and `docs/releases/v3.0.3-retro.md`.
+
+## v3.0.4 — OIDC production delivery automation
+
+- Real ECS deployments must wait for systemd activation, keep release directories traversable, and avoid symlink-sensitive Node entrypoint checks.
+- Prefer a fixed Cloud Assistant command addressed only by service-generated InvokeId; keep release parameters in an OSS request object instead of shell substitution.
+- Preserve real failure/compensation evidence and distinguish staging rehearsal from production cutover.

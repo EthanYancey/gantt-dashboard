@@ -7,12 +7,13 @@ import { buildRelayArtifact, validateRelayArtifact } from "../scripts/build-rela
 
 const root = resolve(import.meta.dirname, "..");
 const commit = "0123456789abcdef0123456789abcdef01234567";
+const tag = "v" + JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
 
 test("artifact build is deterministic and manifest content-addresses the archive", () => {
   const scratch = mkdtempSync(join(tmpdir(), "gd-artifact-"));
   try {
-    const first = buildRelayArtifact({ root, outDir: join(scratch, "a"), tag: "v3.0.2", commit });
-    const second = buildRelayArtifact({ root, outDir: join(scratch, "b"), tag: "v3.0.2", commit });
+    const first = buildRelayArtifact({ root, outDir: join(scratch, "a"), tag, commit });
+    const second = buildRelayArtifact({ root, outDir: join(scratch, "b"), tag, commit });
     assert.equal(first.releaseId, second.releaseId);
     assert.deepEqual(first.archive, second.archive);
     assert.deepEqual(first.manifestBytes, second.manifestBytes);
@@ -27,7 +28,7 @@ test("artifact build is deterministic and manifest content-addresses the archive
 test("validation rejects archive tampering and unexpected managed config", () => {
   const scratch = mkdtempSync(join(tmpdir(), "gd-artifact-bad-"));
   try {
-    buildRelayArtifact({ root, outDir: scratch, tag: "v3.0.2", commit });
+    buildRelayArtifact({ root, outDir: scratch, tag, commit });
     const archive = readFileSync(join(scratch, "artifact.tar.gz"));
     archive[archive.length - 1] ^= 1;
     writeFileSync(join(scratch, "artifact.tar.gz"), archive);

@@ -25,7 +25,7 @@ jobs:
         with:
           node-version: '24'
       - name: Build immutable staging artifact
-        run: node scripts/build-relay-artifact.mjs --out dist --tag v3.0.2 --commit "$GITHUB_SHA"
+        run: node scripts/build-relay-artifact.mjs --out dist --tag v3.0.3 --commit "$GITHUB_SHA"
       - name: Install official ossutil
         run: |
           curl -fsSL https://gosspublic.alicdn.com/ossutil/install.sh -o /tmp/install-ossutil.sh

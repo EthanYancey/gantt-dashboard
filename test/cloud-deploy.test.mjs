@@ -12,11 +12,11 @@ test("parses only fixed deployment operations and environments", () => {
 });
 
 test("invokes only the fixed command on the fixed instance with bounded parameters", () => {
-  const args = buildInvokeArgs({ region: "cn-beijing", commandId: "c-12345", instanceId: "i-12345", operation: "deploy", releaseId: "a".repeat(64), clientToken: "relay-123" });
+  const args = buildInvokeArgs({ region: "cn-beijing", commandId: "c-12345", instanceId: "i-12345", clientToken: "relay-123" });
   assert.ok(args.includes("InvokeCommand"));
   assert.equal(args.includes("RunCommand"), false);
-  assert.match(args.at(-1), /"operation":"deploy"/);
-  assert.throws(() => buildInvokeArgs({ region: "cn-beijing", commandId: "", instanceId: "i-12345", operation: "deploy", releaseId: "a".repeat(64), clientToken: "relay-123" }), /command id/);
+  assert.equal(args.includes("--Parameters"), false);
+  assert.throws(() => buildInvokeArgs({ region: "cn-beijing", commandId: "", instanceId: "i-12345", clientToken: "relay-123" }), /command id/);
 });
 
 test("polls until explicit success and rejects nonzero or terminal failure", () => {

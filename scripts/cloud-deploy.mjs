@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -26,11 +27,11 @@ export function parseDeploymentArgs(args) {
   return { operation: values.operation, releaseId: values["release-id"], environment: values.environment, distDir: values["dist-dir"] ?? null };
 }
 
-export function buildInvokeArgs({ region, commandId, instanceId, operation, releaseId, clientToken }) {
+export function buildInvokeArgs({ region, commandId, instanceId, clientToken }) {
   if (!/^c-[A-Za-z0-9-]+$/.test(commandId ?? "")) throw new Error("Cloud Assistant command id missing");
   if (!/^i-[A-Za-z0-9-]+$/.test(instanceId ?? "")) throw new Error("target instance id missing");
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(clientToken ?? "")) throw new Error("invalid client token");
-  return ["ecs", "InvokeCommand", "--RegionId", region, "--CommandId", commandId, "--InstanceId.1", instanceId, "--RepeatMode", "Once", "--Timeout", "900", "--ClientToken", clientToken, "--Parameters", JSON.stringify({ operation, releaseId })];
+  return ["ecs", "InvokeCommand", "--RegionId", region, "--CommandId", commandId, "--InstanceId.1", instanceId, "--RepeatMode", "Once", "--Timeout", "900", "--ClientToken", clientToken];
 }
 
 export function classifyInvocation(result) {
@@ -74,9 +75,15 @@ export async function executeCloudDeployment(options, dependencies = {}) {
     }
   }
   const clientToken = `relay-${options.releaseId.slice(0, 32)}-${(process.env.GITHUB_RUN_ATTEMPT ?? "1").slice(0, 8)}`.replace(/[^A-Za-z0-9_-]/g, "-");
-  const invoked = invoke(buildInvokeArgs({ region, commandId, instanceId, operation: options.operation, releaseId: options.releaseId, clientToken }), { env, ...dependencies });
+  const invoked = invoke(buildInvokeArgs({ region, commandId, instanceId, clientToken }), { env, ...dependencies });
   const invokeId = invoked.InvokeId;
   if (!invokeId) throw new Error("Cloud Assistant did not return InvokeId");
+  if (!/^t-[a-z0-9-]{3,100}$/.test(invokeId)) throw new Error("invalid Cloud Assistant InvokeId");
+  const requestPath = resolve(tmpdir(), `gantt-${invokeId}.json`);
+  writeFileSync(requestPath, JSON.stringify({ operation: options.operation, releaseId: options.releaseId }), { mode: 0o600 });
+  const requestUpload = spawnSync("/usr/bin/ossutil", ["cp", "-f", requestPath, `oss://${target.bucket}/releases/requests/${invokeId}.json`, "-e", "oss-cn-beijing.aliyuncs.com", "-i", credentials.accessKeyId, "-k", credentials.accessKeySecret, "-t", credentials.securityToken], { encoding: "utf8" });
+  rmSync(requestPath, { force: true });
+  if (requestUpload.status !== 0) throw new Error("OSS deployment request upload failed");
   if (process.env.CLOUD_POLL_DEBUG === "1") console.log(JSON.stringify({ invokeId }));
   const sleep = dependencies.sleep ?? ((ms) => new Promise((resolveSleep) => setTimeout(resolveSleep, ms)));
   const deadline = Date.now() + 1_200_000;

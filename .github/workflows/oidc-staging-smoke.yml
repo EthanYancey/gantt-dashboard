@@ -12,6 +12,10 @@ jobs:
     permissions:
       contents: read
       id-token: write
+    env:
+      RELAY_REGION_ID: cn-beijing
+      RELAY_INSTANCE_ID: ${{ vars.RELAY_INSTANCE_ID }}
+      RELAY_DEPLOY_COMMAND_ID: ${{ vars.RELAY_DEPLOY_COMMAND_ID }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -25,4 +29,10 @@ jobs:
         run: |
           curl -fsSL https://gosspublic.alicdn.com/ossutil/install.sh -o /tmp/install-ossutil.sh
           sudo bash /tmp/install-ossutil.sh
-      - run: DIST_DIR=dist node scripts/smoke-oidc-exchange.mjs
+          curl -fsSL https://aliyuncli.alicdn.com/aliyun-cli-linux-latest-amd64.tgz -o /tmp/aliyun.tgz
+          tar -xzf /tmp/aliyun.tgz -C /tmp
+          sudo install -m 755 /tmp/aliyun /usr/local/bin/aliyun
+      - name: Deploy through fixed Cloud Assistant command
+        run: |
+          RELEASE_ID=$(cat dist/release-id)
+          node scripts/cloud-deploy.mjs --operation=deploy --release-id="$RELEASE_ID" --environment=staging --dist-dir=dist

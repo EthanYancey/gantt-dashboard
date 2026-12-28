@@ -22,7 +22,7 @@ export async function loadDeploymentRequest(invokeId, { run = (args) => spawnSyn
         let value;
         try { value = JSON.parse(readFileSync(destination, "utf8")); } catch { throw new Error("invalid deployment request JSON"); }
         if (!["deploy", "rollback"].includes(value.operation) || !/^[0-9a-f]{64}$/.test(value.releaseId ?? "")) throw new Error("invalid deployment request");
-        return value;
+        return { ...value, bucket };
       }
       if (attempt + 1 < attempts) await sleep(1000);
     }
@@ -33,7 +33,7 @@ export async function loadDeploymentRequest(invokeId, { run = (args) => spawnSyn
 export async function main(argv = process.argv.slice(2)) {
   if (argv.length !== 1) throw new Error("expected one InvokeId argument");
   const request = await loadDeploymentRequest(argv[0]);
-  const result = spawnSync("/usr/local/bin/gantt-deploy", [`--operation=${request.operation}`, `--release-id=${request.releaseId}`], { stdio: "inherit" });
+  const result = spawnSync("/usr/local/bin/gantt-deploy", [`--operation=${request.operation}`, `--release-id=${request.releaseId}`], { stdio: "inherit", env: { ...process.env, GANTT_RELEASE_BUCKET_NAME: request.bucket } });
   process.exitCode = result.status ?? 1;
 }
 

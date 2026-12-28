@@ -14,6 +14,7 @@ import { HOST_PATHS, assertHostPaths } from "./host-paths.mjs";
 import { atomicWriteJson as writeJson, readJson } from "./state-store.mjs";
 
 const BUCKET = "gantt-delivery-staging-1826911494428928";
+const ALLOWED_BUCKETS = new Set([BUCKET, "gantt-delivery-production-1826911494428928"]);
 const PREFIX = "releases";
 const ENDPOINT = "oss-cn-beijing-internal.aliyuncs.com";
 
@@ -29,6 +30,8 @@ export async function runDeployment({ operation, releaseId, paths = HOST_PATHS, 
   const statePath = resolve(paths.stateRoot, "state.json");
   const lockPath = resolve(paths.stateRoot, "deploy.lock");
   const journalPath = resolve(paths.stateRoot, "transaction.json");
+  const releaseBucket = process.env.GANTT_RELEASE_BUCKET_NAME ?? BUCKET;
+  if (!ALLOWED_BUCKETS.has(releaseBucket)) throw new Error("unsupported release bucket");
   mkdirSync(paths.stateRoot, { recursive: true, mode: 0o700 });
   if (existsSync(journalPath)) throw new Error("unresolved deployment transaction; manual recovery required");
   const lock = acquireDeploymentLock(lockPath);
@@ -49,7 +52,7 @@ export async function runDeployment({ operation, releaseId, paths = HOST_PATHS, 
       if (operation !== "deploy") throw new Error("rollback release directory is missing");
       const staging = resolve(paths.stateRoot, "staging", releaseId);
       rmSync(staging, { recursive: true, force: true });
-      const files = download({ releaseId, bucket: BUCKET, prefix: PREFIX, endpoint: ENDPOINT, destination: staging });
+      const files = download({ releaseId, bucket: releaseBucket, prefix: PREFIX, endpoint: ENDPOINT, destination: staging });
       const extracted = extract({ ...files, destination: releaseDir });
       if (extracted.releaseId !== releaseId) throw new Error("downloaded manifest release id mismatch");
       manifest = extracted.manifest;

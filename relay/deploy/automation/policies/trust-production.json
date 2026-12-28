@@ -1,0 +1,15 @@
+{
+  "Version": "1",
+  "Statement": [{
+    "Effect": "Allow",
+    "Action": "sts:AssumeRole",
+    "Principal": {"Federated": "acs:ram::${ACCOUNT_ID}:oidc-provider/github-gantt"},
+    "Condition": {
+      "StringEquals": {
+        "oidc:iss": "https://token.actions.githubusercontent.com",
+        "oidc:aud": "gantt-dashboard-production",
+        "oidc:sub": "${GITHUB_PRODUCTION_SUB}"
+      }
+    }
+  }]
+}

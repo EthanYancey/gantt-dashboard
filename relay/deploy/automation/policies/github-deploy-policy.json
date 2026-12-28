@@ -1,0 +1,18 @@
+{
+  "Version": "1",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["oss:PutObject", "oss:GetObject"],
+      "Resource": ["acs:oss:*:${ACCOUNT_ID}:${RELEASE_BUCKET}/${RELEASE_PREFIX}/*"]
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["ecs:InvokeCommand", "ecs:DescribeInvocations", "ecs:DescribeInvocationResults"],
+      "Resource": [
+        "acs:ecs:${REGION_ID}:${ACCOUNT_ID}:instance/${TARGET_INSTANCE_ID}",
+        "acs:ecs:${REGION_ID}:${ACCOUNT_ID}:command/${FIXED_COMMAND_ID}"
+      ]
+    }
+  ]
+}

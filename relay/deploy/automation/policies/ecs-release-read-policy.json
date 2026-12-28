@@ -1,0 +1,8 @@
+{
+  "Version": "1",
+  "Statement": [{
+    "Effect": "Allow",
+    "Action": "oss:GetObject",
+    "Resource": "acs:oss:*:${ACCOUNT_ID}:${RELEASE_BUCKET}/${RELEASE_PREFIX}/*"
+  }]
+}

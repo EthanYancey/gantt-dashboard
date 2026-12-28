@@ -16,6 +16,7 @@ jobs:
       RELAY_REGION_ID: cn-beijing
       RELAY_INSTANCE_ID: ${{ vars.RELAY_INSTANCE_ID }}
       RELAY_DEPLOY_COMMAND_ID: ${{ vars.RELAY_DEPLOY_COMMAND_ID }}
+      CLOUD_POLL_DEBUG: '1'
     steps:
       - uses: actions/checkout@v6
         with:

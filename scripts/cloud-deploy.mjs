@@ -77,12 +77,14 @@ export async function executeCloudDeployment(options, dependencies = {}) {
   const invoked = invoke(buildInvokeArgs({ region, commandId, instanceId, operation: options.operation, releaseId: options.releaseId, clientToken }), { env, ...dependencies });
   const invokeId = invoked.InvokeId;
   if (!invokeId) throw new Error("Cloud Assistant did not return InvokeId");
+  if (process.env.CLOUD_POLL_DEBUG === "1") console.log(JSON.stringify({ invokeId }));
   const sleep = dependencies.sleep ?? ((ms) => new Promise((resolveSleep) => setTimeout(resolveSleep, ms)));
   const deadline = Date.now() + 1_200_000;
   while (Date.now() < deadline) {
     const polled = invoke(["ecs", "DescribeInvocationResults", "--RegionId", region, "--InvokeId", invokeId], { env, ...dependencies });
     const results = polled.InvocationResults?.InvocationResult ?? [];
     const match = results.find((item) => !instanceId || item.InstanceId === instanceId);
+    if (process.env.CLOUD_POLL_DEBUG === "1") console.log(JSON.stringify({ poll: match ? { status: match.InvocationStatus, exitCode: match.ExitCode } : { resultCount: results.length, keys: Object.keys(polled) } }));
     const verdict = classifyInvocation(match);
     if (verdict.state === "success") return { result: "deployed", invokeId, releaseId: options.releaseId, exitCode: 0 };
     if (verdict.state === "failed") throw new Error(`Cloud Assistant execution failed: invokeId=${invokeId} exitCode=${verdict.exitCode}`);

@@ -144,7 +144,7 @@ test('owner verifies email, confirms terms, and starts Alipay checkout', async (
     await expect(page.locator('#active-links-limit')).toHaveText('10');
     await expect(page.locator('#creation-credits')).toHaveText('365');
     await expect(page.locator('#plan-single')).toBeEnabled();
-    await expect(page.locator('#plan-single')).toContainText('选择体验包');
+    await expect(page.locator('#plan-single')).toContainText('再买');
     await expect(page.locator('#local-privacy-copy')).toContainText('项目数据只收录看板名称，最多 5 个');
     await expect(page.locator('#local-privacy-copy')).toContainText('不上传云端，也不写入账单服务');
     await expect(page.locator('#local-boards-empty')).toBeVisible();
@@ -319,7 +319,7 @@ test('account menu shows entitlement on quota and home with hover, keyboard, and
     await expect(page.locator('#account-popover')).toBeVisible();
     await expect(page.locator('#subscription-status')).toHaveText('生效中');
     await expect(page.locator('#account-plan-labels')).toHaveText('月付');
-    await expect(page.locator('#active-links-limit')).toHaveText('5');
+    await expect(page.locator('#active-links-limit')).toHaveText('10');
     await expect(page.locator('#creation-credits')).toHaveText('30');
     await expect(page.locator('#account-bills-link')).toBeVisible();
     await expect(page.locator('#account-bills-link')).toHaveAttribute('href', '/quota/bills/');
@@ -422,7 +422,7 @@ test('account menu shows entitlement on quota and home with hover, keyboard, and
     await page.locator('#account-trigger').hover();
     await expect(page.locator('#account-plan-labels')).toContainText('月付');
     await expect(page.locator('#account-plan-labels')).toContainText('7 天体验包');
-    await expect(page.locator('#active-links-limit')).toHaveText('5');
+    await expect(page.locator('#active-links-limit')).toHaveText('10');
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.locator('#account-trigger').click();
@@ -447,7 +447,7 @@ test('account menu shows entitlement on quota and home with hover, keyboard, and
     await expect(page.locator('#subscription-status')).toHaveText('生效中');
     await expect(page.locator('#account-plan-labels')).toContainText('月付');
     await expect(page.locator('#account-plan-labels')).toContainText('7 天体验包');
-    await expect(page.locator('#active-links-limit')).toHaveText('5');
+    await expect(page.locator('#active-links-limit')).toHaveText('10');
     await expect(page.locator('#account-generate-connect-code')).toBeHidden();
     await page.locator('#account-connect-details > summary').click();
     await expect(page.locator('#account-generate-connect-code')).toBeVisible();

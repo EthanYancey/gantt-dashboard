@@ -1940,3 +1940,11 @@ organization-migration regression tests.
 Where lessons live: `docs/tickets/T90-preserve-dashboard-port.md`,
 `docs/releases/v3.1.2.md`, `docs/releases/v3.1.2-retro.md`, and
 `test/organization-restart.test.mjs`.
+
+## 2026-12-30 — v4.0.0 Two-Line Progress Wall
+
+- Keep local active-goal capacity separate from sharing quotas and the local bridge LRU.
+- Grandfather legacy over-limit goals and tasks without deleting data; block only new growth.
+- Share one loopback snapshot/action API across PWA and harness adapters instead of duplicating state.
+
+Where lessons live: `SPEC.md` section 11, `docs/releases/v4.0.0.md`, `docs/releases/v4.0.0-retro.md`, `test/v4-wall-limits.test.mjs`, and `test/v4-entry-shells.test.mjs`.

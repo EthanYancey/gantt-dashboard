@@ -157,8 +157,10 @@ duplicate, archive, or rewrite a goal.
 ## Local two-line progress wall
 
 V4 registers tracked project homes in one local wall registry. Run
-`$GD wall` to serve the loopback-only PWA shell, `wall list --json` to inspect
-capacity, or `wall register --home PATH` for an existing v1–v3 store. The wall
+`$GD wall` to ensure the detached loopback-only PWA service and open it,
+`wall stop` to stop it, `wall list --json` to inspect capacity,
+`wall register --home PATH` for one existing v1–v3 store, or `wall import ROOT`
+for a bounded explicit discovery pass. The wall
 hangs at most 10 active goals as mixed laundry on two lines of five. Each goal
 supports at most 50 total tasks; the previous 50-in-progress guard remains for
 legacy states.

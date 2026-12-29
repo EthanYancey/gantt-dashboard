@@ -2983,9 +2983,11 @@ package manifest/tests. The single README preview stays local and WebP.
 
 ### Wall behavior
 
-- `gantt-dashboard wall` starts one loopback-only service (default port 4317)
-  and opens `/wall`; `wall list` returns capacity and lines; `wall register`
-  and `wall unregister` manage existing project homes.
+- `gantt-dashboard wall` ensures one detached loopback-only service (default
+  port 4317) and opens `/wall`; `wall serve` remains foreground,
+  `wall ensure|status|stop` manage the detached process, `wall list` returns
+  capacity and lines, `wall register|unregister` manage project homes, and
+  `wall import` performs an explicit bounded scan for older tracked stores.
 - `GET /api/wall` returns `limits`, `capacity`, registered `projects`, active
   `items`, two `lines` of at most five garments, and legacy `overflow`.
 - The PWA shell has a manifest, 192/512 icons, service worker, and
@@ -2996,6 +2998,10 @@ package manifest/tests. The single README preview stays local and WebP.
   native macOS NSPanel companion, and a local HTML preview-card launcher.
   Host installation, signing, store distribution, and version rollouts remain
   outside the zero-dependency Skill runtime.
+- The renderer draws two stacked clotheslines and places the first five
+  visible goals on line one and goals six to ten on line two. A responsive
+  uniform scale keeps both lines inside desktop and 500–900px side-panel
+  widths; narrow headers and the summary rail collapse to a single row.
 - Active goals appear as mixed laundry types with deterministic persisted
   appearance. Motion uses damped springs around the top peg: 16-degree
   arrival swing (`stiffness 46`, `damping 2.6`), 0.42-second reveal, 0.55-second

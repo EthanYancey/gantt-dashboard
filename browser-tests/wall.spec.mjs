@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -53,5 +54,53 @@ test('local wall renders real goals, previews, closes and reopens tracking', asy
     else process.env.GANTT_DASHBOARD_WALL_ROOT = previous;
     fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
     fs.rmSync(wallRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+  }
+});
+
+test('wall lays out two lines of up to five and stays readable in a narrow side panel', async ({ page }) => {
+  const wallRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gtd-wall-lines-root-'));
+  const projects = [];
+  const previous = process.env.GANTT_DASHBOARD_WALL_ROOT;
+  process.env.GANTT_DASHBOARD_WALL_ROOT = wallRoot;
+  let server;
+  try {
+    for (let index = 1; index <= 6; index += 1) {
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), `gtd-wall-lines-${index}-`));
+      projects.push(root);
+      await initWorkspace(root, {
+        name: `Line Project ${index}`, goal: `Goal ${index}`,
+        plan: { stages: [{ id: 's', title: 'Stage', tasks: [{ id: 'T01', title: 'Work', status: 'in_progress', progress: index * 10 }] }] },
+        collectEvidence: false,
+      });
+    }
+    server = await startWallServer({ root: wallRoot, port: 0, open: false });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(server.url);
+    await expect(page.locator('.garment')).toHaveCount(6);
+    const desktop = await page.locator('.garment').evaluateAll((els) => els.map((el) => {
+      const rect = el.getBoundingClientRect();
+      return { top: rect.top, left: rect.left };
+    }));
+    const firstLineTop = Math.min(...desktop.slice(0, 5).map((item) => item.top));
+    const secondLineTop = desktop[5].top;
+    assert.ok(secondLineTop > firstLineTop + 250, 'sixth garment starts the second clothesline');
+    assert.ok(desktop.slice(0, 5).every((item) => Math.abs(item.top - firstLineTop) < 80), 'first five share one clothesline');
+
+    await page.setViewportSize({ width: 560, height: 720 });
+    await expect.poll(() => page.locator('#line-stage').evaluate((el) => Number(el.style.transform.match(/scale\(([^)]+)\)/)?.[1] || 1))).toBeLessThan(0.6);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    const narrow = await page.locator('.garment').evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((rect) => ({ left: rect.left, right: rect.right, top: rect.top })));
+    assert.ok(narrow.every((rect) => rect.left >= 0 && rect.right <= 560));
+    const centers = narrow.slice(0, 5).map((rect) => (rect.left + rect.right) / 2);
+    for (let index = 1; index < centers.length; index += 1) assert.ok(centers[index] - centers[index - 1] > 100);
+    const headerWidth = await page.locator('.topbar').evaluate((el) => el.scrollWidth);
+    assert.ok(headerWidth <= 560);
+  } finally {
+    if (server) await server.close();
+    if (previous === undefined) delete process.env.GANTT_DASHBOARD_WALL_ROOT;
+    else process.env.GANTT_DASHBOARD_WALL_ROOT = previous;
+    fs.rmSync(wallRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+    for (const root of projects) fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   }
 });

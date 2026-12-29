@@ -19,8 +19,12 @@
 | `$GD export pdf --home "$PWD" --out status.pdf` | 写出 PDF 报告 |
 | `$GD export pptx --home "$PWD" --out status.pptx` | 写出可编辑幻灯片 |
 | `$GD stop --home "$PWD"` | 停止项目看板服务 |
-| `$GD wall` | 启动本机回环进展墙并在浏览器打开 |
-| `$GD wall list [--json]` | 查看活跃本地目标、两绳五件布局和旧数据收纳区 |
+| `$GD wall` | 确保一个后台本机回环墙服务就绪并在浏览器打开 |
+| `$GD wall ensure [--no-open]` | 启动或复用后台墙服务 |
+| `$GD wall status [--json]` | 查看后台墙进程状态 |
+| `$GD wall stop` | 停止受管墙进程并清理运行注册表 |
+| `$GD wall import [ROOT ...]` | 从显式、有界的目录发现旧项目（默认 Documents 与 Desktop） |
+| `$GD wall list [--json]` | 查看活跃本地目标、真实两绳五件布局和旧数据收纳区 |
 | `$GD wall register --home "$PWD"` | 把已有追踪项目登记到进展墙 |
 | `$GD wall unregister --home "$PWD"` | 从进展墙移除项目登记，不删除项目数据 |
 

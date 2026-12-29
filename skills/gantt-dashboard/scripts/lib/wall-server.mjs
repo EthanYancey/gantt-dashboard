@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 import {
@@ -12,6 +13,8 @@ import {
 } from './goal-registry.mjs';
 import { ValidationError } from './manifest.mjs';
 import { ensureServer, openSystemBrowser } from './server.mjs';
+import { writePrivateJsonAtomic } from './share-store.mjs';
+import { readSkillVersion } from './version.mjs';
 import { readWallRegistry, resolveWallRoot, buildWallSnapshot } from './wall-store.mjs';
 import { closeWorkspaceGoal, reopenWorkspaceGoal } from './workspace.mjs';
 import { withWorkspaceLock } from './workspace-lock.mjs';
@@ -19,6 +22,103 @@ import { withWorkspaceLock } from './workspace-lock.mjs';
 const LIB_DIR = path.dirname(fileURLToPath(import.meta.url));
 export const WALL_ASSETS_DIR = path.resolve(LIB_DIR, '..', '..', 'assets', 'wall');
 export const DEFAULT_WALL_PORT = 4317;
+export const WALL_SERVER_FILENAME = 'server.json';
+const CLI_ENTRY = path.resolve(LIB_DIR, '..', 'gantt-dashboard.mjs');
+
+export function wallServerRegistryPath(root = resolveWallRoot()) {
+  return path.join(path.resolve(root), WALL_SERVER_FILENAME);
+}
+
+export function readWallServerRegistry(root = resolveWallRoot()) {
+  try {
+    const value = JSON.parse(fs.readFileSync(wallServerRegistryPath(root), 'utf8'));
+    return value && Number(value.pid) > 0 && Number(value.port) > 0 && typeof value.url === 'string' ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function probeWallService(url, { fetchImpl = fetch, timeoutMs = 700 } = {}) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetchImpl(new URL('/api/health', url), { signal: controller.signal });
+    if (!response.ok) return null;
+    const payload = await response.json();
+    return payload?.ok && payload?.service === 'gantt-wall' ? payload : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function ensureWallService({
+  root = resolveWallRoot(),
+  port = DEFAULT_WALL_PORT,
+  open = false,
+  spawnImpl = spawn,
+  nodePath = process.execPath,
+  cliPath = CLI_ENTRY,
+  fetchImpl = fetch,
+  openImpl = openSystemBrowser,
+  timeoutMs = 6000,
+} = {}) {
+  const resolvedRoot = path.resolve(root);
+  const existing = readWallServerRegistry(resolvedRoot);
+  if (existing && existing.root === resolvedRoot && await probeWallService(existing.url, { fetchImpl })) {
+    if (open) openImpl(existing.url);
+    return { ...existing, reused: true };
+  }
+  if (existing) { try { fs.rmSync(wallServerRegistryPath(resolvedRoot), { force: true }); } catch {} }
+  let child;
+  try {
+    child = spawnImpl(nodePath, [cliPath, 'wall', 'serve', '--no-open', '--port', String(port)], {
+      detached: true, stdio: 'ignore', windowsHide: true,
+      env: { ...process.env, GANTT_DASHBOARD_WALL_ROOT: resolvedRoot },
+    });
+    child.unref();
+  } catch (error) {
+    throw new ValidationError(`Could not start the wall service: ${error?.message ?? String(error)}`, 'wall');
+  }
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const record = readWallServerRegistry(resolvedRoot);
+    if (record && record.root === resolvedRoot && await probeWallService(record.url, { fetchImpl })) {
+      if (open) openImpl(record.url);
+      return { ...record, reused: false };
+    }
+  }
+  throw new ValidationError('The wall service did not become ready.', 'wall');
+}
+
+export async function wallServiceStatus({ root = resolveWallRoot(), fetchImpl = fetch } = {}) {
+  const record = readWallServerRegistry(root);
+  if (!record || record.root !== path.resolve(root)) return { running: false, registry: null, health: null };
+  const health = await probeWallService(record.url, { fetchImpl });
+  return { running: Boolean(health), registry: record, health };
+}
+
+export async function stopWallService({ root = resolveWallRoot(), fetchImpl = fetch } = {}) {
+  const record = readWallServerRegistry(root);
+  if (!record || record.root !== path.resolve(root)) return { stopped: false, reason: 'not-running' };
+  const health = await probeWallService(record.url, { fetchImpl });
+  if (!health) {
+    try { fs.rmSync(wallServerRegistryPath(root), { force: true }); } catch {}
+    return { stopped: false, reason: 'stale-registry-cleaned' };
+  }
+  try { process.kill(Number(record.pid), 'SIGTERM'); } catch (error) {
+    if (error?.code !== 'ESRCH') throw new ValidationError(`Could not stop wall service: ${error.message}`, 'wall');
+  }
+  const deadline = Date.now() + 3000;
+  while (Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    if (!await probeWallService(record.url, { fetchImpl, timeoutMs: 300 })) break;
+  }
+  try { fs.rmSync(wallServerRegistryPath(root), { force: true }); } catch {}
+  return { stopped: true, pid: record.pid, url: record.url };
+}
 
 function json(response, status, body) {
   const payload = `${JSON.stringify(body)}\n`;
@@ -196,10 +296,22 @@ export async function startWallServer({
   const displayHost = host === '::1' ? '[::1]' : host;
   const origin = `http://${displayHost}:${resolvedPort}`;
   const url = `${origin}/wall`;
+  const runtimeRecord = { schemaVersion: 1, root: resolvedRoot, host, port: resolvedPort, url, pid: process.pid, version: readSkillVersion(), startedAt: now().toISOString() };
+  writePrivateJsonAtomic(wallServerRegistryPath(resolvedRoot), runtimeRecord);
   if (open) openImpl(url);
+  let closing = null;
   return {
     server, root: resolvedRoot, assetsDir: resolvedAssets, host, port: resolvedPort, origin, url,
     address: () => server.address(),
-    close: () => new Promise((resolve) => server.close(resolve)),
+    close: () => {
+      if (!closing) closing = new Promise((resolve) => {
+        try {
+          const current = readWallServerRegistry(resolvedRoot);
+          if (current?.pid === process.pid && current?.url === url) fs.rmSync(wallServerRegistryPath(resolvedRoot), { force: true });
+        } catch {}
+        server.close(resolve);
+      });
+      return closing;
+    },
   };
 }

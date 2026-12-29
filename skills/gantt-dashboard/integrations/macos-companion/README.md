@@ -1,6 +1,6 @@
 # macOS companion overlay
 
-This dependency-free SwiftPM executable uses the native `NSPanel` pattern from Tendedero: a borderless, nonactivating floating WebView that joins all Spaces and stays above the active agent window. Start `gantt-dashboard wall serve --no-open`, then build and run:
+This dependency-free SwiftPM executable uses the native `NSPanel` pattern from Tendedero: a borderless, nonactivating floating WebView that joins all Spaces and stays above the active agent window. Start `gantt-dashboard wall ensure --no-open`, then build and run:
 
 ```bash
 swift build -c release

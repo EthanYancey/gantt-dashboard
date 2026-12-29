@@ -1,4 +1,8 @@
 import { defineConfig } from '@playwright/test';
+import os from 'node:os';
+import path from 'node:path';
+
+process.env.GANTT_DASHBOARD_WALL_ROOT ??= path.join(os.tmpdir(), 'gtd-playwright-wall-${pid}');
 
 const channel = process.env.PLAYWRIGHT_CHANNEL || undefined;
 

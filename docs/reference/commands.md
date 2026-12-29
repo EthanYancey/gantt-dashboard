@@ -19,8 +19,12 @@ Every command also works through `npx gantt-dashboard@latest`.
 | `$GD export pdf --home "$PWD" --out status.pdf` | Write a PDF report |
 | `$GD export pptx --home "$PWD" --out status.pptx` | Write editable slides |
 | `$GD stop --home "$PWD"` | Stop the project dashboard server |
-| `$GD wall` | Start the loopback progress wall and open it in the browser |
-| `$GD wall list [--json]` | Show active local goals, 2 × 5 line layout, and legacy overflow |
+| `$GD wall` | Ensure one detached loopback wall service and open it in the browser |
+| `$GD wall ensure [--no-open]` | Start or reuse the detached wall service |
+| `$GD wall status [--json]` | Report detached wall process state |
+| `$GD wall stop` | Stop the managed wall process and clean its runtime registry |
+| `$GD wall import [ROOT ...]` | Bounded explicit import of existing tracked projects (defaults to Documents and Desktop) |
+| `$GD wall list [--json]` | Show active local goals, real 2 × 5 line layout, and legacy overflow |
 | `$GD wall register --home "$PWD"` | Register an existing tracked project for the wall |
 | `$GD wall unregister --home "$PWD"` | Stop showing a project on the wall without deleting its data |
 

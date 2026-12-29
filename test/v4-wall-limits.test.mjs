@@ -11,10 +11,16 @@ import {
   MAX_TASKS_PER_GOAL,
   assertLocalGoalCapacity,
   buildWallSnapshot,
+  importWallProjects,
   readWallRegistry,
   writeWallRegistry,
 } from '../skills/gantt-dashboard/scripts/lib/wall-store.mjs';
-import { startWallServer } from '../skills/gantt-dashboard/scripts/lib/wall-server.mjs';
+import {
+  ensureWallService,
+  startWallServer,
+  stopWallService,
+  wallServiceStatus,
+} from '../skills/gantt-dashboard/scripts/lib/wall-server.mjs';
 import {
   addWorkspaceTask,
   closeWorkspaceGoal,
@@ -224,5 +230,47 @@ test('wall server serves the shell, closes and reopens goals, and opens project 
     else process.env.GANTT_DASHBOARD_WALL_ROOT = previous;
     fs.rmSync(wallRoot, { recursive: true, force: true });
     fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('wall ensure starts one reusable detached service and stop cleans its runtime registry', async () => {
+  const root = tempDir('gtd-wall-daemon-');
+  try {
+    const first = await ensureWallService({ root, port: 0, open: false });
+    assert.equal(first.reused, false);
+    assert.match(first.url, /^http:\/\/127\.0\.0\.1:\d+\/wall$/);
+    const second = await ensureWallService({ root, port: 0, open: false });
+    assert.equal(second.reused, true);
+    assert.equal(second.pid, first.pid);
+    assert.equal((await wallServiceStatus({ root })).running, true);
+    const stopped = await stopWallService({ root });
+    assert.equal(stopped.stopped, true);
+    assert.equal((await wallServiceStatus({ root })).running, false);
+  } finally {
+    await stopWallService({ root }).catch(() => {});
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('wall import discovers existing tracked projects from explicit bounded roots', async () => {
+  const wallRoot = tempDir('gtd-wall-import-root-');
+  const scanRoot = tempDir('gtd-wall-import-scan-');
+  const first = path.join(scanRoot, 'one');
+  const second = path.join(scanRoot, 'nested', 'two');
+  const ignored = path.join(scanRoot, 'untracked');
+  fs.mkdirSync(ignored, { recursive: true });
+  const previous = process.env.GANTT_DASHBOARD_WALL_ROOT;
+  try {
+    await initGoal(first, 1, wallRoot, 1);
+    await initGoal(second, 2, wallRoot, 1);
+    process.env.GANTT_DASHBOARD_WALL_ROOT = wallRoot;
+    const result = importWallProjects({ roots: [scanRoot], root: wallRoot, now: NOW, maxDepth: 5 });
+    assert.deepEqual(result.projects, [first, second].sort());
+    assert.equal(result.registry.projects.length, 2);
+    assert.equal(result.truncated, false);
+  } finally {
+    if (previous === undefined) delete process.env.GANTT_DASHBOARD_WALL_ROOT;
+    else process.env.GANTT_DASHBOARD_WALL_ROOT = previous;
+    for (const dir of [wallRoot, scanRoot]) fs.rmSync(dir, { recursive: true, force: true });
   }
 });

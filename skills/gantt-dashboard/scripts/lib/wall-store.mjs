@@ -136,6 +136,45 @@ export function unregisterWallProject(projectHome, { root = resolveWallRoot(), n
   }), { root, now });
 }
 
+export function discoverTrackedProjects({
+  roots,
+  maxDepth = 6,
+  maxDirectories = 5000,
+} = {}) {
+  const found = new Set();
+  let visited = 0;
+  const stack = (roots ?? []).map((root) => ({ dir: path.resolve(root), depth: 0 }));
+  while (stack.length && visited < maxDirectories) {
+    const { dir, depth } = stack.pop();
+    visited += 1;
+    let entries;
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { continue; }
+    for (const entry of entries) {
+      if (!entry.isDirectory() || entry.isSymbolicLink()) continue;
+      const full = path.join(dir, entry.name);
+      if (entry.name === 'Gantt Dashboard' || entry.name === '.gantt-dashboard') {
+        const projectHome = path.dirname(full);
+        try { if (readGoalRegistry(projectHome)) found.add(projectHome); } catch {}
+        continue;
+      }
+      if (depth >= maxDepth || entry.name.startsWith('.') || ['node_modules', 'Library', 'recovery', 'locks'].includes(entry.name)) continue;
+      stack.push({ dir: full, depth: depth + 1 });
+    }
+  }
+  return { projects: [...found].sort(), visited, truncated: visited >= maxDirectories };
+}
+
+export function importWallProjects({ roots, root = resolveWallRoot(), now = new Date(), maxDepth = 6, maxDirectories = 5000 } = {}) {
+  const discovered = discoverTrackedProjects({ roots, maxDepth, maxDirectories });
+  const at = isoNow(now);
+  const registry = updateWallRegistry((current) => {
+    const kept = current.projects.filter((item) => fs.existsSync(item.projectHome));
+    const existing = new Set(kept.map((item) => item.projectHome));
+    return { ...current, projects: [...kept, ...discovered.projects.filter((home) => !existing.has(home)).map((home) => ({ projectHome: home, addedAt: at, lastSeenAt: at }))] };
+  }, { root, now });
+  return { ...discovered, registered: registry.projects.length, registry };
+}
+
 function hashAppearance(projectHome, goalId) {
   const digest = crypto.createHash('sha256').update(`${projectHome}\0${goalId}`).digest();
   return {

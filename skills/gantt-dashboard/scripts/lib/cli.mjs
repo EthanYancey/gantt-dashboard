@@ -73,11 +73,12 @@ import {
 import { resolveShareOwnerRoot } from './share-store.mjs';
 import {
   buildWallSnapshot,
+  importWallProjects,
   registerWallProject,
   resolveWallRoot,
   unregisterWallProject,
 } from './wall-store.mjs';
-import { DEFAULT_WALL_PORT, startWallServer } from './wall-server.mjs';
+import { DEFAULT_WALL_PORT, ensureWallService, startWallServer, stopWallService, wallServiceStatus } from './wall-server.mjs';
 import { withWorkspaceLock } from './workspace-lock.mjs';
 import {
   addWorkspaceWorkflowRetro,
@@ -235,9 +236,10 @@ Usage:
   gantt-dashboard adapter context [--home DIR] [--json]
   gantt-dashboard bridge project enable|disable [--home DIR] [--json]
   gantt-dashboard bridge targets [--json]
-  gantt-dashboard wall [serve] [--port PORT] [--no-open] [--json]
+  gantt-dashboard wall [ensure|serve|status|stop] [--port PORT] [--no-open] [--json]
   gantt-dashboard wall list [--json]
   gantt-dashboard wall register|unregister [--home DIR] [--json]
+  gantt-dashboard wall import [ROOT ...] [--json]
   gantt-dashboard help prompt [--home DIR] [--goal-id ID] [--trigger auto|routine|explicit|unfamiliar]
                               [--lang zh|en] [--claim] [--json]
   gantt-dashboard export FORMAT --out PATH [--home DIR] [--lang zh|en] [--json]
@@ -1947,7 +1949,7 @@ async function runGoal(flags, positional, cwd, io, now) {
 }
 
 async function runWall(flags, positional, cwd, io, now) {
-  const action = positional[0] ?? 'serve';
+  const action = positional[0] ?? 'ensure';
   const root = resolveWallRoot();
   if (action === 'list') {
     const snapshot = buildWallSnapshot({ root, now: now() });
@@ -1972,7 +1974,34 @@ async function runWall(flags, positional, cwd, io, now) {
     outputSummary(io, flags, payload, `${action === 'register' ? 'Registered' : 'Unregistered'} on wall: ${target}\n`);
     return;
   }
+  if (action === 'import') {
+    const requested = positional.slice(1).map((value) => path.resolve(cwd, value));
+    const homeDir = process.env.HOME ?? process.env.USERPROFILE ?? '';
+    const roots = requested.length ? requested : [path.join(homeDir, 'Documents'), path.join(homeDir, 'Desktop')].filter((value) => fs.existsSync(value));
+    const result = importWallProjects({ roots, root, now: now() });
+    const payload = { ok: true, roots, projects: result.projects, registered: result.registered, visited: result.visited, truncated: result.truncated };
+    outputSummary(io, flags, payload, `Imported ${result.projects.length} tracked projects into the wall (${result.registered} registered, ${result.visited} directories inspected).\n`);
+    return;
+  }
   const port = parseNumberFlag(flags, 'port', { min: 0, max: 65535, integer: true }) ?? DEFAULT_WALL_PORT;
+  if (action === 'status') {
+    const status = await wallServiceStatus({ root });
+    const payload = { ok: true, ...status };
+    outputSummary(io, flags, payload, status.running ? `Progress wall running: ${status.registry.url}\n` : 'Progress wall is not running.\n');
+    return;
+  }
+  if (action === 'stop') {
+    const result = await stopWallService({ root });
+    const payload = { ok: true, ...result };
+    outputSummary(io, flags, payload, result.stopped ? `Stopped progress wall: ${result.url}\n` : `Progress wall not stopped: ${result.reason}\n`);
+    return;
+  }
+  if (action === 'ensure') {
+    const started = await ensureWallService({ root, port, open: !flags['no-open'] });
+    const payload = { ok: true, url: started.url, port: started.port, pid: started.pid, root, reused: started.reused };
+    outputSummary(io, flags, payload, `Progress wall: ${started.url}\n`);
+    return;
+  }
   const handle = await startWallServer({ root, port, open: !flags['no-open'], now });
   const payload = { ok: true, url: handle.url, port: handle.port, root };
   outputSummary(io, flags, payload, `Progress wall: ${handle.url}\n`);
@@ -2093,10 +2122,11 @@ export async function runCli(argv, {
     } else if (command === 'wall') {
       const valid = (
         positional.length === 0
-        || (positional.length === 1 && ['serve', 'list', 'register', 'unregister'].includes(positional[0]))
+        || (positional.length >= 1 && positional[0] === 'import')
+        || (positional.length === 1 && ['ensure', 'serve', 'status', 'stop', 'list', 'register', 'unregister'].includes(positional[0]))
       );
       if (!valid) {
-        throw new ValidationError('Usage: gantt-dashboard wall [serve|list|register|unregister] ...', 'kind');
+        throw new ValidationError('Usage: gantt-dashboard wall [ensure|serve|status|stop|list|register|unregister|import] ...', 'kind');
       }
     } else if (command === 'help') {
       if (positional.length !== 1 || positional[0] !== 'prompt') {

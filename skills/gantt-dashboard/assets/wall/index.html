@@ -84,7 +84,7 @@
       background-image: radial-gradient(circle at 1px 1px, rgba(93, 123, 134, 0.13) 1px, transparent 1.15px);
       background-size: 24px 24px;
     }
-    .line-stage { position: absolute; inset: 0; z-index: 2; will-change: transform; }
+    .line-stage { position: absolute; left: 0; top: 0; z-index: 2; transform-origin: 0 0; will-change: transform; }
     .rope { position: absolute; inset: 0 0 auto 0; width: 100%; height: 230px; overflow: visible; pointer-events: none; z-index: 2; }
     .garments { position: absolute; inset: 0; pointer-events: none; }
 
@@ -147,8 +147,10 @@
     .status-line { display: flex; align-items: center; gap: 5px; font-size: 12.5px; line-height: 16px; font-weight: 700; color: var(--deep); letter-spacing: 0.01em; white-space: nowrap; }
     .status-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: 0 0 auto; }
     .status-blocked .status-dot { box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 16%, transparent); }
-    .project-name { margin-top: 5px; font-size: 20.5px; line-height: 25px; font-weight: 760; letter-spacing: 0.015em; color: var(--ink); white-space: nowrap; }
-    .stage-line { margin-top: 3px; font-size: 12.5px; line-height: 17px; font-weight: 540; color: rgba(27, 40, 48, 0.74); white-space: nowrap; }
+    .project-name { margin-top: 5px; font-size: 20.5px; line-height: 24px; font-weight: 760; letter-spacing: 0.015em; color: var(--ink); white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .garment.is-long .project-name { font-size: 17.5px; line-height: 21px; letter-spacing: 0.005em; }
+    .print.is-compact .project-name { white-space: nowrap; display: block; overflow: hidden; text-overflow: ellipsis; -webkit-line-clamp: unset; }
+    .stage-line { margin-top: 3px; font-size: 12.5px; line-height: 17px; font-weight: 540; color: rgba(27, 40, 48, 0.74); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .progress-area { margin-top: auto; padding-bottom: 10px; }
     .print.is-compact .progress-area { margin-top: 8px; padding-bottom: 0; }
     .progress-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; margin-bottom: 6px; }
@@ -216,7 +218,7 @@
 
     /* Drawer */
     .drawer {
-      position: absolute; z-index: 90; top: 14px; right: 14px; bottom: 14px; width: 432px; display: flex; flex-direction: column;
+      position: absolute; z-index: 90; top: 14px; right: 14px; bottom: 14px; width: min(432px, calc(100vw - 28px)); display: flex; flex-direction: column;
       border-radius: 28px; background: var(--surface); border: 1px solid rgba(27, 40, 48, 0.10);
       box-shadow: -22px 0 54px rgba(24, 37, 44, 0.17); overflow: hidden;
       transform: translateX(calc(100% + 24px)); transition: transform 0.56s cubic-bezier(0.2, 0.82, 0.18, 1); will-change: transform;
@@ -285,6 +287,24 @@
       100% { opacity: 0; transform: scale(2.1); }
     }
 
+    @media (max-width: 720px) {
+      .topbar { gap: 10px; padding: 0 12px; }
+      .brand { min-width: 0; gap: 7px; }
+      .brand-mark { width: 30px; height: 30px; flex: 0 0 auto; }
+      .brand-word, .brand-divider, .local-state { display: none; }
+      .page-name { font-size: 15px; white-space: nowrap; }
+      .filters { margin-left: auto; padding: 3px; gap: 2px; }
+      .filter { height: 32px; padding: 0 8px; font-size: 12.5px; gap: 4px; border-radius: 9px; white-space: nowrap; }
+      .filter .count { font-size: 11px; }
+      .rail { left: 12px; right: 12px; bottom: 12px; height: 74px; padding: 0 16px; gap: 0; border-radius: 16px; }
+      .rail-summary { min-width: 0; }
+      .rail-total { font-size: 15px; }
+      .rail-sub { font-size: 12px; white-space: normal; }
+      .rail-divider, .rail-event, .rail-hints { display: none; }
+      .toast { bottom: 100px; max-width: calc(100vw - 24px); padding: 9px 10px 9px 14px; gap: 9px; font-size: 12.5px; }
+      .toast > span { overflow: hidden; text-overflow: ellipsis; }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       .garment, .lift, .quick-actions, .drawer, .toast, .rail { transition-duration: 0.01ms !important; transition-delay: 0ms !important; }
     }
@@ -317,10 +337,15 @@
 
     <main class="wall" id="wall">
       <div class="line-stage" id="line-stage">
-        <svg class="rope" id="rope" viewBox="0 0 1440 230" preserveAspectRatio="none" aria-hidden="true">
-          <path id="rope-shadow" fill="none" stroke="rgba(24,37,44,0.13)" stroke-width="4.5" stroke-linecap="round"/>
-          <path id="rope-main" fill="none" stroke="#8a999f" stroke-width="2.2" stroke-linecap="round"/>
-          <path id="rope-shine" fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="0.8" stroke-linecap="round"/>
+        <svg class="rope" id="rope-0" viewBox="0 0 1440 230" preserveAspectRatio="none" aria-hidden="true">
+          <path id="rope-shadow-0" fill="none" stroke="rgba(24,37,44,0.13)" stroke-width="4.5" stroke-linecap="round"/>
+          <path id="rope-main-0" fill="none" stroke="#8a999f" stroke-width="2.2" stroke-linecap="round"/>
+          <path id="rope-shine-0" fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="0.8" stroke-linecap="round"/>
+        </svg>
+        <svg class="rope" id="rope-1" viewBox="0 0 1440 230" preserveAspectRatio="none" aria-hidden="true">
+          <path id="rope-shadow-1" fill="none" stroke="rgba(24,37,44,0.13)" stroke-width="4.5" stroke-linecap="round"/>
+          <path id="rope-main-1" fill="none" stroke="#8a999f" stroke-width="2.2" stroke-linecap="round"/>
+          <path id="rope-shine-1" fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="0.8" stroke-linecap="round"/>
         </svg>
         <div class="garments" id="garments"></div>
       </div>
@@ -551,6 +576,15 @@
 
     const W = 224;
     const H = 286;
+    const ROWS = 2;
+    const GOALS_PER_LINE = 5;
+    const ROW_PITCH = 375;
+    const ROPE_TOP = 86;
+    const ROPE_SAG = 24;
+    const PEG_OFFSET = 20;
+    const MIN_DESIGN_WIDTH = 1100;
+    const TOTAL_DESIGN_HEIGHT = ROW_PITCH + ROPE_TOP + ROPE_SAG + 352;
+    let layoutScale = 1;
     const wall = document.getElementById('wall');
     const garmentsLayer = document.getElementById('garments');
     const lineStage = document.getElementById('line-stage');
@@ -635,10 +669,10 @@
       rafId = requestAnimationFrame(tick);
     }
 
-    function ropeGeometry() {
-      const width = wall.clientWidth;
-      const top = 112;
-      const sag = Math.min(30, Math.max(22, width * 0.0194));
+    function ropeGeometry(designWidth = lineStage.clientWidth || wall.clientWidth) {
+      const width = designWidth;
+      const top = ROPE_TOP;
+      const sag = ROPE_SAG;
       const yAt = (x) => {
         const f = Math.max(0, Math.min(1, x / width));
         return top + 4 * sag * f * (1 - f);
@@ -646,18 +680,31 @@
       return { width, top, sag, yAt };
     }
 
-    function drawRope() {
-      const { width, top, sag } = ropeGeometry();
-      const svg = document.getElementById('rope');
-      svg.setAttribute('viewBox', `0 0 ${width} 230`);
+    function wallMetrics() {
+      const width = Math.max(320, wall.clientWidth);
+      const height = Math.max(360, wall.clientHeight);
+      const widthScale = width / MIN_DESIGN_WIDTH;
+      const heightScale = (height - 120) / TOTAL_DESIGN_HEIGHT;
+      const scale = Math.max(0.46, Math.min(0.95, widthScale, heightScale));
+      return { scale, designWidth: width / scale, wallWidth: width, wallHeight: height };
+    }
+
+    function drawRope(designWidth) {
+      const { width, top, sag } = ropeGeometry(designWidth);
       const d = `M -24 ${top} Q ${width / 2} ${top + 2 * sag} ${width + 24} ${top}`;
-      document.getElementById('rope-main').setAttribute('d', d);
-      const shadow = document.getElementById('rope-shadow');
-      shadow.setAttribute('d', d);
-      shadow.setAttribute('transform', 'translate(0 1.6)');
-      const shine = document.getElementById('rope-shine');
-      shine.setAttribute('d', d);
-      shine.setAttribute('transform', 'translate(0 -0.7)');
+      for (let line = 0; line < ROWS; line += 1) {
+        const svg = document.getElementById(`rope-${line}`);
+        svg.style.top = `${line * ROW_PITCH}px`;
+        svg.style.width = `${designWidth}px`;
+        svg.setAttribute('viewBox', `0 0 ${width} 230`);
+        document.getElementById(`rope-main-${line}`).setAttribute('d', d);
+        const shadow = document.getElementById(`rope-shadow-${line}`);
+        shadow.setAttribute('d', d);
+        shadow.setAttribute('transform', 'translate(0 1.6)');
+        const shine = document.getElementById(`rope-shine-${line}`);
+        shine.setAttribute('d', d);
+        shine.setAttribute('transform', 'translate(0 -0.7)');
+      }
     }
 
     function matchesFilter(item) {
@@ -666,28 +713,31 @@
       return true;
     }
 
-    function computePositions(count) {
-      const width = wall.clientWidth;
+    function computePositions(count, designWidth) {
       if (count <= 0) return { centers: [], lefts: [] };
-      const step = count === 1 ? 0 : Math.min(226, (width - 104 - W) / (count - 1));
+      const step = count === 1 ? 0 : Math.min(260, Math.max(0, (designWidth - 56 - W) / (count - 1)));
       const total = W + (count - 1) * step;
-      const start = (width - total) / 2;
+      const start = (designWidth - total) / 2;
       return { lefts: Array.from({ length: count }, (_, i) => start + i * step), step };
     }
 
     function applyPosition(g) {
       if (g.x.value == null) return;
-      const { yAt } = ropeGeometry();
       const left = g.x.value;
-      const top = yAt(left + W / 2) - 20;
       g.el.style.left = `${left}px`;
-      g.el.style.top = `${top}px`;
+      g.el.style.top = `${g.rowY.value}px`;
     }
 
     function layoutWall({ instant = false } = {}) {
-      drawRope();
+      const metrics = wallMetrics();
+      layoutScale = metrics.scale;
+      lineStage.style.width = `${metrics.designWidth}px`;
+      lineStage.style.height = `${TOTAL_DESIGN_HEIGHT}px`;
+      drawRope(metrics.designWidth);
+      if (!stageSpring.active) applyStageTransform(0);
       const visible = state.items.filter(matchesFilter);
-      const { lefts } = computePositions(visible.length);
+      const lineItems = [visible.slice(0, GOALS_PER_LINE), visible.slice(GOALS_PER_LINE, ROWS * GOALS_PER_LINE)];
+      const { yAt } = ropeGeometry(metrics.designWidth);
       for (const item of state.items) {
         const el = elements.get(item.id);
         const g = motion.get(item.id);
@@ -698,18 +748,30 @@
           continue;
         }
         el.classList.remove('is-filtered');
-        const target = lefts[index];
+        const row = index < GOALS_PER_LINE ? 0 : 1;
+        const rowIndex = index % GOALS_PER_LINE;
+        const rowLefts = computePositions(lineItems[row].length, metrics.designWidth).lefts;
+        const targetX = rowLefts[rowIndex];
+        const targetY = row * ROW_PITCH + yAt(targetX + W / 2) - PEG_OFFSET;
         if (instant || g.x.value == null || reducedMotion) {
-          g.x.value = target;
-          g.x.target = target;
+          g.x.value = targetX;
+          g.x.target = targetX;
           g.x.velocity = 0;
           g.x.active = false;
+          g.rowY.value = targetY;
+          g.rowY.target = targetY;
+          g.rowY.velocity = 0;
+          g.rowY.active = false;
           applyPosition(g);
-        } else if (Math.abs(g.x.target - target) > 0.01) {
-          g.x.target = target;
+        } else if (Math.abs(g.x.target - targetX) > 0.01 || Math.abs(g.rowY.target - targetY) > 0.01) {
+          g.x.target = targetX;
           g.x.k = SPRINGS.reflow.k;
           g.x.c = SPRINGS.reflow.c;
           g.x.active = true;
+          g.rowY.target = targetY;
+          g.rowY.k = SPRINGS.reflow.k;
+          g.rowY.c = SPRINGS.reflow.c;
+          g.rowY.active = true;
           ensureLoop();
         }
       }
@@ -719,7 +781,7 @@
       const art = ART[item.type] || ART.dress;
       const printStyle = `top:${art.print.top}px;left:${art.print.left}px;width:${art.print.width}px;height:${art.print.height == null ? 'auto' : `${art.print.height}px`};`;
       const article = document.createElement('article');
-      article.className = 'garment';
+      article.className = item.name.length > 16 ? 'garment is-long' : 'garment';
       article.dataset.id = item.id;
       article.dataset.tone = item.tone;
       article.dataset.status = item.status;
@@ -772,6 +834,7 @@
         id: item.id, item, el,
         arriveEl: el.querySelector('.arrive'), swayEl: el.querySelector('.sway'),
         x: makeSpring(null, null, SPRINGS.reflow, false),
+        rowY: makeSpring(null, null, SPRINGS.reflow, false),
         enter: makeSpring(0, 0, SPRINGS.arrival, false),
         angle: makeSpring(0, 0, SPRINGS.arrivalSwing, false),
         nudge: null, falling: false, fallStart: 0
@@ -852,6 +915,10 @@
       return true;
     }
 
+    function applyStageTransform(offset) {
+      lineStage.style.transform = `translate3d(0,${Number(offset).toFixed(2)}px,0) scale(${layoutScale})`;
+    }
+
     function tick(now) {
       rafId = null;
       const dt = Math.min(0.04, Math.max(1 / 240, (now - lastFrame) / 1000));
@@ -859,8 +926,8 @@
       let running = false;
       if (stageSpring.active) {
         const done = integrateSpring(stageSpring, dt);
-        lineStage.style.transform = `translate3d(0,${stageSpring.value.toFixed(2)}px,0)`;
-        if (done) { stageSpring.active = false; lineStage.style.transform = 'translate3d(0,0,0)'; } else running = true;
+        applyStageTransform(stageSpring.value);
+        if (done) { stageSpring.active = false; applyStageTransform(0); } else running = true;
       }
       for (const g of [...motion.values()]) {
         if (g.falling) {
@@ -871,6 +938,11 @@
           const done = integrateSpring(g.x, dt);
           applyPosition(g);
           if (done) g.x.active = false; else running = true;
+        }
+        if (g.rowY.active) {
+          const done = integrateSpring(g.rowY, dt);
+          applyPosition(g);
+          if (done) g.rowY.active = false; else running = true;
         }
         if (g.enter.active) {
           const done = integrateSpring(g.enter, dt);
@@ -901,7 +973,7 @@
     function revealWall() {
       summaryRail.classList.remove('is-revealed');
       if (reducedMotion) {
-        lineStage.style.transform = 'translate3d(0,0,0)';
+        applyStageTransform(0);
         summaryRail.classList.add('is-revealed');
         return;
       }
@@ -909,7 +981,7 @@
       stageSpring.target = 0;
       stageSpring.velocity = 0;
       stageSpring.active = true;
-      lineStage.style.transform = 'translate3d(0,-138px,0)';
+      applyStageTransform(-138);
       requestAnimationFrame(() => summaryRail.classList.add('is-revealed'));
       ensureLoop();
       setTimeout(() => { if (!document.hidden) gust(); }, 720);

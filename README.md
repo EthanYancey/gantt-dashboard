@@ -64,7 +64,7 @@ First confirm the goal, scope, and acceptance criteria with me, then prepare the
 - **Live view and offline exports.** The local dashboard refreshes automatically and exports HTML, PNG, PDF, and editable PPTX.
 - **Explicit encrypted sharing.** Viewers open a read-only page, need no account, and decrypt in their browser with the URL key.
 
-Run `npx gantt-dashboard@latest wall` to open the local progress wall, or `wall list` to inspect its capacity. Paid monthly and annual plans keep up to 5 active share goals; each link contains one goal.
+Run `npx gantt-dashboard@latest wall` to ensure and open the detached local progress wall; use `wall stop` to stop it, `wall import` for bounded legacy discovery, or `wall list` to inspect capacity. Paid monthly and annual plans keep up to 5 active share goals; each link contains one goal.
 
 Host adapters for MCP Apps, VS Code/Cursor, Chromium Side Panel, userscripts, a native macOS floating companion, and local HTML preview cards live under `skills/gantt-dashboard/integrations/`.
 
@@ -184,14 +184,14 @@ Account, plans, local targets, bills, checkout, refund, and payment disclosure a
 
 ## Verified evidence
 
-Verified in **v4.0.0** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
+Verified in **v4.0.1** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
 
 | Area | Verified evidence | Scope |
 |---|---|---|
-| Automated tests | `npm test`: 267 local tests, 266 passed, 1 guarded acceptance skipped; `npm run test:relay`: 107 passed | Node.js 20/22/24 CI |
-| Browser regressions | `npm run test:browser`: 36/36 passed locally; dashboard, wall, sharing, quota, bills, refund, feedback, viewer, responsive layout, and offline demo | Playwright Chromium |
+| Automated tests | `npm test`: 269 local tests, 268 passed, 1 guarded acceptance skipped; `npm run test:relay`: 107 passed | Node.js 20/22/24 CI |
+| Browser regressions | `npm run test:browser`: 37/37 passed locally; dashboard, two-line wall and narrow panel, sharing, quota, bills, refund, feedback, viewer, responsive layout, and offline demo | Playwright Chromium |
 | Performance | Idle server: **80.9 MB RSS**; real-project `workflow inspect`: **94.6 ms** median | Local macOS observation |
-| Package | npm tarball **0.62 MB**, about **2.00 MB** unpacked, 97 files | `npm pack` |
+| Package | npm tarball **0.62 MB**, about **2.01 MB** unpacked, 97 files | `npm pack` |
 | Responsive | No page overflow at 375 / 390 / 768 / 1120 / 1440 px across dashboard, sharing, quota, refund, workflow, and viewer | Browser regression |
 | Exports | Interactive HTML, PNG, PDF, and editable PPTX; PNG expands past 40 tasks and reports overflow | Automated + browser |
 

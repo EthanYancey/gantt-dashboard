@@ -1948,3 +1948,11 @@ Where lessons live: `docs/tickets/T90-preserve-dashboard-port.md`,
 - Share one loopback snapshot/action API across PWA and harness adapters instead of duplicating state.
 
 Where lessons live: `SPEC.md` section 11, `docs/releases/v4.0.0.md`, `docs/releases/v4.0.0-retro.md`, `test/v4-wall-limits.test.mjs`, and `test/v4-entry-shells.test.mjs`.
+
+## 2026-12-30 — v4.0.1 Two-Line Layout and Wall Lifecycle
+
+- Verify the rendered geometry, not only the snapshot `lines` field.
+- Isolate browser tests from the real application-data wall registry.
+- Treat long real project names and narrow side panels as first-class browser acceptance cases.
+
+Where lessons live: `docs/releases/v4.0.1.md`, `docs/releases/v4.0.1-retro.md`, and `browser-tests/wall.spec.mjs`.

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Gantt Dashboard Progress Wall",
-  "version": "4.0.0",
+  "version": "4.0.1",
   "description": "Open the local two-line Gantt Dashboard progress wall beside a web agent session.",
   "permissions": ["sidePanel"],
   "host_permissions": ["http://127.0.0.1:4317/*", "http://localhost:4317/*"],

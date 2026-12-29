@@ -2,7 +2,7 @@
   "name": "gantt-dashboard-wall",
   "displayName": "Gantt Dashboard Progress Wall",
   "description": "Embed the local Gantt Dashboard progress wall in VS Code and Cursor.",
-  "version": "4.0.4",
+  "version": "4.0.5",
   "publisher": "gantt-dashboard",
   "engines": { "vscode": ">=1.85.0" },
   "categories": ["Other"],

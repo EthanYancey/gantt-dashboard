@@ -33,6 +33,11 @@ test('local wall renders real goals, previews, closes and reopens tracking', asy
     await expect(page.locator('.garment')).toHaveCount(1);
     await expect(page.locator('#rope-0')).toBeVisible();
     await expect(page.locator('#rope-1')).toBeHidden();
+    const rope = await page.locator('#rope-main-0').getAttribute('d');
+    const points = [...rope.matchAll(/L ([0-9.]+) ([0-9.]+)/g)].map((match) => ({ x: Number(match[1]), y: Number(match[2]) }));
+    const edge = points[0].y;
+    const middle = points.reduce((best, point) => (Math.abs(point.x - points.at(-1).x / 2) < Math.abs(best.x - points.at(-1).x / 2) ? point : best));
+    assert.ok(middle.y - edge > 15, 'the loaded rope visibly sags below its fixed ends');
     await expect(page.locator('.project-name')).toHaveText('Browser Wall Goal');
     await expect(page.locator('#rail-total')).toHaveText('1 件在跟进');
 

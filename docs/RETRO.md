@@ -1975,3 +1975,11 @@ Where lessons live: `docs/releases/v4.0.3.md`, `docs/releases/v4.0.3-retro.md`, 
 - Design with real long confirmed goals, not only short synthetic titles; reserved display type only for short labels.
 
 Where lessons live: `docs/releases/v4.0.4.md`, `docs/releases/v4.0.4-retro.md`, and `browser-tests/wall.spec.mjs`.
+
+## 2026-12-30 — v4.0.5 Illustrated Garments and Rope Gravity
+
+- Judge illustration by silhouette, material shading and detail, not just a coloured garment path.
+- Model rope load and peg alignment physically; never fake hanging weight with a fixed curve.
+- Persist deduplicated appearance so real goals do not repeat identical fabric types in the first six.
+
+Where lessons live: `docs/releases/v4.0.5.md`, `docs/releases/v4.0.5-retro.md`, `skills/gantt-dashboard/assets/wall/index.html`, and `test/v4-wall-limits.test.mjs`.

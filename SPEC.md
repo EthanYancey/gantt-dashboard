@@ -3005,7 +3005,13 @@ package manifest/tests. The single README preview stays local and WebP.
 - The second clothesline is hidden whenever five or fewer goals are visible.
   The first clothesline is always rendered, including an empty wall.
 - Active goals appear as mixed laundry types with deterministic persisted
-  appearance. Motion uses damped springs around the top peg: 16-degree
+  appearance; the first six active goals receive distinct fabric types and
+  colours, persisted across snapshots. Illustrations use ink outlines,
+  gradient cloth fills, directional folds, highlights, stitched seams and
+  per-garment material details. Ropes combine self-weight with point-load
+  deflection from each hanging garment, and multi-peg garments align each peg
+  to the local rope height.
+- Motion uses damped springs around the top peg: 16-degree
   arrival swing (`stiffness 46`, `damping 2.6`), 0.42-second reveal, 0.55-second
   spring reflow, breeze `stiffness 38`, `damping 2.4`, and a 0.55-second cubic
   gravity fall. `prefers-reduced-motion` disables travel and rotation.

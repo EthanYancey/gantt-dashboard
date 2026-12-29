@@ -170,6 +170,10 @@ is five or fewer. The first clothesline never hides, even with zero goals.
 The preview drawer treats long confirmed goals as readable body copy, keeping
 large display type only for short goal titles.
 
+Garment appearance is persisted and deduplicated across the first six active
+goals. The illustrated cloth uses gradient shading, folds, highlights and
+stitching; the rope sags under per-garment weight and pegs follow that curve.
+
 Older projects above either limit stay readable and editable without data
 loss. Opening or syncing a legacy project registers it; excess active goals
 remain in the API overflow list. New goals and extra tasks are blocked until

@@ -83,6 +83,10 @@ test('local tracking caps active goals at 10, frees slots on close, and lays out
     assert.equal(before.lines.length, 2);
     assert.deepEqual(before.lines.map((line) => line.length), [5, 5]);
     assert.equal(before.overflow.length, 0);
+    assert.equal(new Set(before.items.slice(0, 6).map((item) => item.art)).size, 6, 'first six garments use distinct laundry types');
+    assert.equal(new Set(before.items.slice(0, 6).map((item) => item.tone)).size, 6, 'first six garments use distinct fabric colours');
+    const repeated = buildWallSnapshot({ root: wallRoot, now: NOW });
+    assert.deepEqual(repeated.items.map(({ art, tone, tilt }) => ({ art, tone, tilt })), before.items.map(({ art, tone, tilt }) => ({ art, tone, tilt })), 'garment appearance persists across snapshots');
 
     closeWorkspaceGoal(roots[0], { reason: 'archived', confirm: true, now: NOW });
     const afterClose = buildWallSnapshot({ root: wallRoot, now: NOW });

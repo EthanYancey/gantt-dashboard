@@ -78,11 +78,14 @@ export function normalizeWallRegistry(input) {
     seen.add(record.projectHome);
     projects.push(record);
   }
-  return { schemaVersion: WALL_REGISTRY_SCHEMA_VERSION, projects };
+  const appearances = input.appearances && typeof input.appearances === 'object' && !Array.isArray(input.appearances)
+    ? input.appearances
+    : {};
+  return { schemaVersion: WALL_REGISTRY_SCHEMA_VERSION, projects, appearances };
 }
 
 export function emptyWallRegistry() {
-  return { schemaVersion: WALL_REGISTRY_SCHEMA_VERSION, projects: [] };
+  return { schemaVersion: WALL_REGISTRY_SCHEMA_VERSION, projects: [], appearances: {} };
 }
 
 export function readWallRegistry({ root = resolveWallRoot() } = {}) {
@@ -175,13 +178,29 @@ export function importWallProjects({ roots, root = resolveWallRoot(), now = new 
   return { ...discovered, registered: registry.projects.length, registry };
 }
 
-function hashAppearance(projectHome, goalId) {
-  const digest = crypto.createHash('sha256').update(`${projectHome}\0${goalId}`).digest();
-  return {
-    art: LAUNDRY_TYPES[digest[0] % LAUNDRY_TYPES.length],
-    tone: TONES[digest[1] % TONES.length],
-    tilt: Number((((digest[2] / 255) * 5) - 2.5).toFixed(2)),
-  };
+function assignAppearances(items, appearances = {}) {
+  const usedArt = new Set(Object.values(appearances).map((item) => item?.art).filter(Boolean));
+  const usedTone = new Set(Object.values(appearances).map((item) => item?.tone).filter(Boolean));
+  for (const [index, item] of items.entries()) {
+    const existing = appearances[item.key];
+    if (existing && LAUNDRY_TYPES.includes(existing.art) && TONES.includes(existing.tone) && Number.isFinite(Number(existing.tilt))) {
+      item.art = existing.art;
+      item.tone = existing.tone;
+      item.tilt = Number(existing.tilt);
+      continue;
+    }
+    const art = LAUNDRY_TYPES.find((value) => !usedArt.has(value)) ?? LAUNDRY_TYPES[index % LAUNDRY_TYPES.length];
+    const tone = TONES.find((value) => !usedTone.has(value)) ?? TONES[index % TONES.length];
+    const digest = crypto.createHash('sha256').update(item.key).digest();
+    const tilt = Number((((digest[0] / 255) * 4.4) - 2.2).toFixed(2));
+    appearances[item.key] = { art, tone, tilt };
+    usedArt.add(art);
+    usedTone.add(tone);
+    item.art = art;
+    item.tone = tone;
+    item.tilt = tilt;
+  }
+  return items;
 }
 
 function safeState(storageHome) {
@@ -206,7 +225,7 @@ function activeStageTitle(state, activeStageId) {
   return stage?.title ?? null;
 }
 
-export function listWallActiveGoals(registry = emptyWallRegistry()) {
+export function listWallActiveGoals(registry = emptyWallRegistry(), { appearances = null } = {}) {
   const items = [];
   for (const project of registry.projects) {
     let summaries;
@@ -225,7 +244,6 @@ export function listWallActiveGoals(registry = emptyWallRegistry()) {
       const completedTasks = Number(summary.completedTasks) || goal.completedTasks || 0;
       const inProgress = Number(summary.inProgressTasks) || 0;
       const status = blocked > 0 ? 'blocked' : pendingSuggestions > 0 ? 'pending' : 'active';
-      const appearance = hashAppearance(project.projectHome, goal.id);
       items.push({
         key: `goal-${crypto.createHash('sha256').update(`${project.projectHome}\0${goal.id}`).digest('hex').slice(0, 16)}`,
         projectHome: project.projectHome,
@@ -245,11 +263,10 @@ export function listWallActiveGoals(registry = emptyWallRegistry()) {
         taskLimit: MAX_TASKS_PER_GOAL,
         overTaskLimit: Math.max(0, totalTasks - MAX_TASKS_PER_GOAL),
         updatedAt: goal.updatedAt,
-        ...appearance,
       });
     }
   }
-  return items;
+  return assignAppearances(items, appearances ?? { ...(registry.appearances ?? {}) });
 }
 
 export function wallCapacityStatus(items) {
@@ -264,7 +281,11 @@ export function wallCapacityStatus(items) {
 
 export function buildWallSnapshot({ root = resolveWallRoot(), now = new Date() } = {}) {
   const registry = readWallRegistry({ root });
-  const items = listWallActiveGoals(registry);
+  const appearances = { ...(registry.appearances ?? {}) };
+  const items = listWallActiveGoals(registry, { appearances });
+  if (JSON.stringify(appearances) !== JSON.stringify(registry.appearances ?? {})) {
+    try { writeWallRegistry({ ...registry, appearances }, { root }); } catch {}
+  }
   const capacity = wallCapacityStatus(items);
   const visible = items.slice(0, MAX_LOCAL_GOALS);
   return {

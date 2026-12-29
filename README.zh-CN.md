@@ -63,6 +63,7 @@ First confirm the goal, scope, and acceptance criteria with me, then prepare the
 - **两绳进度墙。** 本地最多 10 个活跃目标，以混合晾晒衣物挂在两条晾衣绳上，每绳 5 件；每个目标最多 50 个任务，旧版超限数据继续可读。
 - 可见目标不超过 5 个时隐藏空的第二条晾衣绳；第一条晾衣绳即使没有目标也始终显示。
 - 预览抽屉区分项目上下文和确认目标；长目标采用易读正文排版，不再使用超大粗体标题。
+- 衣物采用漫画描边、织物渐变、褶皱、高光、缝线和材质细节；晾衣绳按每件衣物重量局部下坠，衣夹跟随绳线高度。
 - **实时视图与离线导出。** 本地看板自动刷新，并可导出 HTML、PNG、PDF 和可编辑 PPTX。
 - **明确确认的加密分享。** 查看者打开只读页面，无需账号，并在浏览器中使用 URL 密钥解密。
 
@@ -186,14 +187,14 @@ Do not change update settings unless I explicitly agree.
 
 ## 已验证证据
 
-已在 **v4.0.4** 上验证：macOS arm64 + Node.js 26，以及 GitHub Actions 的 Node.js 20、22、24。
+已在 **v4.0.5** 上验证：macOS arm64 + Node.js 26，以及 GitHub Actions 的 Node.js 20、22、24。
 
 | 区域 | 已验证证据 | 范围 |
 |---|---|---|
 | 自动测试 | `npm test`：269 项本地测试，268 通过，1 项受保护验收跳过；`npm run test:relay`：107 通过 | Node.js 20/22/24 CI |
 | 浏览器回归 | `npm run test:browser`：本机 38/38 通过；覆盖看板、自适应双绳进展墙与窄面板、分享、额度、账单、退款、反馈、查看页、响应式和离线 Demo | Playwright Chromium |
 | 性能 | 空闲服务：**80.9 MB RSS**；真实项目 `workflow inspect`：中位 **94.6 ms** | 本机 macOS 观察 |
-| 包体 | npm 压缩包 **0.62 MB**，解压约 **2.02 MB**，99 个文件 | `npm pack` |
+| 包体 | npm 压缩包 **0.63 MB**，解压约 **2.03 MB**，99 个文件 | `npm pack` |
 | 响应式 | 看板、分享、额度、退款、工作流和查看页在 375 / 390 / 768 / 1120 / 1440 px 无整页横向溢出 | 浏览器回归 |
 | 导出 | 交互 HTML、PNG、PDF 和可编辑 PPTX；PNG 超过 40 项任务会扩展并明确报告溢出 | 自动 + 浏览器 |
 

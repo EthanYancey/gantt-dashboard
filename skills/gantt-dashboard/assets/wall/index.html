@@ -39,12 +39,12 @@
     button { font: inherit; }
     button:focus-visible { outline: 3px solid rgba(49, 87, 255, 0.42); outline-offset: 3px; }
 
-    [data-tone="blue"] { --fabric: #c9e0f3; --edge: #9ec4e2; --thread: #2c6b9e; --wash: #eef6fc; --deep: #234f76; }
-    [data-tone="peach"] { --fabric: #fbd4bd; --edge: #f0b394; --thread: #b45325; --wash: #fff3eb; --deep: #8f3f1b; }
-    [data-tone="sage"] { --fabric: #d3e8d5; --edge: #aed2b3; --thread: #2f7a57; --wash: #eff7ef; --deep: #245c42; }
-    [data-tone="butter"] { --fabric: #f6e4ac; --edge: #e8cf7f; --thread: #927018; --wash: #fdf8e6; --deep: #765912; }
-    [data-tone="rose"] { --fabric: #f4d3dc; --edge: #e5b2c1; --thread: #aa4d67; --wash: #fdf1f4; --deep: #893a51; }
-    [data-tone="aqua"] { --fabric: #c9e9e5; --edge: #98d1ca; --thread: #1d7a82; --wash: #ecf8f7; --deep: #165e65; }
+    [data-tone="blue"] { --fabric: #c9e0f3; --fabric-hi: #edf7ff; --fabric-lo: #9fc7e5; --edge: #8db9db; --ink-line: #42677f; --thread: #2c6b9e; --stitch: #f8fcff; --wash: #eef6fc; --deep: #234f76; }
+    [data-tone="peach"] { --fabric: #fbd4bd; --fabric-hi: #fff0e6; --fabric-lo: #efb28f; --edge: #e7a480; --ink-line: #80513a; --thread: #b45325; --stitch: #fffaf5; --wash: #fff3eb; --deep: #8f3f1b; }
+    [data-tone="sage"] { --fabric: #d3e8d5; --fabric-hi: #f3fbf2; --fabric-lo: #b1d4b8; --edge: #9bc3a4; --ink-line: #4c6d59; --thread: #2f7a57; --stitch: #fbfffa; --wash: #eff7ef; --deep: #245c42; }
+    [data-tone="butter"] { --fabric: #f6e4ac; --fabric-hi: #fff8d9; --fabric-lo: #e8cb75; --edge: #dfbf65; --ink-line: #76612a; --thread: #927018; --stitch: #fffef5; --wash: #fdf8e6; --deep: #765912; }
+    [data-tone="rose"] { --fabric: #f4d3dc; --fabric-hi: #fff0f4; --fabric-lo: #e4afc0; --edge: #dc9fb3; --ink-line: #805363; --thread: #aa4d67; --stitch: #fff9fb; --wash: #fdf1f4; --deep: #893a51; }
+    [data-tone="aqua"] { --fabric: #c9e9e5; --fabric-hi: #edfbf8; --fabric-lo: #9bd2cc; --edge: #84c2bb; --ink-line: #3e6d70; --thread: #1d7a82; --stitch: #f7fffd; --wash: #ecf8f7; --deep: #165e65; }
 
     .app { position: relative; width: 100vw; height: 100vh; overflow: hidden; }
 
@@ -135,12 +135,16 @@
     }
     .card-hit:focus-visible { outline-offset: 5px; }
     .art-svg { position: absolute; top: 0; left: 0; width: 224px; height: auto; display: block; overflow: visible; }
-    .art-svg .cloth { fill: var(--fabric); stroke: var(--edge); stroke-width: 1.45; stroke-linejoin: round; }
-    .art-svg .fabric-alt { fill: var(--edge); opacity: 0.42; }
-    .art-svg .seam { fill: none; stroke: var(--edge); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; opacity: 0.88; }
-    .art-svg .seam-thread { fill: none; stroke: var(--thread); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; opacity: 0.42; }
-    .art-svg .sheen { fill: var(--edge); opacity: 0.17; }
-    .art-svg .fringe { fill: none; stroke: var(--edge); stroke-width: 1.75; stroke-linecap: round; opacity: 0.9; }
+    .art-svg .cloth { fill: var(--cloth-fill, var(--fabric)); stroke: var(--ink-line); stroke-width: 1.9; stroke-linejoin: round; }
+    .art-svg .fabric-alt { fill: var(--edge); opacity: 0.52; }
+    .art-svg .fold { fill: var(--fabric-lo); opacity: 0.48; }
+    .art-svg .deep-fold { fill: var(--edge); opacity: 0.38; }
+    .art-svg .highlight { fill: var(--stitch); opacity: 0.34; }
+    .art-svg .seam { fill: none; stroke: var(--ink-line); stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; opacity: 0.42; }
+    .art-svg .seam-thread { fill: none; stroke: var(--thread); stroke-width: 1.45; stroke-linecap: round; stroke-linejoin: round; opacity: 0.62; stroke-dasharray: 3.2 2.8; }
+    .art-svg .sheen { fill: var(--stitch); opacity: 0.28; }
+    .art-svg .fringe { fill: none; stroke: var(--thread); stroke-width: 1.65; stroke-linecap: round; opacity: 0.58; }
+    .art-svg .rib { fill: none; stroke: var(--ink-line); stroke-width: 1; opacity: 0.28; }
     .drawer-mark .art-svg { position: static; width: 30px; height: 30px; overflow: visible; }
 
     .print { position: absolute; top: 53px; left: 45px; width: 134px; height: 211px; pointer-events: none; display: flex; flex-direction: column; }
@@ -487,81 +491,138 @@
     };
 
     // Each garment is a different laundry silhouette. Text areas sit on continuous cloth.
+    function fabricDefs(uid) {
+      return `<defs><linearGradient id="fg-${uid}" x1="0.08" y1="0" x2="0.9" y2="1"><stop offset="0" style="stop-color:var(--fabric-hi)"/><stop offset="0.48" style="stop-color:var(--fabric)"/><stop offset="1" style="stop-color:var(--fabric-lo)"/></linearGradient></defs>`;
+    }
+    function artUid(item, type) {
+      return `${type}-${String(item?.id ?? 'item').replace(/[^a-zA-Z0-9_-]/g, '')}`;
+    }
+
     const ART = {
       sheet: {
         label: '被单', viewBox: '0 0 224 314', height: 314, quickTop: 320, pegs: [66, 158],
         print: { top: 68, left: 44, width: 136, height: 202, compact: false },
-        draw() {
-          return `
+        draw(item) {
+          const uid = artUid(item, 'sheet');
+          return `${fabricDefs(uid)}<g style="--cloth-fill:url(#fg-${uid})">
             <path class="cloth" d="M18 27 C42 19 72 18 112 18 C152 18 182 19 206 27 C209 30 210 34 210 40 L214 284 C210 301 196 307 182 300 C168 293 153 299 139 303 C124 308 108 300 94 301 C78 303 65 309 51 303 C37 297 22 304 12 285 L14 40 C14 34 15 30 18 27 Z"/>
-            <path class="seam-thread" d="M24 38 C54 31 170 31 200 38"/>
-            <path class="seam" d="M28 48 C23 128 22 214 20 281 M196 48 C201 128 202 214 204 281" opacity="0.55"/>
+            <path class="sheen" d="M18 27 C42 19 72 18 112 18 C152 18 182 19 206 27 C209 30 210 34 210 40 L209 44 C174 36 50 36 15 44 L14 40 C14 34 15 30 18 27 Z"/>
+            <path class="fold" d="M22 58 C18 132 19 216 16 284 C20 292 25 296 31 298 C28 232 29 134 35 62 Z"/>
+            <path class="deep-fold" d="M201 58 C205 132 204 216 207 284 C203 292 198 296 192 298 C195 232 194 134 188 62 Z"/>
+            <path class="fold" d="M20 274 C44 288 68 282 94 286 C122 290 148 282 174 286 C188 288 202 282 208 274 L214 284 C210 301 196 307 182 300 C168 293 153 299 139 303 C124 308 108 300 94 301 C78 303 65 309 51 303 C37 297 22 304 12 285 Z"/>
+            <path class="seam" d="M45 287 Q37 292 30 292 M78 290 Q72 296 64 297 M132 290 Q139 296 148 297 M171 286 Q180 291 189 291" opacity="0.3"/>
+            <path class="seam-thread" d="M24 44 C54 37 170 37 200 44"/>
+            <path class="seam" d="M28 52 C23 130 22 214 20 279 M196 52 C201 130 202 214 204 279" opacity="0.34"/>
             <path class="seam-thread" d="M21 282 C38 294 52 291 66 296 C84 302 100 294 112 294 C130 293 148 300 166 295 C180 291 194 294 206 282"/>
-          `;
+          </g>`;
         }
       },
       trousers: {
         label: '长裤', viewBox: '0 0 224 322', height: 322, quickTop: 328, pegs: [112],
         print: { top: 49, left: 45, width: 134, height: null, compact: true },
-        draw() {
-          return `
+        draw(item) {
+          const uid = artUid(item, 'trousers');
+          return `${fabricDefs(uid)}<g style="--cloth-fill:url(#fg-${uid})">
             <path class="cloth" d="M47 27 L177 27 C187 27 194 34 195 45 L204 298 C205 307 199 314 190 314 L133 314 C124 314 120 308 119 299 L112 188 L105 299 C104 308 100 314 91 314 L34 314 C25 314 19 307 20 298 L29 45 C30 34 37 27 47 27 Z"/>
             <path class="fabric-alt" d="M47 27 L177 27 C187 27 194 34 195 44 Q112 52 29 44 C30 34 37 27 47 27 Z"/>
-            <path class="seam" d="M77 216 C72 247 68 277 66 302 M147 216 C152 247 156 277 158 302" opacity="0.52"/>
-            <path class="seam" d="M25 300 Q65 304 99 300 M125 300 Q161 304 199 300" opacity="0.64"/>
-          `;
+            <path class="highlight" d="M43 31 Q112 37 181 31 L181 36 Q112 43 43 36 Z"/>
+            <path class="seam" d="M58 29 L58 47 M88 29 L88 47 M136 29 L136 47 M166 29 L166 47" opacity="0.52" style="stroke-width:1.8"/>
+            <path class="seam" d="M35 158 C47 172 66 181 91 184 M189 158 C177 172 158 181 133 184" opacity="0.42"/>
+            <path class="sheen" d="M44 199 C40 236 36 269 33 296 C39 299 46 299 52 299 C53 265 60 231 70 199 Z"/>
+            <path class="fold" d="M154 199 C160 232 166 266 168 298 C175 299 182 298 190 297 C187 263 183 229 178 199 Z"/>
+            <path class="deep-fold" d="M112 188 C108 206 106 222 105 238 C110 224 113 206 112 188 Z M112 188 C116 206 118 222 119 238 C114 224 111 206 112 188 Z"/>
+            <path class="seam" d="M77 216 C72 247 68 277 66 302 M147 216 C152 247 156 277 158 302" opacity="0.36"/>
+            <path class="seam-thread" d="M25 300 Q65 304 99 300 M125 300 Q161 304 199 300"/>
+          </g>`;
         }
       },
       towel: {
         label: '毛巾', viewBox: '0 0 224 294', height: 294, quickTop: 298, pegs: [72, 152],
         print: { top: 55, left: 45, width: 134, height: 186, compact: false },
-        draw() {
-          const fringe = Array.from({ length: 18 }, (_, i) => `M${34 + i * 9} 274 L${33 + i * 9} 289`).join(' ');
-          return `
-            <path class="cloth" d="M35 20 C68 15 156 15 189 20 C196 21 199 27 199 34 L199 258 C199 268 191 274 181 274 L43 274 C33 274 25 268 25 258 L25 34 C25 27 28 21 35 20 Z"/>
-            <path class="fabric-alt" d="M25 40 C60 35 164 35 199 40 L199 55 C164 50 60 50 25 55 Z"/>
-            <path class="seam" d="M27 250 C64 245 160 245 197 250 M27 259 C64 254 160 254 197 259" opacity="0.68"/>
+        draw(item) {
+          const uid = artUid(item, 'towel');
+          const fringe = Array.from({ length: 19 }, (_, i) => {
+            const x = 32 + i * 8.7;
+            const drift = ((i % 4) - 1.5) * 0.8;
+            return `M${x.toFixed(1)} 274 q${(i % 2 ? 0.8 : -0.8)} 7 ${drift.toFixed(1)} ${(14 + (i % 3) * 1.4).toFixed(1)}`;
+          }).join(' ');
+          return `${fabricDefs(uid)}<g style="--cloth-fill:url(#fg-${uid})">
+            <path class="cloth" d="M35 20 C68 15 156 15 189 20 C196 21 199 27 199 34 C198 98 201 172 198 258 C197 268 190 275 181 274 C160 271 144 276 122 274 C100 277 76 271 43 274 C33 274 26 268 25 258 C27 188 24 98 25 34 C25 27 28 21 35 20 Z"/>
+            <path class="fabric-alt" d="M26 34 C66 28 158 28 198 34 L198 47 C158 41 66 41 26 47 Z"/>
+            <path class="seam-thread" d="M28 52 C68 47 156 47 196 52"/>
+            <path class="sheen" d="M32 59 C29 120 30 200 33 248 C36 251 40 251 44 249 C39 202 40 122 45 61 Z"/>
+            <path class="fold" d="M190 59 C193 120 192 200 189 248 C186 251 182 251 178 249 C183 202 182 122 177 61 Z"/>
+            <path class="fold" d="M27 252 C64 247 160 247 197 252 L198 265 C160 260 64 260 26 265 Z"/>
+            <path class="seam" d="M27 250 C64 245 160 245 197 250 M27 259 C64 254 160 254 197 259" opacity="0.64"/>
+            <path class="seam-thread" d="M31 267 C68 263 156 263 193 267"/>
             <path class="fringe" d="${fringe}"/>
-          `;
+          </g>`;
         }
       },
       puffer: {
         label: '羽绒服', viewBox: '0 0 224 314', height: 314, quickTop: 320, pegs: [112],
         print: { top: 57, left: 45, width: 134, height: 200, compact: false },
-        draw() {
-          return `
+        draw(item) {
+          const uid = artUid(item, 'puffer');
+          return `${fabricDefs(uid)}<g style="--cloth-fill:url(#fg-${uid})">
             <path class="cloth" d="M56 54 C37 50 17 62 12 88 L5 188 C3 210 18 224 35 223 C49 222 57 210 59 194 L65 120 Z"/>
             <path class="cloth" d="M168 54 C187 50 207 62 212 88 L219 188 C221 210 206 224 189 223 C175 222 167 210 165 194 L159 120 Z"/>
+            <path class="cloth" style="--cloth-fill:var(--fabric-lo)" d="M6 193 C20 207 45 208 59 192 L57 211 C48 223 38 225 28 223 C15 222 7 209 6 193 Z"/>
+            <path class="cloth" style="--cloth-fill:var(--fabric-lo)" d="M218 193 C204 207 179 208 165 192 L167 211 C176 223 186 225 196 223 C209 222 217 209 218 193 Z"/>
             <path class="cloth" d="M52 36 C70 26 154 26 172 36 C187 43 193 62 193 84 L193 270 C193 291 178 303 157 300 C143 298 128 300 112 304 C96 300 81 298 67 300 C46 303 31 291 31 270 L31 84 C31 62 37 43 52 36 Z"/>
             <path class="cloth" d="M80 32 Q112 25 144 32 L151 49 Q112 40 73 49 Z"/>
+            <path class="sheen" d="M18 80 C25 68 35 64 46 64 C38 70 31 80 25 98 C22 108 20 120 20 134 C16 112 15 94 18 80 Z"/>
+            <path class="fold" d="M206 80 C199 68 189 64 178 64 C186 70 193 80 199 98 C202 108 204 120 204 134 C208 112 209 94 206 80 Z"/>
+            <path class="sheen" d="M40 86 C38 128 38 184 40 238 C42 248 45 254 48 258 C46 198 45 132 49 86 Z"/>
+            <path class="fold" d="M184 86 C186 130 187 192 183 254 C180 264 176 270 172 274 C176 214 176 142 173 86 Z"/>
+            <path class="rib" d="M18 206 L20 218 M26 208 L27 220 M34 209 L34 221 M42 207 L41 219 M182 207 L183 219 M190 209 L190 221 M198 208 L197 220 M206 206 L204 218"/>
             <path class="seam" d="M11 116 Q31 122 60 116 M7 153 Q31 160 59 153 M6 190 Q31 198 58 190 M213 116 Q193 122 164 116 M217 153 Q193 160 165 153 M218 190 Q193 198 166 190"/>
             <path class="seam" d="M32 140 Q112 149 192 140 M32 198 Q112 207 192 198 M35 268 Q112 275 189 268"/>
             <path class="seam-thread" d="M84 34 Q112 42 140 34"/>
-          `;
+          </g>`;
         }
       },
       shorts: {
         label: '短裤', viewBox: '0 0 224 252', height: 252, quickTop: 258, pegs: [112],
         print: { top: 45, left: 45, width: 134, height: null, compact: true },
-        draw() {
-          return `
+        draw(item) {
+          const uid = artUid(item, 'shorts');
+          return `${fabricDefs(uid)}<g style="--cloth-fill:url(#fg-${uid})">
             <path class="cloth" d="M48 26 L176 26 C186 26 192 33 194 44 L202 150 L204 226 C204 235 198 240 190 240 L128 240 C121 240 117 235 116 228 L112 158 L108 228 C107 235 103 240 96 240 L34 240 C26 240 20 235 20 226 L22 150 L30 44 C32 33 38 26 48 26 Z"/>
             <path class="fabric-alt" d="M48 26 L176 26 C186 26 192 33 194 43 Q112 51 30 43 C32 33 38 26 48 26 Z"/>
-            <path class="seam" d="M80 180 L76 230 M144 180 L148 230" opacity="0.52"/>
-            <path class="seam" d="M25 228 Q58 232 98 228 M126 228 Q160 232 199 228" opacity="0.62"/>
-          `;
+            <path class="highlight" d="M43 30 Q112 38 181 30 L181 35 Q112 44 43 35 Z"/>
+            <path class="seam" d="M59 28 L59 44 M87 28 L87 45 M137 28 L137 45 M165 28 L165 44" opacity="0.5" style="stroke-width:1.8"/>
+            <path class="seam" d="M35 158 C47 171 64 177 88 180 M189 158 C177 171 160 177 136 180" opacity="0.42"/>
+            <path class="sheen" d="M36 171 C31 193 28 214 27 232 C34 235 42 235 50 234 C50 214 56 191 66 171 Z"/>
+            <path class="fold" d="M166 171 C171 193 175 214 176 232 C169 235 161 235 153 234 C153 214 147 191 138 171 Z"/>
+            <path class="deep-fold" d="M112 158 C108 170 105 182 103 194 C109 184 112 172 112 158 Z M112 158 C116 170 119 182 121 194 C115 184 112 172 112 158 Z"/>
+            <path class="seam" d="M80 180 L76 230 M144 180 L148 230" opacity="0.34"/>
+            <path class="seam-thread" d="M25 228 Q58 232 98 228 M126 228 Q160 232 199 228"/>
+          </g>`;
         }
       },
       dress: {
         label: '连衣裙', viewBox: '0 0 224 322', height: 322, quickTop: 328, pegs: [112],
         print: { top: 56, left: 45, width: 134, height: 202, compact: false },
-        draw() {
-          return `
+        draw(item) {
+          const uid = artUid(item, 'dress');
+          return `${fabricDefs(uid)}<g style="--cloth-fill:url(#fg-${uid})">
             <path class="cloth" d="M70 20 C84 18 98 21 112 34 C126 21 140 18 154 20 C166 22 175 30 180 46 C192 92 202 172 212 284 C211 298 199 309 184 307 C170 305 158 312 144 316 C130 320 116 311 102 307 C86 302 72 314 57 308 C42 302 25 306 14 288 C27 178 35 94 44 46 C49 30 58 22 70 20 Z"/>
+            <path class="sheen" d="M70 20 C84 18 98 21 112 34 C126 21 140 18 154 20 C166 22 175 30 180 46 C184 60 187 80 190 102 C178 70 165 46 145 38 C132 33 122 36 112 45 C102 36 92 33 79 38 C59 46 46 70 34 102 C37 80 40 60 44 46 C49 30 58 22 70 20 Z"/>
+            <path class="sheen" d="M48 178 C42 214 31 262 22 292 C31 299 42 302 53 302 C56 266 69 218 86 178 Z"/>
+            <path class="fold" d="M176 178 C182 214 193 262 202 292 C193 299 182 302 171 302 C168 266 155 218 138 178 Z"/>
+            <path class="fold" d="M72 262 C68 278 58 294 48 303 C62 306 77 298 88 262 Z"/>
+            <path class="deep-fold" d="M96 262 C94 280 89 296 82 305 C99 302 111 284 116 262 Z"/>
+            <path class="fold" d="M126 262 C132 282 142 298 156 305 C154 286 145 271 136 262 Z"/>
             <path class="seam-thread" d="M83 23 C95 28 104 32 112 37 C120 32 129 28 141 23"/>
-            <path class="seam" d="M47 170 Q112 180 177 170 M111 176 C101 166 91 168 95 175 C98 181 106 178 112 176 C122 166 132 168 128 175 C125 181 117 178 112 176 M112 176 L108 190 M112 176 L117 190" opacity="0.74"/>
-            <path class="seam" d="M72 277 Q68 294 61 304 M152 277 Q156 294 163 304 M112 282 L112 308" opacity="0.52"/>
-          `;
+            <path class="seam" d="M47 170 Q112 180 177 170" opacity="0.72"/>
+            <path d="M112 176 C101 165 89 166 92 175 C95 183 105 180 112 176 Z" style="fill:var(--fabric-hi);stroke:var(--ink-line);stroke-width:1.3"/>
+            <path d="M112 176 C123 165 135 166 132 175 C129 183 119 180 112 176 Z" style="fill:var(--fabric-hi);stroke:var(--ink-line);stroke-width:1.3"/>
+            <path class="seam" d="M112 176 L107 191 M112 176 L118 191" opacity="0.75"/>
+            <circle cx="112" cy="176" r="3.2" style="fill:var(--fabric-lo);stroke:var(--ink-line);stroke-width:1.1"/>
+            <path class="seam" d="M72 277 Q68 294 61 304 M152 277 Q156 294 163 304 M112 282 L112 308" opacity="0.34"/>
+            <path class="seam-thread" d="M28 287 C43 300 57 293 72 298 C88 304 102 295 112 295 C130 295 146 302 160 296 C174 291 188 299 202 286"/>
+          </g>`;
         }
       }
     };
@@ -580,11 +641,13 @@
     const ROWS = 2;
     const GOALS_PER_LINE = 5;
     const ROW_PITCH = 375;
-    const ROPE_TOP = 86;
-    const ROPE_SAG = 24;
+    const ROPE_TOP = 62;
+    const ROPE_SELF_SAG = 9;
+    const ROPE_LOAD_K = 0.038;
     const PEG_OFFSET = 20;
     const MIN_DESIGN_WIDTH = 1100;
-    const TOTAL_DESIGN_HEIGHT = ROW_PITCH + ROPE_TOP + ROPE_SAG + 352;
+    const TOTAL_DESIGN_HEIGHT = 880;
+    const GARMENT_WEIGHT = Object.freeze({ sheet: 0.85, trousers: 1.05, towel: 0.62, puffer: 1.35, shorts: 0.68, dress: 0.82 });
     let layoutScale = 1;
     const wall = document.getElementById('wall');
     const garmentsLayer = document.getElementById('garments');
@@ -670,15 +733,27 @@
       rafId = requestAnimationFrame(tick);
     }
 
-    function ropeGeometry(designWidth = lineStage.clientWidth || wall.clientWidth) {
-      const width = designWidth;
+    function buildRopeModel(width, loads = []) {
       const top = ROPE_TOP;
-      const sag = ROPE_SAG;
-      const yAt = (x) => {
-        const f = Math.max(0, Math.min(1, x / width));
-        return top + 4 * sag * f * (1 - f);
+      const yAt = (rawX) => {
+        const x = Math.max(0, Math.min(width, rawX));
+        const f = x / width;
+        let y = top + 4 * ROPE_SELF_SAG * f * (1 - f);
+        for (const load of loads) {
+          const anchor = Math.max(0, Math.min(width, load.x));
+          const influence = Math.min(x, anchor) * (width - Math.max(x, anchor)) / width;
+          y += load.weight * ROPE_LOAD_K * influence;
+        }
+        return y;
       };
-      return { width, top, sag, yAt };
+      let d = `M -24 ${top}`;
+      const steps = Math.ceil(width / 8);
+      for (let step = 0; step <= steps; step += 1) {
+        const x = width * (step / steps);
+        d += ` L ${x.toFixed(1)} ${yAt(x).toFixed(2)}`;
+      }
+      d += ` L ${(width + 24).toFixed(1)} ${top}`;
+      return { width, top, yAt, d };
     }
 
     function wallMetrics() {
@@ -690,23 +765,30 @@
       return { scale, designWidth: width / scale, wallWidth: width, wallHeight: height };
     }
 
-    function drawRope(designWidth, visibleCount = 0) {
-      const { width, top, sag } = ropeGeometry(designWidth);
-      const d = `M -24 ${top} Q ${width / 2} ${top + 2 * sag} ${width + 24} ${top}`;
+    function drawRope(designWidth, visibleCount = 0, models = []) {
       for (let line = 0; line < ROWS; line += 1) {
+        const model = models[line] ?? buildRopeModel(designWidth, []);
+        const d = model.d;
         const svg = document.getElementById(`rope-${line}`);
         // The first line always stays visible; hide only an unused second line.
         svg.style.display = line === 1 && visibleCount <= GOALS_PER_LINE ? 'none' : '';
         svg.style.top = `${line * ROW_PITCH}px`;
         svg.style.width = `${designWidth}px`;
-        svg.setAttribute('viewBox', `0 0 ${width} 230`);
-        document.getElementById(`rope-main-${line}`).setAttribute('d', d);
+        svg.setAttribute('viewBox', `0 0 ${model.width} 220`);
+        const main = document.getElementById(`rope-main-${line}`);
+        main.setAttribute('d', d);
+        main.setAttribute('stroke', '#85949a');
+        main.setAttribute('stroke-width', '3');
         const shadow = document.getElementById(`rope-shadow-${line}`);
         shadow.setAttribute('d', d);
-        shadow.setAttribute('transform', 'translate(0 1.6)');
+        shadow.setAttribute('stroke-width', '5.4');
+        shadow.setAttribute('transform', 'translate(0 1.8)');
         const shine = document.getElementById(`rope-shine-${line}`);
         shine.setAttribute('d', d);
-        shine.setAttribute('transform', 'translate(0 -0.7)');
+        shine.setAttribute('stroke', 'rgba(255,255,255,0.58)');
+        shine.setAttribute('stroke-width', '1.15');
+        shine.setAttribute('stroke-dasharray', '2.4 5.4');
+        shine.setAttribute('transform', 'translate(0 -0.75)');
       }
     }
 
@@ -729,6 +811,10 @@
       const left = g.x.value;
       g.el.style.left = `${left}px`;
       g.el.style.top = `${g.rowY.value}px`;
+      if (g.ropeModel && g.pegs) {
+        const baseY = g.ropeModel.yAt(left + W / 2);
+        for (const peg of g.pegs) peg.node.style.top = `${(g.ropeModel.yAt(left + W / 2 + peg.offset) - baseY).toFixed(2)}px`;
+      }
     }
 
     function layoutWall({ instant = false } = {}) {
@@ -737,10 +823,14 @@
       lineStage.style.width = `${metrics.designWidth}px`;
       lineStage.style.height = `${TOTAL_DESIGN_HEIGHT}px`;
       const visible = state.items.filter(matchesFilter);
-      drawRope(metrics.designWidth, visible.length);
-      if (!stageSpring.active) applyStageTransform(0);
       const lineItems = [visible.slice(0, GOALS_PER_LINE), visible.slice(GOALS_PER_LINE, ROWS * GOALS_PER_LINE)];
-      const { yAt } = ropeGeometry(metrics.designWidth);
+      const linePositions = lineItems.map((items) => computePositions(items.length, metrics.designWidth).lefts);
+      const ropeModels = lineItems.map((items, line) => buildRopeModel(metrics.designWidth, items.map((item, index) => ({
+        x: linePositions[line][index] + W / 2,
+        weight: GARMENT_WEIGHT[item.type] ?? 1,
+      }))));
+      drawRope(metrics.designWidth, visible.length, ropeModels);
+      if (!stageSpring.active) applyStageTransform(0);
       for (const item of state.items) {
         const el = elements.get(item.id);
         const g = motion.get(item.id);
@@ -753,9 +843,10 @@
         el.classList.remove('is-filtered');
         const row = index < GOALS_PER_LINE ? 0 : 1;
         const rowIndex = index % GOALS_PER_LINE;
-        const rowLefts = computePositions(lineItems[row].length, metrics.designWidth).lefts;
+        const rowLefts = linePositions[row];
         const targetX = rowLefts[rowIndex];
-        const targetY = row * ROW_PITCH + yAt(targetX + W / 2) - PEG_OFFSET;
+        g.ropeModel = ropeModels[row];
+        const targetY = row * ROW_PITCH + ropeModels[row].yAt(targetX + W / 2) - PEG_OFFSET;
         if (instant || g.x.value == null || reducedMotion) {
           g.x.value = targetX;
           g.x.target = targetX;
@@ -798,7 +889,7 @@
             <div class="sway">
               <div class="lift">
                 <button class="card-hit" style="height:${art.height}px" type="button" aria-label="${item.name}（${art.label}），${item.progress}%，${item.statusLabel}。点击查看详情。">
-                  <svg class="art-svg" viewBox="${art.viewBox}" aria-hidden="true">${art.draw()}</svg>
+                  <svg class="art-svg" viewBox="${art.viewBox}" aria-hidden="true">${art.draw(item)}</svg>
                   <span class="print ${art.print.compact ? 'is-compact' : ''}" style="${printStyle}">
                     <span class="status-line ${item.status === 'blocked' ? 'status-blocked' : ''}"><i class="status-dot"></i>${item.statusShort}</span>
                     <span class="project-name">${item.name}</span>
@@ -833,9 +924,12 @@
     }
 
     function registerMotion(item, el) {
+      const art = ART[item.type] || ART.dress;
       const g = {
         id: item.id, item, el,
         arriveEl: el.querySelector('.arrive'), swayEl: el.querySelector('.sway'),
+        pegs: [...el.querySelectorAll('.peg')].map((node, index) => ({ node, offset: (art.pegs[index] ?? 112) - 112 })),
+        ropeModel: null,
         x: makeSpring(null, null, SPRINGS.reflow, false),
         rowY: makeSpring(null, null, SPRINGS.reflow, false),
         enter: makeSpring(0, 0, SPRINGS.arrival, false),
@@ -1053,7 +1147,7 @@
       const vars = makeToneVars(item.tone);
       Object.entries(vars).forEach(([key, value]) => drawer.style.setProperty(`--${key}`, value));
       const miniArt = ART[item.type] || ART.dress;
-      document.getElementById('drawer-mark').innerHTML = `<svg class="art-svg" viewBox="${miniArt.viewBox}" aria-hidden="true">${miniArt.draw()}</svg>`;
+      document.getElementById('drawer-mark').innerHTML = `<svg class="art-svg" viewBox="${miniArt.viewBox}" aria-hidden="true">${miniArt.draw(item)}</svg>`;
       document.getElementById('drawer-project').textContent = item.name;
       const drawerGoal = document.getElementById('drawer-goal');
       drawerGoal.textContent = item.goal;

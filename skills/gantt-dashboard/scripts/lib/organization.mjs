@@ -963,10 +963,27 @@ export function organizationPresentation(projectHome, {
 }
 
 async function stopLegacyServer({ projectHome, stopServerImpl }) {
-  if (typeof stopServerImpl !== 'function') return;
+  if (typeof stopServerImpl !== 'function') return null;
   const registryPath = path.join(legacyDashboardDir(projectHome), 'server.json');
-  if (!fs.existsSync(registryPath)) return;
-  await stopServerImpl({ home: projectHome });
+  if (!fs.existsSync(registryPath)) return null;
+  let registry = null;
+  try {
+    registry = JSON.parse(fs.readFileSync(registryPath, 'utf8'));
+  } catch {
+    registry = null;
+  }
+  const stopped = await stopServerImpl({ home: projectHome });
+  if (!stopped?.stopped) return null;
+  try {
+    const publicUrl = new URL(stopped.url ?? registry?.url ?? '');
+    const port = Number(publicUrl.port);
+    if (!['127.0.0.1', 'localhost'].includes(publicUrl.hostname) || !Number.isInteger(port) || port <= 0) {
+      return null;
+    }
+    return { port, url: publicUrl.toString() };
+  } catch {
+    return null;
+  }
 }
 
 function repairGoalDocument(home, storeId) {
@@ -1103,7 +1120,7 @@ export async function organizeProjectOnUse({
       error: validation.reason,
     };
   }
-  await stopLegacyServer({ projectHome: resolvedHome, stopServerImpl });
+  const legacyServer = await stopLegacyServer({ projectHome: resolvedHome, stopServerImpl });
   const manifest = ensureStoreOwnershipAtRoot(currentDir, resolvedHome);
   try {
     const migration = migrateLegacy({
@@ -1124,7 +1141,7 @@ export async function organizeProjectOnUse({
     });
     writeOwnedJson(resolvedHome, ORGANIZATION_REPORT_FILENAME, report, 'organization-report');
     setOwnershipLastCheckedVersion(resolvedHome, version);
-    return report;
+    return legacyServer ? { ...report, restartServer: legacyServer } : report;
   } catch (error) {
     fs.rmSync(currentDir, { recursive: true, force: true });
     throw error;

@@ -2099,7 +2099,24 @@ export async function runCli(argv, {
         const version = packageVersion();
         if (!manifest || manifest.lastCheckedVersion !== version) {
           const { organizeProjectOnUse } = await import('./organization.mjs');
-          await organizeProjectOnUse({ projectHome, version, now: now(), stopServerImpl: stopServer });
+          const organization = await organizeProjectOnUse({
+            projectHome,
+            version,
+            now: now(),
+            stopServerImpl: stopServer,
+          });
+          if (organization?.restartServer?.port && !['stop', 'serve'].includes(command)) {
+            try {
+              await ensureServer({
+                home: projectHome,
+                port: organization.restartServer.port,
+                open: 'none',
+                now: now(),
+              });
+            } catch {
+              // Store migration already succeeded; do not block the user's command.
+            }
+          }
         }
       }
     }

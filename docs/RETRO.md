@@ -1927,3 +1927,16 @@ README evidence tables.
 Where lessons live: `docs/tickets/T88-v1-goal-migration.md`,
 `docs/releases/v3.1.1.md`, `docs/releases/v3.1.1-retro.md`, and the
 organization-migration regression tests.
+
+## 2026-12-29 — v3.1.2 Preserve Dashboard URL Across Upgrade
+
+- Stopping a live process is not enough during migration; preserve any URL
+  already shown to the user and restart the upgraded dashboard on that port.
+- Restart only healthy owned servers during normal use, after migration and
+  report persistence complete; skip explicit stop/serve commands.
+- Cover process lifecycle with a real child-server integration test, not only
+  registry/state unit tests.
+
+Where lessons live: `docs/tickets/T90-preserve-dashboard-port.md`,
+`docs/releases/v3.1.2.md`, `docs/releases/v3.1.2-retro.md`, and
+`test/organization-restart.test.mjs`.

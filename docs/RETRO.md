@@ -1921,6 +1921,8 @@ README evidence tables.
   stores already processed by the buggy version.
 - Validate real legacy fixtures at the semantic level, not only file movement
   and hashes; `goalState.status` must stay confirmed.
+- Preserve unresolved candidates across version rescans and re-detect residual
+  entries in a partially migrated legacy directory.
 
 Where lessons live: `docs/tickets/T88-v1-goal-migration.md`,
 `docs/releases/v3.1.1.md`, `docs/releases/v3.1.1-retro.md`, and the

@@ -564,7 +564,7 @@ function normalizeCandidateForReport(candidate) {
   };
 }
 
-function mergeCandidateHistory(previous, current, nowValue) {
+function mergeCandidateHistory(previous, current, nowValue, projectRoot) {
   const previousById = new Map((previous?.candidates ?? []).map((item) => [item.id, item]));
   const currentIds = new Set(current.map((item) => item.id));
   const merged = current.map((candidate) => {
@@ -578,7 +578,17 @@ function mergeCandidateHistory(previous, current, nowValue) {
     if (['accepted', 'rejected'].includes(old.state)) {
       const normalized = normalizeCandidateForReport(old);
       if (normalized) merged.push(normalized);
+      continue;
     }
+    let sourceExists = false;
+    try {
+      sourceExists = fs.existsSync(absoluteFromRelative(projectRoot, old.relativePath));
+    } catch {
+      sourceExists = false;
+    }
+    if (!sourceExists) continue;
+    const normalized = normalizeCandidateForReport(old);
+    if (normalized) merged.push(normalized);
   }
   const newPending = merged.some((item) => (
     item.state === 'pending'
@@ -589,6 +599,64 @@ function mergeCandidateHistory(previous, current, nowValue) {
     hasNewPending: newPending,
     generatedAt: nowValue,
   };
+}
+
+function scanLegacyResiduals(legacyDir) {
+  if (!fs.existsSync(legacyDir)) return [];
+  const candidates = [];
+  for (const entry of walkLegacy(legacyDir)) {
+    if (entry.type === 'symlink' || entry.type === 'other') {
+      const relativePath = `.gantt-dashboard/${entry.relative}`;
+      candidates.push(candidateFromUnsupportedEntry(
+        entry,
+        relativePath,
+        'legacy_unsupported_entry',
+        'Legacy store contains a symbolic link or special file.',
+        `recovery/reviewed/${candidateId('legacy_unsupported_entry', relativePath).slice(4, 12)}/${entry.relative}`,
+      ));
+      continue;
+    }
+    if (entry.type === 'directory') {
+      if (isAllowedLegacyDirectory(entry.relative) || fs.readdirSync(entry.absolute).length === 0) {
+        continue;
+      }
+      const relativePath = `.gantt-dashboard/${entry.relative}`;
+      const id = candidateId('legacy_unknown_directory', relativePath);
+      candidates.push(candidateFromSnapshot({
+        relativePath,
+        absolutePath: entry.absolute,
+        sourceKind: 'legacy_unknown_directory',
+        detectedBy: ['legacy-store-validation'],
+        reason: 'Unknown directory inside the legacy tracking store.',
+        uncertainty: 'The directory is not part of the known Gantt Dashboard layout.',
+        confidence: 'low',
+        suggestedDestination: `recovery/reviewed/${id.slice(4, 12)}/${entry.relative}`,
+      }));
+      continue;
+    }
+    const dirName = path.posix.dirname(entry.relative);
+    const allowedLocation = dirName === '.' || /^boards\/[a-z0-9][a-z0-9-]{0,47}$/.test(dirName);
+    const base = path.posix.basename(entry.relative);
+    const known = allowedLocation && (
+      ARTIFACT_KINDS.has(base)
+      || base === STORE_GITIGNORE_FILENAME
+      || /\.corrupt-\d|\.tmp-\d/.test(base)
+    );
+    if (known) continue;
+    const relativePath = `.gantt-dashboard/${entry.relative}`;
+    const id = candidateId('legacy_unknown_file', relativePath);
+    candidates.push(candidateFromSnapshot({
+      relativePath,
+      absolutePath: entry.absolute,
+      sourceKind: 'legacy_unknown_file',
+      detectedBy: ['legacy-store-name-scan'],
+      reason: 'Unknown file inside the legacy tracking store.',
+      uncertainty: 'The file is not part of the known Gantt Dashboard artifact set.',
+      confidence: 'low',
+      suggestedDestination: `recovery/reviewed/${id.slice(4, 12)}/${entry.relative}`,
+    }));
+  }
+  return candidates;
 }
 
 function scanKnownFile(filePath, relativePath) {
@@ -834,7 +902,7 @@ function buildReport(projectHome, manifest, candidates, {
 }) {
   const nowValue = isoNow(now);
   const normalized = candidates.map(normalizeCandidateForReport).filter(Boolean);
-  const merged = mergeCandidateHistory(previous, normalized, nowValue);
+  const merged = mergeCandidateHistory(previous, normalized, nowValue, projectHome);
   const pendingCount = merged.candidates.filter((item) => item.state === 'pending').length;
   return {
     owner: OWNERSHIP_OWNER,
@@ -980,6 +1048,7 @@ export async function organizeProjectOnUse({
     repairMigratedGoalDocuments(resolvedHome, manifest.storeId);
     const previous = readOrganizationReport(resolvedHome);
     let migration = { candidates: [], migrated: 0 };
+    let residual = [];
     if (fs.existsSync(legacyDir)) {
       const validation = validateLegacyStore(resolvedHome, legacyDir);
       if (validation.valid) {
@@ -990,11 +1059,14 @@ export async function organizeProjectOnUse({
           storeId: manifest.storeId,
           now,
         });
+      } else {
+        residual = scanLegacyResiduals(legacyDir);
       }
     }
     const scattered = scanScatteredCandidates(resolvedHome, manifest.storeId);
     const report = buildReport(resolvedHome, manifest, [
       ...migration.candidates,
+      ...residual,
       ...scattered,
     ], {
       now,

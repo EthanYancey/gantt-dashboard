@@ -183,7 +183,7 @@ Do not change update settings unless I explicitly agree.
 
 | 区域 | 已验证证据 | 范围 |
 |---|---|---|
-| 自动测试 | `npm test`：261 项本地测试，260 通过，1 项受保护验收跳过；`npm run test:relay`：107 通过 | Node.js 20/22/24 CI |
+| 自动测试 | `npm test`：262 项本地测试，261 通过，1 项受保护验收跳过；`npm run test:relay`：107 通过 | Node.js 20/22/24 CI |
 | 浏览器回归 | `npm run test:browser`：本机 33/35 通过；2 项固定端口测试被现有本地进程占用 `127.0.0.1:4277`，干净 CI runner 仍是完整门禁；覆盖看板、分享、额度、账单、退款、反馈、查看页、响应式和离线 Demo | Playwright Chromium |
 | 性能 | 空闲服务：**80.5 MB RSS**；真实项目 `workflow inspect`：中位 **95.1 ms** | 本机 macOS 观察 |
 | 包体 | npm 压缩包 **0.54 MB**，解压约 **1.83 MB**，74 个文件 | `npm pack` |

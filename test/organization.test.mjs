@@ -337,6 +337,32 @@ test('ambiguous candidates are reported once, then CLI decisions move or reject 
   }
 });
 
+test('pending candidates survive a later version rescan without duplication', async () => {
+  const root = tempDir();
+  try {
+    const legacy = await makeLegacyProject(root);
+    fs.writeFileSync(path.join(legacy, 'review-later.txt'), 'keep for review\n', 'utf8');
+    const first = await organizeProjectOnUse({
+      projectHome: root,
+      version: '99.0.0',
+      now: NOW,
+    });
+    assert.equal(first.candidates.length, 1);
+    assert.equal(first.candidates[0].relativePath, '.gantt-dashboard/review-later.txt');
+    const second = await organizeProjectOnUse({
+      projectHome: root,
+      version: '99.0.1',
+      now: NOW,
+    });
+    assert.equal(second.candidates.length, 1);
+    assert.equal(second.candidates[0].id, first.candidates[0].id);
+    assert.equal(second.candidates[0].state, 'pending');
+    assert.equal(fs.existsSync(path.join(legacy, 'review-later.txt')), true);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('invalid legacy stores, conflicts, symlinks, and sibling projects are never moved', async () => {
   const root = tempDir();
   const sibling = tempDir();

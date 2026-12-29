@@ -1956,3 +1956,10 @@ Where lessons live: `SPEC.md` section 11, `docs/releases/v4.0.0.md`, `docs/relea
 - Treat long real project names and narrow side panels as first-class browser acceptance cases.
 
 Where lessons live: `docs/releases/v4.0.1.md`, `docs/releases/v4.0.1-retro.md`, and `browser-tests/wall.spec.mjs`.
+
+## 2026-12-30 — v4.0.2 Adapter Distribution Validation
+
+- Validate packaged adapters with their real CLIs/runtimes: `code --install-extension`, full Chromium extension loading, and signed `.app` launch.
+- Keep marketplace publication, Developer ID notarization, and cross-platform native overlays as explicit external rollout gates.
+
+Where lessons live: `docs/releases/v4.0.2.md`, `docs/releases/v4.0.2-retro.md`, and `skills/gantt-dashboard/integrations/`.

@@ -7,4 +7,10 @@ swift build -c release
 .build/release/GanttWallCompanion
 ```
 
-The menu bar shirt toggles the overlay, reloads the wall, or quits. The overlay loads the same loopback wall and action API; it is an independent process, not an injected Codex child window. Signing and notarization are required for distribution.
+To build a proper menu-bar `.app` bundle with ad-hoc signing:
+
+```bash
+scripts/build-app.sh "$PWD/Gantt Wall.app"
+```
+
+The menu bar shirt toggles the overlay, reloads the wall, or quits. The overlay loads the same loopback wall and action API; it is an independent process, not an injected Codex child window. Ad-hoc signing is suitable for local verification; Developer ID signing and notarization are required for distribution.

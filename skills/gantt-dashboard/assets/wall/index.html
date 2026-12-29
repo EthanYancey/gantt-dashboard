@@ -76,6 +76,9 @@
     .local-state { margin-left: auto; display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 13px; font-weight: 550; white-space: nowrap; }
     .local-state svg { width: 14px; height: 14px; color: var(--success); }
     .local-state .dot-sep { color: #a6b4ba; margin: 0 2px; }
+    .cloud-sync { border: 1px solid #d6dfe2; background: #fff; color: #344a54; border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 12px; font-weight: 650; cursor: pointer; }
+    .cloud-sync:hover { background: #fff3ee; border-color: #ebc4b8; color: #933a2d; }
+    .cloud-status { color: var(--muted); font-size: 12px; }
 
     /* Wall */
     .wall {
@@ -337,6 +340,8 @@
       <div class="local-state">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
         <span>仅在本机</span><span class="dot-sep">·</span><span>刚刚同步</span>
+        <button class="cloud-sync" id="cloud-sync" type="button">云端同步</button>
+        <span class="cloud-status" id="cloud-status"></span>
       </div>
     </header>
 
@@ -1289,6 +1294,24 @@
     toastUndo.addEventListener('click', undoLast);
     window.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeDrawer(); });
     window.addEventListener('resize', () => layoutWall());
+
+    async function syncCloud() {
+      const button = document.getElementById('cloud-sync');
+      const status = document.getElementById('cloud-status');
+      button.disabled = true;
+      status.textContent = '同步中…';
+      try {
+        const response = await fetch('/api/wall/cloud-sync', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result?.error || '云端同步失败');
+        status.textContent = result.status === 'synced' ? '已同步云端' : result.status === 'disconnected' ? '未连接云端' : result.status === 'free' ? '免费版仅本机' : result.status === 'conflict' ? '云端版本冲突' : result.status === 'key_mismatch' ? '云端密钥不匹配' : '同步完成';
+      } catch (error) {
+        status.textContent = error.message || '云端同步失败';
+      } finally {
+        button.disabled = false;
+      }
+    }
+    document.getElementById('cloud-sync').addEventListener('click', syncCloud);
 
     // Demo-only cursor and choreography hooks. Regular users get normal pointer interaction.
     const cursorEl = document.getElementById('demo-cursor');

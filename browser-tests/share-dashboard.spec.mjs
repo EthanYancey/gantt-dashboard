@@ -70,10 +70,10 @@ test('share panel syncs existing browser email sign-in before OTP', async ({
           account: { email: 'owner@example.com' },
           entitlement: {
             active: true,
-            kind: 'single',
+            kind: 'member',
             activeUntil: '2027-01-17T00:00:00.000Z',
             activeLinks: 0,
-            activeLinkLimit: 1,
+            activeLinkLimit: 10,
             newLinkCredits: 1,
           },
         }), {
@@ -286,23 +286,11 @@ test('share panel signs in, creates links, and routes link management to Cloud l
           account: { email: 'owner@example.com' },
           entitlement: {
             active: true,
-            kind: 'both',
+            kind: 'member',
             activeUntil: '2027-01-17T00:00:00.000Z',
             activeLinks: 1,
-            activeLinkLimit: 5,
+            activeLinkLimit: 10,
             newLinkCredits: 29,
-            subscription: {
-              active: true,
-              activeUntil: '2027-01-17T00:00:00.000Z',
-              activeLinkLimit: 5,
-              newLinkCredits: 29,
-            },
-            experience: {
-              active: true,
-              activeUntil: '2026-12-25T00:00:00.000Z',
-              activeLinkLimit: 1,
-              newLinkCredits: 0,
-            },
           },
         }), {
           status: 200,

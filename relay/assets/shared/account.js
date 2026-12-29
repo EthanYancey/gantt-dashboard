@@ -338,13 +338,9 @@ export function createAccountMenu(root, options = {}) {
       0,
       Math.min(activeLinkLimit, Number(entitlement.activeLinks) || 0),
     );
-    const expiries = [];
-    if (entitlement.subscription?.activeUntil) {
-      expiries.push(`订阅 ${formatDay(entitlement.subscription.activeUntil)}`);
-    }
-    if (entitlement.experience?.activeUntil) {
-      expiries.push(`体验 ${formatDay(entitlement.experience.activeUntil)}`);
-    }
+    const expiries = entitlement.activeUntil
+      ? [`会员 ${formatDay(entitlement.activeUntil)}`]
+      : [];
 
     root.querySelector('#account-email').textContent = account.email;
     root.querySelector('#account-popover-email').textContent = account.email;

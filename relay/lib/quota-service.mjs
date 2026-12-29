@@ -2,25 +2,14 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { QUOTA_PLANS, plansForEntitlementKind } from './quota-plans.mjs';
+import { ACTIVE_LINK_LIMIT, QUOTA_PLANS, plansForEntitlementKind } from './quota-plans.mjs';
 
-export { QUOTA_PLANS };
+export { ACTIVE_LINK_LIMIT, QUOTA_PLANS };
 
 const SUBSCRIPTION_PLANS = new Set(plansForEntitlementKind('subscription'));
 const EXPERIENCE_PLANS = new Set(plansForEntitlementKind('experience'));
-const SUBSCRIPTION_LINK_LIMIT = Math.max(
-  ...[...SUBSCRIPTION_PLANS].map(
-    (plan) => Number(QUOTA_PLANS[plan].activeLinkLimit),
-  ),
-);
-const EXPERIENCE_CREDIT_CAP = Math.max(
-  ...[...EXPERIENCE_PLANS].map((plan) => Number(QUOTA_PLANS[plan].credits)),
-);
-const EXPERIENCE_LINK_LIMIT = Math.max(
-  ...[...EXPERIENCE_PLANS].map(
-    (plan) => Number(QUOTA_PLANS[plan].activeLinkLimit),
-  ),
-);
+const UNIFIED_KIND = 'subscription';
+const PLAN_ORDER = ['monthly', 'annual', 'single'];
 const EMAIL_VERIFICATION_TTL_MS = 10 * 60 * 1000;
 const LOCAL_CONNECT_CODE_TTL_MS = 10 * 60 * 1000;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -229,6 +218,13 @@ function initializeSchema(db) {
       PRIMARY KEY (account_id, kind)
     );
 
+    CREATE TABLE IF NOT EXISTS wall_snapshots (
+      account_id TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+      envelope TEXT NOT NULL,
+      revision INTEGER NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS local_connect_codes (
       code_hash TEXT PRIMARY KEY,
       account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
@@ -337,7 +333,7 @@ function initializeSchema(db) {
       )
       WHERE purchase_email IS NULL;
     UPDATE accounts
-      SET active_link_limit = 5
+      SET active_link_limit = ${ACTIVE_LINK_LIMIT}
       WHERE active_link_limit = 0 AND active_until IS NOT NULL;
   `);
 }
@@ -421,6 +417,11 @@ export function createQuotaService({
         SELECT 1 FROM account_entitlements e WHERE e.account_id = a.id
       )
       ORDER BY a.id ASC
+    `),
+    listAccountsWithEntitlement: db.prepare(`
+      SELECT DISTINCT account_id
+      FROM account_entitlements
+      ORDER BY account_id ASC
     `),
     insertAccount: db.prepare(`
       INSERT INTO accounts
@@ -578,6 +579,24 @@ export function createQuotaService({
       FROM account_entitlements
       WHERE account_id = ? AND kind = ?
     `),
+    findWallSnapshot: db.prepare(`
+      SELECT account_id, envelope, revision, updated_at
+      FROM wall_snapshots
+      WHERE account_id = ?
+    `),
+    upsertWallSnapshot: db.prepare(`
+      INSERT INTO wall_snapshots
+        (account_id, envelope, revision, updated_at)
+      VALUES (?, ?, ?, ?)
+      ON CONFLICT(account_id) DO UPDATE SET
+        envelope = excluded.envelope,
+        revision = excluded.revision,
+        updated_at = excluded.updated_at
+    `),
+    deleteAccountEntitlement: db.prepare(`
+      DELETE FROM account_entitlements
+      WHERE account_id = ? AND kind = ?
+    `),
     upsertAccountEntitlement: db.prepare(`
       INSERT INTO account_entitlements
         (account_id, kind, active_until, link_limit, credits_remaining,
@@ -602,14 +621,6 @@ export function createQuotaService({
       WHERE account_id = ? AND status = 'paid'
         AND paid_at IS NOT NULL
       ORDER BY paid_at ASC, id ASC
-    `),
-    listActiveSubscriptionPlansByAccount: db.prepare(`
-      SELECT plan
-      FROM quota_orders
-      WHERE account_id = ? AND status = 'paid' AND paid_at IS NOT NULL
-        AND plan IN (${[...SUBSCRIPTION_PLANS].map(() => '?').join(', ')})
-        AND paid_at >= COALESCE(?, '')
-      GROUP BY plan
     `),
     markRefundPending: db.prepare(`
       UPDATE quota_orders
@@ -772,66 +783,36 @@ export function createQuotaService({
     );
   }
 
-  function entitlementBucket(row, current, kind) {
-    const active = Boolean(row?.active_until && row.active_until > current);
-    return {
-      active,
-      activeUntil: active ? row.active_until : null,
-      activeLinkLimit: active ? Number(row.link_limit) || 0 : 0,
-      newLinkCredits: active ? Math.max(0, Number(row.credits_remaining) || 0) : 0,
-      kind,
-    };
-  }
-
-  function activePlanLabels(accountId, rows, subscription, experience) {
+  function activePlanLabels(accountId, epoch) {
+    const orders = statements.listPaidOrdersByAccount
+      .all(accountId)
+      .filter((order) => !epoch || order.paid_at >= epoch);
     const labels = [];
-    if (subscription.active) {
-      const subscriptionEpoch = rows.subscription?.epoch_started_at ?? '';
-      const activePlans = new Set(
-        statements.listActiveSubscriptionPlansByAccount
-          .all(accountId, ...SUBSCRIPTION_PLANS, subscriptionEpoch)
-          .map((order) => order.plan),
-      );
-      for (const [plan, definition] of Object.entries(QUOTA_PLANS)) {
-        if (definition.entitlementKind !== 'subscription') continue;
-        if (activePlans.has(plan)) labels.push(definition.receiptLabel);
-      }
-      if (!labels.length) labels.push('订阅');
-    }
-    if (experience.active) {
-      const label = QUOTA_PLANS.single.receiptLabel;
-      if (!labels.includes(label)) labels.push(label);
+    for (const plan of PLAN_ORDER) {
+      if (!orders.some((order) => order.plan === plan)) continue;
+      labels.push(QUOTA_PLANS[plan].receiptLabel);
     }
     return labels;
   }
 
   function entitlementFromAccount(account, current, { includePlanLabels = false } = {}) {
-    const rows = entitlementRows(account.id);
-    const subscription = entitlementBucket(rows.subscription, current, 'subscription');
-    const experience = entitlementBucket(rows.experience, current, 'experience');
-    const active = subscription.active || experience.active;
-    const kind = subscription.active && experience.active
-      ? 'both'
-      : subscription.active
-        ? 'subscription'
-        : experience.active
-          ? 'single'
-          : 'none';
-    const activeExpiries = [
-      subscription.active ? subscription.activeUntil : null,
-      experience.active ? experience.activeUntil : null,
-    ].filter(Boolean).sort();
+    const row = entitlementRows(account.id)[UNIFIED_KIND];
+    const active = Boolean(row?.active_until && row.active_until > current);
     return {
       active,
-      kind,
-      activeUntil: activeExpiries.at(-1) ?? null,
-      activeLinkLimit: Math.max(subscription.activeLinkLimit, experience.activeLinkLimit),
-      newLinkCredits: subscription.newLinkCredits + experience.newLinkCredits,
+      kind: active ? 'member' : 'none',
+      activeUntil: active ? row.active_until : null,
+      activeLinkLimit: active ? Number(row.link_limit) || 0 : 0,
+      newLinkCredits: active ? Math.max(0, Number(row.credits_remaining) || 0) : 0,
       ...(includePlanLabels
-        ? { planLabels: activePlanLabels(account.id, rows, subscription, experience) }
+        ? { planLabels: active ? activePlanLabels(account.id, row.epoch_started_at) : [] }
         : {}),
-      subscription,
-      experience,
+      membership: {
+        active,
+        activeUntil: active ? row.active_until : null,
+        activeLinkLimit: active ? Number(row.link_limit) || 0 : 0,
+        newLinkCredits: active ? Math.max(0, Number(row.credits_remaining) || 0) : 0,
+      },
     };
   }
 
@@ -885,10 +866,6 @@ export function createQuotaService({
     };
   }
 
-  function entitlementKindForPlan(plan) {
-    return QUOTA_PLANS[plan]?.entitlementKind ?? 'subscription';
-  }
-
   function ordersForEntitlementKind(orders, kind) {
     const plans = kind === 'experience' ? EXPERIENCE_PLANS : SUBSCRIPTION_PLANS;
     return orders.filter((order) => plans.has(order.plan));
@@ -906,14 +883,13 @@ export function createQuotaService({
     return activeUntil;
   }
 
-  function prepareEntitlementBucket({ accountId, plan, paidAt }) {
-    const kind = entitlementKindForPlan(plan);
-    const row = statements.findAccountEntitlement.get(accountId, kind);
+  function prepareEntitlementBucket({ accountId, paidAt }) {
+    const row = statements.findAccountEntitlement.get(accountId, UNIFIED_KIND);
     const active = Boolean(row?.active_until && row.active_until > paidAt);
     if (active) return;
     statements.upsertAccountEntitlement.run(
       accountId,
-      kind,
+      UNIFIED_KIND,
       null,
       0,
       0,
@@ -924,85 +900,38 @@ export function createQuotaService({
   }
 
   function recomputeAccountEntitlement(accountId, updatedAt = nowIso(now)) {
-    const account = accountFromRow(statements.findAccountById.get(accountId));
-    const rows = entitlementRows(accountId);
+    const row = statements.findAccountEntitlement.get(accountId, UNIFIED_KIND);
+    const epoch = row?.epoch_started_at ?? null;
     const orders = statements.listPaidOrdersByAccount.all(accountId);
-
-    const subscriptionRow = rows.subscription ?? null;
-    const subscriptionEpoch = subscriptionRow?.epoch_started_at ?? null;
-    const subscriptionOrders = ordersForEntitlementKind(orders, 'subscription');
-    const subscriptionUntil = calculateBucketUntil(
-      subscriptionOrders,
-      subscriptionEpoch,
-    );
-    const subscriptionPurchased = subscriptionOrders
-      .filter((order) => !subscriptionEpoch || order.paid_at >= subscriptionEpoch)
+    const scopedOrders = orders.filter((order) => !epoch || order.paid_at >= epoch);
+    const activeUntil = calculateBucketUntil(scopedOrders, epoch);
+    const subscriptionPurchased = ordersForEntitlementKind(scopedOrders, 'subscription')
       .reduce((sum, order) => sum + Number(order.credits), 0);
-    const subscriptionUsed = Math.max(0, Number(subscriptionRow?.credits_used ?? 0));
-    const subscriptionActive = Boolean(
-      subscriptionUntil && subscriptionUntil > updatedAt,
-    );
-    const subscriptionRemaining = subscriptionActive
-      ? Math.max(0, subscriptionPurchased - subscriptionUsed)
+    const experienceCredit = ordersForEntitlementKind(scopedOrders, 'experience').length
+      ? 1
       : 0;
-    const subscriptionLinkLimit = subscriptionActive
-      ? SUBSCRIPTION_LINK_LIMIT
-      : 0;
+    const purchased = subscriptionPurchased + experienceCredit;
+    const used = Math.max(0, Number(row?.credits_used ?? 0));
+    const active = Boolean(activeUntil && activeUntil > updatedAt);
+    const remaining = active ? Math.max(0, purchased - used) : 0;
+    const linkLimit = active ? Number(QUOTA_PLANS.monthly.activeLinkLimit) : 0;
     statements.upsertAccountEntitlement.run(
       accountId,
-      'subscription',
-      subscriptionUntil,
-      subscriptionLinkLimit,
-      subscriptionRemaining,
-      subscriptionUsed,
-      subscriptionEpoch,
+      UNIFIED_KIND,
+      activeUntil,
+      linkLimit,
+      remaining,
+      used,
+      epoch,
       updatedAt,
     );
-
-    const experienceRow = rows.experience ?? null;
-    const experienceEpoch = experienceRow?.epoch_started_at ?? null;
-    const experienceOrders = ordersForEntitlementKind(orders, 'experience');
-    const experienceUntil = calculateBucketUntil(experienceOrders, experienceEpoch);
-    const experienceUsed = Math.min(
-      EXPERIENCE_CREDIT_CAP,
-      Math.max(0, Number(experienceRow?.credits_used ?? 0)),
-    );
-    const experienceActive = Boolean(
-      experienceUntil && experienceUntil > updatedAt,
-    );
-    const experienceRemaining = experienceActive
-      ? Math.max(0, EXPERIENCE_CREDIT_CAP - experienceUsed)
-      : 0;
-    const experienceLinkLimit = experienceActive ? EXPERIENCE_LINK_LIMIT : 0;
-    statements.upsertAccountEntitlement.run(
-      accountId,
-      'experience',
-      experienceUntil,
-      experienceLinkLimit,
-      experienceRemaining,
-      experienceUsed,
-      experienceEpoch,
-      updatedAt,
-    );
-
-    const activeUntil = [subscriptionUntil, experienceUntil]
-      .filter(Boolean)
-      .sort()
-      .at(-1) ?? null;
-    const activeLinkLimit = Math.max(
-      subscriptionLinkLimit,
-      experienceLinkLimit,
-    );
-    const newLinkCredits = subscriptionRemaining + experienceRemaining;
-    const epochs = [subscriptionEpoch, experienceEpoch]
-      .filter(Boolean)
-      .sort();
+    statements.deleteAccountEntitlement.run(accountId, 'experience');
     statements.projectLegacyAccountEntitlement.run(
       activeUntil,
-      activeLinkLimit,
-      newLinkCredits,
-      subscriptionUsed + experienceUsed,
-      epochs[0] ?? null,
+      linkLimit,
+      remaining,
+      used,
+      epoch,
       updatedAt,
       accountId,
     );
@@ -1175,56 +1104,18 @@ export function createQuotaService({
       for (const accountRow of statements.listAccountsNeedingEntitlementMigration.all()) {
         const orders = statements.listPaidOrdersByAccount.all(accountRow.id);
         if (!orders.length) continue;
-        const epoch = accountRow.credit_epoch_started_at;
-        const scopedOrders = orders.filter(
-          (order) => !epoch || order.paid_at >= epoch,
-        );
-        const subscriptionOrders = ordersForEntitlementKind(
-          scopedOrders,
-          'subscription',
-        );
-        const experienceOrders = ordersForEntitlementKind(
-          scopedOrders,
-          'experience',
-        );
-        const subscriptionPurchased = subscriptionOrders.reduce(
-          (sum, order) => sum + Number(order.credits),
-          0,
-        );
         const totalUsed = Math.max(0, Number(accountRow.credits_used) || 0);
-        const experienceUsed = experienceOrders.length
-          ? Math.min(EXPERIENCE_CREDIT_CAP, totalUsed)
-          : 0;
-        const subscriptionUsed = subscriptionOrders.length
-          ? Math.min(subscriptionPurchased, Math.max(0, totalUsed - experienceUsed))
-          : 0;
-        if (subscriptionOrders.length) {
-          statements.upsertAccountEntitlement.run(
-            accountRow.id,
-            'subscription',
-            null,
-            0,
-            0,
-            subscriptionUsed,
-            epoch ?? subscriptionOrders[0].paid_at,
-            accountRow.updated_at,
-          );
-        }
-        if (experienceOrders.length) {
-          statements.upsertAccountEntitlement.run(
-            accountRow.id,
-            'experience',
-            null,
-            0,
-            0,
-            experienceUsed,
-            epoch ?? experienceOrders[0].paid_at,
-            accountRow.updated_at,
-          );
-        }
-        if (subscriptionOrders.length || experienceOrders.length) {
-          recomputeAccountEntitlement(accountRow.id, nowIso(now));
-        }
+        statements.upsertAccountEntitlement.run(
+          accountRow.id,
+          UNIFIED_KIND,
+          null,
+          0,
+          0,
+          totalUsed,
+          accountRow.credit_epoch_started_at ?? orders[0].paid_at,
+          accountRow.updated_at,
+        );
+        recomputeAccountEntitlement(accountRow.id, nowIso(now));
       }
       db.exec('COMMIT');
     } catch (error) {
@@ -1234,6 +1125,21 @@ export function createQuotaService({
   }
 
   migrateLegacyEntitlements();
+
+  function migrateUnifiedEntitlements() {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      for (const row of statements.listAccountsWithEntitlement.all()) {
+        recomputeAccountEntitlement(row.account_id, nowIso(now));
+      }
+      db.exec('COMMIT');
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+  }
+
+  migrateUnifiedEntitlements();
 
   return {
     requestEmailVerification({ email, purpose = 'checkout' } = {}) {
@@ -1354,6 +1260,76 @@ export function createQuotaService({
     getAccountState({ sessionToken } = {}) {
       const account = accountFromSession(sessionToken);
       return accountState(account);
+    },
+
+    getWallSnapshot({ sessionToken } = {}) {
+      const account = accountFromSession(sessionToken);
+      const current = nowIso(now);
+      if (!entitlementFromAccount(account, current).active) {
+        throw new QuotaError(
+          'An active membership is required to use the cloud wall.',
+          'hosting_entitlement_required',
+          402,
+        );
+      }
+      const row = statements.findWallSnapshot.get(account.id);
+      return {
+        revision: row ? Number(row.revision) : 0,
+        snapshot: row ? JSON.parse(row.envelope) : null,
+        updatedAt: row?.updated_at ?? null,
+      };
+    },
+
+    putWallSnapshot({ sessionToken, envelope, revision } = {}) {
+      if (!envelope || typeof envelope !== 'object' || Array.isArray(envelope)) {
+        throw new QuotaError('Wall snapshot envelope must be an object.', 'invalid_wall_snapshot');
+      }
+      if (
+        Number(envelope.version) !== 1
+        || envelope.algorithm !== 'AES-256-GCM'
+        || !/^[A-Za-z0-9_-]{16}$/.test(String(envelope.iv ?? ''))
+        || !/^[A-Za-z0-9_-]{22}$/.test(String(envelope.tag ?? ''))
+        || !/^[A-Za-z0-9_-]+$/.test(String(envelope.ciphertext ?? ''))
+      ) {
+        throw new QuotaError('Wall snapshot envelope is invalid.', 'invalid_wall_snapshot');
+      }
+      const normalizedRevision = Number(revision);
+      if (!Number.isInteger(normalizedRevision) || normalizedRevision < 0) {
+        throw new QuotaError('Wall revision must be a non-negative integer.', 'invalid_wall_revision');
+      }
+      const account = accountFromSession(sessionToken);
+      const current = nowIso(now);
+      if (!entitlementFromAccount(account, current).active) {
+        throw new QuotaError(
+          'An active membership is required to use the cloud wall.',
+          'hosting_entitlement_required',
+          402,
+        );
+      }
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const row = statements.findWallSnapshot.get(account.id);
+        const expectedRevision = row ? Number(row.revision) : 0;
+        if (normalizedRevision !== expectedRevision) {
+          throw new QuotaError(
+            'Wall snapshot revision conflict.',
+            'wall_revision_conflict',
+            409,
+          );
+        }
+        const nextRevision = expectedRevision + 1;
+        statements.upsertWallSnapshot.run(
+          account.id,
+          JSON.stringify(envelope),
+          nextRevision,
+          current,
+        );
+        db.exec('COMMIT');
+        return { revision: nextRevision, updatedAt: current };
+      } catch (error) {
+        try { db.exec('ROLLBACK'); } catch { /* transaction already closed */ }
+        throw error;
+      }
     },
 
     listAccountOrders({ sessionToken } = {}) {
@@ -1595,9 +1571,7 @@ export function createQuotaService({
         const updatedAccount = recomputeAccountEntitlement(account.id, paidAt);
         const paidOrder = statements.findOrder.get(normalizedOrderId);
         const updatedEntitlement = accountState(updatedAccount, paidAt).entitlement;
-        const receiptActiveUntil = entitlementKindForPlan(paidOrder.plan) === 'experience'
-          ? updatedEntitlement.experience.activeUntil
-          : updatedEntitlement.subscription.activeUntil;
+        const receiptActiveUntil = updatedEntitlement.activeUntil;
         db.exec('COMMIT');
         try {
           const delivery = deliverEmail({
@@ -1943,15 +1917,11 @@ export function createQuotaService({
         if (entitlement.newLinkCredits <= 0) {
           throw new QuotaError('No new-link creation credits remain.', 'creation_quota_exhausted', 409);
         }
-        const creditKind = entitlement.experience.active
-          && entitlement.experience.newLinkCredits > 0
-          ? 'experience'
-          : 'subscription';
         statements.insertShareReservation.run(normalizedShareId, account.id, current);
         statements.incrementEntitlementCreditsUsed.run(
           current,
           account.id,
-          creditKind,
+          UNIFIED_KIND,
         );
         const updated = recomputeAccountEntitlement(account.id, current);
         db.exec('COMMIT');

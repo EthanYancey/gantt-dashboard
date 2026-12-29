@@ -67,7 +67,7 @@ First confirm the goal, scope, and acceptance criteria with me, then prepare the
 - **实时视图与离线导出。** 本地看板自动刷新，并可导出 HTML、PNG、PDF 和可编辑 PPTX。
 - **明确确认的加密分享。** 查看者打开只读页面，无需账号，并在浏览器中使用 URL 密钥解密。
 
-运行 `npx gantt-dashboard@latest wall` 确保后台本地进展墙就绪并打开，也可用 `wall stop` 停止、`wall import` 显式导入旧项目、`wall list` 查看容量。月付和年付最多保留 5 个活跃分享目标，每条链接只包含 1 个目标。
+运行 `npx gantt-dashboard@latest wall` 确保后台本地进展墙就绪并打开，也可用 `wall stop` 停止、`wall import` 显式导入旧项目、`wall list` 查看容量。免费追踪仅限本机。月付、年付和 7 天体验包共享同一会员权益，最多 10 个活跃分享目标，每条链接只包含 1 个目标。
 
 MCP Apps、VS Code/Cursor、Chromium 侧栏、用户脚本、macOS 原生悬浮伴随窗和本地 HTML 预览卡片适配器位于 `skills/gantt-dashboard/integrations/`。
 
@@ -156,11 +156,11 @@ Do not change update settings unless I explicitly agree.
 | 方案 | 价格 | 期限 | 活跃分享目标 | 新建链接 |
 |---|---|---|---|---|
 | **免费** | **0 元** | 永久 | 无 | 本地追踪、看板和导出 |
-| **月付** | **19 元** | 30 天 | 最多 5 个 | 30 次额度 |
-| **年付** | **128 元** | 365 天 | 最多 5 个 | 365 次额度 |
-| **体验票** | **0.99 元** | 7 天 | 最多 1 个 | 每周期 1 次额度 |
+| **月付** | **19 元** | 30 天 | 最多 10 个 | 30 次额度 |
+| **年付** | **128 元** | 365 天 | 最多 10 个 | 365 次额度 |
+| **体验票** | **0.99 元** | 7 天 | 最多 10 个 | 每周期 1 次额度 |
 
-查看链接免费。续期、同步、轮换口令和撤销不会消耗新建额度。支付宝已支持，微信支付延期。付费收据提供限定范围的退款链接和资格规则。
+所有套餐并入同一个会员权益：时长累加，新建额度累加，整个权益作为一个周期到期。重复购买体验包只延长体验天数，不新增额度或分享目标数。查看链接免费。续期、同步、轮换口令和撤销不会消耗新建额度。支付宝已支持，微信支付延期。付费收据提供限定范围的退款链接和资格规则。
 
 账号、方案、本地目标、账单、付款、退款和付款时披露信息位于 [seekskills.online/quota](https://seekskills.online/quota/)。
 
@@ -187,7 +187,7 @@ Do not change update settings unless I explicitly agree.
 
 ## 已验证证据
 
-已在 **v4.0.5** 上验证：macOS arm64 + Node.js 26，以及 GitHub Actions 的 Node.js 20、22、24。
+已在 **v4.1.0** 上验证：macOS arm64 + Node.js 26，以及 GitHub Actions 的 Node.js 20、22、24。
 
 | 区域 | 已验证证据 | 范围 |
 |---|---|---|

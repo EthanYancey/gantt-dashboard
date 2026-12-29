@@ -64,8 +64,8 @@ relayTest('public storefront serves home and redirects pricing to quota', async 
     assert.match(html, new RegExp(`¥${QUOTA_PLANS.annual.amountFen / 100}`));
     assert.match(html, new RegExp(`¥${QUOTA_PLANS.single.amountFen / 100}`));
     assert.match(html, /7 天体验包/);
-    assert.match(html, /订阅与体验包独立计算/);
-    assert.match(html, /最多 1 个分享目标（1 条链接）/);
+    assert.match(html, /所有套餐并入同一个会员权益/);
+    assert.match(html, /最多 10 个分享目标（1 条链接）/);
     assert.match(html, /365 次新建额度/);
     assert.match(html, /免费版无分享额度/);
     assert.doesNotMatch(html, /微信支付|pay-wechat/);
@@ -93,8 +93,8 @@ relayTest('public storefront serves home and redirects pricing to quota', async 
     assert.match(pricingHtml, /¥0\.99/);
     assert.match(pricingHtml, /id="plan-single"/);
     assert.match(pricingHtml, /7 天/);
-    assert.match(pricingHtml, /独立计算/);
-    assert.match(pricingHtml, /最多 1 个分享目标（1 条链接）/);
+    assert.match(pricingHtml, /所有套餐并入同一个会员权益/);
+    assert.match(pricingHtml, /最多 10 个分享目标（1 条链接）/);
     assert.match(pricingHtml, /365 次/);
     assert.match(pricingHtml, /免费版无分享额度/);
     assert.match(pricingHtml, /href="\/shared\/chrome\.css"/);
@@ -391,8 +391,8 @@ relayTest('verified provider webhook activates entitlement exposed by the accoun
     assert.equal(stateResponse.status, 200);
     const state = await stateResponse.json();
     assert.equal(state.entitlement.active, true);
-    assert.equal(state.entitlement.kind, 'subscription');
-    assert.equal(state.entitlement.activeLinkLimit, 5);
+    assert.equal(state.entitlement.kind, 'member');
+    assert.equal(state.entitlement.activeLinkLimit, 10);
     assert.equal(state.entitlement.newLinkCredits, 365);
     assert.deepEqual(state.entitlement.planLabels, ['年付']);
   } finally {
@@ -449,7 +449,7 @@ relayTest('hosted subscription quota page discloses price, quotas, and refund ru
     assert.match(html, /¥19/);
     assert.match(html, /¥128/);
     assert.match(html, /¥0\.99/);
-    assert.match(html, /最多 1 个分享目标（1 条链接）/);
+    assert.match(html, /最多 10 个分享目标（1 条链接）/);
     assert.match(html, /365 次新建额度/);
     assert.doesNotMatch(html, /约\s*¥/);
     assert.doesNotMatch(html, /ANNUAL_MONTHLY_PRICE/);

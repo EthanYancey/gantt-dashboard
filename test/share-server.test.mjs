@@ -416,21 +416,16 @@ test('Owner dashboard API connects once, creates a share, and exposes secrets on
           account: { email: 'owner@example.com' },
           entitlement: {
             active: true,
-            kind: 'single',
+            kind: 'member',
             activeUntil: '2027-01-17T00:00:00.000Z',
             activeLinks: 1,
-            activeLinkLimit: 1,
+            activeLinkLimit: 10,
             newLinkCredits: 1,
-            subscription: {
-              active: false,
-              activeUntil: null,
-              activeLinkLimit: 0,
-              newLinkCredits: 0,
-            },
-            experience: {
+            membership: {
               active: true,
+              kind: 'membership',
               activeUntil: '2027-01-17T00:00:00.000Z',
-              activeLinkLimit: 1,
+              activeLinkLimit: 10,
               newLinkCredits: 1,
             },
           },
@@ -547,17 +542,16 @@ test('Owner dashboard API connects once, creates a share, and exposes secrets on
     const overview = await api('/api/share/overview', 'GET');
     assert.equal(overview.body.connected, true);
     assert.equal(overview.body.entitlement.active, true);
-    assert.equal(overview.body.entitlement.kind, 'single');
+    assert.equal(overview.body.entitlement.kind, 'member');
     assert.equal(overview.body.entitlement.newLinkCredits, 1);
     assert.equal(overview.body.entitlement.activeLinks, 1);
-    assert.equal(overview.body.entitlement.activeLinkLimit, 1);
-    assert.equal(overview.body.entitlement.subscription.active, false);
-    assert.equal(overview.body.entitlement.experience.active, true);
+    assert.equal(overview.body.entitlement.activeLinkLimit, 10);
+    assert.equal(overview.body.entitlement.membership.active, true);
     assert.equal(
-      overview.body.entitlement.experience.activeUntil,
+      overview.body.entitlement.membership.activeUntil,
       '2027-01-17T00:00:00.000Z',
     );
-    assert.equal(overview.body.limits.maxActiveLinks, 1);
+    assert.equal(overview.body.limits.maxActiveLinks, 10);
     assert.equal(overview.body.shares.length, 1);
     const ownerShare = overview.body.shares[0];
     assert.match(ownerShare.link, /^https:\/\/seekskills\.online\/s\/sh_.*#k=/);

@@ -93,6 +93,7 @@ export const REQUIRED_RUNTIME_FILES = Object.freeze([
   'scripts/lib/workflow.mjs',
   'scripts/lib/workspace-lock.mjs',
   'scripts/lib/workspace.mjs',
+  'scripts/lib/wall-cloud.mjs',
   'scripts/lib/wall-server.mjs',
   'scripts/lib/wall-store.mjs',
   'scripts/lib/wall-mcp-server.mjs',

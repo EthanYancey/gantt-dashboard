@@ -538,27 +538,22 @@ function hostedEntitlementView(payload) {
   if (!entitlement || typeof entitlement !== 'object' || Array.isArray(entitlement)) {
     return null;
   }
-  const bucket = (value, expectedKind) => {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-    return {
-      active: Boolean(value.active),
-      kind: expectedKind,
-      activeUntil: value.activeUntil ?? null,
-      activeLinkLimit: Math.max(0, Number(value.activeLinkLimit) || 0),
-      newLinkCredits: Math.max(0, Number(value.newLinkCredits) || 0),
-    };
-  };
   return {
     active: Boolean(entitlement.active),
-    kind: ['subscription', 'single', 'both'].includes(entitlement.kind)
+    kind: ['member', 'subscription', 'single', 'both'].includes(entitlement.kind)
       ? entitlement.kind
       : 'none',
     activeUntil: entitlement.activeUntil ?? null,
     activeLinks: Math.max(0, Number(entitlement.activeLinks) || 0),
     activeLinkLimit: Math.max(0, Number(entitlement.activeLinkLimit) || 0),
     newLinkCredits: Math.max(0, Number(entitlement.newLinkCredits) || 0),
-    subscription: bucket(entitlement.subscription, 'subscription'),
-    experience: bucket(entitlement.experience, 'experience'),
+    membership: {
+      active: Boolean(entitlement.active),
+      kind: 'membership',
+      activeUntil: entitlement.activeUntil ?? null,
+      activeLinkLimit: Math.max(0, Number(entitlement.activeLinkLimit) || 0),
+      newLinkCredits: Math.max(0, Number(entitlement.newLinkCredits) || 0),
+    },
   };
 }
 

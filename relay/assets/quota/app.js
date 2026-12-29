@@ -532,7 +532,7 @@ function syncPlanAvailability() {
   const entitlement = state.account?.entitlement;
   single.disabled = false;
   const duration = single.querySelector('.plan-price small')?.textContent?.trim();
-  single.querySelector('.plan-cta').textContent = entitlement?.experience?.active
+  single.querySelector('.plan-cta').textContent = entitlement?.active
     ? (duration ? `再买 ${duration}` : '再买体验包')
     : '选择体验包';
 }

@@ -154,7 +154,7 @@ relayTest('accepted terms create a pending order and verified payment grants ter
   });
   assert.equal(paid.order.status, 'paid');
   assert.equal(paid.entitlement.active, true);
-  assert.equal(paid.entitlement.kind, 'subscription');
+  assert.equal(paid.entitlement.kind, 'member');
   assert.equal(paid.entitlement.activeUntil, '2027-01-17T08:05:00.000Z');
   assert.equal(paid.entitlement.newLinkCredits, 30);
   assert.deepEqual(paid.entitlement.planLabels, ['月付']);
@@ -293,12 +293,12 @@ relayTest('experience pass grants seven days and repeated purchases extend days 
     status: 'succeeded',
   });
   assert.equal(paid.entitlement.active, true);
-  assert.equal(paid.entitlement.kind, 'single');
+  assert.equal(paid.entitlement.kind, 'member');
   assert.equal(paid.entitlement.activeUntil, '2026-12-25T08:05:00.000Z');
-  assert.equal(paid.entitlement.activeLinkLimit, 1);
+  assert.equal(paid.entitlement.activeLinkLimit, 10);
   assert.equal(paid.entitlement.newLinkCredits, 1);
-  assert.equal(paid.entitlement.subscription.active, false);
-  assert.equal(paid.entitlement.experience.activeUntil, '2026-12-25T08:05:00.000Z');
+  assert.equal(paid.entitlement.membership.active, true);
+  assert.equal(paid.entitlement.membership.activeUntil, '2026-12-25T08:05:00.000Z');
   assert.deepEqual(paid.entitlement.planLabels, ['7 天体验包']);
   const receipt = deliveries.find((message) => message.type === 'receipt');
   assert.equal(receipt?.plan, 'single');
@@ -316,7 +316,7 @@ relayTest('experience pass grants seven days and repeated purchases extend days 
       sessionToken,
       shareId: 'sh_single_000002',
     }),
-    /active share-link limit/i,
+    /new-link creation credits/i,
   );
 
   quota.releaseShare({ sessionToken, shareId: 'sh_single_000001' });
@@ -345,7 +345,7 @@ relayTest('experience pass grants seven days and repeated purchases extend days 
     status: 'succeeded',
   });
   assert.equal(renewed.entitlement.activeUntil, '2027-01-01T08:05:00.000Z');
-  assert.equal(renewed.entitlement.activeLinkLimit, 1);
+  assert.equal(renewed.entitlement.activeLinkLimit, 10);
   assert.equal(renewed.entitlement.newLinkCredits, 0);
   assert.throws(
     () => quota.reserveNewShare({
@@ -450,15 +450,14 @@ relayTest('overlapping experience purchases keep the credit cap at one even when
     status: 'succeeded',
   });
 
-  assert.equal(paid.entitlement.experience.activeUntil, '2027-01-01T08:05:00.000Z');
-  assert.equal(paid.entitlement.experience.activeLinkLimit, 1);
-  assert.equal(paid.entitlement.experience.newLinkCredits, 1);
+  assert.equal(paid.entitlement.activeUntil, '2027-01-01T08:05:00.000Z');
+  assert.equal(paid.entitlement.activeLinkLimit, 10);
   assert.equal(paid.entitlement.newLinkCredits, 1);
 
   quota.close();
 });
 
-relayTest('subscription and experience buckets remain independent in either purchase order', () => {
+relayTest('unified membership stacks days and credits across subscription and experience purchases', () => {
   let sequence = 0;
   let now = new Date('2026-12-18T08:05:00.000Z');
   const quota = createQuotaService({
@@ -511,10 +510,9 @@ relayTest('subscription and experience buckets remain independent in either purc
     currency: 'CNY',
     status: 'succeeded',
   });
-  assert.equal(both.entitlement.kind, 'both');
-  assert.equal(both.entitlement.subscription.activeUntil, '2027-01-17T08:05:00.000Z');
-  assert.equal(both.entitlement.experience.activeUntil, '2026-12-26T08:05:00.000Z');
-  assert.equal(both.entitlement.activeLinkLimit, 5);
+  assert.equal(both.entitlement.kind, 'member');
+  assert.equal(both.entitlement.activeUntil, '2027-01-24T08:05:00.000Z');
+  assert.equal(both.entitlement.activeLinkLimit, 10);
   assert.equal(both.entitlement.newLinkCredits, 31);
   assert.deepEqual(both.entitlement.planLabels, ['月付', '7 天体验包']);
 
@@ -522,8 +520,7 @@ relayTest('subscription and experience buckets remain independent in either purc
     sessionToken: member.sessionToken,
     shareId: 'sh_member_both_0001',
   });
-  assert.equal(firstShare.entitlement.experience.newLinkCredits, 0);
-  assert.equal(firstShare.entitlement.subscription.newLinkCredits, 30);
+  assert.equal(firstShare.entitlement.membership.newLinkCredits, 30);
   assert.equal(firstShare.entitlement.newLinkCredits, 30);
 
   const memberSingleAgain = quota.createSubscriptionOrder({
@@ -542,9 +539,7 @@ relayTest('subscription and experience buckets remain independent in either purc
     currency: 'CNY',
     status: 'succeeded',
   });
-  assert.equal(extended.entitlement.experience.activeUntil, '2027-01-02T08:05:00.000Z');
-  assert.equal(extended.entitlement.experience.newLinkCredits, 0);
-  assert.equal(extended.entitlement.subscription.activeUntil, '2027-01-17T08:05:00.000Z');
+  assert.equal(extended.entitlement.activeUntil, '2027-01-31T08:05:00.000Z');
   assert.equal(extended.entitlement.newLinkCredits, 30);
 
   quota.requestEmailVerification({ email: 'upgrade@example.com' });
@@ -586,17 +581,16 @@ relayTest('subscription and experience buckets remain independent in either purc
     currency: 'CNY',
     status: 'succeeded',
   });
-  assert.equal(upgraded.entitlement.activeLinkLimit, 5);
-  assert.equal(upgraded.entitlement.kind, 'both');
-  assert.equal(upgraded.entitlement.experience.activeUntil, '2026-12-26T08:05:00.000Z');
-  assert.equal(upgraded.entitlement.subscription.activeUntil, '2027-01-19T08:05:00.000Z');
+  assert.equal(upgraded.entitlement.activeLinkLimit, 10);
+  assert.equal(upgraded.entitlement.kind, 'member');
+  assert.equal(upgraded.entitlement.activeUntil, '2027-01-25T08:05:00.000Z');
   assert.equal(upgraded.entitlement.newLinkCredits, 31);
   assert.deepEqual(upgraded.entitlement.planLabels, ['月付', '7 天体验包']);
 
   quota.close();
 });
 
-relayTest('expired subscription falls back to the active experience bucket', () => {
+relayTest('an overlapping experience purchase extends the single membership expiry and credit balance', () => {
   let sequence = 0;
   let now = new Date('2026-12-18T08:05:00.000Z');
   const quota = createQuotaService({
@@ -650,8 +644,9 @@ relayTest('expired subscription falls back to the active experience bucket', () 
     currency: 'CNY',
     status: 'succeeded',
   });
-  assert.equal(overlapping.entitlement.kind, 'both');
-  assert.equal(overlapping.entitlement.activeLinkLimit, 5);
+  assert.equal(overlapping.entitlement.kind, 'member');
+  assert.equal(overlapping.entitlement.activeUntil, '2027-01-24T08:05:00.000Z');
+  assert.equal(overlapping.entitlement.activeLinkLimit, 10);
 
   now = new Date('2027-01-18T08:05:00.000Z');
   quota.requestEmailVerification({ email: 'fallback@example.com' });
@@ -661,22 +656,17 @@ relayTest('expired subscription falls back to the active experience bucket', () 
   }));
   const fallback = quota.getAccountState({ sessionToken }).entitlement;
   assert.equal(fallback.active, true);
-  assert.equal(fallback.kind, 'single');
-  assert.equal(fallback.subscription.active, false);
-  assert.equal(fallback.subscription.newLinkCredits, 0);
-  assert.equal(fallback.experience.activeUntil, '2027-01-22T08:05:00.000Z');
-  assert.equal(fallback.experience.activeLinkLimit, 1);
-  assert.equal(fallback.experience.newLinkCredits, 1);
-  assert.equal(fallback.activeLinkLimit, 1);
-  assert.equal(fallback.newLinkCredits, 1);
-  assert.deepEqual(fallback.planLabels, ['7 天体验包']);
+  assert.equal(fallback.kind, 'member');
+  assert.equal(fallback.activeUntil, '2027-01-24T08:05:00.000Z');
+  assert.equal(fallback.activeLinkLimit, 10);
+  assert.equal(fallback.newLinkCredits, 31);
+  assert.deepEqual(fallback.planLabels, ['月付', '7 天体验包']);
 
   const reserved = quota.reserveNewShare({
     sessionToken,
     shareId: 'sh_fallback_000001',
   });
-  assert.equal(reserved.entitlement.experience.newLinkCredits, 0);
-  assert.equal(reserved.entitlement.subscription.newLinkCredits, 0);
+  assert.equal(reserved.entitlement.newLinkCredits, 30);
 
   quota.close();
 });
@@ -800,7 +790,7 @@ relayTest('an unused order can self-refund within seven days after verified prov
   quota.close();
 });
 
-relayTest('new shares consume credits, cap five active links, and keep orders non-refundable after use', () => {
+relayTest('new shares consume credits, cap ten active links, and keep orders non-refundable after use', () => {
   let sequence = 0;
   let now = new Date('2026-12-18T08:05:00.000Z');
   const quota = createQuotaService({
@@ -837,7 +827,9 @@ relayTest('new shares consume credits, cap five active links, and keep orders no
     status: 'succeeded',
   });
 
-  const shareIds = [1, 2, 3, 4, 5].map((value) => `sh_active_0000000${value}`);
+  const shareIds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(
+    (value) => `sh_active_000000${String(value).padStart(2, '0')}`,
+  );
   for (const shareId of shareIds) {
     quota.reserveNewShare({ sessionToken, shareId });
   }
@@ -845,12 +837,12 @@ relayTest('new shares consume credits, cap five active links, and keep orders no
     sessionToken,
     shareId: shareIds[0],
   });
-  assert.equal(duplicate.entitlement.activeLinks, 5);
-  assert.equal(duplicate.entitlement.newLinkCredits, 25);
+  assert.equal(duplicate.entitlement.activeLinks, 10);
+  assert.equal(duplicate.entitlement.newLinkCredits, 20);
   assert.throws(
     () => quota.reserveNewShare({
       sessionToken,
-      shareId: 'sh_active_00000006',
+      shareId: 'sh_active_00000011',
     }),
     /active share-link limit/i,
   );
@@ -861,7 +853,7 @@ relayTest('new shares consume credits, cap five active links, and keep orders no
   }
   const released = quota.getAccountState({ sessionToken });
   assert.equal(released.entitlement.activeLinks, 0);
-  assert.equal(released.entitlement.newLinkCredits, 25);
+  assert.equal(released.entitlement.newLinkCredits, 20);
   assert.throws(
     () => quota.requestSelfServiceRefund({
       sessionToken,
@@ -870,6 +862,75 @@ relayTest('new shares consume credits, cap five active links, and keep orders no
     /Refund is unavailable/i,
   );
 
+  quota.close();
+});
+
+relayTest('cloud wall snapshot uses an optimistic revision lock and requires an active membership', () => {
+  let now = new Date('2026-12-18T08:05:00.000Z');
+  const quota = createQuotaService({
+    now: () => now,
+    deliverEmail: () => {},
+    generateCode: () => '123456',
+    randomBytes: (size) => Buffer.alloc(size, 7),
+  });
+  quota.requestEmailVerification({ email: 'wall@example.com' });
+  const { sessionToken } = quota.verifyEmailCode({
+    email: 'wall@example.com',
+    code: '123456',
+  });
+  assert.throws(
+    () => quota.putWallSnapshot({
+      sessionToken,
+      envelope: {
+        version: 1,
+        algorithm: 'AES-256-GCM',
+        iv: 'AAAAAAAAAAAAAAAA',
+        tag: 'AAAAAAAAAAAAAAAAAAAAAA',
+        ciphertext: 'abc',
+      },
+      revision: 0,
+    }),
+    /membership is required/i,
+  );
+
+  const order = quota.createSubscriptionOrder({
+    sessionToken,
+    plan: 'monthly',
+    provider: 'alipay',
+    termsVersion: 'v1',
+    acceptedTerms: true,
+  });
+  quota.recordVerifiedPayment({
+    provider: 'alipay',
+    providerEventId: 'evt_wall_paid',
+    orderId: order.orderId,
+    providerTransactionId: 'txn_wall_paid',
+    amountFen: 1900,
+    currency: 'CNY',
+    status: 'succeeded',
+  });
+
+  assert.deepEqual(quota.getWallSnapshot({ sessionToken }), {
+    revision: 0,
+    snapshot: null,
+    updatedAt: null,
+  });
+  const envelope = {
+    version: 1,
+    algorithm: 'AES-256-GCM',
+    iv: 'AAAAAAAAAAAAAAAA',
+    tag: 'AAAAAAAAAAAAAAAAAAAAAA',
+    ciphertext: 'abc',
+  };
+  const written = quota.putWallSnapshot({ sessionToken, envelope, revision: 0 });
+  assert.equal(written.revision, 1);
+  assert.throws(
+    () => quota.putWallSnapshot({ sessionToken, envelope, revision: 0 }),
+    /revision conflict/i,
+  );
+  const current = quota.getWallSnapshot({ sessionToken });
+  assert.equal(current.revision, 1);
+  assert.deepEqual(current.snapshot, envelope);
   quota.close();
 });
 
@@ -1093,11 +1154,12 @@ relayTest('legacy 30-day experience order migrates into its independent bucket',
   const reopened = createQuotaService(options);
   const migrated = reopened.getAccountState({ sessionToken }).entitlement;
   assert.equal(migrated.active, true);
-  assert.equal(migrated.kind, 'single');
-  assert.equal(migrated.experience.activeUntil, '2027-01-17T08:05:00.000Z');
-  assert.equal(migrated.experience.activeLinkLimit, 1);
-  assert.equal(migrated.experience.newLinkCredits, 0);
-  assert.equal(migrated.subscription.active, false);
+  assert.equal(migrated.kind, 'member');
+  assert.equal(migrated.activeUntil, '2027-01-17T08:05:00.000Z');
+  assert.equal(migrated.activeLinkLimit, 10);
+  assert.equal(migrated.newLinkCredits, 0);
+  assert.deepEqual(migrated.planLabels, ['7 天体验包']);
+  assert.equal(migrated.membership.active, true);
   reopened.close();
   fs.rmSync(tempRoot, { recursive: true, force: true });
 });
@@ -1170,12 +1232,10 @@ relayTest('legacy dual-bucket migration assigns consumed credit to experience fi
 
   const reopened = createQuotaService(options);
   const migrated = reopened.getAccountState({ sessionToken }).entitlement;
-  assert.equal(migrated.kind, 'both');
-  assert.equal(migrated.experience.newLinkCredits, 0);
-  assert.equal(migrated.experience.activeUntil, '2027-01-17T08:05:00.000Z');
-  assert.equal(migrated.subscription.activeUntil, '2027-01-17T09:05:00.000Z');
-  assert.equal(migrated.subscription.newLinkCredits, 30);
+  assert.equal(migrated.kind, 'member');
+  assert.equal(migrated.activeUntil, '2027-02-16T08:05:00.000Z');
   assert.equal(migrated.newLinkCredits, 30);
+  assert.deepEqual(migrated.planLabels, ['月付', '7 天体验包']);
   reopened.close();
   fs.rmSync(tempRoot, { recursive: true, force: true });
 });

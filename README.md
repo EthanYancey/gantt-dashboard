@@ -67,7 +67,7 @@ First confirm the goal, scope, and acceptance criteria with me, then prepare the
 - **Live view and offline exports.** The local dashboard refreshes automatically and exports HTML, PNG, PDF, and editable PPTX.
 - **Explicit encrypted sharing.** Viewers open a read-only page, need no account, and decrypt in their browser with the URL key.
 
-Run `npx gantt-dashboard@latest wall` to ensure and open the detached local progress wall; use `wall stop` to stop it, `wall import` for bounded legacy discovery, or `wall list` to inspect capacity. Paid monthly and annual plans keep up to 5 active share goals; each link contains one goal.
+Run `npx gantt-dashboard@latest wall` to ensure and open the detached local progress wall; use `wall stop` to stop it, `wall import` for bounded legacy discovery, or `wall list` to inspect capacity. Free tracking is local-only. Monthly, annual, and 7-day experience plans share one membership with up to 10 active share targets; each link contains one goal.
 
 Host adapters for MCP Apps, VS Code/Cursor, Chromium Side Panel, userscripts, a native macOS floating companion, and local HTML preview cards live under `skills/gantt-dashboard/integrations/`.
 
@@ -156,11 +156,11 @@ See the [command reference](docs/reference/commands.md) for share, renew, rotate
 | Plan | Price | Term | Active share targets | New links |
 |---|---|---|---|---|
 | **Free** | **CNY 0** | Forever | None | Local tracking, dashboard, and exports |
-| **Monthly** | **CNY 19** | 30 days | Up to 5 | 30 credits |
-| **Annual** | **CNY 128** | 365 days | Up to 5 | 365 credits |
-| **Experience pass** | **CNY 0.99** | 7 days | Up to 1 | 1 credit per cycle |
+| **Monthly** | **CNY 19** | 30 days | Up to 10 | 30 credits |
+| **Annual** | **CNY 128** | 365 days | Up to 10 | 365 credits |
+| **Experience pass** | **CNY 0.99** | 7 days | Up to 10 | 1 credit per cycle |
 
-Viewing a link is free. Renewing, syncing, rotating a passcode, and revoking do not consume creation credits. Alipay is supported; WeChat Pay is deferred. Paid receipts include scoped refund links and eligibility rules.
+All plans fold into one membership bucket: purchase time accumulates, new-link credits accumulate, and each cycle expires as one unit. Repeated experience-pass purchases only extend time; they do not add credits or targets. Viewing a link is free. Renewing, syncing, rotating a passcode, and revoking do not consume creation credits. Alipay is supported; WeChat Pay is deferred. Paid receipts include scoped refund links and eligibility rules.
 
 Account, plans, local targets, bills, checkout, refund, and payment disclosure are at [seekskills.online/quota](https://seekskills.online/quota/).
 
@@ -187,7 +187,7 @@ Account, plans, local targets, bills, checkout, refund, and payment disclosure a
 
 ## Verified evidence
 
-Verified in **v4.0.5** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
+Verified in **v4.1.0** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
 
 | Area | Verified evidence | Scope |
 |---|---|---|

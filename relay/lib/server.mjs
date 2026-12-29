@@ -512,6 +512,21 @@ export function createRelayServer({
         sendJson(response, 200, state);
         return;
       }
+      if (request.method === 'GET' && url.pathname === '/api/wall/snapshot') {
+        sendJson(response, 200, quota.getWallSnapshot({
+          sessionToken: ownerSessionToken(request),
+        }));
+        return;
+      }
+      if (request.method === 'PUT' && url.pathname === '/api/wall/snapshot') {
+        const body = await readJsonBody(request);
+        sendJson(response, 200, quota.putWallSnapshot({
+          sessionToken: ownerSessionToken(request),
+          envelope: body.envelope,
+          revision: body.revision,
+        }));
+        return;
+      }
       if (request.method === 'POST' && url.pathname === '/api/quota/logout') {
         quota.revokeSession({ sessionToken: ownerSessionToken(request) });
         response.writeHead(204, {

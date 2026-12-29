@@ -210,6 +210,12 @@ export function createShareRelayClient({
     getAccount() {
       return request('GET', '/api/quota/account');
     },
+    getWallSnapshot() {
+      return request('GET', '/api/wall/snapshot');
+    },
+    putWallSnapshot({ envelope, revision }) {
+      return request('PUT', '/api/wall/snapshot', { envelope, revision });
+    },
     putShare({
       shareId,
       preset,

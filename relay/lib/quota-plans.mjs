@@ -1,4 +1,4 @@
-export const ACTIVE_LINK_LIMIT = 5;
+export const ACTIVE_LINK_LIMIT = 10;
 
 export const QUOTA_PLANS = Object.freeze({
   monthly: Object.freeze({
@@ -30,7 +30,7 @@ export const QUOTA_PLANS = Object.freeze({
     checkoutSubject: 'Gantt Dashboard 7-day share-link pass',
     days: 7,
     credits: 1,
-    activeLinkLimit: 1,
+    activeLinkLimit: ACTIVE_LINK_LIMIT,
     amountFen: 99,
     currency: 'CNY',
   }),

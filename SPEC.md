@@ -36,8 +36,10 @@ offline exports, CLI, and harness integrations follow as implementation proof.
 ## 2. Non-Goals
 
 - Not a multi-user SaaS, issue tracker, or replacement for Jira/Linear.
-- Not a cloud service; no telemetry or sign-in. Normal tracking makes no
-  network calls; opt-in background update preparation is defined in 3.18.
+- Not a multi-user SaaS. Tracking itself is local-first and normal tracking
+  makes no network calls. Sharing and the optional end-to-end encrypted cloud
+  wall are explicit, paid, owner-initiated network features; the Relay stores
+  only ciphertext and routing metadata, with no plaintext recovery.
 - Not an autonomous planner that silently invents scope or marks work complete.
 - Not a general-purpose spreadsheet or BI tool.
 - Not an MCP server in the first release; MCP can be added later without
@@ -2977,9 +2979,12 @@ package manifest/tests. The single README preview stays local and WebP.
   new task or plan addition that pushes total tasks above 50 is rejected.
   Existing over-limit states remain readable and editable without deleting
   tasks.
-- Monthly and annual plans keep `activeLinkLimit: 5`; each share link keeps
-  `SHARE_LINK_GOAL_LIMIT = 1`. Trial plans keep one active share goal. These
-  Relay limits are independent of local tracking.
+- Monthly, annual, and 7-day experience plans fold into one account-level
+  membership with `activeLinkLimit: 10`; each share link keeps
+  `SHARE_LINK_GOAL_LIMIT = 1`. Purchase time accumulates into one expiry and
+  new-link credits accumulate into one balance. Repeated experience-pass
+  purchases extend time only; they do not add credits or targets. These Relay
+  limits are independent of local tracking.
 
 ### Wall behavior
 
@@ -3023,6 +3028,21 @@ package manifest/tests. The single README preview stays local and WebP.
   the goal and reveals a toast with undo, and undo restores `GOAL.md`, the
   confirmed project state, and the active registry status. Full board opens
   reuse the existing per-project `ensureServer` path.
+
+### Cloud wall and privacy
+
+- Free tracking stays local-only. Members get a local wall plus an optional
+  end-to-end encrypted cloud wall.
+- The client builds an allowlisted plaintext snapshot with only project/goal
+  names, progress, current stage, task counts, display status, and update
+  timestamps. Paths, logs, source, and full task lists never leave the device.
+- The client derives a random 256-bit key, encrypts the snapshot with
+  AES-256-GCM, and stores only ciphertext plus schema/version, `revision`,
+  and update metadata in the Relay. The key stays in the local Owner store and
+  moves to another device only through a URL fragment or QR code.
+- `PUT /api/wall/snapshot` uses an optimistic `revision` lock. A stale revision
+  returns `409 wall_revision_conflict`; the client then offers either download
+  cloud or overwrite cloud, and the Relay never silently overwrites.
 
 ### Safety and rollback
 

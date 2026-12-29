@@ -15,6 +15,13 @@ import { ValidationError } from './manifest.mjs';
 import { ensureServer, openSystemBrowser } from './server.mjs';
 import { writePrivateJsonAtomic } from './share-store.mjs';
 import { readSkillVersion } from './version.mjs';
+import {
+  importWallCloudKey,
+  parseWallCloudKeyFragment,
+  syncWallCloud,
+  wallCloudKeyFragment,
+  ensureWallCloudKey,
+} from './wall-cloud.mjs';
 import { readWallRegistry, resolveWallRoot, buildWallSnapshot } from './wall-store.mjs';
 import { closeWorkspaceGoal, reopenWorkspaceGoal } from './workspace.mjs';
 import { withWorkspaceLock } from './workspace-lock.mjs';
@@ -241,6 +248,10 @@ export async function startWallServer({
       if (request.method === 'GET' || request.method === 'HEAD') {
         if (pathname === '/api/health') { json(response, 200, { ok: true, service: 'gantt-wall' }); return; }
         if (pathname === '/api/wall') { json(response, 200, buildWallSnapshot({ root: resolvedRoot, now: now() })); return; }
+        if (pathname === '/api/wall/cloud-key') {
+          const key = ensureWallCloudKey({ root: resolvedRoot });
+          json(response, 200, { ok: true, key, fragment: wallCloudKeyFragment(key) }); return;
+        }
         if (pathname === '/' || pathname === '/wall' || pathname === '/index.html') {
           serveAsset(response, path.join(resolvedAssets, 'index.html'), 'text/html; charset=utf-8'); return;
         }
@@ -276,6 +287,16 @@ export async function startWallServer({
           if (goal.status !== 'active') throw new ValidationError('Only active goals can open a board.', 'goalId');
           const result = await ensureServerImpl({ home: projectHome, goalId: goal.id, open: 'system' });
           json(response, 200, { ok: true, url: result.url }); return;
+        }
+        if (pathname === '/api/wall/cloud-sync') {
+          const result = await syncWallCloud({ root: resolvedRoot, now: now() });
+          json(response, 200, { ok: true, ...result }); return;
+        }
+        if (pathname === '/api/wall/cloud-import-key') {
+          const key = body.key
+            ?? parseWallCloudKeyFragment(`#${String(body.fragment ?? '').replace(/^#/, '')}`);
+          const imported = importWallCloudKey(key, { root: resolvedRoot });
+          json(response, 200, { ok: true, key: imported }); return;
         }
       }
       json(response, 404, { ok: false, error: 'Not found.' });

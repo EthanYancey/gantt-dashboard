@@ -140,8 +140,8 @@ test('owner verifies email, confirms terms, and starts Alipay checkout', async (
     await expect(page.locator('#account-popover')).toBeVisible();
     await expect(page.locator('#subscription-status')).toHaveText('生效中');
     await expect(page.locator('#account-plan-labels')).toHaveText('年付');
-    await expect(page.locator('#subscription-expiry')).toContainText('订阅');
-    await expect(page.locator('#active-links-limit')).toHaveText('5');
+    await expect(page.locator('#subscription-expiry')).toContainText('会员');
+    await expect(page.locator('#active-links-limit')).toHaveText('10');
     await expect(page.locator('#creation-credits')).toHaveText('365');
     await expect(page.locator('#plan-single')).toBeEnabled();
     await expect(page.locator('#plan-single')).toContainText('选择体验包');
@@ -228,7 +228,7 @@ test('independent 7-day experience pass creates a CNY 0.99 checkout with one lin
     await expect(page.locator('#account-popover')).toBeVisible();
     await expect(page.locator('#subscription-status')).toHaveText('生效中');
     await expect(page.locator('#account-plan-labels')).toHaveText('7 天体验包');
-    await expect(page.locator('#active-links-limit')).toHaveText('1');
+    await expect(page.locator('#active-links-limit')).toHaveText('10');
     await expect(page.locator('#creation-credits')).toHaveText('1');
   } finally {
     await new Promise((resolve) => relay.server.close(resolve));

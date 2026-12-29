@@ -75,7 +75,7 @@ test('public pricing route lands on the sign-in-first subscription quota page', 
     await expect(page.locator('body')).toContainText('¥128');
     await expect(page.locator('body')).toContainText('¥0.99');
     await expect(page.locator('body')).toContainText('7 天体验包');
-    await expect(page.locator('body')).toContainText('订阅与体验包独立计算');
+    await expect(page.locator('body')).toContainText('所有套餐并入同一个会员权益');
     await expect(page.locator('body')).toContainText('365 次');
     await expect(page.locator('body')).toContainText('免费版无分享额度');
     await expect(page.locator('body')).not.toContainText('约 ¥');

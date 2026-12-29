@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 import { runCli } from '../skills/gantt-dashboard/scripts/lib/cli.mjs';
 import { exportHtmlFile } from '../skills/gantt-dashboard/scripts/lib/export.mjs';
+import { goalStorageHome } from '../skills/gantt-dashboard/scripts/lib/goal-registry.mjs';
 import {
   addWorkspaceItem,
   configureWorkspaceWorkflowProfile,
@@ -233,7 +234,10 @@ async function main() {
       '--acceptance', 'Offline snapshot opens from a file',
       '--plan', mobilePlan, '--no-logs', '--json',
     ], project, '2026-12-11T09:00:00.000Z');
-    const mobileHome = path.join(project, '.gantt-dashboard', 'boards', 'mobile');
+    const mobileHome = goalStorageHome(project, {
+      id: 'mobile',
+      boardDir: 'boards/mobile',
+    });
     configureWorkspaceWorkflowProfile(mobileHome, {
       profile: 'generic',
       confirm: true,

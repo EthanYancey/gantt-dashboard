@@ -11,6 +11,7 @@ import {
   goalHistoryPath,
   readGoalTrajectory,
 } from '../skills/gantt-dashboard/scripts/lib/goal-trajectory.mjs';
+import { ensureStoreOwnership } from '../skills/gantt-dashboard/scripts/lib/store.mjs';
 import {
   closeWorkspaceGoal,
   confirmWorkspaceGoal,
@@ -48,6 +49,7 @@ test('trajectory baseline is read-only and corrupt lines do not break valid hist
     assert.equal(derived.entries[0].changes.baseline, true);
     assert.equal(fs.existsSync(goalHistoryPath(root)), false);
 
+    ensureStoreOwnership(root, root);
     const event = {
       schemaVersion: 1,
       id: 'evt-one',
@@ -158,7 +160,7 @@ test('workspace mutations append only goal and plan trajectory events', async ()
     });
     snapshot = readSnapshot(root, { now: new Date('2026-12-17T05:00:00.000Z') });
     assert.equal(snapshot.goalTrajectory.entries.at(-1).kind, 'goal_closed');
-    const lines = fs.readFileSync(path.join(root, '.gantt-dashboard', GOAL_HISTORY_FILENAME), 'utf8')
+    const lines = fs.readFileSync(path.join(root, 'Gantt Dashboard', GOAL_HISTORY_FILENAME), 'utf8')
       .trim()
       .split('\n');
     assert.equal(lines.length, snapshot.goalTrajectory.total);
@@ -177,7 +179,7 @@ test('legacy projects derive a baseline and seed it only on the first later muta
       collectEvidence: false,
       now: NOW,
     });
-    const file = path.join(root, '.gantt-dashboard', GOAL_HISTORY_FILENAME);
+    const file = path.join(root, 'Gantt Dashboard', GOAL_HISTORY_FILENAME);
     fs.rmSync(file);
     const before = readSnapshot(root, { now: NOW });
     assert.equal(before.goalTrajectory.baselineOnly, true);

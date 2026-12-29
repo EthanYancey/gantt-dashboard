@@ -2,7 +2,13 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 
 import { redactSensitiveText } from './redact.mjs';
-import { dashboardPath, writeTextAtomic } from './store.mjs';
+import {
+  OWNERSHIP_PROPERTY,
+  dashboardPath,
+  ownershipMarker,
+  recordOwnershipArtifact,
+  writeTextAtomic,
+} from './store.mjs';
 
 export const GOAL_HISTORY_FILENAME = 'goal-history.jsonl';
 export const GOAL_TRAJECTORY_SCHEMA_VERSION = 1;
@@ -196,19 +202,22 @@ export function readGoalTrajectory(home, {
 
 export function appendGoalTrajectoryEvent(home, event, { baseline = null } = {}) {
   const normalized = normalizeGoalTrajectoryEvent(event);
+  const marker = ownershipMarker(home, 'goal-history');
+  const owned = (entry) => (marker ? { ...entry, [OWNERSHIP_PROPERTY]: marker } : entry);
   const filePath = goalHistoryPath(home);
   const file = readTrajectoryFile(home);
   const lines = [...file.rawLines];
   if (!file.entries.length && baseline) {
     try {
       const base = normalizeGoalTrajectoryEvent(baseline);
-      if (base.id !== normalized.id) lines.push(JSON.stringify(base));
+      if (base.id !== normalized.id) lines.push(JSON.stringify(owned(base)));
     } catch {
       // A malformed baseline never blocks recording the new confirmed event.
     }
   }
-  lines.push(JSON.stringify(normalized));
+  lines.push(JSON.stringify(owned(normalized)));
   writeTextAtomic(filePath, `${lines.join('\n')}\n`);
+  recordOwnershipArtifact(home, filePath, 'goal-history');
   return normalized;
 }
 

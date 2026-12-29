@@ -66,6 +66,7 @@ export function renderGoalMarkdown({
   contextRefs,
   confirmedAt,
   revision = 1,
+  ownership = null,
 } = {}) {
   const document = normalizeGoalDocument({
     goal,
@@ -82,6 +83,11 @@ export function renderGoalMarkdown({
     revision,
     confirmedAt,
     contentSha256: goalContentHash(document),
+    ...(ownership ? {
+      owner: ownership.owner,
+      storeId: ownership.storeId,
+      artifact: ownership.kind,
+    } : {}),
   };
   return [
     '<!-- gantt-dashboard:goal',

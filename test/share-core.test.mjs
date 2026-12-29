@@ -133,7 +133,7 @@ async function buildMultiGoalProject(root) {
     sourceRefs: [{ path: '/Users/private/source.md', label: 'CANARY_SOURCE' }],
   });
 
-  const secondBoard = path.join(root, '.gantt-dashboard', 'boards', 'second');
+  const secondBoard = path.join(root, 'Gantt Dashboard', 'boards', 'second');
   await initWorkspace(secondBoard, {
     projectHome: root,
     name: 'Second project',
@@ -267,7 +267,7 @@ test('share snapshot builder accepts active confirmed goals and rejects complete
     const shareable = listShareableGoals(root, { now: NOW });
     assert.deepEqual(shareable.map((goal) => goal.id), ['main']);
     assert.ok(shareable.every((goal) => goal.titleIsFallback === false));
-    const mainProjectFile = path.join(root, '.gantt-dashboard', 'project.json');
+    const mainProjectFile = path.join(root, 'Gantt Dashboard', 'project.json');
     const mainProject = JSON.parse(fs.readFileSync(mainProjectFile, 'utf8'));
     mainProject.name = '';
     fs.writeFileSync(mainProjectFile, `${JSON.stringify(mainProject, null, 2)}\n`);
@@ -341,7 +341,7 @@ test('unconfirmed and archived goals are rejected while confirmed active remains
       collectEvidence: false,
       now: NOW,
     });
-    fs.rmSync(path.join(root, '.gantt-dashboard', 'GOAL.md'), { force: true });
+    fs.rmSync(path.join(root, 'Gantt Dashboard', 'GOAL.md'), { force: true });
     assert.throws(
       () => buildShareSnapshot(root, { goalIds: ['main'], now: NOW }),
       /must be active and confirmed/i,

@@ -319,6 +319,7 @@ export function renderWorkflowMarkdown({
   document,
   revision = 1,
   updatedAt = new Date(),
+  ownership = null,
 } = {}) {
   const normalized = normalizeWorkflowDocument(document);
   const timestamp = nowIso(updatedAt);
@@ -328,6 +329,11 @@ export function renderWorkflowMarkdown({
     revision,
     updatedAt: timestamp,
     contentSha256: workflowContentHash(normalized),
+    ...(ownership ? {
+      owner: ownership.owner,
+      storeId: ownership.storeId,
+      artifact: ownership.kind,
+    } : {}),
   };
   return [
     '<!-- gantt-dashboard:workflow',

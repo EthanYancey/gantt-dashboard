@@ -85,9 +85,9 @@ test('multiple goals share one project while boards, defaults, and one-off selec
     let registry = readGoalRegistry(root);
     assert.deepEqual(registry.goals.map((goal) => goal.id), ['main', 'website']);
     assert.equal(registry.defaultGoalId, 'main');
-    assert.equal(fs.existsSync(path.join(root, '.gantt-dashboard', 'project.json')), true);
+    assert.equal(fs.existsSync(path.join(root, 'Gantt Dashboard', 'project.json')), true);
     assert.equal(
-      fs.existsSync(path.join(root, '.gantt-dashboard', 'boards', 'website', 'project.json')),
+      fs.existsSync(path.join(root, 'Gantt Dashboard', 'boards', 'website', 'project.json')),
       true,
     );
 
@@ -194,8 +194,8 @@ test('a registry-only project serves its selected goal through one root server',
       'init', '--home', root, '--goal-id', 'alpha', '--name', 'Alpha',
       '--goal', 'Deliver Alpha', '--plan', plan, '--no-logs', '--json',
     ], root);
-    assert.equal(fs.existsSync(path.join(root, '.gantt-dashboard', 'project.json')), false);
-    assert.equal(fs.existsSync(path.join(root, '.gantt-dashboard', 'goals.json')), true);
+    assert.equal(fs.existsSync(path.join(root, 'Gantt Dashboard', 'project.json')), false);
+    assert.equal(fs.existsSync(path.join(root, 'Gantt Dashboard', 'goals.json')), true);
     const doctor = await cli(['doctor', '--home', root, '--json'], root);
     assert.equal(
       doctor.checks.find((check) => check.id === 'project.goals')?.status,

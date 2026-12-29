@@ -14,6 +14,7 @@ const IGNORED_DIRS = new Set([
   'build',
   '.next',
   '.playwright-mcp',
+  'Gantt Dashboard',
   '.gantt-dashboard',
   'coverage',
   'target',

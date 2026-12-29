@@ -609,7 +609,7 @@ test('sync removes a missing goal and revokes the link when zero goals remain', 
   const shareRoot = tempDir('gtd-share-owner-');
   try {
     await initProject(root);
-    const secondHome = path.join(root, '.gantt-dashboard', 'boards', 'second');
+    const secondHome = path.join(root, 'Gantt Dashboard', 'boards', 'second');
     await initWorkspace(secondHome, {
       projectHome: root,
       name: 'Second goal',
@@ -769,7 +769,7 @@ test('share status surfaces a corrupt selected goal instead of pretending it is 
     ], root, shareRoot, relay.fetchImpl)).output()).share;
 
     const syncRequest = await confirmedSyncRequest(root, shareRoot, created.shareId);
-    fs.writeFileSync(path.join(root, '.gantt-dashboard', 'state.json'), '{broken', 'utf8');
+    fs.writeFileSync(path.join(root, 'Gantt Dashboard', 'state.json'), '{broken', 'utf8');
     const status = await run([
       'share', 'status',
       '--home', root,

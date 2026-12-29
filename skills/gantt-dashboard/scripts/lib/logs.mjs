@@ -7,6 +7,7 @@ import { normalizeEvent } from './evidence.mjs';
 import { resolveSourcePath } from './manifest.mjs';
 import { allTasks } from './progress.mjs';
 import { redactSensitiveText } from './redact.mjs';
+import { dashboardPath } from './store.mjs';
 import { dayKey } from './time.mjs';
 
 const DEFAULT_CODEX_ROOTS = [
@@ -640,6 +641,7 @@ export async function collectAgentEvidence({
   claudeRoots = DEFAULT_CLAUDE_ROOTS,
   logFiles = [],
   explicitSessions = [],
+  localEventsFile = null,
   maxSessions = 300,
 } = {}) {
   const projectDirs = projectDirectories(manifest);
@@ -673,8 +675,8 @@ export async function collectAgentEvidence({
 
   const explicit = new Map();
   for (const file of logFiles) explicit.set(path.resolve(file), 'generic');
-  const localEventsFile = path.join(manifest.home, '.gantt-dashboard', 'events.jsonl');
-  if (fs.existsSync(localEventsFile)) explicit.set(path.resolve(localEventsFile), 'generic');
+  const resolvedLocalEventsFile = localEventsFile ?? dashboardPath(manifest.home, 'events.jsonl');
+  if (fs.existsSync(resolvedLocalEventsFile)) explicit.set(path.resolve(resolvedLocalEventsFile), 'generic');
   for (const item of explicitSessions) {
     if (typeof item === 'string') {
       explicit.set(path.resolve(item), inferLogFormat(path.resolve(item)));

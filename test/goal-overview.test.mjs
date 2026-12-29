@@ -104,7 +104,7 @@ test('initialization keeps confirmed goals stable and refuses unconfirmed scan c
       }),
       /user-confirmed goal/i,
     );
-    assert.equal(fs.existsSync(path.join(discoveredRoot, '.gantt-dashboard')), false);
+    assert.equal(fs.existsSync(path.join(discoveredRoot, 'Gantt Dashboard')), false);
     const inspected = inspectWorkspaceGoal(discoveredRoot, {
       now: new Date('2026-12-15T00:00:00.000Z'),
     });

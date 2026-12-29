@@ -11,7 +11,7 @@ import {
   helpStatePath,
   QUICK_ACTIONS,
 } from '../skills/gantt-dashboard/scripts/lib/quick-actions.mjs';
-import { readSnapshot } from '../skills/gantt-dashboard/scripts/lib/workspace.mjs';
+import { initWorkspace, readSnapshot } from '../skills/gantt-dashboard/scripts/lib/workspace.mjs';
 
 const NOW = new Date('2026-12-17T00:00:00.000Z');
 
@@ -76,10 +76,14 @@ test('one canonical six-row catalog drives snapshots and localized CLI output', 
   }
 });
 
-test('quick-action table uses first use, goal change, seven-day, explicit, and unfamiliar triggers', () => {
+test('quick-action table uses first use, goal change, seven-day, explicit, and unfamiliar triggers', async () => {
   const root = tempDir();
   try {
-    fs.mkdirSync(path.join(root, '.gantt-dashboard'), { recursive: true });
+    await initWorkspace(root, {
+      goal: 'Verify quick action prompts',
+      collectEvidence: false,
+      now: NOW,
+    });
     const first = claimQuickActionsPrompt({
       home: root,
       goalId: 'main',

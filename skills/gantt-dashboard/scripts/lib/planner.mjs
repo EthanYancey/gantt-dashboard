@@ -1007,7 +1007,7 @@ function planChangeNotice({ summary, destinationStages }) {
       ? `Merge the listed changes into ${destinationText}. Existing status, progress, evidence, and timestamps are preserved; obsolete items keep their last progress outside active totals; new tasks default to not_started unless the plan specifies otherwise. Continue tracking from the merged task tree.`
       : 'No changes will be written.',
     cancellation: requiresConfirmation
-      ? '.gantt-dashboard/state.json stays unchanged and the current board remains the tracking source.'
+      ? 'Gantt Dashboard/state.json stays unchanged and the current board remains the tracking source.'
       : 'No confirmation is required.',
     question: requiresConfirmation
       ? `Confirm merging the listed changes into ${destinationText} and continuing tracking from the merged task tree.`

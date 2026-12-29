@@ -25,7 +25,7 @@ test('npm package stays slim and excludes stale README media', () => {
 
     assert.ok(pack.size <= 600_000, `npm tarball is ${pack.size} bytes`);
     assert.ok(pack.unpackedSize <= 1_800_000, `unpacked package is ${pack.unpackedSize} bytes`);
-    assert.equal(pack.files.length, 71);
+    assert.equal(pack.files.length, 73);
     assert.deepEqual(paths.filter((file) => file.startsWith('assets/')), [
       'assets/dashboard-preview.webp',
     ]);

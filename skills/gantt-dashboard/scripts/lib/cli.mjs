@@ -19,7 +19,7 @@ import {
   setGoalStatus,
   writeGoalRegistry,
 } from './goal-registry.mjs';
-import { CorruptStateError } from './store.mjs';
+import { CorruptStateError, dashboardPath } from './store.mjs';
 import {
   claimQuickActionsPrompt,
   HELP_TRIGGERS,
@@ -288,8 +288,8 @@ function findProjectHome(flags, cwd) {
   let current = path.resolve(cwd);
   while (true) {
     if (
-      fs.existsSync(path.join(current, '.gantt-dashboard', 'project.json'))
-      || fs.existsSync(path.join(current, '.gantt-dashboard', 'goals.json'))
+      fs.existsSync(dashboardPath(current, 'project.json'))
+      || fs.existsSync(goalRegistryPath(current))
     ) return current;
     const parent = path.dirname(current);
     if (parent === current) break;
@@ -514,7 +514,10 @@ async function runInit(flags, cwd, io, now, stdin) {
       goalId = context.goalId;
       storageHome = context.storageHome;
     } else if (goalId !== 'main') {
-      storageHome = path.join(projectHome, '.gantt-dashboard', 'boards', goalId);
+      storageHome = goalStorageHome(projectHome, {
+        id: goalId,
+        boardDir: `boards/${goalId}`,
+      });
       nextRegistry = {
         schemaVersion: 1,
         defaultGoalId: goalId,
@@ -1325,7 +1328,7 @@ function validateVersionFlags(flags, allowed, subcommand) {
 function optionalProjectHome(flags, cwd) {
   if (flags.home) return path.resolve(cwd, flags.home);
   const home = findProjectHome({}, cwd);
-  return fs.existsSync(path.join(home, '.gantt-dashboard', 'project.json')) ? home : null;
+  return fs.existsSync(dashboardPath(home, 'project.json')) ? home : null;
 }
 
 async function serverVersionStatus(home, installedVersion) {

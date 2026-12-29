@@ -12,6 +12,7 @@ import { GOAL_FILENAME } from './goal.mjs';
 import { ValidationError } from './manifest.mjs';
 import { resolveShareOwnerRoot, writePrivateJsonAtomic } from './share-store.mjs';
 import { dashboardPath, loadProject, loadState } from './store.mjs';
+import { isOwnedStoreDirName } from './storage-layout.mjs';
 import { withFileLockSync } from './workspace-lock.mjs';
 
 export const LOCAL_TARGETS_FILENAME = 'local-targets.json';
@@ -218,7 +219,7 @@ export function projectHomeFromStorageHome(storageHome) {
   const resolved = path.resolve(storageHome);
   const boardsDir = path.dirname(resolved);
   const dashboardDir = path.dirname(boardsDir);
-  if (path.basename(boardsDir) === 'boards' && path.basename(dashboardDir) === '.gantt-dashboard') {
+  if (path.basename(boardsDir) === 'boards' && isOwnedStoreDirName(path.basename(dashboardDir))) {
     return path.dirname(dashboardDir);
   }
   return resolved;
@@ -481,7 +482,7 @@ function targetPublicId(target) {
 
 function validTargetSnapshot(target, disabledProjects) {
   if (disabledProjects.has(path.resolve(target.projectHome))) return null;
-  if (!fs.existsSync(path.join(target.projectHome, '.gantt-dashboard', 'project.json'))) return null;
+  if (!fs.existsSync(dashboardPath(target.projectHome, 'project.json'))) return null;
   const candidate = readEligibleTarget(target.projectHome, target.goalId);
   if (!candidate) return null;
   return {

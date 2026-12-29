@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 
 import { ValidationError } from './manifest.mjs';
-import { dashboardPath, writeJsonAtomic } from './store.mjs';
+import { dashboardPath, writeOwnedJson } from './store.mjs';
 
 export const HELP_STATE_SCHEMA_VERSION = 1;
 export const HELP_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
@@ -171,12 +171,12 @@ export function claimQuickActionsPrompt({
   });
   let claimed = false;
   if (decision.show && claim) {
-    writeJsonAtomic(helpStatePath(home), {
+    writeOwnedJson(home, 'help-state.json', {
       schemaVersion: HELP_STATE_SCHEMA_VERSION,
       lastShownAt: at.toISOString(),
       lastGoalId: goalId,
       lastTrigger: trigger,
-    });
+    }, 'help-state');
     claimed = true;
   }
   const rows = decision.show ? localizedQuickActions(language) : [];

@@ -2,7 +2,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { ValidationError } from './manifest.mjs';
-import { dashboardPath, writeJsonAtomic } from './store.mjs';
+import {
+  DASHBOARD_DIRNAME,
+  LEGACY_DASHBOARD_DIRNAME,
+  dashboardPath,
+  writeOwnedJson,
+} from './store.mjs';
+import { storeRootForStorageHome } from './storage-layout.mjs';
 
 export const GOAL_REGISTRY_SCHEMA_VERSION = 1;
 export const GOAL_REGISTRY_FILENAME = 'goals.json';
@@ -145,7 +151,7 @@ export function writeGoalRegistry(projectHome, registry) {
     defaultGoalId: normalized.defaultGoalId,
     goals: normalized.goals,
   };
-  writeJsonAtomic(goalRegistryPath(projectHome), value);
+  writeOwnedJson(projectHome, GOAL_REGISTRY_FILENAME, value, 'goals');
   return value;
 }
 
@@ -153,19 +159,26 @@ export function goalStorageHome(projectHome, goal) {
   const resolvedHome = path.resolve(projectHome);
   const normalized = normalizeGoalId(goal?.id, 'goalId');
   if (goal?.boardDir === '.') return resolvedHome;
-  return path.join(resolvedHome, '.gantt-dashboard', 'boards', normalized);
+  return path.join(storeRootForStorageHome(resolvedHome), 'boards', normalized);
 }
 
 export function goalIdFromStorageHome(projectHome, storageHome) {
   const resolvedProject = path.resolve(projectHome);
   const resolvedStorage = path.resolve(storageHome);
   if (resolvedStorage === resolvedProject) return 'main';
-  const boardsDir = path.join(resolvedProject, '.gantt-dashboard', 'boards');
-  const relative = path.relative(boardsDir, resolvedStorage);
-  if (!relative || relative.startsWith('..') || path.isAbsolute(relative) || relative.includes(path.sep)) {
-    return null;
+  for (const name of [DASHBOARD_DIRNAME, LEGACY_DASHBOARD_DIRNAME]) {
+    const boardsDir = path.join(resolvedProject, name, 'boards');
+    const relative = path.relative(boardsDir, resolvedStorage);
+    if (
+      relative
+      && !relative.startsWith('..')
+      && !path.isAbsolute(relative)
+      && !relative.includes(path.sep)
+    ) {
+      return GOAL_ID_PATTERN.test(relative) ? relative : null;
+    }
   }
-  return GOAL_ID_PATTERN.test(relative) ? relative : null;
+  return null;
 }
 
 export function resolveGoal(registry, requestedGoalId = null) {

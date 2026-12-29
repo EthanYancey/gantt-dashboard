@@ -166,7 +166,7 @@ test('concurrent ensure calls still create one managed server', async () => {
     assert.equal(results.filter((item) => item.reused).length, 1);
     assert.equal(results.filter((item) => !item.reused).length, 1);
     assert.equal(readServerRegistry(root).pid, results[0].pid);
-    assert.equal(fs.existsSync(path.join(root, '.gantt-dashboard', 'server.lock')), false);
+    assert.equal(fs.existsSync(path.join(root, 'Gantt Dashboard', 'server.lock')), false);
   } finally {
     await cleanupManagedServer(root);
     fs.rmSync(root, { recursive: true, force: true });

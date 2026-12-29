@@ -178,7 +178,7 @@ test('workflow inspect suggests coding read-only and CLI exposes the five derive
     assert.equal(inspected.suggestedProfile.confidence, 'high');
     assert.ok(inspected.suggestedProfile.reasons.some((reason) => /SPEC\/PRD/.test(reason)));
     assert.ok(inspected.suggestedProfile.reasons.some((reason) => /test file/.test(reason)));
-    assert.equal(fs.existsSync(path.join(root, '.gantt-dashboard', 'WORKFLOW.md')), false);
+    assert.equal(fs.existsSync(path.join(root, 'Gantt Dashboard', 'WORKFLOW.md')), false);
 
     const io = memoryIo();
     assert.equal(await runCli([
@@ -187,7 +187,7 @@ test('workflow inspect suggests coding read-only and CLI exposes the five derive
     const payload = JSON.parse(io.out());
     assert.equal(payload.configured, false);
     assert.equal(payload.suggestedProfile.profile, 'coding');
-    assert.equal(fs.existsSync(path.join(root, '.gantt-dashboard', 'WORKFLOW.md')), false);
+    assert.equal(fs.existsSync(path.join(root, 'Gantt Dashboard', 'WORKFLOW.md')), false);
 
     const human = memoryIo();
     assert.equal(await runCli([
@@ -219,7 +219,7 @@ test('confirmed profile creates WORKFLOW.md, drives five steps, and profile swit
       confirm: true,
       now: NOW,
     });
-    const workflowPath = path.join(root, '.gantt-dashboard', 'WORKFLOW.md');
+    const workflowPath = path.join(root, 'Gantt Dashboard', 'WORKFLOW.md');
     assert.equal(configured.profile, 'generic');
     assert.equal(fs.existsSync(workflowPath), true);
 
@@ -483,7 +483,7 @@ test('init with a plan cannot bypass an existing hard workflow authority', async
     const document = createDefaultWorkflowDocument('generic', { now: NOW });
     document.gates = { mode: 'hard', required: ['review', 'retro'] };
     write(
-      path.join(root, '.gantt-dashboard', 'WORKFLOW.md'),
+      path.join(root, 'Gantt Dashboard', 'WORKFLOW.md'),
       renderWorkflowMarkdown({
         projectId: 'pending-project',
         document,
@@ -501,7 +501,7 @@ test('init with a plan cannot bypass an existing hard workflow authority', async
       logOptions: LOG_OPTIONS,
       now: NOW,
     }), /WORKFLOW\.md has unconfirmed edits/i);
-    assert.equal(fs.existsSync(path.join(root, '.gantt-dashboard', 'project.json')), false);
+    assert.equal(fs.existsSync(path.join(root, 'Gantt Dashboard', 'project.json')), false);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -512,7 +512,7 @@ test('manual GOAL.md drift maps alignment changes into confirmation stages', asy
   try {
     await initTracked(root);
     configureWorkspaceWorkflowProfile(root, { profile: 'generic', confirm: true, now: NOW });
-    const goalPath = path.join(root, '.gantt-dashboard', 'GOAL.md');
+    const goalPath = path.join(root, 'Gantt Dashboard', 'GOAL.md');
     const edited = fs.readFileSync(goalPath, 'utf8')
       .replace('Keep runtime local', 'Keep runtime local and deterministic');
     write(goalPath, edited);
@@ -570,7 +570,7 @@ test('hard goal close requires Retro and pending confirmation blocks transitions
       now: NOW,
     });
     assert.equal(closed.removed, true);
-    assert.equal(fs.existsSync(path.join(root, '.gantt-dashboard', 'GOAL.md')), false);
+    assert.equal(fs.existsSync(path.join(root, 'Gantt Dashboard', 'GOAL.md')), false);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -651,7 +651,7 @@ test('local worktree discovery is read-only and confirmed binding resolves one c
     const candidate = inspected.suggestedTracks.find((item) => item.branch === 'codex/T02-verify');
     assert.ok(candidate);
     assert.equal(candidate.suggestedTaskId, 'T02');
-    assert.equal(fs.existsSync(path.join(repo, '.gantt-dashboard', 'WORKFLOW.md')), false);
+    assert.equal(fs.existsSync(path.join(repo, 'Gantt Dashboard', 'WORKFLOW.md')), false);
 
     configureWorkspaceWorkflowProfile(repo, { profile: 'coding', confirm: true, now: NOW });
     configureWorkspaceWorkflowGates(repo, {

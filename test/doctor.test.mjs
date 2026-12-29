@@ -149,7 +149,7 @@ test('doctor is read-only, succeeds before tracking, and reports installed skill
     assert.equal(report.checks.find((check) => check.id === 'project.tracked').status, 'info');
     assert.equal(report.checks.find((check) => check.id === 'install.codex').status, 'pass');
     assert.equal(report.summary.fail, 0);
-    assert.equal(fs.existsSync(path.join(root, '.gantt-dashboard')), false);
+    assert.equal(fs.existsSync(path.join(root, 'Gantt Dashboard')), false);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
     fs.rmSync(userHome, { recursive: true, force: true });
@@ -368,7 +368,7 @@ test('doctor detects a tracked workflow project without mutating it', async () =
       confirm: true,
       now: NOW,
     });
-    const statePath = path.join(root, '.gantt-dashboard', 'state.json');
+    const statePath = path.join(root, 'Gantt Dashboard', 'state.json');
     const before = fs.readFileSync(statePath, 'utf8');
     const report = await inspectDoctor(root, {
       now: NOW,
@@ -400,7 +400,7 @@ test('doctor reports corrupt state as fail without renaming the corrupt file', a
       collectEvidence: false,
       now: NOW,
     });
-    const dashboardDir = path.join(root, '.gantt-dashboard');
+    const dashboardDir = path.join(root, 'Gantt Dashboard');
     const statePath = path.join(dashboardDir, 'state.json');
     write(statePath, '{not valid json');
     const report = await inspectDoctor(root, {
@@ -436,7 +436,7 @@ test('doctor reports corrupt suggestions as fail without renaming the file', asy
       collectEvidence: false,
       now: NOW,
     });
-    const dashboardDir = path.join(root, '.gantt-dashboard');
+    const dashboardDir = path.join(root, 'Gantt Dashboard');
     const suggestionsPath = path.join(dashboardDir, 'suggestions.json');
     write(suggestionsPath, '{not valid json');
     const report = await inspectDoctor(root, {

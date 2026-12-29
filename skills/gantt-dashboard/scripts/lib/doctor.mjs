@@ -289,7 +289,7 @@ function projectChecks(facts = {}) {
       group: 'project',
       status: 'info',
       title: 'Project tracking',
-      detail: 'No .gantt-dashboard project is initialized in this folder.',
+      detail: 'No Gantt Dashboard project tracking is initialized in this folder.',
       next: 'Run gantt-dashboard goal inspect --json, confirm the goal, then initialize tracking.',
     })];
   }

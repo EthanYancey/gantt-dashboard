@@ -9,7 +9,7 @@ const CODE_EXTENSIONS = new Set([
   '.ts', '.tsx', '.vue',
 ]);
 const SKIPPED_DIRECTORIES = new Set([
-  '.git', '.gantt-dashboard', '.next', '.venv', 'build', 'coverage', 'dist',
+  '.git', 'Gantt Dashboard', '.gantt-dashboard', '.next', '.venv', 'build', 'coverage', 'dist',
   'node_modules', 'out', 'target', 'vendor',
 ]);
 

@@ -68,7 +68,7 @@ test('CLI initializes, reports status, updates tasks, syncs logs, and dedupes ev
     assert.equal(init.project.goal, 'CLI confirmed goal');
     assert.equal(init.snapshot.goalState.status, 'confirmed');
     for (const file of ['project.json', 'state.json', 'activity.jsonl', 'history.jsonl', 'suggestions.json']) {
-      assert.equal(fs.existsSync(path.join(root, '.gantt-dashboard', file)), true, file);
+      assert.equal(fs.existsSync(path.join(root, 'Gantt Dashboard', file)), true, file);
     }
 
     const statusIo = memoryIo();
@@ -102,12 +102,12 @@ test('CLI initializes, reports status, updates tasks, syncs logs, and dedupes ev
     assert.equal(syncedOne.newEvents, 1);
     assert.equal(syncedOne.snapshot.state.stages[0].groups[0].tasks.find((task) => task.id === 'T03').status, 'in_progress');
 
-    const historyBefore = fs.readFileSync(path.join(root, '.gantt-dashboard', 'history.jsonl'), 'utf8').trim().split('\n').length;
+    const historyBefore = fs.readFileSync(path.join(root, 'Gantt Dashboard', 'history.jsonl'), 'utf8').trim().split('\n').length;
     const syncTwo = memoryIo();
     assert.equal(await run(['sync', '--home', root, '--log', eventsFile, '--json'], root, syncTwo), 0);
     const syncedTwo = parseOutput(syncTwo);
     assert.equal(syncedTwo.newEvents, 0);
-    const historyAfter = fs.readFileSync(path.join(root, '.gantt-dashboard', 'history.jsonl'), 'utf8').trim().split('\n').length;
+    const historyAfter = fs.readFileSync(path.join(root, 'Gantt Dashboard', 'history.jsonl'), 'utf8').trim().split('\n').length;
     assert.equal(historyAfter, historyBefore);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
@@ -154,7 +154,7 @@ test('CLI init supports multiple sources with one project home', async () => {
     assert.equal(payload.project.sources.length, 2);
     assert.equal(payload.project.home, path.resolve(home));
     assert.equal(payload.snapshot.state.summary.totalTasks, 1);
-    assert.equal(fs.existsSync(path.join(home, '.gantt-dashboard', 'state.json')), true);
+    assert.equal(fs.existsSync(path.join(home, 'Gantt Dashboard', 'state.json')), true);
   } finally {
     fs.rmSync(parent, { recursive: true, force: true });
   }

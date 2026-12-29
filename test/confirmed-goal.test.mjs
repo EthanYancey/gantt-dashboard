@@ -127,7 +127,7 @@ test('goal inspect is candidate-only before initialization and does not write st
     assert.equal(result.confirmationFlow.stages.scope, 'missing');
     assert.equal(result.confirmationFlow.prdQuestionRequired, true);
     assert.equal(result.confirmationFlow.taskPlanConfirmation, 'separate');
-    assert.equal(fs.existsSync(path.join(root, '.gantt-dashboard')), false);
+    assert.equal(fs.existsSync(path.join(root, 'Gantt Dashboard')), false);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -144,7 +144,7 @@ test('goal inspect marks empty context as needing a direct user question', () =>
     assert.equal(result.confirmationFlow.nextStep, 'goal');
     assert.equal(result.confirmationFlow.stages.goal, 'missing');
     assert.equal(result.confirmationFlow.prdQuestionRequired, false);
-    assert.equal(fs.existsSync(path.join(root, '.gantt-dashboard')), false);
+    assert.equal(fs.existsSync(path.join(root, 'Gantt Dashboard')), false);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -167,7 +167,7 @@ test('human goal inspect output starts with one goal question instead of a statu
     assert.match(out, /Do not report progress, ETA, or task-plan changes yet\./);
     assert.match(out, /Ask the user what outcome the project should produce\./);
     assert.doesNotMatch(out, /(^|\n)(Progress|ETA|Stages|Tasks):/);
-    assert.equal(fs.existsSync(path.join(root, '.gantt-dashboard')), false);
+    assert.equal(fs.existsSync(path.join(root, 'Gantt Dashboard')), false);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -181,7 +181,7 @@ test('init requires a confirmed goal and writes GOAL.md plus synchronized projec
       () => initWorkspace(root, { name: 'Demo', collectEvidence: false, now: NOW }),
       /user-confirmed goal/i,
     );
-    assert.equal(fs.existsSync(path.join(root, '.gantt-dashboard')), false);
+    assert.equal(fs.existsSync(path.join(root, 'Gantt Dashboard')), false);
 
     await initWorkspace(root, {
       name: 'Demo',
@@ -193,7 +193,7 @@ test('init requires a confirmed goal and writes GOAL.md plus synchronized projec
       collectEvidence: false,
       now: NOW,
     });
-    const goalPath = path.join(root, '.gantt-dashboard', 'GOAL.md');
+    const goalPath = path.join(root, 'Gantt Dashboard', 'GOAL.md');
     const markdown = fs.readFileSync(goalPath, 'utf8');
     assert.match(markdown, /Confirmed goal from the user/);
     assert.match(markdown, /Local workflow/);
@@ -202,7 +202,7 @@ test('init requires a confirmed goal and writes GOAL.md plus synchronized projec
 
     const snapshot = readSnapshot(root, { now: NOW });
     assert.equal(snapshot.goalState.status, 'confirmed');
-    assert.equal(snapshot.goalState.file, '.gantt-dashboard/GOAL.md');
+    assert.equal(snapshot.goalState.file, 'Gantt Dashboard/GOAL.md');
     assert.equal(snapshot.project.goal, 'Confirmed goal from the user');
     assert.deepEqual(snapshot.project.inScope, ['Local workflow']);
     assert.deepEqual(snapshot.project.outOfScope, ['Hosted service']);
@@ -225,7 +225,7 @@ test('missing GOAL.md removes confirmation metadata from runtime state', async (
       collectEvidence: false,
       now: NOW,
     });
-    fs.unlinkSync(path.join(root, '.gantt-dashboard', 'GOAL.md'));
+    fs.unlinkSync(path.join(root, 'Gantt Dashboard', 'GOAL.md'));
     const snapshot = readSnapshot(root, { now: NOW });
     assert.equal(snapshot.goalState.status, 'unconfirmed');
     assert.equal(snapshot.goalState.confirmedAt, null);
@@ -257,7 +257,7 @@ test('manual GOAL.md edits stay pending until confirmed, then lifecycle closes a
         }],
       },
     });
-    const goalPath = path.join(root, '.gantt-dashboard', 'GOAL.md');
+    const goalPath = path.join(root, 'Gantt Dashboard', 'GOAL.md');
     const original = fs.readFileSync(goalPath, 'utf8');
     write(goalPath, original.replace('Original confirmed goal', 'Edited goal awaiting confirmation'));
 
@@ -350,7 +350,7 @@ test('sync --docs never mutates confirmed goal data; changes remain candidates',
         stages: [{ id: 'build', title: 'Build', tasks: [{ id: 'T01', title: 'Work' }] }],
       },
     });
-    const goalPath = path.join(root, '.gantt-dashboard', 'GOAL.md');
+    const goalPath = path.join(root, 'Gantt Dashboard', 'GOAL.md');
     const beforeGoal = fs.readFileSync(goalPath, 'utf8');
     write(path.join(root, 'docs', 'product', 'PRD.md'), [
       '# PRD',
@@ -465,7 +465,7 @@ test('CLI goal workflow requires explicit confirmation and deletes GOAL.md on co
     const inspected = JSON.parse(inspect.out);
     assert.equal(inspected.goalState.status, 'unconfirmed');
     assert.equal(inspected.hasCandidate, true);
-    assert.equal(fs.existsSync(path.join(root, '.gantt-dashboard')), false);
+    assert.equal(fs.existsSync(path.join(root, 'Gantt Dashboard')), false);
 
     const missing = await run(['init', '--home', root, '--no-logs', '--json']);
     assert.equal(missing.code, 2);
@@ -491,7 +491,7 @@ test('CLI goal workflow requires explicit confirmation and deletes GOAL.md on co
     assert.equal(initialized.code, 0, initialized.err);
     const payload = JSON.parse(initialized.out);
     assert.equal(payload.snapshot.goalState.status, 'confirmed');
-    const goalPath = path.join(root, '.gantt-dashboard', 'GOAL.md');
+    const goalPath = path.join(root, 'Gantt Dashboard', 'GOAL.md');
     assert.equal(fs.existsSync(goalPath), true);
 
     const unconfirmed = await run(['goal', 'confirm', '--home', root, '--goal', 'Unconfirmed rewrite', '--json']);

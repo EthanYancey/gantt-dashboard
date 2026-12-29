@@ -5,7 +5,11 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { logSourcesSignature } from './logs.mjs';
 import { ValidationError } from './manifest.mjs';
-import { dashboardPath, writeJsonAtomic } from './store.mjs';
+import {
+  dashboardPath,
+  removeOwnershipArtifact,
+  writeOwnedJson,
+} from './store.mjs';
 import { readSnapshot, requireProject, syncWorkspace } from './workspace.mjs';
 import {
   goalRegistryPath,
@@ -196,6 +200,12 @@ export function serverRegistryPath(home) {
   return dashboardPath(home, SERVER_REGISTRY_FILE);
 }
 
+function removeServerRegistryFile(home) {
+  const filePath = serverRegistryPath(home);
+  fs.rmSync(filePath, { force: true });
+  removeOwnershipArtifact(home, filePath);
+}
+
 export function readServerRegistry(home) {
   try {
     const parsed = JSON.parse(fs.readFileSync(serverRegistryPath(home), 'utf8'));
@@ -206,7 +216,7 @@ export function readServerRegistry(home) {
 }
 
 function writeServerRegistry(home, info) {
-  writeJsonAtomic(serverRegistryPath(home), {
+  writeOwnedJson(home, SERVER_REGISTRY_FILE, {
     schemaVersion: 1,
     home: path.resolve(home),
     host: info.host,
@@ -215,14 +225,14 @@ function writeServerRegistry(home, info) {
     pid: info.pid,
     version: info.version,
     startedAt: info.startedAt,
-  });
+  }, 'server-registry');
 }
 
 function removeOwnedServerRegistry(home, pid, port) {
   const registry = readServerRegistry(home);
   if (!registry) return;
   if (Number(registry.pid) !== Number(pid) || Number(registry.port) !== Number(port)) return;
-  fs.rmSync(serverRegistryPath(home), { force: true });
+  removeServerRegistryFile(home);
 }
 
 export async function checkServerHealth(url, home, { fetchImpl = fetch, timeoutMs = 1000 } = {}) {
@@ -394,7 +404,7 @@ export async function ensureServer({
   if (existing && !existing.stale) return existing;
   if (!existing) {
     if (registry || fs.existsSync(serverRegistryPath(resolvedHome))) {
-      fs.rmSync(serverRegistryPath(resolvedHome), { force: true });
+      removeServerRegistryFile(resolvedHome);
     }
   }
 
@@ -481,7 +491,7 @@ export async function ensureServer({
       replacedStale = true;
     }
     if (fs.existsSync(serverRegistryPath(resolvedHome))) {
-      fs.rmSync(serverRegistryPath(resolvedHome), { force: true });
+      removeServerRegistryFile(resolvedHome);
     }
 
     const child = spawnImpl(nodePath, [
@@ -549,7 +559,7 @@ export async function stopServer({
   if (!registry) {
     const cleaned = fs.existsSync(serverRegistryPath(resolvedHome));
     if (cleaned) {
-      fs.rmSync(serverRegistryPath(resolvedHome), { force: true });
+      removeServerRegistryFile(resolvedHome);
     }
     return { ok: true, home: resolvedHome, stopped: false, cleaned, pid: null, url: null };
   }
@@ -565,12 +575,12 @@ export async function stopServer({
     };
   }
   if (registry.home !== resolvedHome || !Number.isInteger(Number(registry.pid)) || Number(registry.pid) <= 0) {
-    fs.rmSync(serverRegistryPath(resolvedHome), { force: true });
+    removeServerRegistryFile(resolvedHome);
     return { ok: true, home: resolvedHome, stopped: false, cleaned: true, pid: null, url: registry.url ?? null };
   }
   const health = registry.url ? await checkServerHealth(registry.url, resolvedHome, { fetchImpl }) : null;
   if (!health) {
-    fs.rmSync(serverRegistryPath(resolvedHome), { force: true });
+    removeServerRegistryFile(resolvedHome);
     return {
       ok: true,
       home: resolvedHome,
@@ -597,7 +607,7 @@ export async function stopServer({
     }
   }
   if (!stopped) throw new Error(`Dashboard server ${pid} did not stop within ${waitMs}ms.`);
-  fs.rmSync(serverRegistryPath(resolvedHome), { force: true });
+  removeServerRegistryFile(resolvedHome);
   return {
     ok: true,
     home: resolvedHome,

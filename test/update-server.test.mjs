@@ -149,7 +149,7 @@ test('stopServer expectedPid guard leaves a concurrently replaced registry untou
   const root = tempDir();
   try {
     await initProject(root);
-    const registryPath = path.join(root, '.gantt-dashboard', 'server.json');
+    const registryPath = path.join(root, 'Gantt Dashboard', 'server.json');
     writeFile(registryPath, JSON.stringify({
       schemaVersion: 1,
       home: path.resolve(root),

@@ -78,9 +78,10 @@ import {
 } from './progress.mjs';
 import { quickActionCatalog } from './quick-actions.mjs';
 import {
+  DASHBOARD_DIRNAME,
   appendActivity,
   appendHistory,
-  appendJsonl,
+  appendOwnedJsonl,
   dashboardPath,
   ensureDashboardDir,
   loadActivity,
@@ -88,6 +89,8 @@ import {
   loadProject,
   loadState,
   loadSuggestions,
+  ownershipMarker,
+  recordOwnershipArtifact,
   saveProject,
   saveState,
   saveSuggestions,
@@ -213,14 +216,14 @@ function readGoalState(home, manifest) {
   } catch (error) {
     return {
       status: 'invalid',
-      file: `.gantt-dashboard/${GOAL_FILENAME}`,
+      file: `${DASHBOARD_DIRNAME}/${GOAL_FILENAME}`,
       error: error?.message ?? String(error),
     };
   }
   if (!parsed.parseable) {
     return {
       status: 'invalid',
-      file: `.gantt-dashboard/${GOAL_FILENAME}`,
+      file: `${DASHBOARD_DIRNAME}/${GOAL_FILENAME}`,
       error: 'GOAL.md does not contain a confirmable Goal section.',
     };
   }
@@ -228,7 +231,7 @@ function readGoalState(home, manifest) {
   if (!expectedHash || parsed.computedSha256 !== expectedHash) {
     return {
       status: 'pending_confirmation',
-      file: `.gantt-dashboard/${GOAL_FILENAME}`,
+      file: `${DASHBOARD_DIRNAME}/${GOAL_FILENAME}`,
       document: parsed.document,
       contentSha256: parsed.computedSha256,
       confirmedAt: confirmation?.confirmedAt ?? null,
@@ -237,7 +240,7 @@ function readGoalState(home, manifest) {
   }
   return {
     status: 'confirmed',
-    file: `.gantt-dashboard/${GOAL_FILENAME}`,
+    file: `${DASHBOARD_DIRNAME}/${GOAL_FILENAME}`,
     document: parsed.document,
     contentSha256: parsed.computedSha256,
     confirmedAt: confirmation?.confirmedAt ?? parsed.metadata?.confirmedAt ?? null,
@@ -286,7 +289,7 @@ function goalStateForSnapshot(home, manifest, goalFileState, state) {
   const inactive = goalFileState.status === 'unconfirmed' || goalFileState.status === 'invalid';
   return {
     status: goalFileState.status,
-    file: fs.existsSync(goalFilePath(home)) ? `.gantt-dashboard/${GOAL_FILENAME}` : null,
+    file: fs.existsSync(goalFilePath(home)) ? `${DASHBOARD_DIRNAME}/${GOAL_FILENAME}` : null,
     confirmedAt: inactive
       ? null
       : (goalFileState.confirmedAt ?? manifest.goalConfirmation?.confirmedAt ?? null),
@@ -324,7 +327,7 @@ function readWorkflowState(home, manifest) {
   } catch (error) {
     return {
       status: 'invalid',
-      file: `.gantt-dashboard/${WORKFLOW_FILENAME}`,
+      file: `${DASHBOARD_DIRNAME}/${WORKFLOW_FILENAME}`,
       error: error?.message ?? String(error),
       profile: null,
       revision: confirmation?.revision ?? null,
@@ -336,7 +339,7 @@ function readWorkflowState(home, manifest) {
   if (!parsed.parseable) {
     return {
       status: 'invalid',
-      file: `.gantt-dashboard/${WORKFLOW_FILENAME}`,
+      file: `${DASHBOARD_DIRNAME}/${WORKFLOW_FILENAME}`,
       error: parsed.error ?? 'WORKFLOW.md cannot be parsed.',
       profile: null,
       revision: confirmation?.revision ?? null,
@@ -349,7 +352,7 @@ function readWorkflowState(home, manifest) {
   const active = Boolean(expectedHash && parsed.computedSha256 === expectedHash);
   return {
     status: active ? 'confirmed' : 'pending_confirmation',
-    file: `.gantt-dashboard/${WORKFLOW_FILENAME}`,
+    file: `${DASHBOARD_DIRNAME}/${WORKFLOW_FILENAME}`,
     document: parsed.document,
     profile: parsed.document.profile,
     revision: confirmation?.revision ?? parsed.metadata?.revision ?? null,
@@ -462,8 +465,10 @@ function persistWorkflowDocument(home, manifest, inputDocument, {
       document,
       revision,
       updatedAt,
+      ownership: ownershipMarker(home, 'workflow'),
     }),
   );
+  recordOwnershipArtifact(home, workflowFilePath(home), 'workflow');
   const nextManifest = {
     ...manifest,
     workflowConfirmation: {
@@ -1037,7 +1042,10 @@ export async function initWorkspace(home, {
     result = await bootstrapProject(manifest, {
       now: nowValue,
       collectEvidence,
-      logOptions,
+      logOptions: {
+        ...logOptions,
+        localEventsFile: logOptions.localEventsFile ?? dashboardPath(resolvedHome, 'events.jsonl'),
+      },
     });
     if (result.state.startedAt == null && result.scan.startedAt) {
       result.state.startedAt = result.scan.startedAt;
@@ -1053,12 +1061,14 @@ export async function initWorkspace(home, {
       ...confirmedGoal,
       confirmedAt: nowValue,
       revision: 1,
+      ownership: ownershipMarker(resolvedHome, 'goal'),
     }),
   );
+  recordOwnershipArtifact(resolvedHome, goalFilePath(resolvedHome), 'goal');
   saveProject(resolvedHome, result.manifest);
   result.state = saveState(resolvedHome, result.state);
   appendActivity(resolvedHome, result.events);
-  fs.appendFileSync(dashboardPath(resolvedHome, 'activity.jsonl'), '');
+  appendOwnedJsonl(resolvedHome, 'activity.jsonl', [], 'activity');
   appendHistory(resolvedHome, [result.historyEntry]);
   saveSuggestions(resolvedHome, result.suggestions);
   appendGoalTrajectoryEvent(
@@ -1179,7 +1189,10 @@ export async function syncWorkspace(home, {
   const result = await syncProjectState(manifest, existingState, {
     now: nowValue,
     scanOptions,
-    logOptions,
+    logOptions: {
+      ...logOptions,
+      localEventsFile: logOptions.localEventsFile ?? dashboardPath(home, 'events.jsonl'),
+    },
     rescanDocs,
   });
   if (!result.state.startedAt && result.git.firstCommitAt) {
@@ -1526,8 +1539,10 @@ export function confirmWorkspaceGoal(home, {
     ...document,
     confirmedAt: nowValue,
     revision,
+    ownership: ownershipMarker(resolvedHome, 'goal'),
   });
   writeTextAtomic(goalFilePath(resolvedHome), goalText);
+  recordOwnershipArtifact(resolvedHome, goalFilePath(resolvedHome), 'goal');
   const nextManifest = {
     ...manifest,
     goal: document.goal,
@@ -1576,7 +1591,7 @@ export function confirmWorkspaceGoal(home, {
   return {
     ok: true,
     home: resolvedHome,
-    goalFile: `.gantt-dashboard/${GOAL_FILENAME}`,
+    goalFile: `${DASHBOARD_DIRNAME}/${GOAL_FILENAME}`,
     revision,
     contentSha256,
     document,
@@ -1809,7 +1824,7 @@ export function recordWorkspaceEvent(home, input, { now = new Date() } = {}) {
   }
   if (event.type === 'test.result') {
     const withTests = applyTestResults(existingState, [event], { now: ts });
-    appendJsonl(dashboardPath(home, 'events.jsonl'), [event]);
+    appendOwnedJsonl(home, 'events.jsonl', [event], 'events');
     persistTaskState(home, withTests, { ts, history: false });
     return {
       event,
@@ -1819,7 +1834,7 @@ export function recordWorkspaceEvent(home, input, { now = new Date() } = {}) {
   }
   const applied = applyEvidenceEvents(existingState, [event], { now: ts });
   assertWorkflowTransitionAllowed(home, manifest, existingState, applied.state);
-  appendJsonl(dashboardPath(home, 'events.jsonl'), [event]);
+  appendOwnedJsonl(home, 'events.jsonl', [event], 'events');
   const appliedEvent = applied.applied[0] ?? null;
   persistTaskState(home, applied.state, {
     ts,

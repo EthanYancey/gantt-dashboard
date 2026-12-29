@@ -35,7 +35,7 @@ const PLAN = {
 async function addConfirmedGoal(root, id, at) {
   const board = id === 'main'
     ? root
-    : path.join(root, '.gantt-dashboard', 'boards', id);
+    : path.join(root, 'Gantt Dashboard', 'boards', id);
   await initWorkspace(board, {
     ...(id === 'main' ? {} : { projectHome: root }),
     name: `Goal ${id}`,

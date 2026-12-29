@@ -124,7 +124,7 @@ test('init --plan creates an atomic tree without the generated placeholder', asy
       '--plan', badPlan, '--json',
     ], { cwd: invalidRoot, ...badIo, now: () => NOW }), 2);
     assert.match(badIo.err(), /title is required/i);
-    assert.equal(fs.existsSync(path.join(invalidRoot, '.gantt-dashboard', 'project.json')), false);
+    assert.equal(fs.existsSync(path.join(invalidRoot, 'Gantt Dashboard', 'project.json')), false);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
     fs.rmSync(invalidRoot, { recursive: true, force: true });
@@ -229,7 +229,7 @@ test('plan inspect explains task-tree changes without mutating state', async () 
         }],
       },
     });
-    const statePath = path.join(root, '.gantt-dashboard', 'state.json');
+    const statePath = path.join(root, 'Gantt Dashboard', 'state.json');
     const beforeState = fs.readFileSync(statePath, 'utf8');
     const planPath = path.join(root, 'proposed-plan.json');
     write(planPath, JSON.stringify({
@@ -409,7 +409,7 @@ test('concurrency is capped at 50 and legacy over-limit state only warns', async
         }],
       },
     }), /At most 50 tasks can be in progress/);
-    assert.equal(fs.existsSync(path.join(tooManyRoot, '.gantt-dashboard', 'project.json')), false);
+    assert.equal(fs.existsSync(path.join(tooManyRoot, 'Gantt Dashboard', 'project.json')), false);
 
     await initWorkspace(root, {
       name: 'Concurrency',
@@ -419,7 +419,7 @@ test('concurrency is capped at 50 and legacy over-limit state only warns', async
       now: NOW,
     });
     assert.equal(readSnapshot(root, { now: NOW }).concurrency.active, 50);
-    const statePath = path.join(root, '.gantt-dashboard', 'state.json');
+    const statePath = path.join(root, 'Gantt Dashboard', 'state.json');
     const before = fs.readFileSync(statePath, 'utf8');
     const updateIo = memoryIo();
     assert.equal(await runCli([
@@ -634,7 +634,7 @@ test('event records activity and explicit test results for the live server', asy
     assert.match(testPayload.event.command, /ENV=\[redacted\]/);
     assert.doesNotMatch(testPayload.event.command, /secret/);
     assert.equal(testPayload.snapshot.state.summary.supplementary.tests.passedCases, 4);
-    const events = fs.readFileSync(path.join(root, '.gantt-dashboard', 'events.jsonl'), 'utf8');
+    const events = fs.readFileSync(path.join(root, 'Gantt Dashboard', 'events.jsonl'), 'utf8');
     assert.doesNotMatch(events, /sk-secret123456/);
 
     const linesBefore = events.trim().split('\n').length;
@@ -647,7 +647,7 @@ test('event records activity and explicit test results for the live server', asy
     assert.equal(await runCli([
       'event', '--home', root, '--type', 'task.completed', '--task', 'T01', '--json',
     ], { cwd: root, ...badTypeIo, now: () => NOW }), 2);
-    const linesAfter = fs.readFileSync(path.join(root, '.gantt-dashboard', 'events.jsonl'), 'utf8').trim().split('\n').length;
+    const linesAfter = fs.readFileSync(path.join(root, 'Gantt Dashboard', 'events.jsonl'), 'utf8').trim().split('\n').length;
     assert.equal(linesAfter, linesBefore);
   } finally {
     if (handle) await handle.close();

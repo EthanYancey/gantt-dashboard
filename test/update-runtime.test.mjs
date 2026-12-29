@@ -436,7 +436,7 @@ test('prompt gating, decisions, confirmed staged install, and uninstall cleanup 
     assert.equal(uninstalled.uninstalled, true);
     assert.equal(uninstalled.rootRemoved, true);
     assert.equal(fs.existsSync(installed.root), false);
-    assert.equal(fs.existsSync(path.join(project, '.gantt-dashboard', 'project.json')), true);
+    assert.equal(fs.existsSync(path.join(project, 'Gantt Dashboard', 'project.json')), true);
   } finally {
     fs.rmSync(temp, { recursive: true, force: true });
   }

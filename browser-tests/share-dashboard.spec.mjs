@@ -211,7 +211,7 @@ test('share panel signs in, creates links, and routes link management to Cloud l
       collectEvidence: false,
       now: NOW,
     });
-    const secondHome = path.join(root, '.gantt-dashboard', 'boards', 'second');
+    const secondHome = path.join(root, 'Gantt Dashboard', 'boards', 'second');
     await initWorkspace(secondHome, {
       projectHome: root,
       name: 'Second deliverable',

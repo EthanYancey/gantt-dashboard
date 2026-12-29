@@ -97,7 +97,10 @@ SPEC.md                     product and engineering specification
 ```
 
 ```text
-<home>/.gantt-dashboard/
+<home>/Gantt Dashboard/
+  .gitignore                local self-ignore (`*`)
+  gantt-dashboard.manifest.json  ownership identity and artifact hashes
+  organization-report.json  one-time historical candidate review
   GOAL.md                   confirmed authoritative goal
   project.json              board configuration
   state.json                tasks, progress, timers, forecast
@@ -105,6 +108,18 @@ SPEC.md                     product and engineering specification
   suggestions.json          ambiguous evidence awaiting review
   goal-history.jsonl        goal and scope trajectory
 ```
+
+Fresh projects write tracking files only under `Gantt Dashboard/`. Its local
+`.gitignore` keeps `git status` clean without changing project files. On first
+use after install or upgrade, the current project is checked once: a strictly
+valid `.gantt-dashboard/` store is migrated automatically, while ambiguous
+historical candidates remain in place and appear in Agent/CLI plus the local
+dashboard for explicit review. `doctor` and `adapter context` stay read-only.
+
+Use `gantt-dashboard organize status --home DIR --json` to inspect the report.
+Apply explicit choices with `organize decide --accept ID --reject ID --confirm`.
+Explicit exports and `--project` installation links/adapters are not organizer
+inputs.
 
 ## Development
 

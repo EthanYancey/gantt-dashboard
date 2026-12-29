@@ -4478,3 +4478,135 @@ h1 {
   .gantt { overflow: visible; }
   .gantt-inner { min-width: 0; }
 }
+
+.organization-panel {
+  display: grid;
+  gap: var(--space-4);
+  border-color: color-mix(in srgb, var(--amber) 34%, var(--border));
+  background: color-mix(in srgb, var(--amber-soft) 32%, var(--surface));
+}
+
+.organization-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.organization-head h2 {
+  margin: 2px 0 4px;
+}
+
+.organization-help,
+.organization-status {
+  margin: 0;
+  color: var(--muted);
+}
+
+.organization-status.is-error {
+  color: var(--red);
+}
+
+.organization-candidates {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.organization-candidate {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.organization-candidate:hover {
+  border-color: var(--border-strong);
+}
+
+.organization-candidate input {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  accent-color: var(--blue);
+}
+
+.organization-candidate-copy {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.organization-candidate-path,
+.organization-candidate-detail,
+.organization-candidate-meta {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.organization-candidate-path {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.organization-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.organization-button {
+  min-height: 38px;
+  padding: 0 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  color: var(--text);
+  background: var(--surface);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.organization-button:hover {
+  background: var(--surface-2);
+}
+
+.organization-button.is-primary {
+  border-color: var(--blue);
+  color: #fff;
+  background: var(--blue);
+}
+
+.organization-button.is-primary:hover {
+  background: color-mix(in srgb, var(--blue) 86%, black);
+}
+
+.organization-button:disabled {
+  cursor: wait;
+  opacity: 0.58;
+}
+
+@media (max-width: 640px) {
+  .organization-head {
+    display: grid;
+  }
+
+  .organization-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media print {
+  .organization-panel {
+    display: none !important;
+  }
+}

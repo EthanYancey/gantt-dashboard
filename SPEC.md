@@ -30,7 +30,8 @@ offline exports, CLI, and harness integrations follow as implementation proof.
   invocation slug: `gantt-dashboard`.
 - Codex invocation: `$gantt-dashboard`. Natural-language examples:
   `@gantt-dashboard`.
-- Project state remains under `.gantt-dashboard/` with no schema change.
+- Project state remains under `Gantt Dashboard/`; ownership metadata is
+  additive and existing goal, task, workflow, and share schemas remain readable.
 
 ## 2. Non-Goals
 
@@ -48,7 +49,7 @@ offline exports, CLI, and harness integrations follow as implementation proof.
 
 A project is defined by its intended outcome, not just a folder:
 
-- `.gantt-dashboard/GOAL.md`: the only authoritative record of the goal and
+- `Gantt Dashboard/GOAL.md`: the only authoritative record of the goal and
   scope confirmed by the user. It contains the goal, in-scope work,
   out-of-scope boundaries, acceptance criteria, confirmation metadata, content
   hash, and optional context references.
@@ -58,7 +59,7 @@ A project is defined by its intended outcome, not just a folder:
 - `out_of_scope`: work the user confirmed is excluded.
 - `sources`: one or more folders, files, Git repositories, agent sessions, or
   manual notes that may provide evidence.
-- `home`: the folder that owns `.gantt-dashboard/`.
+- `home`: the folder that owns `Gantt Dashboard/`.
 
 Context discovery is candidate-only. Agents may inspect conversation history,
 README, PRD, SPEC, tickets, logs, and Git history to assemble a proposal. They
@@ -93,7 +94,7 @@ the goal file.
 
 `init` requires an explicitly confirmed goal and writes `GOAL.md` alongside
 `project.json`, `state.json`, `activity.jsonl`, `history.jsonl`, and
-`suggestions.json` under `.gantt-dashboard/`. Scanned goal text is never adopted
+`suggestions.json` under `Gantt Dashboard/`. Scanned goal text is never adopted
 automatically. For an already-running project, the agent gathers candidates,
 confirms one stage at a time (goal, then scope, then acceptance criteria), and
 only then initializes tracking.
@@ -413,7 +414,7 @@ preview and does not repeat the prompt.
     "requiresConfirmation": true,
     "reason": "The existing task tree differs from the proposed plan: 1 new stage(s), 3 new task(s), 1 metadata update(s).",
     "effect": "Merge the listed changes into “Language & Terminology”, “Delivery & Packaging”. Existing status, progress, evidence, and timestamps are preserved; new tasks default to not_started unless the plan specifies otherwise. Continue tracking from the merged task tree.",
-    "cancellation": ".gantt-dashboard/state.json stays unchanged and the current board remains the tracking source.",
+    "cancellation": "Gantt Dashboard/state.json stays unchanged and the current board remains the tracking source.",
     "question": "Confirm merging the listed changes into “Language & Terminology”, “Delivery & Packaging” and continuing tracking from the merged task tree.",
     "destinationStages": ["Language & Terminology", "Delivery & Packaging"],
     "guidance": "Localize this notice and add the concrete project evidence gap before showing the task tree. Example: the current tree only covers V0.25 while verified work reaches V0.30. Name the destination stage/scope and ask whether subsequent tracking should use it."
@@ -483,7 +484,7 @@ does not force software-engineering artifacts onto arbitrary goals.
   - `coding`: Grill, Spec, Worktrees, Review, Retro.
   - Internal step ids are shared: `align`, `spec`, `tracks`, `review`, `retro`.
 - Profile selection:
-  - Only `.gantt-dashboard/WORKFLOW.md` configuration is created after explicit
+  - Only `Gantt Dashboard/WORKFLOW.md` configuration is created after explicit
     user confirmation.
   - `workflow inspect` suggests `coding` only when a Git repository exists and
     at least one strong signal is present: SPEC/PRD, `docs/tickets`, tests,
@@ -494,7 +495,7 @@ does not force software-engineering artifacts onto arbitrary goals.
   - Switching profiles is non-destructive: all confirmed tracks, reviews,
     risk decisions, waivers, retros, and writeback proposals are preserved.
 - Authority and storage:
-  - `.gantt-dashboard/WORKFLOW.md` is the workflow authority. It contains
+  - `Gantt Dashboard/WORKFLOW.md` is the workflow authority. It contains
     revision metadata, content hash, Profile, gate policy, tracks, reviews,
     waivers, retros, and writeback proposals.
   - `project.json` mirrors `workflowConfirmation` and the compact
@@ -569,7 +570,8 @@ does not force software-engineering artifacts onto arbitrary goals.
   - Dashboard shows a default-collapsed Workflow block in the overview only
     when configured. Task details show track/worktree, latest Review, risk,
     approval, and waivers. Light/unconfigured projects hide the block.
-  - Existing `.gantt-dashboard/` state requires no migration. Legacy v1
+  - Existing `Gantt Dashboard/` state requires no migration. A strictly valid
+    legacy `.gantt-dashboard/` store is consolidated once by 3.21. Legacy v1
     `GOAL.md` hashes remain valid and are upgraded on the next confirmed goal
     write.
   - Profile detection and worktree discovery are bounded, local-only, and run
@@ -582,7 +584,8 @@ Installed skills must make tracking easy to start without becoming noisy or
 starting background work before consent:
 
 - When the user starts a multi-step or outcome-based goal and the current
-  project has no `.gantt-dashboard/project.json`, the agent asks once, in the
+  project has no current `Gantt Dashboard/project.json` and no auto-migratable
+  legacy `.gantt-dashboard/` store, the agent asks once, in the
   user's language, whether to track it and states that at most 50 tasks can
   run in parallel. It must not create state or start a server before the user
   confirms. If the user declines, it does not ask again for the same goal in
@@ -593,7 +596,7 @@ starting background work before consent:
   pending, or differs from context candidates, then reuses and opens the
   existing dashboard. It asks one stage per turn and does not lead with
   progress metrics or task-plan changes.
-- `gantt-dashboard ensure` checks `.gantt-dashboard/server.json` and
+- `gantt-dashboard ensure` checks `Gantt Dashboard/server.json` and
   `/api/health`. A healthy server for the same home is reused; otherwise one
   detached lightweight `serve` process is started. The command returns
   `{ ok, home, url, port, reused, pid, opened }`.
@@ -907,8 +910,11 @@ tracking, while keeping background network access off by default.
   - `update-policy.json`, `update-state.json`, `update-ready.json`, and
     `updates/` live in the managed install root, never in project tracking
     state.
-  - The browser stays read-only and `.gantt-dashboard/` tracking data is not
-    mutated by update checks, downloads, prompting, or installation.
+- The browser stays read-only for goal/task tracking, and update checks,
+  downloads, prompting, or installation never mutate `Gantt Dashboard/`.
+  Explicit local organization decisions are the only browser-triggered moves,
+  limited to reviewed historical candidates and protected by the local owner
+  header described in 3.21.
   - Uninstall removes these owned update entries transactionally and restores
     them if the uninstall fails.
   - The network endpoint is fixed to `registry.npmjs.org`; no telemetry,
@@ -920,12 +926,12 @@ One folder may track multiple outcome-scoped goals without splitting the
 project into different working directories.
 
 - Registry and compatibility:
-  - `<project>/.gantt-dashboard/goals.json` indexes goals with
+  - `<project>/Gantt Dashboard/goals.json` indexes goals with
     `{ id, boardDir, status, createdAt }` and `defaultGoalId`.
   - A legacy single-goal project without a registry is treated as an implicit
     active `main` board at the existing root data location. Read-only commands
     do not rewrite legacy state.
-  - Additional boards live under `.gantt-dashboard/boards/<id>/` and contain
+  - Additional boards live under `Gantt Dashboard/boards/<id>/` and contain
     their own project, state, GOAL, workflow, history, suggestions, and export
     inputs. `project.json.home` remains the real project root so sources and
     Git discovery stay shared.
@@ -944,7 +950,7 @@ project into different working directories.
     require the existing GOAL.md confirmation flow.
 - Concurrency:
   - Mutating CLI operations acquire a short lock under
-    `.gantt-dashboard/locks/goal-<id>.lock`, re-read current state, mutate,
+    `Gantt Dashboard/locks/goal-<id>.lock`, re-read current state, mutate,
     save, and increment `state.revision`.
   - Registry changes use a separate short `registry.lock`. Different goals
     have independent locks.
@@ -1048,7 +1054,7 @@ Zero-install demo:
 Goal trajectory:
 
 - Each board stores append-only structured events in
-  `<board>/.gantt-dashboard/goal-history.jsonl`. Every event contains:
+  `<board>/Gantt Dashboard/goal-history.jsonl`. Every event contains:
   `schemaVersion`, `id`, `ts`, `kind`, `revision`, `summary`, optional
   `reason`, and structured `changes`.
 - Event kinds:
@@ -1560,6 +1566,9 @@ status untouched. Tracking-owned files live only in a visible folder named
 - Explicit browser/CLI exports and `--project` installation links, hooks, and
   managed `AGENTS.md`/`CLAUDE.md` blocks are outside this storage contract.
   They are never auto-detected, moved, or marked as tracking-store artifacts.
+- Package tradeoff: the self-contained organizer and review UI raise the
+  unpacked npm budget ceiling from 1.80 MB to 1.90 MB with no runtime dependency
+  or resident process; idle organization modules are loaded on demand.
 - No tracking artifact is written into project source directories. Source,
   Git history, branch selection, index entries, and user files remain
   unchanged by tracking commands.
@@ -1726,7 +1735,7 @@ documents/Git ──► scan ──► evidence gate ──► progress + timers
 agent logs    ──► normalize                 │
 manual CLI    ──────────────────────────────┤
                                            ▼
-                                   .gantt-dashboard/
+                                   Gantt Dashboard/
                                    state.json + activity.jsonl + history.jsonl
                                            │
                                            ▼
@@ -1744,6 +1753,8 @@ manual CLI    ──────────────────────
 
 - `manifest`: validates project scope and sources.
 - `store`: atomic JSON/JSONL persistence and lock-safe writes.
+- `organization`: strict legacy validation, transactional consolidation,
+  ownership-marker verification, report persistence, and explicit decisions.
 - `scanner`: extracts goal, scope, stages, tasks, checkboxes, dates, and Git
   evidence from project sources.
 - `logs`: adapters for Codex, Claude Code, and generic JSONL; cwd filtering.
@@ -1776,36 +1787,36 @@ manual CLI    ──────────────────────
 
 ### 4.2 State files
 
-`.gantt-dashboard/project.json`
+`Gantt Dashboard/project.json`
 
 - schema version, project id/name, goal, definition of done, home, effort unit,
   sources, in-scope, out-of-scope, confirmation metadata, created/started
   timestamps, locale preference.
 
-`.gantt-dashboard/GOAL.md`
+`Gantt Dashboard/GOAL.md`
 
 - sealed, user-confirmed goal, in-scope, out-of-scope, acceptance criteria,
   optional context references, confirmation timestamp, revision, and content
   hash.
 
-`.gantt-dashboard/state.json`
+`Gantt Dashboard/state.json`
 
 - project metadata plus stages/groups/tasks/milestones, requirements, tests,
   decisions, and computed summary.
 
-`.gantt-dashboard/activity.jsonl`
+`Gantt Dashboard/activity.jsonl`
 
 - append-only normalized activity and evidence events.
 
-`.gantt-dashboard/history.jsonl`
+`Gantt Dashboard/history.jsonl`
 
 - progress/remaining-effort snapshots used to calculate velocity.
 
-`.gantt-dashboard/suggestions.json`
+`Gantt Dashboard/suggestions.json`
 
 - unresolved proposed updates with source, confidence, and reason.
 
-`.gantt-dashboard/server.json`
+`Gantt Dashboard/server.json`
 
 - runtime-only registry for the managed localhost dashboard: home, host,
   port, URL, PID, runtime version, and start timestamp. Created by
@@ -1947,8 +1958,10 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 
 ## 6. Failure Modes and Recovery
 
-- Missing `.gantt-dashboard/`: `status`/`serve` report initialization needed;
-  `init` creates it without deleting user files.
+- Missing `Gantt Dashboard/`: a valid legacy `.gantt-dashboard/` is organized
+  automatically on the next tracking command; otherwise `status`/`serve`
+  report initialization needed. `init` creates the new store without deleting
+  user files.
 - Stale or invalid `server.json`: `ensure` probes `/api/health`, ignores the
   stale entry, and starts a replacement; `stop` cleans it.
 - Detached server startup failure: `ensure` exits non-zero without mutating
@@ -2005,12 +2018,14 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
   redacted in normalized workspace events and test commands; summaries are
   capped at 500 characters, and raw prompt/tool transcripts are not rendered
   into the dashboard. Locally authored or imported titles, notes, and
-  `.gantt-dashboard/` files remain plaintext, are not fully redacted, and rely
+  `Gantt Dashboard/` files remain plaintext, are not fully redacted, and rely
   on user-controlled filesystem permissions.
 - The browser UI is read-only; state mutation happens through local CLI or
   files.
-- Normal tracking writes only `<home>/.gantt-dashboard/`; requested exports
-  write only to the chosen path. Source documents and Git history are never
+- Normal tracking writes only `<home>/Gantt Dashboard/`; its local `.gitignore`
+  hides the folder from Git. Requested exports write only to the chosen path.
+  Explicit historical organization decisions may move only the selected
+  candidate into `Gantt Dashboard/`. Source documents and Git history are never
   overwritten.
 - Explicit managed installation also writes the platform app-data version
   store, manifest/runtime hash files, `current` pointer, owned host Skill
@@ -2041,8 +2056,8 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 3. FluentTalk for Dota 2 (`/Users/yancey/Documents/ChatGPT/Dota2实时翻译软件`)
    initializes successfully at its current stage, imports its README/SPEC/
    tickets/Git history, and produces a populated dashboard.
-4. Only `.gantt-dashboard/` is added inside FluentTalk; source files and Git
-   history are untouched.
+4. A tracked project adds only the self-ignored `Gantt Dashboard/`; `git status`
+   stays clean and source files/Git history are untouched.
 5. Weighted progress updates correctly at task, group, stage, and project
    levels after completion events.
 6. Fewer than two completions shows plan date or insufficient data; later
@@ -2140,8 +2155,9 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
 44. The Skill folder, package, repository slug, installed links, and adapter
     markers use `gantt-dashboard`; Codex metadata displays `Gantt Dashboard` and
     invokes `$gantt-dashboard`.
-45. No tracked text file or path contains the retired product name, and
-    existing `.gantt-dashboard/` project data requires no migration.
+45. No tracked text file or path contains the retired product name. Existing
+    legacy `.gantt-dashboard/` data is migrated automatically only after strict
+    ownership validation; ambiguous historical files require explicit review.
 46. Workflow Profile detection is conservative, read-only, explainable, and
     never creates `WORKFLOW.md` without confirmed user action.
 47. `GOAL.md` stores user-confirmed key decisions and preserved behavior while
@@ -2276,7 +2292,7 @@ The skill is usable by any harness that can read `SKILL.md` and run Node.js.
     transactionally.
 89. A legacy single-goal workspace opens as implicit `main` without
     migration. New goals use validated lowercase IDs under
-    `.gantt-dashboard/boards/<id>/`, keep goal/state/workflow/history/exports
+    `Gantt Dashboard/boards/<id>/`, keep goal/state/workflow/history/exports
     isolated, and never change the default without explicit `goal use`.
 90. One root server serves every goal through `?goal=<id>`; the dashboard goal
     selector, `/api/goals`, `/api/state`, and `/api/events` agree on the
@@ -2595,7 +2611,7 @@ Architecture and data flow:
     (`projectId`, `projectHome`, `goalId`, display name, `lastTrackedAt`).
   - `bridge/pairing.json`: mode `0600`, atomic JSON holding hashed one-time
     pairing code plus expiry and hashed active device token metadata.
-- Per-project `.gantt-dashboard/goals.json`, `GOAL.md`, and board state remain
+- Per-project `Gantt Dashboard/goals.json`, `GOAL.md`, and board state remain
   authoritative. The machine LRU file is a derived cache and is revalidated
   before bridge responses. Invalid, completed, archived, deleted, unconfirmed,
   moved, or disabled-project entries are removed and never displayed.
@@ -2757,7 +2773,8 @@ Acceptance criteria:
   `project.json` goal is treated as an unconfirmed legacy projection and is not
   displayed as authoritative until the user confirms it with
   `goal confirm --confirm`.
-- Rollback removes global symlinks and `.gantt-dashboard/` from a project.
+- Rollback removes global symlinks; the self-ignored `Gantt Dashboard/` data
+  remains unless the user explicitly removes it.
 - All state is plain JSON/JSONL, so users can back up, diff, or delete it
   without affecting source repositories.
 - New plan/event/remove commands are additive; existing state schemas and CLI
@@ -2766,7 +2783,9 @@ Acceptance criteria:
   required for existing projects. A server registry without a version is
   treated as stale when `ensure` runs after upgrading a managed Skill.
 - The branding rename updates repository links, package metadata, Skill paths,
-  hooks, logos, and examples, but leaves `.gantt-dashboard/` state unchanged.
+  hooks, logos, and examples. Tracking data that still uses `.gantt-dashboard/`
+  is consolidated automatically by the v3.1 organization pass after strict
+  validation; unknown candidates remain untouched until explicit review.
 - Workflow v1 uses additive, optional files and fields. Existing projects
   remain unconfigured until user confirmation; no state migration is required.
 - If a hard gate blocks an automatic log-sync transition, the state is not

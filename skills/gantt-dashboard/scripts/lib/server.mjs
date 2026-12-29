@@ -845,18 +845,19 @@ export async function startServer({
       ['GET', 'HEAD'].includes(request.method)
       || (request.method === 'POST' && confirmMatch)
       || (request.method === 'POST' && shareActionPaths.has(pathname))
+      || (request.method === 'POST' && pathname === '/api/organization/decide')
     );
     if (!isShareMethodAllowed) {
       sendText(response, 405, 'Method Not Allowed');
       return;
     }
 
-    const requireLocalOwnerRequest = () => {
+    const requireLocalOwnerRequest = (headerName = 'x-gantt-dashboard-share') => {
       const hostHeader = String(request.headers.host ?? '').toLowerCase();
       const trustedHost = /^(127\.0\.0\.1|localhost)(:\d+)?$/.test(hostHeader);
       const origin = String(request.headers.origin ?? '').toLowerCase();
       const trustedOrigin = !origin || origin === `http://${hostHeader}`;
-      const marker = String(request.headers['x-gantt-dashboard-share'] ?? '');
+      const marker = String(request.headers[headerName] ?? '');
       return trustedHost && trustedOrigin && marker === '1';
     };
 
@@ -866,6 +867,58 @@ export async function startServer({
         code: 'LOCAL_OWNER_REQUIRED',
         error: 'Share endpoints accept same-origin local dashboard requests only.',
       });
+      return;
+    }
+    const organizationDashboardPayload = async () => {
+      const { organizationStatus } = await import('./organization.mjs');
+      const report = organizationStatus(resolvedHome);
+      if (!report) return { ok: true, organization: null };
+      const pending = report.candidates.filter((candidate) => candidate.state === 'pending');
+      return {
+        ok: true,
+        organization: {
+          status: pending.length ? 'pending' : 'clean',
+          pendingCount: pending.length,
+          candidates: pending,
+          reportPath: report.reportPath,
+        },
+      };
+    };
+    if (
+      (pathname === '/api/organization' || pathname === '/api/organization/decide')
+      && !requireLocalOwnerRequest('x-gantt-dashboard-organize')
+    ) {
+      sendJson(response, 403, {
+        ok: false,
+        code: 'LOCAL_OWNER_REQUIRED',
+        error: 'Organization endpoints accept same-origin local dashboard requests only.',
+      });
+      return;
+    }
+    if ((request.method === 'GET' || request.method === 'HEAD') && pathname === '/api/organization') {
+      sendJson(response, 200, await organizationDashboardPayload());
+      return;
+    }
+    if (request.method === 'POST' && pathname === '/api/organization/decide') {
+      try {
+        const body = await readLocalJsonBody(request);
+        const { decideOrganizationCandidates } = await import('./organization.mjs');
+        decideOrganizationCandidates({
+          projectHome: resolvedHome,
+          accept: Array.isArray(body.accept) ? body.accept : [],
+          reject: Array.isArray(body.reject) ? body.reject : [],
+          now: now(),
+        });
+        sendJson(response, 200, await organizationDashboardPayload());
+      } catch (error) {
+        sendJson(response, 400, {
+          ok: false,
+          code: error?.code && error.code !== 'INVALID_INPUT'
+            ? error.code
+            : (error?.field ?? 'ORGANIZATION_ACTION_FAILED'),
+          error: error?.message ?? 'Organization action failed.',
+        });
+      }
       return;
     }
     const sendShareError = (error, fallback = 'Share action failed.') => {

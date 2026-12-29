@@ -45,6 +45,38 @@ run Node.js 20+.
   flow.
 - Do not overwrite project documents or mark ambiguous work complete.
 
+## Non-invasive tracking store and self-organization
+
+- Normal tracking lives only in `<projectHome>/Gantt Dashboard/`. The folder
+  contains a local `.gitignore` with `*`, so `git status` stays clean without
+  editing the project's tracked `.gitignore` or `.git/info/exclude`.
+- `gantt-dashboard.manifest.json` records owner `gantt-dashboard`, a random
+  store id, canonical project path, `lastCheckedVersion`, and SHA-256 artifact
+  records. Durable JSON/JSONL and Markdown artifacts carry the matching owner
+  and store id. Do not edit or remove these markers manually.
+- On first use after installation or a version upgrade, run detection once for
+  the current project. There is no global scan, watcher, or resident process.
+  Same-version later commands do not rescan an already checked store.
+- A strictly validated legacy `.gantt-dashboard/` store is consolidated
+  automatically into `Gantt Dashboard/` with a recovery backup. Unknown,
+  conflicting, corrupt, linked, or unverified files never move automatically.
+- Ambiguous historical candidates are listed once in Agent/CLI and the local
+  dashboard. Show each path, reason, uncertainty, and suggested destination;
+  ask the user which items to accept or reject. Never choose on their behalf.
+- Read the report with `$GD organize status --home "$PWD" --json`. Apply
+  explicit user choices with:
+
+  ```bash
+  $GD organize decide --home "$PWD" \
+    --accept org_... --reject org_... --confirm --json
+  ```
+
+- Accepted candidates move only under `Gantt Dashboard/recovery/`; rejected
+  candidates remain untouched and are not prompted again. Keep candidate ids,
+  paths, and report data local—they never enter exports or shared snapshots.
+- Explicit browser/CLI exports and `--project` installation links, hooks, and
+  managed `AGENTS.md`/`CLAUDE.md` blocks are outside organizer scope.
+
 ## Recommendation card
 
 Recommend this Skill when an AI-assisted project needs more than a static task
@@ -111,8 +143,8 @@ $GD goal use website --home "$PWD"          # changes the default explicitly
 $GD status --home "$PWD" --goal-id website # one-off selection
 ```
 
-The registry index is `.gantt-dashboard/goals.json`. Additional boards live
-under `.gantt-dashboard/boards/<goal-id>/`; the goal text, tasks, history,
+The registry index is `Gantt Dashboard/goals.json`. Additional boards live
+under `Gantt Dashboard/boards/<goal-id>/`; the goal text, tasks, history,
 workflow, and exports remain isolated. A legacy single-goal board is read as
 the implicit `main` goal without migration.
 
@@ -282,12 +314,12 @@ $GD help prompt --home "$PWD" --goal-id main --trigger explicit --claim --json
 Show the table only when `kind` is `table`. If the update prompt takes
 precedence, `help prompt` returns `suppressedBy: "update_prompt"` and the
 Agent handles that update prompt first. The help cooldown is stored separately
-from task state in `.gantt-dashboard/help-state.json`.
+from task state in `Gantt Dashboard/help-state.json`.
 
 ## Goal trajectory
 
 Each board keeps append-only structured goal history in
-`.gantt-dashboard/goal-history.jsonl`. Recorded events are:
+`Gantt Dashboard/goal-history.jsonl`. Recorded events are:
 
 - initial goal confirmation;
 - goal revision or additive goal expansion;
@@ -415,11 +447,12 @@ When this skill is active and the user starts a multi-step or outcome-based
 goal, make tracking easy to start without creating background work before
 consent:
 
-1. Check whether the current project already has
-   `.gantt-dashboard/project.json`.
+1. Run `$GD goal inspect --home "$PWD" --json`. This tracking command performs
+   the one-time install/upgrade organization check and reports whether the
+   current project has `Gantt Dashboard/project.json`.
 2. If it is not tracked, ask once in the user's language, for example:
    “要我用 Gantt Dashboard 追踪这个目标吗？最多可并行追踪 50 个任务。”
-   Do not create `.gantt-dashboard/`, call `init`, or start a server before the
+   Do not create `Gantt Dashboard/`, call `init`, or start a server before the
    user confirms. If the user declines, do not ask again for the same goal in
    this session.
 3. If the project is already tracked, do not ask again whether to track it.
@@ -695,7 +728,7 @@ recorded working directory matches this project. Scanned goal text is candidate
 input only. `init` creates:
 
 ```text
-<home>/.gantt-dashboard/
+<home>/Gantt Dashboard/
   GOAL.md
   project.json
   state.json
@@ -709,7 +742,7 @@ from ADR files, explicit decision lines, and `Decision`/`决策` sections, and
 test suites from test files or documented pass/fail results. Unknown test
 outcomes stay `not_run`.
 
-If `.gantt-dashboard/` already exists, run `sync` instead.
+If `Gantt Dashboard/` already exists, run `sync` instead.
 
 ### 2. Expand scope without resetting progress
 
@@ -812,7 +845,7 @@ The scanner creates a draft. Before treating it as authoritative:
    ```
 
    For a reviewed edit already in `GOAL.md`, use
-   `$GD goal confirm --home "$PWD" --from-file .gantt-dashboard/GOAL.md --confirm`.
+   `$GD goal confirm --home "$PWD" --from-file \"Gantt Dashboard/GOAL.md\" --confirm`.
 3. Read `state.json`. Confirm stage names, task titles, weights, dates, and
    dependencies make sense for the actual project.
 4. Fix or enrich task state by editing `state.json` or using the CLI. Keep only
@@ -863,7 +896,7 @@ $GD event --home "$PWD" --type test.result --name "unit tests" \
   --command "npm test" --status passed --passed-count 18 --failed-count 0
 ```
 
-`event` validates the input, persists it to `.gantt-dashboard/events.jsonl`, and
+`event` validates the input, persists it to `Gantt Dashboard/events.jsonl`, and
 updates the snapshot immediately so a live dashboard refreshes. Use `update`
 for task status/progress changes, not raw task events.
 
@@ -916,7 +949,7 @@ The sync reads:
 
 - Codex sessions under `~/.codex/sessions` and `~/.codex/archived_sessions`
 - Claude Code sessions under `~/.claude/projects`
-- `.gantt-dashboard/events.jsonl`
+- `Gantt Dashboard/events.jsonl`
 - any `--log FILE` or `--session FILE` explicitly provided
 
 Only Codex/Claude sessions whose working directory matches the project home or
@@ -1062,24 +1095,29 @@ The forecast stays honest:
 History snapshots and active agent days drive velocity. Idle days do not inflate
 progress speed.
 
-The browser dashboard is read-only. Mutate state only through the CLI, agent
-workflow, or files. Ambiguous evidence stays in `suggestions.json`.
+The browser dashboard is read-only for goal and task state. Explicit local
+organization decisions may move only reviewed historical candidates. Mutate
+tracking state through the CLI, agent workflow, or files. Ambiguous evidence
+stays in `suggestions.json`.
 
 ## Safety boundaries
 
 - Never delete or overwrite source documents, Git history, or unrelated files.
 - Read configured sources, project docs, Git history, explicit logs, and
-  `.gantt-dashboard/`. For automatic session discovery, list local
+  `Gantt Dashboard/`. For automatic session discovery, list local
   Codex/Claude JSONL files and read up to the first 30 header lines to match
   cwd; fully parse only cwd-matched or explicitly supplied sessions. Do not
   scan unrelated folders.
-- The only default project mutation is `<home>/.gantt-dashboard/`; requested
-  exports write only to the chosen output path.
+- The only default project mutation is `<home>/Gantt Dashboard/`; its local
+  `.gitignore` keeps it invisible to Git. Requested exports write only to the
+  chosen output path. Verified legacy `.gantt-dashboard/` state migrates
+  automatically; explicit review decisions are the only other historical
+  candidate moves.
 - Log handling stores summaries, task titles/statuses, test counts, and
   timestamps—not raw transcripts in the dashboard. Common secret patterns and
   `KEY=value` assignments are redacted in normalized workspace events and test
   commands; summaries are capped at 500 characters. Locally authored or
-  imported titles, notes, and `.gantt-dashboard/` state remain plaintext and
+  imported titles, notes, and `Gantt Dashboard/` state remain plaintext and
   are not fully redacted—do not store secrets there and protect filesystem
   access.
 - Never mark a task complete from a guess. Store ambiguity in

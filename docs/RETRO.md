@@ -1896,3 +1896,19 @@ and PPTX.
 - Integrate deployment-helper fixes onto current `main` before releasing; an older worktree tip can carry stale test fixtures without changing the intended diff.
 - Keep the allowlisted OSS release bucket attached to the InvokeId-addressed request through the fixed host entry.
 - Treat the Node, Relay, documentation, and clean-runner browser gates as release evidence for this patch.
+
+## 2026-12-27 — v3.1.0 Non-invasive Store and Self-Organization
+
+- Lazy-load migration and dashboard decision modules so inactive organization
+  code does not inflate the idle server RSS.
+- Treat empty runtime directories as disposable, not ownership candidates;
+  only strict store signatures or explicit ownership markers justify movement.
+- Keep automatic legacy migration transactional with a recovery backup, and
+  leave every ambiguous historical file to one explicit user review.
+- Verify Git-green behavior in a real repository and keep explicit exports and
+  `--project` installation outside organizer scope.
+
+Where lessons live: `docs/adr/0003-non-invasive-tracking-store.md`,
+`docs/tickets/T87-organization-dashboard-and-release.md`,
+`docs/releases/v3.1.0.md`, `docs/releases/v3.1.0-retro.md`, and the bilingual
+README evidence tables.

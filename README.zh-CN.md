@@ -51,7 +51,7 @@ First confirm the goal, scope, and acceptance criteria with me, then prepare the
 **你应该看到**
 
 1. Agent 先围绕目标问一个简短问题。
-2. 目标确认后，写入 `.gantt-dashboard/GOAL.md`，并单独提出任务计划。
+2. 目标确认后，写入 `Gantt Dashboard/GOAL.md`，并单独提出任务计划。
 3. 计划确认后，打开实时看板。确认前不会创建追踪文件或启动服务。
 
 ## 它能提供什么
@@ -62,6 +62,10 @@ First confirm the goal, scope, and acceptance criteria with me, then prepare the
 - **一个看板，多个目标。** 每个确认目标各自保留任务、ETA、工作流、目标轨迹和导出。
 - **实时视图与离线导出。** 本地看板自动刷新，并可导出 HTML、PNG、PDF 和可编辑 PPTX。
 - **明确确认的加密分享。** 查看者打开只读页面，无需账号，并在浏览器中使用 URL 密钥解密。
+
+### 无侵入设计
+
+追踪文件只存放在项目主目录下的 `Gantt Dashboard/`。目录内本地 `.gitignore` 让 Git 忽略整个目录，因此正常追踪后 `git status` 保持干净。首次安装后或升级后的首次使用会自动整理已验证的旧 `.gantt-dashboard/` 数据；归属不确定的历史文件只在 Agent/CLI 与看板中生成一次复核列表。
 
 ## 和相近 Skill 的差异
 
@@ -166,8 +170,8 @@ Do not change update settings unless I explicitly agree.
 
 | 问题 | 行为 |
 |---|---|
-| **读取什么？** | 明确配置的来源、项目文档、Git 历史、`.gantt-dashboard/` 状态，以及显式提供或 cwd 匹配的 Agent 日志。 |
-| **写入什么？** | `.gantt-dashboard/` 追踪文件、请求的导出，以及仅在用户要求时写入的受管安装或分享状态。 |
+| **读取什么？** | 明确配置的来源、项目文档、Git 历史、`Gantt Dashboard/` 状态、显式提供或 cwd 匹配的 Agent 日志，以及一次性整理检查中发现的旧 `.gantt-dashboard/` 数据。 |
+| **写入什么？** | `Gantt Dashboard/` 下的追踪文件（本机自忽略）、请求的导出，以及仅在用户要求时写入的受管安装或分享状态。已验证的旧数据会自动整理；归属不确定的历史文件只生成复核报告。 |
 | **是否访问网络？** | 普通本地追踪和导出不联网。分享只在确认后上传密文；可选更新准备最多每 24 小时查询 npm 一次。 |
 | **日志如何处理？** | 专用适配器脱敏常见密钥模式并保存有界摘要；本地项目状态不是通用密钥保险箱。 |
 | **如何卸载？** | 使用安装器命令的 `--global` 或 `--project`。卸载只删除自有链接和安装状态；项目追踪数据会保留到明确删除。 |
@@ -175,14 +179,14 @@ Do not change update settings unless I explicitly agree.
 
 ## 已验证证据
 
-已在 **v3.0.5** 上验证：macOS arm64 + Node.js 26，以及 GitHub Actions 的 Node.js 20、22、24。
+已在 **v3.1.0** 上验证：macOS arm64 + Node.js 26，以及 GitHub Actions 的 Node.js 20、22、24。
 
 | 区域 | 已验证证据 | 范围 |
 |---|---|---|
-| 自动测试 | `npm test`：250 项本地测试，249 通过，1 项受保护验收跳过；`npm run test:relay`：107 通过 | Node.js 20/22/24 CI |
-| 浏览器回归 | `npm run test:browser`：本机 31/34 通过；2 项固定端口测试被现有本地进程占用 `127.0.0.1:4277`，另有 1 项分享面板时序断言本机失败，干净 CI runner 仍是完整门禁；覆盖看板、分享、额度、账单、退款、反馈、查看页、响应式和离线 Demo | Playwright Chromium |
-| 性能 | 空闲服务：**71.2 MB RSS**；真实项目 `workflow inspect`：中位 **98.7 ms** | 本机 macOS 观察 |
-| 包体 | npm 压缩包 **0.52 MB**，解压约 **1.75 MB**，71 个文件 | `npm pack` |
+| 自动测试 | `npm test`：259 项本地测试，258 通过，1 项受保护验收跳过；`npm run test:relay`：107 通过 | Node.js 20/22/24 CI |
+| 浏览器回归 | `npm run test:browser`：本机 33/35 通过；2 项固定端口测试被现有本地进程占用 `127.0.0.1:4277`，干净 CI runner 仍是完整门禁；覆盖看板、分享、额度、账单、退款、反馈、查看页、响应式和离线 Demo | Playwright Chromium |
+| 性能 | 空闲服务：**74.6 MB RSS**；真实项目 `workflow inspect`：中位 **94.9 ms** | 本机 macOS 观察 |
+| 包体 | npm 压缩包 **0.54 MB**，解压约 **1.83 MB**，74 个文件 | `npm pack` |
 | 响应式 | 看板、分享、额度、退款、工作流和查看页在 375 / 390 / 768 / 1120 / 1440 px 无整页横向溢出 | 浏览器回归 |
 | 导出 | 交互 HTML、PNG、PDF 和可编辑 PPTX；PNG 超过 40 项任务会扩展并明确报告溢出 | 自动 + 浏览器 |
 

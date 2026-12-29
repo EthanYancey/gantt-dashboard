@@ -51,7 +51,7 @@ First confirm the goal, scope, and acceptance criteria with me, then prepare the
 **What you should see**
 
 1. The Agent asks one short question about the goal first.
-2. After confirmation, it writes `.gantt-dashboard/GOAL.md` and proposes the task plan separately.
+2. After confirmation, it writes `Gantt Dashboard/GOAL.md` and proposes the task plan separately.
 3. After you confirm the plan, it opens the live board. No tracking files or server exist before confirmation.
 
 ## What it gives you
@@ -62,6 +62,10 @@ First confirm the goal, scope, and acceptance criteria with me, then prepare the
 - **One board, many goals.** Each confirmed goal keeps separate tasks, ETA, workflow, goal trajectory, and exports.
 - **Live view and offline exports.** The local dashboard refreshes automatically and exports HTML, PNG, PDF, and editable PPTX.
 - **Explicit encrypted sharing.** Viewers open a read-only page, need no account, and decrypt in their browser with the URL key.
+
+### Clean by design
+
+Tracking lives only in `Gantt Dashboard/` at the project home. Its local `.gitignore` hides the folder from Git, so normal tracking leaves `git status` clean. First use after install or upgrade automatically migrates a verified legacy `.gantt-dashboard/` store; ambiguous historical files become a one-time review list in Agent/CLI and the dashboard.
 
 ## How Gantt Dashboard compares
 
@@ -166,8 +170,8 @@ Account, plans, local targets, bills, checkout, refund, and payment disclosure a
 
 | Question | Behavior |
 |---|---|
-| **What does it read?** | Configured sources, project documents, Git history, `.gantt-dashboard/` state, and explicit or cwd-matching Agent logs. |
-| **What does it write?** | Tracking files under `.gantt-dashboard/`, requested exports, and managed installer/share state only when requested. |
+| **What does it read?** | Configured sources, project documents, Git history, `Gantt Dashboard/` state, explicit or cwd-matching Agent logs, and legacy `.gantt-dashboard/` data during the one-time organizer check. |
+| **What does it write?** | Tracking files under `Gantt Dashboard/` (self-ignored locally), requested exports, and managed installer/share state only when requested. Verified legacy stores migrate automatically; ambiguous historical files are reported for review. |
 | **Does it access the network?** | Normal local tracking and exports do not. Sharing uploads ciphertext only after confirmation; optional update preparation uses npm at most once per 24 hours. |
 | **How are logs handled?** | Dedicated adapters redact common secret patterns and store bounded summaries; local project state is not a general-purpose secret vault. |
 | **How do I uninstall?** | Use the installer command with `--global` or `--project`. Uninstall removes owned links and state; project tracking data remains until removed explicitly. |
@@ -175,14 +179,14 @@ Account, plans, local targets, bills, checkout, refund, and payment disclosure a
 
 ## Verified evidence
 
-Verified in **v3.0.5** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
+Verified in **v3.1.0** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
 
 | Area | Verified evidence | Scope |
 |---|---|---|
-| Automated tests | `npm test`: 250 local tests, 249 passed, 1 guarded acceptance skipped; `npm run test:relay`: 107 passed | Node.js 20/22/24 CI |
-| Browser regressions | `npm run test:browser`: 31/34 passed locally; 2 fixed-port tests blocked by an existing local process on `127.0.0.1:4277` and 1 share-panel timing assertion failed locally, with clean-runner CI remaining the full gate; dashboard, sharing, quota, bills, refund, feedback, viewer, responsive layout, and offline demo | Playwright Chromium |
-| Performance | Idle server: **71.2 MB RSS**; real-project `workflow inspect`: **98.7 ms** median | Local macOS observation |
-| Package | npm tarball **0.52 MB**, about **1.75 MB** unpacked, 71 files | `npm pack` |
+| Automated tests | `npm test`: 259 local tests, 258 passed, 1 guarded acceptance skipped; `npm run test:relay`: 107 passed | Node.js 20/22/24 CI |
+| Browser regressions | `npm run test:browser`: 33/35 passed locally; 2 fixed-port tests blocked by an existing local process on `127.0.0.1:4277`, with clean-runner CI remaining the full gate; dashboard, sharing, quota, bills, refund, feedback, viewer, responsive layout, and offline demo | Playwright Chromium |
+| Performance | Idle server: **74.6 MB RSS**; real-project `workflow inspect`: **94.9 ms** median | Local macOS observation |
+| Package | npm tarball **0.54 MB**, about **1.83 MB** unpacked, 74 files | `npm pack` |
 | Responsive | No page overflow at 375 / 390 / 768 / 1120 / 1440 px across dashboard, sharing, quota, refund, workflow, and viewer | Browser regression |
 | Exports | Interactive HTML, PNG, PDF, and editable PPTX; PNG expands past 40 tasks and reports overflow | Automated + browser |
 

@@ -90,7 +90,10 @@ SPEC.md                     产品与工程规格
 ```
 
 ```text
-<home>/.gantt-dashboard/
+<home>/Gantt Dashboard/
+  .gitignore                本地自忽略（`*`）
+  gantt-dashboard.manifest.json  归属身份与文件哈希
+  organization-report.json  一次性历史候选复核报告
   GOAL.md                   已确认权威目标
   project.json              看板配置
   state.json                任务、进度、计时、预测
@@ -98,6 +101,16 @@ SPEC.md                     产品与工程规格
   suggestions.json          等待确认的含糊证据
   goal-history.jsonl        目标与范围轨迹
 ```
+
+新项目只在 `Gantt Dashboard/` 下写入追踪文件。目录内的本地 `.gitignore`
+让 `git status` 保持干净，不改项目文件。首次安装后或升级后的首次使用只检查
+当前项目一次：严格验证通过的 `.gantt-dashboard/` 会自动整理；归属不确定的
+历史候选保持原位，并在 Agent/CLI 与本地看板中等待明确复核。`doctor` 与
+`adapter context` 始终只读。
+
+用 `gantt-dashboard organize status --home DIR --json` 查看报告。用户决定后运行
+`organize decide --accept ID --reject ID --confirm`。显式导出和 `--project`
+安装链接/适配器不属于自动整理范围。
 
 ## 开发
 

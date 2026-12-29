@@ -45,6 +45,23 @@
     </header>
 
     <main>
+      <section class="panel organization-panel" id="organization-panel" hidden aria-labelledby="organization-title">
+        <div class="organization-head">
+          <div>
+            <p class="eyebrow" data-i18n="organization_kicker">Workspace cleanup</p>
+            <h2 id="organization-title" data-i18n="organization_title">Review historical Gantt Dashboard files</h2>
+            <p class="organization-help" data-i18n="organization_help">Nothing will move until you select items.</p>
+          </div>
+          <span class="panel-count" id="organization-count"></span>
+        </div>
+        <fieldset class="organization-candidates" id="organization-candidates" aria-describedby="organization-help"><legend class="sr-only" data-i18n="organization_title">Review historical Gantt Dashboard files</legend></fieldset>
+        <div class="organization-actions">
+          <button type="button" class="organization-button" id="organization-reject" data-i18n="organization_reject">Reject selected</button>
+          <button type="button" class="organization-button is-primary" id="organization-accept" data-i18n="organization_accept">Organize selected</button>
+        </div>
+        <p class="organization-status" id="organization-status" role="status" aria-live="polite"></p>
+      </section>
+
       <section class="overview-shell" id="overview-shell" aria-labelledby="hero-title">
         <div class="overview-hero" id="overview-hero">
           <div class="hero-goal-summary" id="hero-goal-summary">

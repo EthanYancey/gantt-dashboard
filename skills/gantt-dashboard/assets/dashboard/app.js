@@ -61,6 +61,8 @@ let dashboardGoals = [];
 let currentGoalId = null;
 let stateRequestSeq = 0;
 let demoGoals = [];
+let organizationReview = null;
+let organizationBusy = false;
 const disclosureOverrides = {
   progress: {},
   gantt: {},
@@ -205,6 +207,112 @@ export function buildObsoleteMarkup(data, language = 'en') {
       </section>`
     : '';
   return `${taskMarkup}${stageMarkup}`;
+}
+
+export function buildOrganizationMarkup(organization, language = 'en') {
+  const candidates = Array.isArray(organization?.candidates) ? organization.candidates : [];
+  if (!candidates.length) return '';
+  return candidates.map((candidate) => {
+    const id = escapeHtml(candidate.id ?? '');
+    const detectedBy = (candidate.detectedBy ?? []).join(', ');
+    return `<label class="organization-candidate" for="organization-candidate-${id}">
+      <input type="checkbox" id="organization-candidate-${id}" name="organization-candidate" value="${id}">
+      <span class="organization-candidate-copy">
+        <strong>${escapeHtml(candidate.relativePath ?? '')}</strong>
+        <span class="organization-candidate-path">${escapeHtml(candidate.suggestedDestination ?? '')}</span>
+        <span class="organization-candidate-detail">${escapeHtml(translate(language, 'organization_reason', { reason: candidate.reason ?? '' }))}</span>
+        <span class="organization-candidate-detail">${escapeHtml(translate(language, 'organization_uncertainty', { reason: candidate.uncertainty ?? '' }))}</span>
+        <span class="organization-candidate-detail">${escapeHtml(translate(language, 'organization_destination', { path: candidate.suggestedDestination ?? '' }))}</span>
+        <span class="organization-candidate-meta">${escapeHtml(detectedBy)}</span>
+      </span>
+    </label>`;
+  }).join('');
+}
+
+function renderOrganization(language = lang) {
+  const panel = document.getElementById('organization-panel');
+  if (!panel) return;
+  const candidates = Array.isArray(organizationReview?.candidates)
+    ? organizationReview.candidates
+    : [];
+  panel.hidden = !candidates.length;
+  if (!candidates.length) return;
+  const count = organizationReview?.pendingCount ?? candidates.length;
+  setText(
+    'organization-count',
+    translate(language, count === 1 ? 'organization_count_one' : 'organization_count', { count }),
+  );
+  const fieldset = document.getElementById('organization-candidates');
+  if (fieldset) {
+    fieldset.innerHTML = `<legend class="sr-only">${escapeHtml(translate(language, 'organization_title'))}</legend>${buildOrganizationMarkup(organizationReview, language)}`;
+  }
+  const accept = document.getElementById('organization-accept');
+  const reject = document.getElementById('organization-reject');
+  if (accept) accept.disabled = organizationBusy;
+  if (reject) reject.disabled = organizationBusy;
+}
+
+function setOrganizationStatus(message = '', isError = false) {
+  const status = document.getElementById('organization-status');
+  if (!status) return;
+  status.textContent = message;
+  status.classList.toggle('is-error', Boolean(isError));
+}
+
+async function fetchOrganization() {
+  if (isStatic) return;
+  try {
+    const response = await fetch('/api/organization', {
+      cache: 'no-store',
+      headers: { 'x-gantt-dashboard-organize': '1' },
+    });
+    if (!response.ok) return;
+    const payload = await response.json();
+    organizationReview = payload.organization ?? null;
+    renderOrganization(lang);
+  } catch {
+    // Organization review is optional and never blocks the dashboard.
+  }
+}
+
+async function decideOrganization(action) {
+  const selected = [...document.querySelectorAll('#organization-candidates input[name="organization-candidate"]:checked')]
+    .map((input) => input.value)
+    .filter(Boolean);
+  if (!selected.length) {
+    setOrganizationStatus(translate(lang, 'organization_none_selected'), true);
+    return;
+  }
+  organizationBusy = true;
+  renderOrganization(lang);
+  setOrganizationStatus(translate(lang, 'organization_busy'));
+  try {
+    const response = await fetch('/api/organization/decide', {
+      method: 'POST',
+      cache: 'no-store',
+      headers: {
+        'content-type': 'application/json',
+        'x-gantt-dashboard-organize': '1',
+      },
+      body: JSON.stringify({
+        accept: action === 'accept' ? selected : [],
+        reject: action === 'reject' ? selected : [],
+      }),
+    });
+    const payload = await response.json();
+    if (!response.ok || !payload.ok) {
+      throw new Error(payload.error || `HTTP ${response.status}`);
+    }
+    organizationReview = payload.organization ?? null;
+    organizationBusy = false;
+    renderOrganization(lang);
+    const remaining = organizationReview?.pendingCount ?? 0;
+    setOrganizationStatus(translate(lang, remaining ? 'organization_pending_remain' : 'organization_done', { count: remaining }));
+  } catch (error) {
+    organizationBusy = false;
+    renderOrganization(lang);
+    setOrganizationStatus(translate(lang, 'organization_failed', { message: error?.message ?? String(error) }), true);
+  }
 }
 
 export function etaDisplay(data, language = 'en') {
@@ -1079,6 +1187,7 @@ function render(data, language = lang) {
   snapshot = data;
   lang = language;
   renderStaticLabels();
+  renderOrganization(lang);
   if (!data) {
     setText('project-name', 'Gantt Dashboard');
     setText('hero-goal-text', translate(lang, 'empty'));
@@ -2028,6 +2137,12 @@ function boot() {
   document.getElementById('goal-select')?.addEventListener('change', (event) => {
     setGoal(event.target?.value);
   });
+  document.getElementById('organization-accept')?.addEventListener('click', () => {
+    decideOrganization('accept');
+  });
+  document.getElementById('organization-reject')?.addEventListener('click', () => {
+    decideOrganization('reject');
+  });
   document.addEventListener('click', (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (!target) return;
@@ -2085,6 +2200,8 @@ function boot() {
     setView,
     setTaskFilter,
     openTaskDialog,
+    fetchOrganization,
+    getOrganization: () => organizationReview,
     exportPng,
     exportPdf,
     exportPptx,
@@ -2101,7 +2218,10 @@ function boot() {
     connectionState = 'reconnecting';
     renderStaticLabels();
     clockTimer = setInterval(tickTimers, 1000);
-    fetchGoals().finally(() => fetchState().then(connectEvents));
+    fetchGoals().finally(() => {
+      fetchOrganization();
+      fetchState().then(connectEvents);
+    });
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && connectionState !== 'live') fetchState();
     });

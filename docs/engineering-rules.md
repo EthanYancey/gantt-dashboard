@@ -15,7 +15,9 @@
 - Write the user-facing product and Skill display name as **Gantt Dashboard**.
 - Use `gantt-dashboard` for the Skill folder, package name, repository slug,
   installed link name, adapter marker, and invocation slug.
-- Keep `.gantt-dashboard/` as the local project data directory.
+- Keep `<projectHome>/Gantt Dashboard/` as the self-ignored tracking data
+  directory. New writes never target `.gantt-dashboard/`; legacy migration is
+  handled only by the strict organization module.
 
 ## Safety and privacy
 

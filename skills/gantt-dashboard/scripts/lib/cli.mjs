@@ -22,19 +22,13 @@ import {
 import {
   CorruptStateError,
   dashboardPath,
+  readOwnershipManifest,
+  setOwnershipLastCheckedVersion,
 } from './store.mjs';
 import {
   currentDashboardDir,
   legacyDashboardDir,
 } from './storage-layout.mjs';
-import {
-  ORGANIZATION_REPORT_FILENAME,
-  decideOrganizationCandidates,
-  markOrganizationChecked,
-  organizationPresentation,
-  organizationStatus,
-  organizeProjectOnUse,
-} from './organization.mjs';
 import {
   claimQuickActionsPrompt,
   HELP_TRIGGERS,
@@ -125,6 +119,8 @@ const BOOLEAN_FLAGS = new Set([
   'all',
   'password',
 ]);
+const ORGANIZATION_REPORT_FILENAME = 'organization-report.json';
+
 const REPEATABLE_FLAGS = new Set([
   'source',
   'scope',
@@ -595,7 +591,7 @@ async function runInit(flags, cwd, io, now, stdin) {
       throw error;
     }
   });
-  markOrganizationChecked(projectHome, packageVersion());
+  setOwnershipLastCheckedVersion(projectHome, packageVersion());
   const sessionsAccepted = result.evidence.sessions.filter((session) => session.accepted).length;
   const sessionsScanned = result.evidence.sessions.length;
   const payload = {
@@ -1092,10 +1088,11 @@ function runEvent(flags, cwd, io, now) {
   outputSummary(io, flags, payload, lines.join('\n'));
 }
 
-function runStatus(flags, cwd, io, now) {
+async function runStatus(flags, cwd, io, now) {
   const context = resolveBoardCommand(flags, cwd);
   const home = context.storageHome;
   const snapshot = readSnapshot(home, { now: now() });
+  const { organizationPresentation } = await import('./organization.mjs');
   const organization = organizationPresentation(context.projectHome, {
     surface: 'cli',
     now: now(),
@@ -1190,6 +1187,7 @@ async function runEnsure(flags, cwd, io) {
     syncSeconds,
     open,
   });
+  const { organizationPresentation } = await import('./organization.mjs');
   const organization = organizationPresentation(context.projectHome, {
     surface: 'cli',
     now: new Date(),
@@ -1673,8 +1671,9 @@ function formatOrganizationReport(report) {
   return `${lines.join('\n')}\n`;
 }
 
-function runOrganize(flags, positional, cwd, io, now) {
+async function runOrganize(flags, positional, cwd, io, now) {
   const action = positional[0];
+  const { decideOrganizationCandidates, organizationStatus } = await import('./organization.mjs');
   const allowed = new Set(['home', 'json', 'help', 'version', 'confirm', 'accept', 'reject']);
   const unknown = Object.keys(flags).find((name) => !allowed.has(name));
   if (unknown) {
@@ -1827,6 +1826,7 @@ async function runGoal(flags, positional, cwd, io, now) {
   }
   if (action === 'inspect') {
     const result = inspectWorkspaceGoal(home, { now: now() });
+    const { organizationPresentation } = await import('./organization.mjs');
     const organization = organizationPresentation(projectHome, {
       surface: 'cli',
       now: now(),
@@ -2090,19 +2090,23 @@ export async function runCli(argv, {
     );
     if (autoOrganize) {
       const projectHome = flags.home ? path.resolve(cwd, flags.home) : findProjectHome(flags, cwd);
-      if (fs.existsSync(currentDashboardDir(projectHome)) || fs.existsSync(legacyDashboardDir(projectHome))) {
-        await organizeProjectOnUse({
-          projectHome,
-          version: packageVersion(),
-          now: now(),
-          stopServerImpl: stopServer,
-        });
+      const hasCurrent = fs.existsSync(currentDashboardDir(projectHome));
+      if (hasCurrent || fs.existsSync(legacyDashboardDir(projectHome))) {
+        let manifest = null;
+        if (hasCurrent) {
+          try { manifest = readOwnershipManifest(projectHome); } catch { manifest = null; }
+        }
+        const version = packageVersion();
+        if (!manifest || manifest.lastCheckedVersion !== version) {
+          const { organizeProjectOnUse } = await import('./organization.mjs');
+          await organizeProjectOnUse({ projectHome, version, now: now(), stopServerImpl: stopServer });
+        }
       }
     }
     const execute = async () => {
       if (command === 'init') await runInit(flags, cwd, io, now, stdin);
       else if (command === 'sync') await runSync(flags, cwd, io, now);
-      else if (command === 'status') runStatus(flags, cwd, io, now);
+      else if (command === 'status') await runStatus(flags, cwd, io, now);
       else if (command === 'update') runUpdate(flags, cwd, io, now);
       else if (command === 'serve') await runServe(flags, cwd, io, now);
       else if (command === 'ensure') await runEnsure(flags, cwd, io);
@@ -2120,7 +2124,7 @@ export async function runCli(argv, {
       });
       else if (command === 'bridge') runBridge(flags, positional, cwd, io, now);
       else if (command === 'help') runHelpPrompt(flags, cwd, io, now);
-      else if (command === 'organize') runOrganize(flags, positional, cwd, io, now);
+      else if (command === 'organize') await runOrganize(flags, positional, cwd, io, now);
       else if (command === 'export') await runExport(flags, positional, cwd, io, now);
       else if (command === 'add') runAdd(flags, positional, cwd, io, now);
       else if (command === 'set') runSet(flags, positional, cwd, io, now);

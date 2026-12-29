@@ -34,7 +34,9 @@ scheduled_jobs:
 
 storage:
   - path: skills/gantt-dashboard/scripts/lib/store.mjs
-    role: local storage for each project's .gantt-dashboard goal, task, suggestion, and evidence state
+    role: local storage under Gantt Dashboard for goal, task, suggestion, evidence, ownership, and self-ignore data
+  - path: skills/gantt-dashboard/scripts/lib/organization.mjs
+    role: strict legacy migration, bounded candidate scan, persistent review report, and transactional user decisions
   - path: relay/lib/share-store.mjs
     role: shared snapshot and owner data persistence
   - path: relay/lib/mail-queue.mjs

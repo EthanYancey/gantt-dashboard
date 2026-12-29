@@ -21,6 +21,9 @@
 
 - Shared/offline exports never expose local organization data.
 - Explicit exports and project installation remain outside organizer scope.
+- Package tradeoff: the packaged organizer and review UI raise the unpacked
+  budget ceiling from 1.80 MB to 1.90 MB; no runtime dependency or resident
+  process is added, and organization modules load lazily.
 - Existing dashboard interactions and responsive widths remain intact.
 
 ## Affected modules

@@ -255,6 +255,23 @@ export function ensureStoreOwnership(home, projectHome = projectHomeForStorageHo
   return ensureStoreOwnershipAtRoot(root, projectHome);
 }
 
+export function setOwnershipLastCheckedVersion(home, version) {
+  const root = storeRootForStorageHome(home);
+  if (path.basename(root) !== DASHBOARD_DIRNAME) return null;
+  return withOwnershipLock(home, () => {
+    const manifest = readOwnershipManifest(home);
+    if (!manifest) throw new ValidationError('Ownership manifest is missing.', 'manifest');
+    const nextVersion = String(version ?? '').trim();
+    if (!nextVersion) throw new ValidationError('Last checked version is required.', 'version');
+    const nextManifest = normalizeOwnershipManifest({
+      ...manifest,
+      lastCheckedVersion: nextVersion,
+    });
+    writeOwnershipManifestUnlocked(root, nextManifest);
+    return nextManifest;
+  });
+}
+
 function sha256File(filePath) {
   return crypto.createHash('sha256').update(fs.readFileSync(filePath)).digest('hex');
 }

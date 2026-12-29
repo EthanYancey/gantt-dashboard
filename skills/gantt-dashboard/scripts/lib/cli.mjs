@@ -19,7 +19,22 @@ import {
   setGoalStatus,
   writeGoalRegistry,
 } from './goal-registry.mjs';
-import { CorruptStateError, dashboardPath } from './store.mjs';
+import {
+  CorruptStateError,
+  dashboardPath,
+} from './store.mjs';
+import {
+  currentDashboardDir,
+  legacyDashboardDir,
+} from './storage-layout.mjs';
+import {
+  ORGANIZATION_REPORT_FILENAME,
+  decideOrganizationCandidates,
+  markOrganizationChecked,
+  organizationPresentation,
+  organizationStatus,
+  organizeProjectOnUse,
+} from './organization.mjs';
 import {
   claimQuickActionsPrompt,
   HELP_TRIGGERS,
@@ -113,6 +128,8 @@ const BOOLEAN_FLAGS = new Set([
 const REPEATABLE_FLAGS = new Set([
   'source',
   'scope',
+  'accept',
+  'reject',
   'out-of-scope',
   'acceptance',
   'key-decision',
@@ -468,6 +485,22 @@ function formatSnapshot(snapshot) {
   return `${lines.join('\n')}\n`;
 }
 
+function formatOrganizationLines(organization) {
+  if (!organization || !organization.candidates?.length) return [];
+  return [
+    'Gantt Dashboard organization review:',
+    `Report: ${organization.reportPath}`,
+    ...organization.candidates.map((candidate) => (
+      `  - ${candidate.id} | ${candidate.relativePath} | ${candidate.reason} | suggested: ${candidate.suggestedDestination}`
+    )),
+    'Ask the user which candidates to organize. Use "gantt-dashboard organize decide --accept ID --reject ID --confirm --home DIR --json".',
+  ];
+}
+
+function attachOrganization(payload, organization) {
+  return organization ? { ...payload, organization } : payload;
+}
+
 function writeLine(stream, line) {
   stream.write(`${line}\n`);
 }
@@ -562,6 +595,7 @@ async function runInit(flags, cwd, io, now, stdin) {
       throw error;
     }
   });
+  markOrganizationChecked(projectHome, packageVersion());
   const sessionsAccepted = result.evidence.sessions.filter((session) => session.accepted).length;
   const sessionsScanned = result.evidence.sessions.length;
   const payload = {
@@ -1062,8 +1096,12 @@ function runStatus(flags, cwd, io, now) {
   const context = resolveBoardCommand(flags, cwd);
   const home = context.storageHome;
   const snapshot = readSnapshot(home, { now: now() });
+  const organization = organizationPresentation(context.projectHome, {
+    surface: 'cli',
+    now: now(),
+  });
   if (flags.json) {
-    io.stdout.write(`${JSON.stringify(snapshot, null, 2)}\n`);
+    io.stdout.write(`${JSON.stringify(attachOrganization(snapshot, organization), null, 2)}\n`);
     return;
   }
   io.stdout.write(formatSnapshot(snapshot));
@@ -1071,6 +1109,8 @@ function runStatus(flags, cwd, io, now) {
   if (snapshot.suggestions.length) {
     io.stdout.write(`Open suggestions: ${snapshot.suggestions.length}\n`);
   }
+  const organizationLines = formatOrganizationLines(organization);
+  if (organizationLines.length) io.stdout.write(`${organizationLines.join('\n')}\n`);
 }
 
 function runUpdate(flags, cwd, io, now) {
@@ -1150,13 +1190,17 @@ async function runEnsure(flags, cwd, io) {
     syncSeconds,
     open,
   });
-  const payload = {
+  const organization = organizationPresentation(context.projectHome, {
+    surface: 'cli',
+    now: new Date(),
+  });
+  const payload = attachOrganization({
     ...result,
     goalId: context.goalId,
     home,
     url: result.url,
     opened: Boolean(result.opened),
-  };
+  }, organization);
   if (flags.json) {
     io.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
     return;
@@ -1166,6 +1210,8 @@ async function runEnsure(flags, cwd, io) {
   writeLine(io.stdout, `Reused: ${payload.reused ? 'yes' : 'no'}`);
   if (payload.opened) writeLine(io.stdout, 'Opened in the system browser.');
   else writeLine(io.stdout, 'Open this URL with the agent browser or run ensure with --open system.');
+  const organizationLines = formatOrganizationLines(organization);
+  if (organizationLines.length) writeLine(io.stdout, organizationLines.join('\n'));
 }
 
 async function runStop(flags, cwd, io) {
@@ -1611,6 +1657,71 @@ function runAdapter(flags, positional, cwd, io) {
 }
 
 function runHelpPrompt(flags, cwd, io, now) {
+  return runHelpPromptInternal(flags, cwd, io, now);
+}
+
+function formatOrganizationReport(report) {
+  if (!report) return 'No organization report found.\n';
+  const lines = [
+    `Organization status: ${report.status}`,
+    `Report: Gantt Dashboard/${ORGANIZATION_REPORT_FILENAME}`,
+    `Candidates: ${report.candidates.length}`,
+    ...report.candidates.map((candidate) => (
+      `  - [${candidate.state}] ${candidate.id} | ${candidate.relativePath} | ${candidate.reason} | suggested: ${candidate.suggestedDestination}`
+    )),
+  ];
+  return `${lines.join('\n')}\n`;
+}
+
+function runOrganize(flags, positional, cwd, io, now) {
+  const action = positional[0];
+  const allowed = new Set(['home', 'json', 'help', 'version', 'confirm', 'accept', 'reject']);
+  const unknown = Object.keys(flags).find((name) => !allowed.has(name));
+  if (unknown) {
+    throw new ValidationError(`Unknown flag for organize ${action}: --${unknown}`, 'flag');
+  }
+  const projectHome = findProjectHome(flags, cwd);
+  if (action === 'status') {
+    if (flags.confirm || flags.accept || flags.reject) {
+      throw new ValidationError('organize status is read-only.', 'flag');
+    }
+    const report = organizationStatus(projectHome);
+    outputSummary(
+      io,
+      flags,
+      { ok: true, organization: report },
+      formatOrganizationReport(report),
+    );
+    return;
+  }
+  if (action === 'decide') {
+    if (!flags.confirm) {
+      throw new ValidationError(
+        'organize decide requires explicit user confirmation (--confirm).',
+        'confirm',
+      );
+    }
+    if (!flags.accept?.length && !flags.reject?.length) {
+      throw new ValidationError('Provide at least one --accept or --reject candidate id.', 'id');
+    }
+    const report = decideOrganizationCandidates({
+      projectHome,
+      accept: flags.accept ?? [],
+      reject: flags.reject ?? [],
+      now: now(),
+    });
+    outputSummary(
+      io,
+      flags,
+      { ok: true, organization: report },
+      formatOrganizationReport(report),
+    );
+    return;
+  }
+  throw new ValidationError('Usage: gantt-dashboard organize status|decide ...', 'kind');
+}
+
+function runHelpPromptInternal(flags, cwd, io, now) {
   const allowed = new Set(['home', 'goal-id', 'trigger', 'lang', 'claim', 'json', 'help', 'version']);
   const unknown = Object.keys(flags).find((name) => !allowed.has(name));
   if (unknown) {
@@ -1716,8 +1827,12 @@ async function runGoal(flags, positional, cwd, io, now) {
   }
   if (action === 'inspect') {
     const result = inspectWorkspaceGoal(home, { now: now() });
+    const organization = organizationPresentation(projectHome, {
+      surface: 'cli',
+      now: now(),
+    });
     if (flags.json) {
-      io.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+      io.stdout.write(`${JSON.stringify(attachOrganization(result, organization), null, 2)}\n`);
       return;
     }
     const lines = [`Goal status: ${result.goalState.status}`];
@@ -1750,7 +1865,8 @@ async function runGoal(flags, positional, cwd, io, now) {
     } else if (result.pendingEdit) {
       lines.push(`Unconfirmed GOAL.md edits: ${Object.keys(result.pendingEditChanges ?? {}).join(', ') || 'content'}`);
     }
-    io.stdout.write(`${lines.join('\n')}\n`);
+    const organizationLines = formatOrganizationLines(organization);
+    io.stdout.write(`${[...lines, ...organizationLines].join('\n')}\n`);
     return;
   }
   if (action === 'confirm') {
@@ -1935,6 +2051,14 @@ export async function runCli(argv, {
       if (positional.length !== 1 || positional[0] !== 'prompt') {
         throw new ValidationError('Usage: gantt-dashboard help prompt [--home DIR] [--json]', 'kind');
       }
+    } else if (command === 'organize') {
+      const valid = (
+        (positional.length === 1 && positional[0] === 'status')
+        || (positional.length === 1 && positional[0] === 'decide')
+      );
+      if (!valid) {
+        throw new ValidationError('Usage: gantt-dashboard organize status|decide ...', 'kind');
+      }
     } else if (command === 'goal') {
       const valid = (
         (positional.length === 1 && ['list', 'inspect', 'confirm', 'close'].includes(positional[0]))
@@ -1958,6 +2082,23 @@ export async function runCli(argv, {
     } else if (positional.length) {
       throw new ValidationError(`Unexpected argument: ${positional[0]}`, 'arguments');
     }
+    const autoOrganize = (
+      ['status', 'sync', 'update', 'serve', 'ensure', 'stop', 'export', 'init', 'add', 'set', 'remove', 'event'].includes(command)
+      || ['goal', 'workflow', 'plan'].includes(command)
+      || (command === 'share' && !['list', 'status'].includes(positional[0]))
+      || (command === 'help' && positional[0] === 'prompt' && flags.claim)
+    );
+    if (autoOrganize) {
+      const projectHome = flags.home ? path.resolve(cwd, flags.home) : findProjectHome(flags, cwd);
+      if (fs.existsSync(currentDashboardDir(projectHome)) || fs.existsSync(legacyDashboardDir(projectHome))) {
+        await organizeProjectOnUse({
+          projectHome,
+          version: packageVersion(),
+          now: now(),
+          stopServerImpl: stopServer,
+        });
+      }
+    }
     const execute = async () => {
       if (command === 'init') await runInit(flags, cwd, io, now, stdin);
       else if (command === 'sync') await runSync(flags, cwd, io, now);
@@ -1979,6 +2120,7 @@ export async function runCli(argv, {
       });
       else if (command === 'bridge') runBridge(flags, positional, cwd, io, now);
       else if (command === 'help') runHelpPrompt(flags, cwd, io, now);
+      else if (command === 'organize') runOrganize(flags, positional, cwd, io, now);
       else if (command === 'export') await runExport(flags, positional, cwd, io, now);
       else if (command === 'add') runAdd(flags, positional, cwd, io, now);
       else if (command === 'set') runSet(flags, positional, cwd, io, now);

@@ -42,6 +42,7 @@ export const REQUIRED_RUNTIME_FILES = Object.freeze([
   'scripts/lib/local-quota-bridge.mjs',
   'scripts/lib/logs.mjs',
   'scripts/lib/manifest.mjs',
+  'scripts/lib/organization.mjs',
   'scripts/lib/planner.mjs',
   'scripts/lib/progress.mjs',
   'scripts/lib/quick-actions.mjs',

@@ -12,6 +12,25 @@ defaults that apply to production work.
 - npm publishing uses GitHub OIDC. Never add `NPM_TOKEN`,
   `NODE_AUTH_TOKEN`, OTPs, or long-lived npm credentials.
 
+## Relay production delivery
+
+- Relay production releases use the approval-gated GitHub Actions OIDC path in
+  [the Relay deployment runbook](../relay/deploy/README.md), not a stored SSH
+  deploy key or Alibaba AccessKey. Architecture and rejected alternatives are
+  recorded in [ADR-0002](adr/0002-oidc-addressed-relay-delivery.md).
+- GitHub's environment-scoped role receives short-lived STS credentials,
+  uploads immutable artifacts to private OSS, and invokes only the fixed Cloud
+  Assistant command on the target ECS using the service-generated InvokeId.
+  The normal delivery, compensation, and workflow rollback path never uses SSH.
+- The root-owned host entry accepts only `databaseChange=none`, verifies that
+  SQLite schema is unchanged, reloads Relay/Caddy, and requires health before
+  committing state. Manual workflow rollback switches compatible application
+  releases only; SQLite restore or migration needs a separate explicit change.
+- Keep the independent human emergency key outside Git, GitHub, CI, and
+  deployment buckets. Temporary single-IP SSH rules must be removed after the
+  bounded check. Legacy deployment keys remain until the observed OIDC path and
+  emergency access satisfy the retirement gate.
+
 ## Backup and restore
 
 - The Relay database is authoritative production state. A backup on the same

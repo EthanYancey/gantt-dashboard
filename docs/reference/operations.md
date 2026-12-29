@@ -142,3 +142,21 @@ Add a GitHub Actions Trusted Publisher with:
 
 Under Allowed actions, check **Allow npm publish** and leave **Allow npm dist-tag**
 unchecked.
+
+## Relay production delivery
+
+Stable GitHub Releases also enter the protected production deployment job in
+`.github/workflows/deploy-relay.yml`. After environment approval, GitHub OIDC
+is exchanged for short-lived Alibaba Cloud STS credentials; the job uploads
+the immutable artifact to private OSS and invokes only the fixed Cloud
+Assistant command on the target ECS. The ECS instance role reads from the
+internal OSS endpoint, and the root-owned host entry performs locked,
+transactional deployment with health verification and automatic compensation.
+
+Manual rollback uses workflow dispatch with the environment, rollback
+operation, and exact recorded release ID. Rollback is limited to compatible
+application releases and never restores or overwrites Relay SQLite. Routine
+delivery is documented in [the Relay deployment runbook](../../relay/deploy/README.md)
+and [ADR-0002](../adr/0002-oidc-addressed-relay-delivery.md). Human emergency
+SSH uses a separate key outside the repository and CI; normal releases never
+use SSH.

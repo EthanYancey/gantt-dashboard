@@ -133,3 +133,17 @@ GitHub 中不保存 `NPM_TOKEN`、`NODE_AUTH_TOKEN`、OTP 或长期 npm 凭据�
 - Workflow filename：`publish.yml`
 
 在 Allowed actions 中勾选 **Allow npm publish**，不要勾选 **Allow npm dist-tag**。
+
+## Relay 生产交付
+
+稳定 GitHub Release 也会进入 `.github/workflows/deploy-relay.yml` 的受保护
+production 部署任务。Environment 批准后，GitHub OIDC 换取阿里云短期 STS，
+上传不可变制品到私有 OSS，并只调用目标 ECS 的固定 Cloud Assistant 命令。
+ECS 实例角色从内网 OSS endpoint 取件，root 所有的固定主机入口执行加锁、
+事务切换、健康门禁与自动补偿。
+
+人工回滚使用 `workflow_dispatch`，指定 environment、rollback operation 与记录中的
+精确 release ID。回滚只允许 schema 兼容的应用 Release，绝不恢复或覆盖 Relay
+SQLite。常规交付流程见 [Relay 部署手册](../../relay/deploy/README.md) 与
+[ADR-0002](../adr/0002-oidc-addressed-relay-delivery.md)。人工应急 SSH 使用独立于
+仓库与 CI 的密钥；正常发布不使用 SSH。

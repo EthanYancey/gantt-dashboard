@@ -9,6 +9,18 @@ auth:
     role: email-code verification, hashed device tokens, and owner session authorization
   - path: relay/lib/server.mjs
     role: authenticated Relay routes and localhost bridge checks
+  - path: scripts/github-oidc-token.mjs
+    role: requests short-lived GitHub Actions OIDC tokens in memory for deployment authorization
+  - path: scripts/aliyun-sts-exchange.mjs
+    role: exchanges GitHub OIDC tokens for environment-scoped Alibaba Cloud RAM role STS credentials
+  - path: scripts/cloud-deploy.mjs
+    role: uploads immutable artifacts/requests and invokes only the fixed Cloud Assistant deployment command
+  - path: relay/deploy/automation/oss-source.mjs
+    role: reads release objects with the ECS instance role from the private internal OSS endpoint
+  - path: relay/deploy/automation/request-entry.mjs
+    role: validates the InvokeId-addressed request and passes a fixed allowlisted bucket to the host entry
+  - path: relay/deploy/automation/entrypoint.mjs
+    role: root-owned transactional deployment entry; locks, verifies schema, switches releases, and compensates
 
 scheduled_jobs:
   - path: relay/lib/reminder-scheduler.mjs
@@ -27,3 +39,5 @@ storage:
     role: shared snapshot and owner data persistence
   - path: relay/lib/mail-queue.mjs
     role: durable SQLite-backed mail queue
+  - path: relay/deploy/automation/state-store.mjs
+    role: root-owned host deployment state and rollback lineage under /var/lib/gantt-deploy

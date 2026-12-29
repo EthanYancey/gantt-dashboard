@@ -62,6 +62,7 @@ First confirm the goal, scope, and acceptance criteria with me, then prepare the
 - **一个看板，多个目标。** 每个确认目标各自保留任务、ETA、工作流、目标轨迹和导出。
 - **两绳进度墙。** 本地最多 10 个活跃目标，以混合晾晒衣物挂在两条晾衣绳上，每绳 5 件；每个目标最多 50 个任务，旧版超限数据继续可读。
 - 可见目标不超过 5 个时隐藏空的第二条晾衣绳；第一条晾衣绳即使没有目标也始终显示。
+- 预览抽屉区分项目上下文和确认目标；长目标采用易读正文排版，不再使用超大粗体标题。
 - **实时视图与离线导出。** 本地看板自动刷新，并可导出 HTML、PNG、PDF 和可编辑 PPTX。
 - **明确确认的加密分享。** 查看者打开只读页面，无需账号，并在浏览器中使用 URL 密钥解密。
 
@@ -185,7 +186,7 @@ Do not change update settings unless I explicitly agree.
 
 ## 已验证证据
 
-已在 **v4.0.3** 上验证：macOS arm64 + Node.js 26，以及 GitHub Actions 的 Node.js 20、22、24。
+已在 **v4.0.4** 上验证：macOS arm64 + Node.js 26，以及 GitHub Actions 的 Node.js 20、22、24。
 
 | 区域 | 已验证证据 | 范围 |
 |---|---|---|

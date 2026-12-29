@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gantt Dashboard Progress Wall
 // @namespace    https://github.com/EthanYancey/gantt-dashboard
-// @version      4.0.3
+// @version      4.0.4
 // @description  Open the loopback Gantt Dashboard progress wall in a floating panel on a web agent session.
 // @match        http://*/*
 // @match        https://*/*

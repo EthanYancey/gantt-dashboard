@@ -167,6 +167,8 @@ legacy states.
 
 The renderer hides the second clothesline when the current visible goal count
 is five or fewer. The first clothesline never hides, even with zero goals.
+The preview drawer treats long confirmed goals as readable body copy, keeping
+large display type only for short goal titles.
 
 Older projects above either limit stay readable and editable without data
 loss. Opening or syncing a legacy project registers it; excess active goals

@@ -1969,3 +1969,9 @@ Where lessons live: `docs/releases/v4.0.2.md`, `docs/releases/v4.0.2-retro.md`, 
 - Treat empty line chrome as data-dependent UI; hide only the unused second rope while preserving the first rope as the wall frame.
 
 Where lessons live: `docs/releases/v4.0.3.md`, `docs/releases/v4.0.3-retro.md`, and `browser-tests/wall.spec.mjs`.
+
+## 2026-12-30 — v4.0.4 Preview Drawer Typography
+
+- Design with real long confirmed goals, not only short synthetic titles; reserved display type only for short labels.
+
+Where lessons live: `docs/releases/v4.0.4.md`, `docs/releases/v4.0.4-retro.md`, and `browser-tests/wall.spec.mjs`.

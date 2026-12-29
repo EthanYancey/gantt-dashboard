@@ -39,6 +39,14 @@ test('local wall renders real goals, previews, closes and reopens tracking', asy
     await page.locator('.card-hit').click();
     await expect(page.locator('body')).toHaveClass(/drawer-open/);
     await expect(page.locator('#drawer-goal')).toHaveText('Verify the real two-line wall in a browser');
+    await expect(page.locator('#drawer-goal')).toHaveClass(/is-long-goal/);
+    const drawerType = await page.locator('#drawer-goal').evaluate((el) => ({
+      fontSize: Number.parseFloat(getComputedStyle(el).fontSize),
+      lineHeight: Number.parseFloat(getComputedStyle(el).lineHeight),
+      overflow: el.closest('.drawer-body').scrollWidth > el.closest('.drawer-body').clientWidth,
+    }));
+    assert.ok(drawerType.fontSize < 20 && drawerType.lineHeight >= 24, 'long outcome copy uses readable body typography');
+    assert.equal(drawerType.overflow, false);
 
     await page.locator('#end-tracking').click();
     await expect(page.locator('.garment')).toHaveCount(0);

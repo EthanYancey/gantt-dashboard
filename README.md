@@ -62,6 +62,7 @@ First confirm the goal, scope, and acceptance criteria with me, then prepare the
 - **One board, many goals.** Each confirmed goal keeps separate tasks, ETA, workflow, goal trajectory, and exports.
 - **Two-line progress wall.** Up to 10 active local goals hang as mixed laundry on two lines of five. Each goal supports up to 50 tasks; older over-limit data stays readable.
 - An unused second clothesline hides when five or fewer goals are visible; the first clothesline stays visible even when the wall is empty.
+- Preview drawer typography separates project context from the confirmed outcome; long goals use readable body copy instead of oversized bold headings.
 - **Live view and offline exports.** The local dashboard refreshes automatically and exports HTML, PNG, PDF, and editable PPTX.
 - **Explicit encrypted sharing.** Viewers open a read-only page, need no account, and decrypt in their browser with the URL key.
 
@@ -185,7 +186,7 @@ Account, plans, local targets, bills, checkout, refund, and payment disclosure a
 
 ## Verified evidence
 
-Verified in **v4.0.3** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
+Verified in **v4.0.4** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
 
 | Area | Verified evidence | Scope |
 |---|---|---|

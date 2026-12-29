@@ -3009,6 +3009,10 @@ package manifest/tests. The single README preview stays local and WebP.
   arrival swing (`stiffness 46`, `damping 2.6`), 0.42-second reveal, 0.55-second
   spring reflow, breeze `stiffness 38`, `damping 2.4`, and a 0.55-second cubic
   gravity fall. `prefers-reduced-motion` disables travel and rotation.
+- The preview drawer uses project name as quiet context and reserves large
+  display type for short goal titles. Goals longer than 36 characters switch
+  to 15.5px/25px body typography with regular weight, clamped header context,
+  and no horizontal overflow.
 - Hover shows quick actions, click opens the preview drawer, take-down archives
   the goal and reveals a toast with undo, and undo restores `GOAL.md`, the
   confirmed project state, and the active registry status. Full board opens

@@ -19,6 +19,12 @@ export const REQUIRED_RUNTIME_FILES = Object.freeze([
   'assets/dashboard/styles.css',
   'assets/dashboard/vendor/pptxgenjs/LICENSE',
   'assets/dashboard/vendor/pptxgenjs/pptxgen.bundle.js',
+  'assets/wall/favicon.svg',
+  'assets/wall/icon-192.png',
+  'assets/wall/icon-512.png',
+  'assets/wall/index.html',
+  'assets/wall/manifest.webmanifest',
+  'assets/wall/sw.js',
   'assets/logo-dark.svg',
   'assets/logo-light.svg',
   'scripts/gantt-dashboard.mjs',
@@ -71,6 +77,8 @@ export const REQUIRED_RUNTIME_FILES = Object.freeze([
   'scripts/lib/workflow.mjs',
   'scripts/lib/workspace-lock.mjs',
   'scripts/lib/workspace.mjs',
+  'scripts/lib/wall-server.mjs',
+  'scripts/lib/wall-store.mjs',
   'version.json',
 ]);
 

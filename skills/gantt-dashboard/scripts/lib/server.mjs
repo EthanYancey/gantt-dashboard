@@ -48,6 +48,7 @@ import {
   resolveLocalBridgeTarget,
   setLocalBridgeProjectEnabled,
 } from './local-bridge-store.mjs';
+import { registerWallProject } from './wall-store.mjs';
 import {
   LOCAL_QUOTA_BRIDGE_PORT,
   startLocalQuotaBridge,
@@ -667,6 +668,7 @@ export async function startServer({
   };
   const defaultGoal = resolveGoal(currentRegistry(), null);
   requireProject(goalStorageHome(resolvedHome, defaultGoal));
+  try { registerWallProject(resolvedHome, { now: now() }); } catch {}
   const serverVersion = version;
 
   const clients = new Map();

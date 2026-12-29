@@ -154,6 +154,22 @@ before acting. Use `--goal-id` for that one operation. Run `goal use` only
 when the user explicitly asks to change the default. Never silently switch,
 duplicate, archive, or rewrite a goal.
 
+## Local two-line progress wall
+
+V4 registers tracked project homes in one local wall registry. Run
+`$GD wall` to serve the loopback-only PWA shell, `wall list --json` to inspect
+capacity, or `wall register --home PATH` for an existing v1–v3 store. The wall
+hangs at most 10 active goals as mixed laundry on two lines of five. Each goal
+supports at most 50 total tasks; the previous 50-in-progress guard remains for
+legacy states.
+
+Older projects above either limit stay readable and editable without data
+loss. Opening or syncing a legacy project registers it; excess active goals
+remain in the API overflow list. New goals and extra tasks are blocked until
+the count returns within the limit. Closing or archiving a goal frees a local
+slot. Monthly and annual sharing still allow at most 5 active share goals, one
+goal per link; local tracking limits never delete Relay records.
+
 ## Encrypted read-only sharing
 
 Sharing is an explicit sharer action. It never happens during installation,

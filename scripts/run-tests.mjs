@@ -2,6 +2,7 @@
 
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 function collectTests(directory) {
@@ -42,6 +43,11 @@ if (tests.length === 0) {
 
 const result = spawnSync(process.execPath, ['--test', ...tests], {
   stdio: 'inherit',
+  env: {
+    ...process.env,
+    GANTT_DASHBOARD_WALL_ROOT: process.env.GANTT_DASHBOARD_WALL_ROOT
+      ?? path.join(os.tmpdir(), 'gtd-wall-tests-${pid}'),
+  },
 });
 if (result.error) throw result.error;
 process.exit(result.status ?? 1);

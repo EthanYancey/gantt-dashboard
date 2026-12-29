@@ -19,6 +19,10 @@ Every command also works through `npx gantt-dashboard@latest`.
 | `$GD export pdf --home "$PWD" --out status.pdf` | Write a PDF report |
 | `$GD export pptx --home "$PWD" --out status.pptx` | Write editable slides |
 | `$GD stop --home "$PWD"` | Stop the project dashboard server |
+| `$GD wall` | Start the loopback progress wall and open it in the browser |
+| `$GD wall list [--json]` | Show active local goals, 2 × 5 line layout, and legacy overflow |
+| `$GD wall register --home "$PWD"` | Register an existing tracked project for the wall |
+| `$GD wall unregister --home "$PWD"` | Stop showing a project on the wall without deleting its data |
 
 ## Plan and task tracking
 
@@ -31,6 +35,8 @@ Every command also works through `npx gantt-dashboard@latest`.
 | `$GD update --task ID --status in_progress --progress 40 --home "$PWD"` | Update a task with evidence |
 | `$GD event --type activity --task ID --summary "Evidence" --home "$PWD"` | Record explicit evidence |
 | `$GD remove task ID --confirm --home "$PWD"` | Remove a confirmed empty task |
+
+Local tracking accepts at most 10 active goals across registered projects and at most 50 tasks per goal. Monthly and annual plans allow at most 5 active share goals, one goal per link. Legacy goals above these limits stay readable and editable; only new goals or extra tasks are blocked until the data is back within the limit.
 
 ## Five-step workflow
 

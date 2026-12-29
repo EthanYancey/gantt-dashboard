@@ -1,0 +1,1235 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>进展墙 · Gantt Dashboard</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#3157ff">
+  <style>
+    :root {
+      --font: "Avenir Next", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --ink: #1b2830;
+      --muted: #586c76;
+      --faint: #71828a;
+      --brand: #3157ff;
+      --brand-deep: #2446df;
+      --header: #fbfcfa;
+      --wall: #eaf1f3;
+      --surface: #fcfdfd;
+      --line: rgba(27, 40, 48, 0.10);
+      --line-soft: rgba(27, 40, 48, 0.07);
+      --shadow: rgba(24, 37, 44, 0.16);
+      --danger: #a53d34;
+      --success: #277a5b;
+      --warning: #a35a12;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; }
+    body {
+      overflow: hidden;
+      color: var(--ink);
+      font-family: var(--font);
+      background: var(--wall);
+      -webkit-font-smoothing: antialiased;
+      text-rendering: geometricPrecision;
+    }
+    button { font: inherit; }
+    button:focus-visible { outline: 3px solid rgba(49, 87, 255, 0.42); outline-offset: 3px; }
+
+    [data-tone="blue"] { --fabric: #c9e0f3; --edge: #9ec4e2; --thread: #2c6b9e; --wash: #eef6fc; --deep: #234f76; }
+    [data-tone="peach"] { --fabric: #fbd4bd; --edge: #f0b394; --thread: #b45325; --wash: #fff3eb; --deep: #8f3f1b; }
+    [data-tone="sage"] { --fabric: #d3e8d5; --edge: #aed2b3; --thread: #2f7a57; --wash: #eff7ef; --deep: #245c42; }
+    [data-tone="butter"] { --fabric: #f6e4ac; --edge: #e8cf7f; --thread: #927018; --wash: #fdf8e6; --deep: #765912; }
+    [data-tone="rose"] { --fabric: #f4d3dc; --edge: #e5b2c1; --thread: #aa4d67; --wash: #fdf1f4; --deep: #893a51; }
+    [data-tone="aqua"] { --fabric: #c9e9e5; --edge: #98d1ca; --thread: #1d7a82; --wash: #ecf8f7; --deep: #165e65; }
+
+    .app { position: relative; width: 100vw; height: 100vh; overflow: hidden; }
+
+    /* Header */
+    .topbar {
+      position: absolute; inset: 0 0 auto 0; height: 78px; z-index: 80;
+      display: flex; align-items: center; gap: 32px; padding: 0 38px;
+      background: var(--header); border-bottom: 1px solid var(--line-soft);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 390px; }
+    .brand-mark { width: 34px; height: 34px; display: block; }
+    .brand-word { font-size: 19px; letter-spacing: -0.025em; color: #111827; white-space: nowrap; }
+    .brand-word b { font-weight: 800; }
+    .brand-word span { font-weight: 600; color: #748296; margin-left: 4px; }
+    .brand-divider { width: 1px; height: 20px; background: var(--line); margin: 0 5px 0 8px; }
+    .page-name { font-size: 17px; font-weight: 650; letter-spacing: 0.02em; color: var(--ink); }
+
+    .filters { display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 13px; background: #eef3f2; }
+    .filter {
+      height: 34px; padding: 0 14px; border: 0; border-radius: 10px; background: transparent;
+      color: var(--muted); font-size: 14px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 7px;
+      transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .filter:hover { color: var(--ink); }
+    .filter.is-active { color: var(--ink); background: #fff; box-shadow: 0 1px 2px rgba(24, 37, 44, 0.09); }
+    .filter .count { font-size: 12px; font-weight: 700; color: var(--faint); font-variant-numeric: tabular-nums; }
+    .filter.is-active .count { color: var(--brand); }
+
+    .local-state { margin-left: auto; display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 13px; font-weight: 550; white-space: nowrap; }
+    .local-state svg { width: 14px; height: 14px; color: var(--success); }
+    .local-state .dot-sep { color: #a6b4ba; margin: 0 2px; }
+
+    /* Wall */
+    .wall {
+      position: absolute; inset: 78px 0 0 0; overflow: hidden; z-index: 1;
+      background-color: var(--wall);
+      background-image: radial-gradient(circle at 1px 1px, rgba(93, 123, 134, 0.13) 1px, transparent 1.15px);
+      background-size: 24px 24px;
+    }
+    .line-stage { position: absolute; inset: 0; z-index: 2; will-change: transform; }
+    .rope { position: absolute; inset: 0 0 auto 0; width: 100%; height: 230px; overflow: visible; pointer-events: none; z-index: 2; }
+    .garments { position: absolute; inset: 0; pointer-events: none; }
+
+    /* One garment */
+    .garment {
+      position: absolute; top: 0; left: 0; width: 224px; height: 392px; pointer-events: auto; z-index: 3;
+      transform-origin: 112px 20px;
+      transition: opacity 0.25s ease, transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+      will-change: left, top, transform;
+    }
+    .garment.is-hovered, .garment.is-selected, .garment:focus-within { z-index: 8; }
+    .garment.is-filtered { opacity: 0; pointer-events: none; transform: translateY(-36px) scale(0.96); }
+    .garment.is-leaving { pointer-events: none; transition: none; z-index: 7; }
+    .arrive { position: absolute; inset: 0; will-change: transform; }
+
+    .peg {
+      position: absolute; z-index: 6; top: 0; left: 50%; width: 15px; height: 42px; transform: translateX(-50%);
+      border-radius: 5px 5px 7px 7px; border: 1px solid #ac7336;
+      background: #d9a15e;
+      box-shadow: inset 2px 0 0 rgba(255, 244, 218, 0.34), inset -2px 0 0 rgba(101, 62, 22, 0.10), 0 1px 2px rgba(24, 37, 44, 0.22);
+      pointer-events: none;
+    }
+    .peg::before {
+      content: ""; position: absolute; left: 50%; top: 5px; bottom: 6px; width: 1.4px; transform: translateX(-50%);
+      background: rgba(92, 55, 19, 0.42); border-radius: 1px;
+    }
+    .peg::after {
+      content: ""; position: absolute; left: -2px; right: -2px; top: 14px; height: 7px; border-radius: 3px;
+      background: #b9c2c5; border: 1px solid #7f8d92; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    }
+
+    .tilt { position: absolute; inset: 0; transform: rotate(var(--tilt, 0deg)); transform-origin: 112px 28px; }
+    .sway { position: absolute; inset: 0; transform-origin: 112px 28px; will-change: transform; }
+    .lift {
+      position: absolute; inset: 0; transform-origin: 112px 28px;
+      filter: drop-shadow(0 5px 5px rgba(24, 37, 44, 0.11));
+      transition: transform 0.32s cubic-bezier(0.3, 1.38, 0.5, 1), filter 0.3s ease;
+      will-change: transform, filter;
+    }
+    .garment.is-hovered .lift, .garment:focus-within .lift { transform: translateY(-3px) scale(1.035); filter: drop-shadow(0 15px 15px rgba(24, 37, 44, 0.20)); }
+    .garment.is-selected .lift { transform: translateY(-4px) scale(1.035); filter: drop-shadow(0 16px 16px rgba(24, 37, 44, 0.20)); }
+    .garment.is-pressed .lift { transform: translateY(-1px) scale(0.95); transition: transform 0.45s ease-in-out, filter 0.3s ease; }
+
+    .card-hit {
+      position: absolute; top: 0; left: 0; width: 224px; height: 286px; display: block; padding: 0; margin: 0;
+      border: 0; background: transparent; color: var(--ink); cursor: pointer; text-align: left; border-radius: 28px;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .card-hit:focus-visible { outline-offset: 5px; }
+    .art-svg { position: absolute; top: 0; left: 0; width: 224px; height: auto; display: block; overflow: visible; }
+    .art-svg .cloth { fill: var(--fabric); stroke: var(--edge); stroke-width: 1.45; stroke-linejoin: round; }
+    .art-svg .fabric-alt { fill: var(--edge); opacity: 0.42; }
+    .art-svg .seam { fill: none; stroke: var(--edge); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; opacity: 0.88; }
+    .art-svg .seam-thread { fill: none; stroke: var(--thread); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; opacity: 0.42; }
+    .art-svg .sheen { fill: var(--edge); opacity: 0.17; }
+    .art-svg .fringe { fill: none; stroke: var(--edge); stroke-width: 1.75; stroke-linecap: round; opacity: 0.9; }
+    .drawer-mark .art-svg { position: static; width: 30px; height: 30px; overflow: visible; }
+
+    .print { position: absolute; top: 53px; left: 45px; width: 134px; height: 211px; pointer-events: none; display: flex; flex-direction: column; }
+    .status-line { display: flex; align-items: center; gap: 5px; font-size: 12.5px; line-height: 16px; font-weight: 700; color: var(--deep); letter-spacing: 0.01em; white-space: nowrap; }
+    .status-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: 0 0 auto; }
+    .status-blocked .status-dot { box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 16%, transparent); }
+    .project-name { margin-top: 5px; font-size: 20.5px; line-height: 25px; font-weight: 760; letter-spacing: 0.015em; color: var(--ink); white-space: nowrap; }
+    .stage-line { margin-top: 3px; font-size: 12.5px; line-height: 17px; font-weight: 540; color: rgba(27, 40, 48, 0.74); white-space: nowrap; }
+    .progress-area { margin-top: auto; padding-bottom: 10px; }
+    .print.is-compact .progress-area { margin-top: 8px; padding-bottom: 0; }
+    .progress-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; margin-bottom: 6px; }
+    .percent { font-size: 20px; line-height: 22px; font-weight: 780; letter-spacing: -0.02em; color: var(--deep); font-variant-numeric: tabular-nums; }
+    .percent small { font-size: 11px; font-weight: 760; margin-left: 1px; }
+    .eta { font-size: 11.5px; line-height: 14px; font-weight: 600; color: rgba(27, 40, 48, 0.67); white-space: nowrap; }
+    .track { display: block; width: 100%; height: 6px; border-radius: 999px; background: rgba(27, 40, 48, 0.14); overflow: hidden; }
+    .fill { display: block; height: 100%; border-radius: inherit; background: var(--thread); }
+
+    /* Hover quick actions */
+    .quick-actions {
+      position: absolute; top: var(--quick-top, 294px); left: 112px; transform: translate(-50%, 7px) scale(0.97); opacity: 0; pointer-events: none;
+      display: flex; align-items: center; gap: 2px; padding: 5px; border-radius: 14px; background: #fff;
+      border: 1px solid rgba(27, 40, 48, 0.12); box-shadow: 0 12px 28px rgba(24, 37, 44, 0.16); white-space: nowrap; z-index: 10;
+      transition: opacity 0.2s ease, transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    .garment.is-hovered .quick-actions, .garment:focus-within .quick-actions { opacity: 1; pointer-events: auto; transform: translate(-50%, 0) scale(1); }
+    .wall.has-preview .quick-actions { opacity: 0 !important; pointer-events: none !important; }
+    .quick-btn {
+      height: 34px; padding: 0 10px; border: 0; border-radius: 10px; background: transparent; color: var(--ink);
+      display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 650; cursor: pointer;
+      transition: background 0.16s ease, color 0.16s ease;
+    }
+    .quick-btn svg { width: 14px; height: 14px; }
+    .quick-btn:hover { background: #eff3f4; }
+    .quick-btn.quick-end { color: #8f4637; }
+    .quick-btn.quick-end:hover { background: #fff0eb; color: #9f3528; }
+
+    .wall.has-preview .garment:not(.is-leaving) { opacity: 0.46; }
+    .wall.has-preview .garment.is-selected { opacity: 1; }
+    .wall.has-preview .garment { filter: saturate(0.72); }
+    .wall.has-preview .garment.is-selected { filter: none; }
+
+    /* Bottom rail */
+    .rail {
+      position: absolute; left: 32px; right: 32px; bottom: 24px; height: 82px; z-index: 30;
+      display: flex; align-items: center; gap: 24px; padding: 0 24px; border-radius: 18px;
+      background: rgba(252, 253, 253, 0.96); border: 1px solid var(--line-soft);
+      opacity: 0; transform: translateY(12px); transition: opacity 0.28s ease 0.22s, transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) 0.22s;
+    }
+    .rail.is-revealed { opacity: 1; transform: translateY(0); }
+    .rail-summary { display: flex; flex-direction: column; gap: 4px; min-width: 245px; }
+    .rail-total { font-size: 16px; line-height: 21px; font-weight: 720; color: var(--ink); font-variant-numeric: tabular-nums; }
+    .rail-sub { font-size: 12.5px; line-height: 17px; color: var(--muted); white-space: nowrap; }
+    .rail-divider { width: 1px; height: 38px; background: var(--line-soft); }
+    .rail-event { display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 18px; color: var(--muted); min-width: 290px; white-space: nowrap; }
+    .rail-event-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--brand); flex: 0 0 auto; }
+    .rail-hints { margin-left: auto; display: flex; align-items: center; gap: 18px; color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+    .hint { display: inline-flex; align-items: center; gap: 6px; }
+    .hint svg { width: 15px; height: 15px; color: #73878f; }
+    .hint b { color: var(--ink); font-weight: 650; }
+
+    /* Toast */
+    .toast {
+      position: absolute; left: 50%; bottom: 126px; z-index: 70; display: flex; align-items: center; gap: 14px;
+      padding: 10px 11px 10px 17px; border-radius: 999px; color: #fff; background: #1d2b32; box-shadow: 0 14px 34px rgba(24, 37, 44, 0.23);
+      font-size: 13.5px; font-weight: 560; white-space: nowrap; opacity: 0; pointer-events: none;
+      transform: translate(-50%, 12px) scale(0.98); transition: opacity 0.24s ease, transform 0.3s cubic-bezier(0.2, 0.85, 0.25, 1.05);
+    }
+    .toast.is-visible { opacity: 1; pointer-events: auto; transform: translate(-50%, 0) scale(1); }
+    .toast-icon { width: 17px; height: 17px; color: #8fe0c0; flex: 0 0 auto; }
+    .toast-undo { height: 31px; padding: 0 13px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.15); color: #fff; font-size: 13px; font-weight: 680; cursor: pointer; }
+    .toast-undo:hover { background: rgba(255, 255, 255, 0.23); }
+    .toast-undo[hidden] { display: none; }
+
+    /* Drawer */
+    .drawer {
+      position: absolute; z-index: 90; top: 14px; right: 14px; bottom: 14px; width: 432px; display: flex; flex-direction: column;
+      border-radius: 28px; background: var(--surface); border: 1px solid rgba(27, 40, 48, 0.10);
+      box-shadow: -22px 0 54px rgba(24, 37, 44, 0.17); overflow: hidden;
+      transform: translateX(calc(100% + 24px)); transition: transform 0.56s cubic-bezier(0.2, 0.82, 0.18, 1); will-change: transform;
+    }
+    body.drawer-open .drawer { transform: translateX(0); }
+    .drawer-top { display: flex; align-items: center; gap: 12px; padding: 27px 28px 0; }
+    .drawer-mark { width: 42px; height: 42px; border-radius: 14px; background: var(--wash); display: grid; place-items: center; flex: 0 0 auto; }
+    .drawer-mark svg { width: 27px; height: 27px; }
+    .drawer-id { display: flex; flex-direction: column; gap: 2px; }
+    .drawer-overline { font-size: 12px; line-height: 16px; font-weight: 620; color: var(--faint); letter-spacing: 0.02em; }
+    .drawer-project { font-size: 17px; line-height: 22px; font-weight: 720; color: var(--ink); }
+    .drawer-close { margin-left: auto; width: 36px; height: 36px; border: 0; border-radius: 50%; background: #f0f3f4; color: #52656e; display: grid; place-items: center; cursor: pointer; transition: background 0.16s ease, color 0.16s ease; }
+    .drawer-close:hover { background: #e5ebed; color: var(--ink); }
+    .drawer-close svg { width: 17px; height: 17px; }
+    .drawer-body { padding: 25px 28px 8px; overflow: auto; flex: 1; }
+    .drawer h2 { margin: 0; font-size: 29px; line-height: 36px; font-weight: 770; letter-spacing: -0.015em; color: var(--ink); }
+    .drawer-status-row { display: flex; align-items: center; gap: 8px; margin-top: 11px; }
+    .status-pill { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border-radius: 999px; background: var(--wash); color: var(--deep); font-size: 12px; font-weight: 720; }
+    .status-pill i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .eta-note { font-size: 12.5px; font-weight: 560; color: var(--muted); }
+    .drawer-summary { margin: 13px 0 0; font-size: 14px; line-height: 22px; color: #4d626c; }
+    .drawer-progress { margin-top: 23px; }
+    .drawer-progress-head { display: flex; align-items: baseline; gap: 7px; }
+    .drawer-big { font-size: 34px; line-height: 37px; font-weight: 780; letter-spacing: -0.035em; color: var(--deep); font-variant-numeric: tabular-nums; }
+    .drawer-big small { font-size: 16px; font-weight: 720; margin-left: 2px; }
+    .drawer-progress-label { font-size: 13px; font-weight: 600; color: var(--muted); }
+    .drawer-track { height: 8px; margin-top: 9px; border-radius: 999px; background: #e8edef; overflow: hidden; }
+    .drawer-track span { display: block; height: 100%; border-radius: inherit; background: var(--thread); }
+    .drawer-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 13px; }
+    .fact { display: flex; flex-direction: column; gap: 2px; }
+    .fact small { font-size: 11.5px; line-height: 16px; color: var(--faint); }
+    .fact b { font-size: 13px; line-height: 18px; font-weight: 680; color: var(--ink); }
+    .focus-box { margin-top: 21px; padding: 17px 18px 16px; border-radius: 17px; background: var(--wash); }
+    .focus-box h3 { margin: 0; font-size: 12px; line-height: 16px; font-weight: 720; color: var(--deep); letter-spacing: 0.02em; }
+    .focus-text { margin: 7px 0 0; font-size: 14px; line-height: 21px; font-weight: 650; color: var(--ink); }
+    .next-step { margin-top: 13px; padding-top: 12px; border-top: 1px solid rgba(27, 40, 48, 0.09); }
+    .next-step small { display: block; font-size: 11.5px; line-height: 15px; color: var(--deep); opacity: 0.72; font-weight: 650; }
+    .next-step p { margin: 4px 0 0; font-size: 13px; line-height: 20px; color: #334953; }
+    .evidence { display: flex; flex-direction: column; gap: 13px; margin-top: 20px; }
+    .evidence-row { display: flex; align-items: flex-start; gap: 10px; }
+    .evidence-icon { width: 26px; height: 26px; border-radius: 50%; background: #f0f4f5; color: #5a7079; display: grid; place-items: center; flex: 0 0 auto; margin-top: 1px; }
+    .evidence-icon svg { width: 13px; height: 13px; }
+    .evidence-copy { display: flex; flex-direction: column; gap: 2px; }
+    .evidence-copy small { font-size: 11.5px; line-height: 15px; color: var(--faint); font-weight: 560; }
+    .evidence-copy span { font-size: 13px; line-height: 19px; color: var(--ink); font-weight: 560; }
+    .drawer-foot { padding: 17px 28px 22px; border-top: 1px solid var(--line-soft); background: #fbfcfc; }
+    .drawer-actions { display: flex; gap: 10px; }
+    .btn { height: 46px; border-radius: 14px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; font-size: 14px; font-weight: 680; cursor: pointer; white-space: nowrap; transition: background 0.17s ease, color 0.17s ease, border-color 0.17s ease; }
+    .btn svg { width: 16px; height: 16px; }
+    .btn-primary { flex: 1; border: 1px solid var(--brand); background: var(--brand); color: #fff; }
+    .btn-primary:hover { background: var(--brand-deep); border-color: var(--brand-deep); }
+    .btn-quiet { padding: 0 15px; border: 1px solid #d6dfe2; background: #fff; color: #344a54; }
+    .btn-quiet:hover { background: #fff3ee; border-color: #ebc4b8; color: #933a2d; }
+    .foot-note { margin: 10px 0 0; text-align: center; font-size: 11.5px; line-height: 16px; color: var(--faint); }
+
+    /* Demo cursor */
+    .demo-cursor { display: none; position: fixed; left: 0; top: 0; z-index: 999; pointer-events: none; will-change: transform; }
+    body.demo .demo-cursor { display: block; }
+    .cursor-glyph { position: relative; width: 27px; height: 31px; transform-origin: 4px 3px; transition: transform 0.1s ease; filter: drop-shadow(0 2px 2px rgba(15, 23, 28, 0.28)); }
+    .cursor-glyph svg { display: block; width: 27px; height: 31px; }
+    .demo-cursor.is-pressed .cursor-glyph { transform: scale(0.88); }
+    .cursor-ring { position: absolute; left: -1px; top: -1px; width: 20px; height: 20px; border-radius: 50%; border: 2px solid rgba(49, 87, 255, 0.9); opacity: 0; transform: scale(0.3); }
+    .demo-cursor.is-clicking .cursor-ring { animation: cursorRipple 0.46s cubic-bezier(0.2, 0.7, 0.2, 1) forwards; }
+    @keyframes cursorRipple {
+      0% { opacity: 0.9; transform: scale(0.35); }
+      100% { opacity: 0; transform: scale(2.1); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .garment, .lift, .quick-actions, .drawer, .toast, .rail { transition-duration: 0.01ms !important; transition-delay: 0ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="topbar">
+      <div class="brand" aria-label="Gantt Dashboard 进展墙">
+        <svg class="brand-mark" viewBox="0 0 68 68" aria-hidden="true">
+          <rect x="0" y="0" width="68" height="68" rx="20" fill="#3157ff"/>
+          <rect x="17" y="17" width="34" height="6" rx="3" fill="#fff"/>
+          <rect x="17" y="31" width="25" height="6" rx="3" fill="#fff" opacity="0.86"/>
+          <rect x="17" y="45" width="17" height="6" rx="3" fill="#fff" opacity="0.72"/>
+        </svg>
+        <div class="brand-word"><b>Gantt</b><span>Dashboard</span></div>
+        <span class="brand-divider" aria-hidden="true"></span>
+        <span class="page-name">进展墙</span>
+      </div>
+      <nav class="filters" aria-label="筛选项目">
+        <button class="filter is-active" data-filter="all">全部 <span class="count" data-count="all">6</span></button>
+        <button class="filter" data-filter="attention">需关注 <span class="count" data-count="attention">2</span></button>
+        <button class="filter" data-filter="pending">待确认 <span class="count" data-count="pending">1</span></button>
+      </nav>
+      <div class="local-state">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+        <span>仅在本机</span><span class="dot-sep">·</span><span>刚刚同步</span>
+      </div>
+    </header>
+
+    <main class="wall" id="wall">
+      <div class="line-stage" id="line-stage">
+        <svg class="rope" id="rope" viewBox="0 0 1440 230" preserveAspectRatio="none" aria-hidden="true">
+          <path id="rope-shadow" fill="none" stroke="rgba(24,37,44,0.13)" stroke-width="4.5" stroke-linecap="round"/>
+          <path id="rope-main" fill="none" stroke="#8a999f" stroke-width="2.2" stroke-linecap="round"/>
+          <path id="rope-shine" fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="0.8" stroke-linecap="round"/>
+        </svg>
+        <div class="garments" id="garments"></div>
+      </div>
+
+      <section class="rail" id="summary-rail" aria-label="进展摘要">
+        <div class="rail-summary">
+          <div class="rail-total" id="rail-total">6 件在跟进</div>
+          <div class="rail-sub" id="rail-sub">2 件需要留意 · 1 个阻塞，1 条建议待确认</div>
+        </div>
+        <div class="rail-divider" aria-hidden="true"></div>
+        <div class="rail-event"><span class="rail-event-dot" aria-hidden="true"></span><span id="rail-event">2 分钟前 · 拾光相册更新了进度</span></div>
+        <div class="rail-hints" aria-hidden="true">
+          <span class="hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 7v4"/></svg><span><b>悬停</b> 快捷操作</span></span>
+          <span class="hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4v8l2.5 1.8V20h4v-3.2L17 14V4"/><path d="M8 8h9"/></svg><span><b>点击</b> 预览进展</span></span>
+        </div>
+      </section>
+
+      <div class="toast" id="toast" role="status" aria-live="polite">
+        <svg class="toast-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.3 2.3 4.8-5"/></svg>
+        <span id="toast-text"></span>
+        <button class="toast-undo" id="toast-undo" type="button">撤销</button>
+      </div>
+    </main>
+
+    <aside class="drawer" id="drawer" aria-hidden="true" aria-label="项目预览">
+      <div class="drawer-top">
+        <div class="drawer-mark" id="drawer-mark" aria-hidden="true"></div>
+        <div class="drawer-id"><span class="drawer-overline">目标预览</span><span class="drawer-project" id="drawer-project"></span></div>
+        <button class="drawer-close" id="drawer-close" type="button" aria-label="关闭预览">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="drawer-body">
+        <h2 id="drawer-goal"></h2>
+        <div class="drawer-status-row"><span class="status-pill"><i></i><span id="drawer-status"></span></span><span class="eta-note" id="drawer-eta-short"></span></div>
+        <p class="drawer-summary" id="drawer-summary"></p>
+        <div class="drawer-progress">
+          <div class="drawer-progress-head"><span class="drawer-big" id="drawer-progress"></span><span class="drawer-progress-label">已完成</span></div>
+          <div class="drawer-track"><span id="drawer-fill"></span></div>
+          <div class="drawer-facts">
+            <div class="fact"><small>当前阶段</small><b id="drawer-stage"></b></div>
+            <div class="fact"><small>预计完成</small><b id="drawer-eta"></b></div>
+          </div>
+        </div>
+        <div class="focus-box">
+          <h3 id="drawer-focus-title"></h3>
+          <p class="focus-text" id="drawer-focus-text"></p>
+          <div class="next-step"><small>下一步</small><p id="drawer-next"></p></div>
+        </div>
+        <div class="evidence">
+          <div class="evidence-row">
+            <span class="evidence-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></svg></span>
+            <div class="evidence-copy"><small>最近证据</small><span id="drawer-evidence"></span></div>
+          </div>
+          <div class="evidence-row">
+            <span class="evidence-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 13.6-5.7L20 8.6M20 4v4.6h-4.6"/><path d="M20 12a8 8 0 0 1-13.6 5.7L4 15.4M4 20v-4.6h4.6"/></svg></span>
+            <div class="evidence-copy"><small>建议</small><span id="drawer-suggestion"></span></div>
+          </div>
+        </div>
+      </div>
+      <div class="drawer-foot">
+        <div class="drawer-actions">
+          <button class="btn btn-primary" id="open-board" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 5h5v5M19 5l-8 8"/><path d="M19 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h4"/></svg>
+            打开完整看板
+          </button>
+          <button class="btn btn-quiet" id="end-tracking" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5a2 2 0 1 1 2 2c-1.2.2-2 1.1-2 2.3"/><path d="M3 13h18l-3.4 7H6.4z"/><path d="m9.5 16.5 5 3.5"/></svg>
+            结束跟踪
+          </button>
+        </div>
+        <p class="foot-note">结束只把衣服取下，目标、任务与证据都会保留，可随时撤销。</p>
+      </div>
+    </aside>
+
+    <div class="demo-cursor" id="demo-cursor" aria-hidden="true">
+      <span class="cursor-ring"></span>
+      <div class="cursor-glyph">
+        <svg viewBox="0 0 27 31"><path d="M3.1 2.4 3.4 24l6-5.6 4.1 9.2 4-1.8-4.2-9.1 8.3-.4z" fill="#17262e" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    if ('serviceWorker' in navigator && (location.protocol === 'http:' || location.protocol === 'https:')) {
+      window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => {}); });
+    }
+    const PROJECTS = [
+      {
+        id: 'shiguang', name: '拾光相册', tone: 'blue', art: 'sheet', tilt: -1.45, delay: '-2.1s',
+        goal: '离线备份 V2', stage: '增量同步', progress: 78, status: 'active', statusLabel: '进行中', statusShort: '进行中',
+        percentLabel: '78', etaShort: '预计周五', etaNote: '预计周五 · 置信度较高', eta: '12月5日',
+        summary: '主链路已完成，剩下断点续传回归与弱网验证。', focusTitle: '当前重点', focusText: '完成断点续传的 3 项回归测试。',
+        next: '跑完弱网切换用例，并核对 2 个失败样本。', evidence: '14:08 · 新增的 2 个用例通过', suggestion: '无待确认建议，按当前计划推进。'
+      },
+      {
+        id: 'qingning', name: '青柠记账', tone: 'peach', art: 'trousers', tilt: 1.15, delay: '-4.3s',
+        goal: '银行对账 V1', stage: '联调回调', progress: 64, status: 'blocked', statusLabel: '阻塞', statusShort: '阻塞 · 等待密钥',
+        percentLabel: '64', etaShort: '预计 12/5–6', etaNote: '预计 12月5–6日 · 置信度中', eta: '12月5–6日',
+        summary: '主体流程已通，回调签名验证缺少沙箱密钥。', focusTitle: '现在卡在哪', focusText: '银行沙箱密钥尚未提供，回调联调停在这里。',
+        next: '补充沙箱密钥后，重跑 3 个回调签名用例。', evidence: '14:32 · 回调签名测试失败 2 项', suggestion: '1 条 · 把异常重试拆成独立任务'
+      },
+      {
+        id: 'beian', name: '北岸导览', tone: 'sage', art: 'towel', tilt: -0.75, delay: '-1.2s',
+        goal: '多语言上线', stage: '等待验收', progress: 92, status: 'review', statusLabel: '等待验收', statusShort: '等待验收',
+        percentLabel: '92', etaShort: '预计明天', etaNote: '预计明天 · 置信度较高', eta: '明天',
+        summary: '内容与切换已完成，等待你走一遍藏语和英语导览。', focusTitle: '当前重点', focusText: '验收 3 条离线导览路线与语言切换。',
+        next: '打开验收清单，确认第 4、7、9 项。', evidence: '13:50 · 离线包校验通过', suggestion: '无待确认建议，等待人工验收。'
+      },
+      {
+        id: 'zhifeiji', name: '纸飞机播客', tone: 'butter', art: 'puffer', tilt: 1.45, delay: '-3.0s',
+        goal: '音频转写 Beta', stage: '队列重试', progress: 41, status: 'active', statusLabel: '进行中', statusShort: '进行中',
+        percentLabel: '41', etaShort: '预计 12/8', etaNote: '预计 12月8–9日 · 置信度低', eta: '12月8–9日',
+        summary: '转写主流程可运行，长音频重试策略还不稳定。', focusTitle: '当前重点', focusText: '修复超过 40 分钟音频的队列重试。',
+        next: '用 3 条长音频样本验证幂等重试。', evidence: '11:20 · 40 分钟样本失败 1 条', suggestion: '无待确认建议，先验证重试方案。'
+      },
+      {
+        id: 'xiaoman', name: '小满厨房', tone: 'rose', art: 'shorts', tilt: -1.05, delay: '-5.1s',
+        goal: '会员小程序', stage: '确认范围', progress: 88, status: 'pending', statusLabel: '待确认', statusShort: '待确认 1 条',
+        percentLabel: '88', etaShort: '预计 12/7', etaNote: '预计 12月7日 · 置信度中', eta: '12月7日',
+        summary: '剩余优惠券核销范围有一条新建议等你确认。', focusTitle: '等你确认', focusText: 'Agent 建议把「储值卡」移出本次上线范围。',
+        next: '确认或拒绝这条建议；确认后更新任务树与 ETA。', evidence: '10:05 · 发现 1 条新建议', suggestion: '1 条 · 调整本期上线范围'
+      },
+      {
+        id: 'shancha', name: '山茶日历', tone: 'aqua', art: 'dress', tilt: 0.9, delay: '-3.7s',
+        goal: '桌面小组件', stage: '原型绘制', progress: 27, status: 'new', statusLabel: '新跟进', statusShort: '新跟进',
+        percentLabel: '27', etaShort: '预计 12/10', etaNote: '预计 12月10–11日 · 置信度低', eta: '12月10–11日',
+        summary: '刚确认目标，正在画锁屏与桌面两种小组件原型。', focusTitle: '当前重点', focusText: '确定 3 个核心信息的优先级与排版。',
+        next: '先画 2 版桌面小组件，选定方向后再排任务。', evidence: '刚刚 · 目标已确认，任务计划待补充', suggestion: '无待确认建议，等待首版计划。'
+      }
+    ];
+
+    const icons = {
+      eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.7"/></svg>',
+      board: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 5h5v5M19 5l-8 8"/><path d="M19 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h4"/></svg>',
+      hangerOff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5a2 2 0 1 1 2 2c-1.2.2-2 1.1-2 2.3"/><path d="M3 13h18l-3.4 7H6.4z"/><path d="m9.5 16.5 5 3.5"/></svg>',
+      miniTee: '<svg viewBox="0 0 224 286" aria-hidden="true"><path d="M72 14C86 14 100 18 112 30C124 18 138 14 152 14C166 14 178 19 188 30L216 72C219 78 217 86 211 90L192 104L192 258C192 272 182 280 168 280L56 280C42 280 32 272 32 258L32 104L13 90C7 86 5 78 8 72L36 30C46 19 58 14 72 14Z" fill="var(--fabric)" stroke="var(--edge)" stroke-width="6"/><path d="M84 16C97 19 104 24 112 31C120 24 127 19 140 16" fill="none" stroke="var(--thread)" stroke-width="8" stroke-linecap="round" opacity="0.45"/></svg>'
+    };
+
+    // Each garment is a different laundry silhouette. Text areas sit on continuous cloth.
+    const ART = {
+      sheet: {
+        label: '被单', viewBox: '0 0 224 314', height: 314, quickTop: 320, pegs: [66, 158],
+        print: { top: 68, left: 44, width: 136, height: 202, compact: false },
+        draw() {
+          return `
+            <path class="cloth" d="M18 27 C42 19 72 18 112 18 C152 18 182 19 206 27 C209 30 210 34 210 40 L214 284 C210 301 196 307 182 300 C168 293 153 299 139 303 C124 308 108 300 94 301 C78 303 65 309 51 303 C37 297 22 304 12 285 L14 40 C14 34 15 30 18 27 Z"/>
+            <path class="seam-thread" d="M24 38 C54 31 170 31 200 38"/>
+            <path class="seam" d="M28 48 C23 128 22 214 20 281 M196 48 C201 128 202 214 204 281" opacity="0.55"/>
+            <path class="seam-thread" d="M21 282 C38 294 52 291 66 296 C84 302 100 294 112 294 C130 293 148 300 166 295 C180 291 194 294 206 282"/>
+          `;
+        }
+      },
+      trousers: {
+        label: '长裤', viewBox: '0 0 224 322', height: 322, quickTop: 328, pegs: [112],
+        print: { top: 49, left: 45, width: 134, height: null, compact: true },
+        draw() {
+          return `
+            <path class="cloth" d="M47 27 L177 27 C187 27 194 34 195 45 L204 298 C205 307 199 314 190 314 L133 314 C124 314 120 308 119 299 L112 188 L105 299 C104 308 100 314 91 314 L34 314 C25 314 19 307 20 298 L29 45 C30 34 37 27 47 27 Z"/>
+            <path class="fabric-alt" d="M47 27 L177 27 C187 27 194 34 195 44 Q112 52 29 44 C30 34 37 27 47 27 Z"/>
+            <path class="seam" d="M77 216 C72 247 68 277 66 302 M147 216 C152 247 156 277 158 302" opacity="0.52"/>
+            <path class="seam" d="M25 300 Q65 304 99 300 M125 300 Q161 304 199 300" opacity="0.64"/>
+          `;
+        }
+      },
+      towel: {
+        label: '毛巾', viewBox: '0 0 224 294', height: 294, quickTop: 298, pegs: [72, 152],
+        print: { top: 55, left: 45, width: 134, height: 186, compact: false },
+        draw() {
+          const fringe = Array.from({ length: 18 }, (_, i) => `M${34 + i * 9} 274 L${33 + i * 9} 289`).join(' ');
+          return `
+            <path class="cloth" d="M35 20 C68 15 156 15 189 20 C196 21 199 27 199 34 L199 258 C199 268 191 274 181 274 L43 274 C33 274 25 268 25 258 L25 34 C25 27 28 21 35 20 Z"/>
+            <path class="fabric-alt" d="M25 40 C60 35 164 35 199 40 L199 55 C164 50 60 50 25 55 Z"/>
+            <path class="seam" d="M27 250 C64 245 160 245 197 250 M27 259 C64 254 160 254 197 259" opacity="0.68"/>
+            <path class="fringe" d="${fringe}"/>
+          `;
+        }
+      },
+      puffer: {
+        label: '羽绒服', viewBox: '0 0 224 314', height: 314, quickTop: 320, pegs: [112],
+        print: { top: 57, left: 45, width: 134, height: 200, compact: false },
+        draw() {
+          return `
+            <path class="cloth" d="M56 54 C37 50 17 62 12 88 L5 188 C3 210 18 224 35 223 C49 222 57 210 59 194 L65 120 Z"/>
+            <path class="cloth" d="M168 54 C187 50 207 62 212 88 L219 188 C221 210 206 224 189 223 C175 222 167 210 165 194 L159 120 Z"/>
+            <path class="cloth" d="M52 36 C70 26 154 26 172 36 C187 43 193 62 193 84 L193 270 C193 291 178 303 157 300 C143 298 128 300 112 304 C96 300 81 298 67 300 C46 303 31 291 31 270 L31 84 C31 62 37 43 52 36 Z"/>
+            <path class="cloth" d="M80 32 Q112 25 144 32 L151 49 Q112 40 73 49 Z"/>
+            <path class="seam" d="M11 116 Q31 122 60 116 M7 153 Q31 160 59 153 M6 190 Q31 198 58 190 M213 116 Q193 122 164 116 M217 153 Q193 160 165 153 M218 190 Q193 198 166 190"/>
+            <path class="seam" d="M32 140 Q112 149 192 140 M32 198 Q112 207 192 198 M35 268 Q112 275 189 268"/>
+            <path class="seam-thread" d="M84 34 Q112 42 140 34"/>
+          `;
+        }
+      },
+      shorts: {
+        label: '短裤', viewBox: '0 0 224 252', height: 252, quickTop: 258, pegs: [112],
+        print: { top: 45, left: 45, width: 134, height: null, compact: true },
+        draw() {
+          return `
+            <path class="cloth" d="M48 26 L176 26 C186 26 192 33 194 44 L202 150 L204 226 C204 235 198 240 190 240 L128 240 C121 240 117 235 116 228 L112 158 L108 228 C107 235 103 240 96 240 L34 240 C26 240 20 235 20 226 L22 150 L30 44 C32 33 38 26 48 26 Z"/>
+            <path class="fabric-alt" d="M48 26 L176 26 C186 26 192 33 194 43 Q112 51 30 43 C32 33 38 26 48 26 Z"/>
+            <path class="seam" d="M80 180 L76 230 M144 180 L148 230" opacity="0.52"/>
+            <path class="seam" d="M25 228 Q58 232 98 228 M126 228 Q160 232 199 228" opacity="0.62"/>
+          `;
+        }
+      },
+      dress: {
+        label: '连衣裙', viewBox: '0 0 224 322', height: 322, quickTop: 328, pegs: [112],
+        print: { top: 56, left: 45, width: 134, height: 202, compact: false },
+        draw() {
+          return `
+            <path class="cloth" d="M70 20 C84 18 98 21 112 34 C126 21 140 18 154 20 C166 22 175 30 180 46 C192 92 202 172 212 284 C211 298 199 309 184 307 C170 305 158 312 144 316 C130 320 116 311 102 307 C86 302 72 314 57 308 C42 302 25 306 14 288 C27 178 35 94 44 46 C49 30 58 22 70 20 Z"/>
+            <path class="seam-thread" d="M83 23 C95 28 104 32 112 37 C120 32 129 28 141 23"/>
+            <path class="seam" d="M47 170 Q112 180 177 170 M111 176 C101 166 91 168 95 175 C98 181 106 178 112 176 C122 166 132 168 128 175 C125 181 117 178 112 176 M112 176 L108 190 M112 176 L117 190" opacity="0.74"/>
+            <path class="seam" d="M72 277 Q68 294 61 304 M152 277 Q156 294 163 304 M112 282 L112 308" opacity="0.52"/>
+          `;
+        }
+      }
+    };
+    const LAUNDRY_TYPES = ['trousers', 'shorts', 'sheet', 'puffer', 'towel', 'dress'];
+    function shuffleTypes(values) {
+      const copy = [...values];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    const W = 224;
+    const H = 286;
+    const wall = document.getElementById('wall');
+    const garmentsLayer = document.getElementById('garments');
+    const lineStage = document.getElementById('line-stage');
+    const summaryRail = document.getElementById('summary-rail');
+    const drawer = document.getElementById('drawer');
+    const toast = document.getElementById('toast');
+    const toastText = document.getElementById('toast-text');
+    const toastUndo = document.getElementById('toast-undo');
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const demoMode = new URLSearchParams(location.search).has('demo');
+    const servedMode = location.protocol === 'http:' || location.protocol === 'https:';
+    if (demoMode) document.body.classList.add('demo');
+
+    // Laundry type and resting tilt are chosen once per project, then persisted.
+    const APPEARANCE_KEY = 'gantt-wall-hifi-appearance-v1';
+    let savedAppearance = null;
+    try { savedAppearance = JSON.parse(localStorage.getItem(APPEARANCE_KEY) || 'null'); } catch {}
+    const shuffledTypes = shuffleTypes(LAUNDRY_TYPES);
+    const nextAppearance = {};
+    PROJECTS.forEach((item, index) => {
+      if (demoMode) { item.type = item.art; return; }
+      if (servedMode) return;
+      const saved = savedAppearance && savedAppearance[item.id];
+      const validType = saved && LAUNDRY_TYPES.includes(saved.type);
+      const validTilt = saved && typeof saved.tilt === 'number' && Math.abs(saved.tilt) <= 2.5;
+      item.type = validType ? saved.type : shuffledTypes[index % shuffledTypes.length];
+      item.tilt = validTilt ? saved.tilt : Number((Math.random() * 5 - 2.5).toFixed(2));
+      nextAppearance[item.id] = { type: item.type, tilt: item.tilt };
+    });
+    if (!demoMode && !servedMode) {
+      try { localStorage.setItem(APPEARANCE_KEY, JSON.stringify(nextAppearance)); } catch {}
+    }
+
+    const state = {
+      items: demoMode ? PROJECTS.filter((item) => item.id !== 'shancha') : [...PROJECTS],
+      filter: 'all',
+      previewId: null,
+      lastRemoved: null,
+      toastTimer: null
+    };
+    const elements = new Map();
+    const motion = new Map();
+
+    // SwiftUI-style spring(response:dampingFraction:), mass = 1.
+    function springFromResponse(response, dampingFraction) {
+      const omega = (2 * Math.PI) / response;
+      const k = omega * omega;
+      return { k, c: 2 * dampingFraction * Math.sqrt(k) };
+    }
+    const SPRINGS = {
+      arrival: springFromResponse(0.42, 0.72),
+      stage: springFromResponse(0.42, 0.82),
+      reflow: springFromResponse(0.55, 0.78),
+      arrivalSwing: { k: 46, c: 2.6 },
+      breeze: { k: 38, c: 2.4 }
+    };
+    function makeSpring(value = 0, target = value, params = { k: 0, c: 0 }, active = false) {
+      return { value, target, velocity: 0, k: params.k, c: params.c, active };
+    }
+    function integrateSpring(spring, dt) {
+      const h = Math.min(dt, 1 / 30) / 4;
+      for (let i = 0; i < 4; i++) {
+        const acceleration = -spring.k * (spring.value - spring.target) - spring.c * spring.velocity;
+        spring.velocity += acceleration * h;
+        spring.value += spring.velocity * h;
+      }
+      if (Math.abs(spring.value - spring.target) < 0.002 && Math.abs(spring.velocity) < 0.002) {
+        spring.value = spring.target;
+        spring.velocity = 0;
+        return true;
+      }
+      return false;
+    }
+    let rafId = null;
+    let lastFrame = performance.now();
+    const stageSpring = makeSpring(0, 0, SPRINGS.stage, false);
+    let breezeUntil = 0;
+    let breezeTimer = null;
+    function ensureLoop() {
+      if (rafId != null) return;
+      lastFrame = performance.now();
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function ropeGeometry() {
+      const width = wall.clientWidth;
+      const top = 112;
+      const sag = Math.min(30, Math.max(22, width * 0.0194));
+      const yAt = (x) => {
+        const f = Math.max(0, Math.min(1, x / width));
+        return top + 4 * sag * f * (1 - f);
+      };
+      return { width, top, sag, yAt };
+    }
+
+    function drawRope() {
+      const { width, top, sag } = ropeGeometry();
+      const svg = document.getElementById('rope');
+      svg.setAttribute('viewBox', `0 0 ${width} 230`);
+      const d = `M -24 ${top} Q ${width / 2} ${top + 2 * sag} ${width + 24} ${top}`;
+      document.getElementById('rope-main').setAttribute('d', d);
+      const shadow = document.getElementById('rope-shadow');
+      shadow.setAttribute('d', d);
+      shadow.setAttribute('transform', 'translate(0 1.6)');
+      const shine = document.getElementById('rope-shine');
+      shine.setAttribute('d', d);
+      shine.setAttribute('transform', 'translate(0 -0.7)');
+    }
+
+    function matchesFilter(item) {
+      if (state.filter === 'attention') return item.status === 'blocked' || item.status === 'pending';
+      if (state.filter === 'pending') return item.status === 'pending';
+      return true;
+    }
+
+    function computePositions(count) {
+      const width = wall.clientWidth;
+      if (count <= 0) return { centers: [], lefts: [] };
+      const step = count === 1 ? 0 : Math.min(226, (width - 104 - W) / (count - 1));
+      const total = W + (count - 1) * step;
+      const start = (width - total) / 2;
+      return { lefts: Array.from({ length: count }, (_, i) => start + i * step), step };
+    }
+
+    function applyPosition(g) {
+      if (g.x.value == null) return;
+      const { yAt } = ropeGeometry();
+      const left = g.x.value;
+      const top = yAt(left + W / 2) - 20;
+      g.el.style.left = `${left}px`;
+      g.el.style.top = `${top}px`;
+    }
+
+    function layoutWall({ instant = false } = {}) {
+      drawRope();
+      const visible = state.items.filter(matchesFilter);
+      const { lefts } = computePositions(visible.length);
+      for (const item of state.items) {
+        const el = elements.get(item.id);
+        const g = motion.get(item.id);
+        if (!el || !g) continue;
+        const index = visible.findIndex((v) => v.id === item.id);
+        if (index === -1) {
+          el.classList.add('is-filtered');
+          continue;
+        }
+        el.classList.remove('is-filtered');
+        const target = lefts[index];
+        if (instant || g.x.value == null || reducedMotion) {
+          g.x.value = target;
+          g.x.target = target;
+          g.x.velocity = 0;
+          g.x.active = false;
+          applyPosition(g);
+        } else if (Math.abs(g.x.target - target) > 0.01) {
+          g.x.target = target;
+          g.x.k = SPRINGS.reflow.k;
+          g.x.c = SPRINGS.reflow.c;
+          g.x.active = true;
+          ensureLoop();
+        }
+      }
+    }
+
+    function createGarment(item) {
+      const art = ART[item.type] || ART.dress;
+      const printStyle = `top:${art.print.top}px;left:${art.print.left}px;width:${art.print.width}px;height:${art.print.height == null ? 'auto' : `${art.print.height}px`};`;
+      const article = document.createElement('article');
+      article.className = 'garment';
+      article.dataset.id = item.id;
+      article.dataset.tone = item.tone;
+      article.dataset.status = item.status;
+      article.dataset.art = item.type;
+      article.style.setProperty('--tilt', `${item.tilt}deg`);
+      article.style.setProperty('--quick-top', `${art.quickTop}px`);
+      article.innerHTML = `
+        <div class="arrive">
+          ${art.pegs.map((x) => `<div class="peg" style="left:${x}px" aria-hidden="true"></div>`).join('')}
+          <div class="tilt">
+            <div class="sway">
+              <div class="lift">
+                <button class="card-hit" style="height:${art.height}px" type="button" aria-label="${item.name}（${art.label}），${item.progress}%，${item.statusLabel}。点击查看详情。">
+                  <svg class="art-svg" viewBox="${art.viewBox}" aria-hidden="true">${art.draw()}</svg>
+                  <span class="print ${art.print.compact ? 'is-compact' : ''}" style="${printStyle}">
+                    <span class="status-line ${item.status === 'blocked' ? 'status-blocked' : ''}"><i class="status-dot"></i>${item.statusShort}</span>
+                    <span class="project-name">${item.name}</span>
+                    <span class="stage-line">${item.stage}</span>
+                    <span class="progress-area">
+                      <span class="progress-head"><span class="percent">${item.percentLabel}<small>%</small></span><span class="eta">${item.etaShort}</span></span>
+                      <span class="track"><span class="fill" style="width:${item.progress}%"></span></span>
+                    </span>
+                  </span>
+                </button>
+              </div>
+            </div>
+            <div class="quick-actions" role="group" aria-label="${item.name}快捷操作">
+              <button class="quick-btn quick-preview" type="button" data-action="preview">${icons.eye}<span>预览</span></button>
+              <button class="quick-btn quick-board" type="button" data-action="board">${icons.board}<span>看板</span></button>
+              <button class="quick-btn quick-end" type="button" data-action="end">${icons.hangerOff}<span>结束</span></button>
+            </div>
+          </div>
+        </div>`;
+
+      const card = article.querySelector('.card-hit');
+      card.addEventListener('click', () => openPreview(item.id));
+      article.querySelector('[data-action="preview"]').addEventListener('click', (event) => { event.stopPropagation(); openPreview(item.id); });
+      article.querySelector('[data-action="board"]').addEventListener('click', (event) => { event.stopPropagation(); openBoard(item.id); });
+      article.querySelector('[data-action="end"]').addEventListener('click', (event) => { event.stopPropagation(); takeDown(item.id); });
+      article.addEventListener('pointerenter', () => { if (!article.classList.contains('is-leaving')) article.classList.add('is-hovered'); });
+      article.addEventListener('pointerleave', () => article.classList.remove('is-hovered', 'is-pressed'));
+      card.addEventListener('pointerdown', () => { if (!article.classList.contains('is-leaving')) article.classList.add('is-pressed'); });
+      card.addEventListener('pointerup', () => article.classList.remove('is-pressed'));
+      card.addEventListener('pointercancel', () => article.classList.remove('is-pressed'));
+      return article;
+    }
+
+    function registerMotion(item, el) {
+      const g = {
+        id: item.id, item, el,
+        arriveEl: el.querySelector('.arrive'), swayEl: el.querySelector('.sway'),
+        x: makeSpring(null, null, SPRINGS.reflow, false),
+        enter: makeSpring(0, 0, SPRINGS.arrival, false),
+        angle: makeSpring(0, 0, SPRINGS.arrivalSwing, false),
+        nudge: null, falling: false, fallStart: 0
+      };
+      motion.set(item.id, g);
+      return g;
+    }
+
+    function applySway(g) {
+      const degrees = Math.abs(g.angle.value) < 0.002 ? 0 : g.angle.value;
+      g.swayEl.style.transform = `rotate(${degrees.toFixed(3)}deg)`;
+    }
+
+    function applyArrive(g) {
+      g.arriveEl.style.transform = `translate3d(0,${g.enter.value.toFixed(2)}px,0)`;
+    }
+
+    function startArrival(g) {
+      if (reducedMotion) return;
+      g.enter.value = -Math.max(210, (ART[g.item.type] || ART.dress).height * 0.74);
+      g.enter.target = 0;
+      g.enter.velocity = 0;
+      g.enter.k = SPRINGS.arrival.k;
+      g.enter.c = SPRINGS.arrival.c;
+      g.enter.active = true;
+      applyArrive(g);
+      g.nudge = null;
+      g.angle.value = 16;
+      g.angle.target = 0;
+      g.angle.velocity = 0;
+      g.angle.k = SPRINGS.arrivalSwing.k;
+      g.angle.c = SPRINGS.arrivalSwing.c;
+      g.angle.active = true;
+      applySway(g);
+      ensureLoop();
+    }
+
+    function nudgeGarment(g, degrees) {
+      if (reducedMotion || g.falling || !g.el.isConnected) return;
+      g.nudge = { start: performance.now(), from: g.angle.value, to: degrees, duration: 300 };
+      g.angle.active = false;
+      g.angle.velocity = 0;
+      ensureLoop();
+    }
+
+    function gust() {
+      if (reducedMotion || document.hidden) return;
+      for (const g of motion.values()) {
+        if (g.falling || !g.el.isConnected || g.el.classList.contains('is-filtered')) continue;
+        const delay = Math.random() * 350;
+        const degrees = 1.6 + Math.random() * 1.8;
+        setTimeout(() => { if (motion.get(g.id) === g && !g.falling) nudgeGarment(g, degrees); }, delay);
+      }
+    }
+
+    function startAmbientBreeze() {
+      clearTimeout(breezeTimer);
+      breezeUntil = performance.now() + 60000;
+      const run = () => {
+        if (performance.now() > breezeUntil) return;
+        if (!document.hidden) gust();
+        breezeTimer = setTimeout(run, 4800 + Math.random() * 1800);
+      };
+      breezeTimer = setTimeout(run, 5200);
+    }
+
+    function stepFall(g, now) {
+      const raw = Math.min(1, (now - g.fallStart) / 550);
+      const e = raw * raw * raw;
+      const tilt = g.item.tilt || 0;
+      g.el.style.transform = `translate3d(0px,${(520 * e).toFixed(2)}px,0px) rotate(${((tilt * 7 + 20) * e).toFixed(2)}deg)`;
+      g.el.style.opacity = String(1 - e);
+      if (raw >= 1) {
+        g.el.remove();
+        motion.delete(g.id);
+        return false;
+      }
+      return true;
+    }
+
+    function tick(now) {
+      rafId = null;
+      const dt = Math.min(0.04, Math.max(1 / 240, (now - lastFrame) / 1000));
+      lastFrame = now;
+      let running = false;
+      if (stageSpring.active) {
+        const done = integrateSpring(stageSpring, dt);
+        lineStage.style.transform = `translate3d(0,${stageSpring.value.toFixed(2)}px,0)`;
+        if (done) { stageSpring.active = false; lineStage.style.transform = 'translate3d(0,0,0)'; } else running = true;
+      }
+      for (const g of [...motion.values()]) {
+        if (g.falling) {
+          if (stepFall(g, now)) running = true;
+          continue;
+        }
+        if (g.x.active) {
+          const done = integrateSpring(g.x, dt);
+          applyPosition(g);
+          if (done) g.x.active = false; else running = true;
+        }
+        if (g.enter.active) {
+          const done = integrateSpring(g.enter, dt);
+          if (done) { g.enter.active = false; g.arriveEl.style.transform = 'translate3d(0,0,0)'; } else { applyArrive(g); running = true; }
+        }
+        if (g.nudge) {
+          const t = Math.min(1, (now - g.nudge.start) / g.nudge.duration);
+          const eased = 1 - Math.pow(1 - t, 3);
+          g.angle.value = g.nudge.from + (g.nudge.to - g.nudge.from) * eased;
+          applySway(g);
+          if (t >= 1) {
+            g.nudge = null;
+            g.angle.target = 0;
+            g.angle.velocity = 0;
+            g.angle.k = SPRINGS.breeze.k;
+            g.angle.c = SPRINGS.breeze.c;
+            g.angle.active = true;
+          }
+          running = true;
+        } else if (g.angle.active) {
+          const done = integrateSpring(g.angle, dt);
+          if (done) { g.angle.value = 0; g.angle.active = false; applySway(g); } else { applySway(g); running = true; }
+        }
+      }
+      if (running) rafId = requestAnimationFrame(tick);
+    }
+
+    function revealWall() {
+      summaryRail.classList.remove('is-revealed');
+      if (reducedMotion) {
+        lineStage.style.transform = 'translate3d(0,0,0)';
+        summaryRail.classList.add('is-revealed');
+        return;
+      }
+      stageSpring.value = -138;
+      stageSpring.target = 0;
+      stageSpring.velocity = 0;
+      stageSpring.active = true;
+      lineStage.style.transform = 'translate3d(0,-138px,0)';
+      requestAnimationFrame(() => summaryRail.classList.add('is-revealed'));
+      ensureLoop();
+      setTimeout(() => { if (!document.hidden) gust(); }, 720);
+      startAmbientBreeze();
+    }
+
+    function renderWall({ reveal = false } = {}) {
+      garmentsLayer.innerHTML = '';
+      elements.clear();
+      motion.clear();
+      for (const item of state.items) {
+        const el = createGarment(item);
+        elements.set(item.id, el);
+        registerMotion(item, el);
+        garmentsLayer.append(el);
+      }
+      layoutWall({ instant: true });
+      updateChrome();
+      if (reveal) revealWall();
+    }
+
+    function updateChrome() {
+      const total = state.items.length;
+      const blocked = state.items.filter((i) => i.status === 'blocked').length;
+      const pending = state.items.filter((i) => i.status === 'pending').length;
+      const attention = blocked + pending;
+      document.querySelector('[data-count="all"]').textContent = total;
+      document.querySelector('[data-count="attention"]').textContent = attention;
+      document.querySelector('[data-count="pending"]').textContent = pending;
+      document.getElementById('rail-total').textContent = `${total} 件在跟进`;
+      document.getElementById('rail-sub').textContent = `${attention} 件需要留意 · ${blocked} 个阻塞，${pending} 条建议待确认`;
+      document.querySelectorAll('.filter').forEach((button) => button.classList.toggle('is-active', button.dataset.filter === state.filter));
+    }
+
+    function setRailEvent(text) {
+      document.getElementById('rail-event').textContent = text;
+    }
+
+    function makeToneVars(tone) {
+      const sample = document.createElement('div');
+      sample.dataset.tone = tone;
+      sample.style.position = 'absolute';
+      sample.style.visibility = 'hidden';
+      document.body.append(sample);
+      const style = getComputedStyle(sample);
+      const vars = {
+        fabric: style.getPropertyValue('--fabric').trim(), edge: style.getPropertyValue('--edge').trim(),
+        thread: style.getPropertyValue('--thread').trim(), wash: style.getPropertyValue('--wash').trim(), deep: style.getPropertyValue('--deep').trim()
+      };
+      sample.remove();
+      return vars;
+    }
+
+    function openPreview(id) {
+      const item = state.items.find((entry) => entry.id === id);
+      if (!item) return;
+      state.previewId = id;
+      document.querySelectorAll('.garment').forEach((el) => {
+        el.classList.remove('is-hovered');
+        el.classList.toggle('is-selected', el.dataset.id === id);
+      });
+      wall.classList.add('has-preview');
+      document.body.classList.add('drawer-open');
+      drawer.setAttribute('aria-hidden', 'false');
+      drawer.dataset.tone = item.tone;
+      const vars = makeToneVars(item.tone);
+      Object.entries(vars).forEach(([key, value]) => drawer.style.setProperty(`--${key}`, value));
+      const miniArt = ART[item.type] || ART.dress;
+      document.getElementById('drawer-mark').innerHTML = `<svg class="art-svg" viewBox="${miniArt.viewBox}" aria-hidden="true">${miniArt.draw()}</svg>`;
+      document.getElementById('drawer-project').textContent = item.name;
+      document.getElementById('drawer-goal').textContent = item.goal;
+      document.getElementById('drawer-status').textContent = item.statusLabel;
+      document.getElementById('drawer-eta-short').textContent = item.etaNote;
+      document.getElementById('drawer-summary').textContent = item.summary;
+      document.getElementById('drawer-progress').innerHTML = `${item.progress}<small>%</small>`;
+      document.getElementById('drawer-fill').style.width = `${item.progress}%`;
+      document.getElementById('drawer-stage').textContent = item.stage;
+      document.getElementById('drawer-eta').textContent = item.eta;
+      document.getElementById('drawer-focus-title').textContent = item.focusTitle;
+      document.getElementById('drawer-focus-text').textContent = item.focusText;
+      document.getElementById('drawer-next').textContent = item.next;
+      document.getElementById('drawer-evidence').textContent = item.evidence;
+      document.getElementById('drawer-suggestion').textContent = item.suggestion;
+      document.getElementById('end-tracking').onclick = () => takeDown(id);
+      document.getElementById('open-board').onclick = () => openBoard(item.id);
+    }
+
+    function closeDrawer() {
+      state.previewId = null;
+      document.body.classList.remove('drawer-open');
+      wall.classList.remove('has-preview');
+      drawer.setAttribute('aria-hidden', 'true');
+      document.querySelectorAll('.garment.is-selected').forEach((el) => el.classList.remove('is-selected'));
+    }
+
+    function addProject(item, { arrive = true, eventText = null } = {}) {
+      if (state.items.some((entry) => entry.id === item.id)) return;
+      state.items.push(item);
+      const el = createGarment(item);
+      elements.set(item.id, el);
+      const g = registerMotion(item, el);
+      garmentsLayer.append(el);
+      layoutWall();
+      if (arrive) startArrival(g);
+      updateChrome();
+      if (eventText) setRailEvent(eventText);
+    }
+
+    async function wallAction(route, item) {
+      if (demoMode || !servedMode || !item?.projectHome) return { ok: true };
+      try {
+        const response = await fetch(route, {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ projectHome: item.projectHome, goalId: item.goalId }),
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) return { ok: false, error: payload.error || '本机请求失败。' };
+        return { ok: true, ...payload };
+      } catch {
+        return { ok: false, error: '无法连接本机进展墙服务。' };
+      }
+    }
+
+    async function openBoard(id) {
+      const item = state.items.find((entry) => entry.id === id);
+      if (!item) return;
+      if (demoMode || !servedMode) {
+        showToast(`将打开「${item.name}」的完整看板 · 原型示意`, false);
+        return;
+      }
+      const result = await wallAction('/api/wall/open-board', item);
+      showToast(result.ok ? `已打开「${item.name}」完整看板` : `打开失败：${result.error}`, false);
+    }
+
+    async function takeDown(id) {
+      const pending = state.items.find((entry) => entry.id === id);
+      if (!pending) return;
+      if (!demoMode && servedMode) {
+        const result = await wallAction('/api/wall/goals/close', pending);
+        if (!result.ok) { showToast(`结束跟踪失败：${result.error}`, false); return; }
+      }
+      const index = state.items.findIndex((entry) => entry.id === id);
+      if (index === -1) return;
+      const item = state.items[index];
+      const el = elements.get(id);
+      const g = motion.get(id);
+      if (state.previewId === id) closeDrawer();
+      state.items.splice(index, 1);
+      state.lastRemoved = { item, index };
+      elements.delete(id);
+      el.classList.remove('is-hovered', 'is-selected');
+      el.classList.add('is-leaving');
+      el.querySelector('.quick-actions').style.display = 'none';
+      layoutWall();
+      updateChrome();
+      setRailEvent(`刚刚 · ${item.name}已取下，历史已保留`);
+      if (reducedMotion || !g) {
+        el.remove();
+        motion.delete(id);
+      } else {
+        g.falling = true;
+        g.fallStart = performance.now();
+        g.el.style.opacity = '1';
+        g.el.style.transform = 'translate3d(0,0,0) rotate(0deg)';
+        ensureLoop();
+      }
+      showToast(`已结束对「${item.name}」的跟踪 · 历史已保留`, true);
+    }
+
+    async function undoLast() {
+      if (!state.lastRemoved) return;
+      const { item, index } = state.lastRemoved;
+      if (!demoMode && servedMode) {
+        const result = await wallAction('/api/wall/goals/reopen', item);
+        if (!result.ok) { showToast(`撤销失败：${result.error}`, false); return; }
+      }
+      state.lastRemoved = null;
+      state.items.splice(index, 0, item);
+      const el = createGarment(item);
+      elements.set(item.id, el);
+      const g = registerMotion(item, el);
+      garmentsLayer.append(el);
+      layoutWall();
+      startArrival(g);
+      updateChrome();
+      setRailEvent(`刚刚 · ${item.name}已恢复跟进`);
+      showToast(`已恢复对「${item.name}」的跟踪`, false);
+    }
+
+    function showToast(message, undoable) {
+      toastText.textContent = message;
+      toastUndo.hidden = !undoable;
+      toast.classList.add('is-visible');
+      clearTimeout(state.toastTimer);
+      if (!demoMode) state.toastTimer = setTimeout(() => toast.classList.remove('is-visible'), undoable ? 9000 : 3200);
+    }
+
+    function hideToast() {
+      toast.classList.remove('is-visible');
+    }
+
+    document.querySelectorAll('.filter').forEach((button) => {
+      button.addEventListener('click', () => { state.filter = button.dataset.filter; layoutWall(); updateChrome(); });
+    });
+    document.getElementById('drawer-close').addEventListener('click', closeDrawer);
+    toastUndo.addEventListener('click', undoLast);
+    window.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeDrawer(); });
+    window.addEventListener('resize', () => layoutWall());
+
+    // Demo-only cursor and choreography hooks. Regular users get normal pointer interaction.
+    const cursorEl = document.getElementById('demo-cursor');
+    const cursorState = { x: 1248, y: 628 };
+    function applyCursor() { cursorEl.style.transform = `translate3d(${cursorState.x}px, ${cursorState.y}px, 0)`; }
+    applyCursor();
+    function tweenCursor(x, y, duration = 650) {
+      const fromX = cursorState.x;
+      const fromY = cursorState.y;
+      return new Promise((resolve) => {
+        const start = performance.now();
+        function frame(now) {
+          const t = Math.min(1, (now - start) / duration);
+          const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+          cursorState.x = fromX + (x - fromX) * e;
+          cursorState.y = fromY + (y - fromY) * e;
+          applyCursor();
+          if (t < 1) requestAnimationFrame(frame); else resolve();
+        }
+        requestAnimationFrame(frame);
+      });
+    }
+    function targetPoint(selector, rx = 0.5, ry = 0.5) {
+      const rect = document.querySelector(selector).getBoundingClientRect();
+      return { x: rect.left + rect.width * rx, y: rect.top + rect.height * ry };
+    }
+    function ripple() {
+      cursorEl.classList.remove('is-clicking', 'is-pressed');
+      void cursorEl.offsetWidth;
+      cursorEl.classList.add('is-clicking', 'is-pressed');
+      setTimeout(() => cursorEl.classList.remove('is-pressed'), 140);
+      setTimeout(() => cursorEl.classList.remove('is-clicking'), 520);
+    }
+
+    window.wallDemo = {
+      reset() { state.items = demoMode ? PROJECTS.filter((item) => item.id !== 'shancha') : [...PROJECTS]; state.lastRemoved = null; state.filter = 'all'; closeDrawer(); hideToast(); setRailEvent('2 分钟前 · 拾光相册更新了进度'); renderWall({ reveal: true }); },
+      addShancha() { const item = PROJECTS.find((entry) => entry.id === 'shancha'); addProject(item, { eventText: '刚刚 · 山茶日历开始跟进' }); },
+      gust,
+      async moveTo(selector, duration = 700, rx = 0.5, ry = 0.5) { const point = targetPoint(selector, rx, ry); await tweenCursor(point.x, point.y, duration); return point; },
+      async moveXY(x, y, duration = 650) { await tweenCursor(x, y, duration); },
+      hover(id) { const el = elements.get(id); if (el) el.classList.add('is-hovered'); },
+      unhover(id) { const el = elements.get(id); if (el) el.classList.remove('is-hovered'); },
+      ripple,
+      click(selector) { const node = document.querySelector(selector); if (node) node.click(); },
+      undo() { undoLast(); },
+      hideToast,
+      point(selector, rx = 0.5, ry = 0.5) { return targetPoint(selector, rx, ry); },
+      snapshot() { return { items: state.items.map((i) => ({ id: i.id, type: i.type, tilt: i.tilt })), previewId: state.previewId, lefts: [...elements.entries()].map(([id, el]) => [id, el.style.left]), cursor: { ...cursorState } }; }
+    };
+
+    function relativeTime(value) {
+      const time = Date.parse(value ?? '');
+      if (!Number.isFinite(time)) return '时间未知';
+      const minutes = Math.max(0, Math.round((Date.now() - time) / 60000));
+      if (minutes < 1) return '刚刚';
+      if (minutes < 60) return `${minutes} 分钟前`;
+      const hours = Math.round(minutes / 60);
+      if (hours < 24) return `${hours} 小时前`;
+      return `${Math.round(hours / 24)} 天前`;
+    }
+
+    function mapWallItem(item, index) {
+      const progress = Math.max(0, Math.min(100, Number(item.progress) || 0));
+      const blocked = Number(item.blockedTasks) || 0;
+      const pending = Number(item.pendingSuggestions) || 0;
+      const total = Number(item.totalTasks) || 0;
+      const completed = Number(item.completedTasks) || 0;
+      const remaining = Number(item.remainingTasks) || Math.max(0, total - completed);
+      const inProgress = Number(item.inProgressTasks) || 0;
+      return {
+        id: item.key || `goal-${index}`, projectHome: item.projectHome, goalId: item.goalId,
+        name: item.projectName, tone: item.tone || 'blue', type: item.art || 'towel', art: item.art || 'towel', tilt: Number(item.tilt) || 0,
+        goal: item.goal || item.projectName, stage: item.stage || '—', progress,
+        status: blocked > 0 ? 'blocked' : pending > 0 ? 'pending' : 'active',
+        statusLabel: blocked > 0 ? '阻塞' : pending > 0 ? '待确认' : progress >= 100 ? '等待验收' : '进行中',
+        statusShort: blocked > 0 ? `阻塞 ${blocked} 项` : pending > 0 ? `待确认 ${pending} 条` : progress >= 100 ? '等待验收' : '进行中',
+        percentLabel: String(Math.round(progress)), etaShort: `${completed}/${total} 任务`, etaNote: `${completed}/${total} 任务 · 单目标上限 ${item.taskLimit || 50}`,
+        eta: `${completed}/${total} 任务`, summary: `当前在「${item.stage || '—'}」阶段。剩余 ${remaining} 项任务，其中 ${inProgress} 项进行中${blocked ? `，${blocked} 项阻塞` : ''}。`,
+        focusTitle: blocked > 0 ? '现在卡在哪' : pending > 0 ? '待确认建议' : '当前重点',
+        focusText: blocked > 0 ? `有 ${blocked} 项任务阻塞，请到完整看板查看。` : pending > 0 ? `有 ${pending} 条建议待确认。` : `继续推进「${item.stage || '—'}」阶段。`,
+        next: `到完整看板查看剩余 ${remaining} 项任务与下一步。`, evidence: `最近更新 ${relativeTime(item.updatedAt)}`,
+        suggestion: pending > 0 ? `${pending} 条待确认建议` : '无待确认建议', updatedAt: item.updatedAt,
+      };
+    }
+
+    async function bootWall() {
+      if (demoMode || !servedMode) {
+        setRailEvent('2 分钟前 · 拾光相册更新了进度');
+        renderWall({ reveal: true });
+        return;
+      }
+      try {
+        const response = await fetch('/api/wall', { cache: 'no-store' });
+        if (!response.ok) throw new Error('wall api failed');
+        const snapshot = await response.json();
+        const mapped = (snapshot.items || []).map(mapWallItem);
+        PROJECTS.splice(0, PROJECTS.length, ...mapped);
+        state.items = [...PROJECTS];
+        setRailEvent(snapshot.capacity?.overLimit > 0
+          ? `旧版数据有 ${snapshot.capacity.overLimit} 个目标超出新上限，已完整保留在收纳区`
+          : `刚刚 · 已同步本机 ${mapped.length} 个跟踪中目标`);
+        renderWall({ reveal: true });
+        if (!mapped.length) showToast('还没有跟踪中的目标。先在项目中开始追踪，衣服就会挂上来。', false);
+      } catch {
+        setRailEvent('无法读取本机进展数据');
+        state.items = [];
+        renderWall({ reveal: true });
+        showToast('无法读取本机进展墙数据，请确认本机服务已启动。', false);
+      }
+    }
+
+    bootWall();
+  </script>
+</body>
+</html>

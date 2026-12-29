@@ -19,6 +19,10 @@
 | `$GD export pdf --home "$PWD" --out status.pdf` | 写出 PDF 报告 |
 | `$GD export pptx --home "$PWD" --out status.pptx` | 写出可编辑幻灯片 |
 | `$GD stop --home "$PWD"` | 停止项目看板服务 |
+| `$GD wall` | 启动本机回环进展墙并在浏览器打开 |
+| `$GD wall list [--json]` | 查看活跃本地目标、两绳五件布局和旧数据收纳区 |
+| `$GD wall register --home "$PWD"` | 把已有追踪项目登记到进展墙 |
+| `$GD wall unregister --home "$PWD"` | 从进展墙移除项目登记，不删除项目数据 |
 
 ## 计划与任务追踪
 
@@ -31,6 +35,8 @@
 | `$GD update --task ID --status in_progress --progress 40 --home "$PWD"` | 基于证据更新任务 |
 | `$GD event --type activity --task ID --summary "Evidence" --home "$PWD"` | 记录明确证据 |
 | `$GD remove task ID --confirm --home "$PWD"` | 删除已确认的空任务 |
+
+本地追踪在已登记项目中最多支持 10 个活跃目标和每目标最多 50 个任务。月付和年付最多 5 个活跃分享目标，每条链接只包含 1 个目标。旧版本中已超过限制的目标与任务保持可读、可编辑；回落到限制内之前，只阻止新增目标或额外任务。
 
 ## 五步工作流
 

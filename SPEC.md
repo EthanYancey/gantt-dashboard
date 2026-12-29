@@ -2960,3 +2960,56 @@ package manifest/tests. The single README preview stays local and WebP.
   operational steps. Any production-chain test requires explicit approval
   naming its target, payload/action, and cleanup evidence.
 
+## 11. V4.0.0 Local Two-Line Progress Wall
+
+### Limits and compatibility
+
+- One user-level wall registry stores registered project homes under the
+  platform application-data directory. Registration is additive and never
+  moves or deletes project data.
+- Local tracking accepts at most **10 active goals** across registered
+  projects. Archived, completed, and deleted goals stay in history and free a
+  wall slot. A legacy registry with more than 10 active goals remains fully
+  readable; excess goals are returned in `overflow` and new goals are blocked
+  until the active count is back within the limit.
+- Each goal accepts at most **50 total tasks**. The previous
+  `MAX_ACTIVE_TASKS = 50` in-progress guard remains for legacy states, but any
+  new task or plan addition that pushes total tasks above 50 is rejected.
+  Existing over-limit states remain readable and editable without deleting
+  tasks.
+- Monthly and annual plans keep `activeLinkLimit: 5`; each share link keeps
+  `SHARE_LINK_GOAL_LIMIT = 1`. Trial plans keep one active share goal. These
+  Relay limits are independent of local tracking.
+
+### Wall behavior
+
+- `gantt-dashboard wall` starts one loopback-only service (default port 4317)
+  and opens `/wall`; `wall list` returns capacity and lines; `wall register`
+  and `wall unregister` manage existing project homes.
+- `GET /api/wall` returns `limits`, `capacity`, registered `projects`, active
+  `items`, two `lines` of at most five garments, and legacy `overflow`.
+- The PWA shell has a manifest, 192/512 icons, service worker, and
+  standalone display. It is installable from the loopback origin and remains
+  the cross-platform entry. Harness-specific MCP App, native companion,
+  VS Code/Cursor extension, browser extension, and host HTML preview-card
+  shells are separate delivery adapters over the same snapshot API and are
+  not bundled into the zero-dependency Skill runtime by this section.
+- Active goals appear as mixed laundry types with deterministic persisted
+  appearance. Motion uses damped springs around the top peg: 16-degree
+  arrival swing (`stiffness 46`, `damping 2.6`), 0.42-second reveal, 0.55-second
+  spring reflow, breeze `stiffness 38`, `damping 2.4`, and a 0.55-second cubic
+  gravity fall. `prefers-reduced-motion` disables travel and rotation.
+- Hover shows quick actions, click opens the preview drawer, take-down archives
+  the goal and reveals a toast with undo, and undo restores `GOAL.md`, the
+  confirmed project state, and the active registry status. Full board opens
+  reuse the existing per-project `ensureServer` path.
+
+### Safety and rollback
+
+- The wall binds only loopback addresses, rejects cross-origin or non-JSON
+  mutations, and only opens projects already registered in the wall registry.
+- Rolling back removes the wall registry and UI; project stores and Relay
+  shares are untouched. This is a one-way product-contract change because it
+  adds local hard limits and mutates persisted goal status on wall actions,
+  so merge and release require explicit human approval.
+

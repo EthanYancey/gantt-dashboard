@@ -10,6 +10,7 @@ import {
 } from './progress.mjs';
 
 export const MAX_ACTIVE_TASKS = 50;
+export const MAX_TASKS_PER_GOAL = 50;
 export const EMPTY_PLACEHOLDER_ID = 'define-goal';
 export const EMPTY_PLACEHOLDER_TITLE = 'Define goal, scope, and work breakdown';
 export const WORKSPACE_EVENT_TYPES = ['activity', 'waiting', 'test.result'];
@@ -103,6 +104,33 @@ export function assertNoConcurrencyViolation(previousState, nextState) {
     `At most ${violation.limit} tasks can be in progress at once. Active: ${violation.activeTaskIds.join(', ')}`
       + (violation.newlyActiveTaskIds.length ? `. New starts: ${violation.newlyActiveTaskIds.join(', ')}` : ''),
     'concurrency',
+  );
+}
+
+export function taskLimitStatus(state) {
+  const total = allTasks(state).length;
+  return {
+    limit: MAX_TASKS_PER_GOAL,
+    total,
+    overLimit: Math.max(0, total - MAX_TASKS_PER_GOAL),
+  };
+}
+
+export function taskLimitViolation(previousState, nextState) {
+  const previousTotal = allTasks(previousState).length;
+  const nextTotal = allTasks(nextState).length;
+  if (nextTotal <= MAX_TASKS_PER_GOAL) return null;
+  // Old versions allowed more than 50 total tasks. Keep them editable without data loss.
+  if (previousTotal > MAX_TASKS_PER_GOAL && nextTotal <= previousTotal) return null;
+  return { limit: MAX_TASKS_PER_GOAL, previousTotal, nextTotal };
+}
+
+export function assertTaskLimit(previousState, nextState) {
+  const violation = taskLimitViolation(previousState, nextState);
+  if (!violation) return;
+  throw new ValidationError(
+    `At most ${violation.limit} tasks are supported per goal. Current: ${violation.nextTotal}.`,
+    'task_limit',
   );
 }
 
@@ -787,6 +815,7 @@ export function mergePlanIntoState(inputState, inputPlan, {
   state.updatedAt = now;
   const nextState = recalculateState(state);
   assertNoConcurrencyViolation(previousState, nextState);
+  assertTaskLimit(previousState, nextState);
   const changes = diffTaskTrees(previousState, nextState);
   return {
     state: nextState,
@@ -1091,6 +1120,7 @@ export function addTaskToState(inputState, input, {
   state.updatedAt = now;
   const nextState = recalculateState(state);
   assertNoConcurrencyViolation(previousState, nextState);
+  assertTaskLimit(previousState, nextState);
   return {
     state: nextState,
     task: allTasks(nextState).find((item) => item.id === id),

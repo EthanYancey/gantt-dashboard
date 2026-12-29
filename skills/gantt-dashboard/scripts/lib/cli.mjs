@@ -71,6 +71,13 @@ import {
   syncHostedShare,
 } from './share-service.mjs';
 import { resolveShareOwnerRoot } from './share-store.mjs';
+import {
+  buildWallSnapshot,
+  registerWallProject,
+  resolveWallRoot,
+  unregisterWallProject,
+} from './wall-store.mjs';
+import { DEFAULT_WALL_PORT, startWallServer } from './wall-server.mjs';
 import { withWorkspaceLock } from './workspace-lock.mjs';
 import {
   addWorkspaceWorkflowRetro,
@@ -228,6 +235,9 @@ Usage:
   gantt-dashboard adapter context [--home DIR] [--json]
   gantt-dashboard bridge project enable|disable [--home DIR] [--json]
   gantt-dashboard bridge targets [--json]
+  gantt-dashboard wall [serve] [--port PORT] [--no-open] [--json]
+  gantt-dashboard wall list [--json]
+  gantt-dashboard wall register|unregister [--home DIR] [--json]
   gantt-dashboard help prompt [--home DIR] [--goal-id ID] [--trigger auto|routine|explicit|unfamiliar]
                               [--lang zh|en] [--claim] [--json]
   gantt-dashboard export FORMAT --out PATH [--home DIR] [--lang zh|en] [--json]
@@ -243,6 +253,7 @@ Commands:
   plan    Inspect a proposed plan or merge a confirmed plan into a project.
   workflow Inspect and confirm the evidence-derived five-step workflow.
   bridge  Control local quota-page targets and inspect their LRU order.
+  wall    Open the local two-line progress wall, list goals, or register projects.
   remove  Remove an empty task after explicit confirmation.
   event   Record an activity, waiting state, or explicit test result.
   serve   Start the localhost live dashboard server.
@@ -1935,6 +1946,38 @@ async function runGoal(flags, positional, cwd, io, now) {
   throw new ValidationError('Usage: gantt-dashboard goal list|use|inspect|confirm|close ...', 'kind');
 }
 
+async function runWall(flags, positional, cwd, io, now) {
+  const action = positional[0] ?? 'serve';
+  const root = resolveWallRoot();
+  if (action === 'list') {
+    const snapshot = buildWallSnapshot({ root, now: now() });
+    if (flags.json) {
+      io.stdout.write(`${JSON.stringify({ ok: true, ...snapshot }, null, 2)}\n`);
+      return;
+    }
+    const lines = [
+      `Local active goals: ${snapshot.capacity.activeGoalCount}/${snapshot.limits.maxLocalGoals}`,
+      ...snapshot.lines.map((line, index) => `Line ${index + 1}: ${line.length ? line.map((item) => `${item.projectName} ${Math.round(item.progress)}%`).join(' | ') : '(empty)'}`),
+      ...(snapshot.overflow.length ? [`Overflow (legacy data preserved): ${snapshot.overflow.map((item) => item.projectName).join(' | ')}`] : []),
+    ];
+    io.stdout.write(`${lines.join('\n')}\n`);
+    return;
+  }
+  if (action === 'register' || action === 'unregister') {
+    const target = flags.home ? path.resolve(cwd, flags.home) : (action === 'register' ? findProjectHome(flags, cwd) : path.resolve(cwd));
+    const registry = action === 'register'
+      ? registerWallProject(target, { root, now: now() })
+      : unregisterWallProject(target, { root, now: now() });
+    const payload = { ok: true, action, projectHome: target, projects: registry.projects.length };
+    outputSummary(io, flags, payload, `${action === 'register' ? 'Registered' : 'Unregistered'} on wall: ${target}\n`);
+    return;
+  }
+  const port = parseNumberFlag(flags, 'port', { min: 0, max: 65535, integer: true }) ?? DEFAULT_WALL_PORT;
+  const handle = await startWallServer({ root, port, open: !flags['no-open'], now });
+  const payload = { ok: true, url: handle.url, port: handle.port, root };
+  outputSummary(io, flags, payload, `Progress wall: ${handle.url}\n`);
+}
+
 async function runExport(flags, positional, cwd, io, now) {
   if (positional.length !== 1) {
     throw new ValidationError('Usage: gantt-dashboard export FORMAT --out PATH', 'format');
@@ -2047,6 +2090,14 @@ export async function runCli(argv, {
           'kind',
         );
       }
+    } else if (command === 'wall') {
+      const valid = (
+        positional.length === 0
+        || (positional.length === 1 && ['serve', 'list', 'register', 'unregister'].includes(positional[0]))
+      );
+      if (!valid) {
+        throw new ValidationError('Usage: gantt-dashboard wall [serve|list|register|unregister] ...', 'kind');
+      }
     } else if (command === 'help') {
       if (positional.length !== 1 || positional[0] !== 'prompt') {
         throw new ValidationError('Usage: gantt-dashboard help prompt [--home DIR] [--json]', 'kind');
@@ -2140,6 +2191,7 @@ export async function runCli(argv, {
         shareRoot,
       });
       else if (command === 'bridge') runBridge(flags, positional, cwd, io, now);
+      else if (command === 'wall') await runWall(flags, positional, cwd, io, now);
       else if (command === 'help') runHelpPrompt(flags, cwd, io, now);
       else if (command === 'organize') await runOrganize(flags, positional, cwd, io, now);
       else if (command === 'export') await runExport(flags, positional, cwd, io, now);

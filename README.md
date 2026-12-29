@@ -60,8 +60,11 @@ First confirm the goal, scope, and acceptance criteria with me, then prepare the
 - **Evidence-gated progress.** Clear evidence updates tasks. Ambiguous activity becomes a suggestion instead of silently changing state.
 - **Mid-project adoption and change.** Start at any stage, rebase the task tree, revise scope, and archive removed work without losing history.
 - **One board, many goals.** Each confirmed goal keeps separate tasks, ETA, workflow, goal trajectory, and exports.
+- **Two-line progress wall.** Up to 10 active local goals hang as mixed laundry on two lines of five. Each goal supports up to 50 tasks; older over-limit data stays readable.
 - **Live view and offline exports.** The local dashboard refreshes automatically and exports HTML, PNG, PDF, and editable PPTX.
 - **Explicit encrypted sharing.** Viewers open a read-only page, need no account, and decrypt in their browser with the URL key.
+
+Run `npx gantt-dashboard@latest wall` to open the local progress wall, or `wall list` to inspect its capacity. Paid monthly and annual plans keep up to 5 active share goals; each link contains one goal.
 
 ### Clean by design
 

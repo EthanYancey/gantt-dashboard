@@ -98,6 +98,8 @@ import {
 } from './store.mjs';
 import { scanProject } from './scanner.mjs';
 import { activeDayKeys, calculateTimers } from './timers.mjs';
+import { projectHomeForStorageHome } from './storage-layout.mjs';
+import { assertLocalGoalCapacity, registerWallProject } from './wall-store.mjs';
 
 export class ProjectNotInitializedError extends Error {
   constructor(home) {
@@ -960,6 +962,7 @@ export async function initWorkspace(home, {
       'goal',
     );
   }
+  assertLocalGoalCapacity(resolvedProjectHome, { now });
   const baseManifest = createProjectManifest({
     home: resolvedProjectHome,
     name: name ?? path.basename(resolvedProjectHome) ?? 'Project',
@@ -1092,6 +1095,8 @@ export async function initWorkspace(home, {
     );
   }
 
+  try { registerWallProject(resolvedProjectHome, { now }); } catch {}
+
   return {
     ...result,
     snapshot: readSnapshot(resolvedHome, { now }),
@@ -1185,6 +1190,7 @@ export async function syncWorkspace(home, {
   rescanDocs = false,
 } = {}) {
   const { manifest, state: existingState } = requireProject(home);
+  try { registerWallProject(projectHomeForStorageHome(home), { now }); } catch {}
   const nowValue = nowIso(now);
   const result = await syncProjectState(manifest, existingState, {
     now: nowValue,
@@ -1678,6 +1684,64 @@ export function closeWorkspaceGoal(home, {
     home: resolvedHome,
     reason,
     removed,
+    snapshot: readSnapshot(resolvedHome, { now }),
+  };
+}
+
+export function reopenWorkspaceGoal(home, {
+  confirm = false,
+  now = new Date(),
+} = {}) {
+  if (!confirm) {
+    throw new ValidationError('Reopening a closed goal requires explicit confirmation.', 'confirm');
+  }
+  const resolvedHome = path.resolve(home);
+  const { manifest } = requireProject(resolvedHome);
+  if (manifest.goalConfirmation?.status !== 'closed') {
+    throw new ValidationError('Only a closed goal can be reopened.', 'status');
+  }
+  const document = normalizeGoalDocument({
+    goal: manifest.goal,
+    inScope: manifest.inScope,
+    outOfScope: manifest.outOfScope,
+    definitionOfDone: manifest.definitionOfDone,
+    keyDecisions: manifest.keyDecisions,
+    preservedBehavior: manifest.preservedBehavior,
+    contextRefs: manifest.contextRefs,
+  });
+  const nowValue = nowIso(now);
+  const revision = Number(manifest.goalConfirmation.revision) || 1;
+  const confirmedAt = manifest.goalConfirmation.confirmedAt ?? nowValue;
+  const filePath = goalFilePath(resolvedHome);
+  writeTextAtomic(filePath, renderGoalMarkdown({
+    projectId: manifest.id,
+    ...document,
+    confirmedAt,
+    revision,
+    ownership: ownershipMarker(resolvedHome, 'goal'),
+  }));
+  recordOwnershipArtifact(resolvedHome, filePath, 'goal');
+  saveProject(resolvedHome, {
+    ...manifest,
+    goalConfirmation: {
+      file: GOAL_FILENAME,
+      status: 'confirmed',
+      revision,
+      confirmedAt,
+      contentSha256: goalContentHash(document),
+    },
+  });
+  appendActivity(resolvedHome, [{
+    ts: nowValue,
+    type: 'activity',
+    source: 'cli',
+    summary: `Reopened tracked goal after wall undo (${GOAL_FILENAME} restored)`,
+  }]);
+  try { recordLocalTargetTouch({ storageHome: resolvedHome, now: nowValue }); } catch {}
+  return {
+    ok: true,
+    home: resolvedHome,
+    reopened: true,
     snapshot: readSnapshot(resolvedHome, { now }),
   };
 }

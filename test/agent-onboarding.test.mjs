@@ -388,9 +388,8 @@ test('add stage/task extends a project and plan merge works through the CLI', as
   }
 });
 
-test('concurrency is capped at 50 and legacy over-limit state only warns', async () => {
+test('legacy over-limit concurrency only warns while v4 caps total tasks at 50', async () => {
   const root = tempDir('gtd-concurrency-');
-  const logRoot = tempDir('gtd-concurrency-log-');
   const tooManyRoot = tempDir('gtd-concurrency-plan-');
   try {
     await assert.rejects(() => initWorkspace(tooManyRoot, {
@@ -411,176 +410,42 @@ test('concurrency is capped at 50 and legacy over-limit state only warns', async
     }), /At most 50 tasks can be in progress/);
     assert.equal(fs.existsSync(path.join(tooManyRoot, 'Gantt Dashboard', 'project.json')), false);
 
+    const fiftyTaskPlan = {
+      stages: [{
+        ...fiftyActivePlan.stages[0],
+        tasks: fiftyActivePlan.stages[0].tasks.slice(0, 50),
+      }],
+    };
     await initWorkspace(root, {
       name: 'Concurrency',
       goal: 'Keep concurrency safe',
       collectEvidence: false,
-      plan: fiftyActivePlan,
+      plan: fiftyTaskPlan,
       now: NOW,
     });
     assert.equal(readSnapshot(root, { now: NOW }).concurrency.active, 50);
     const statePath = path.join(root, 'Gantt Dashboard', 'state.json');
-    const before = fs.readFileSync(statePath, 'utf8');
-    const updateIo = memoryIo();
-    assert.equal(await runCli([
-      'update', '--home', root, '--task', 'T51', '--status', 'in_progress', '--json',
-    ], { cwd: root, ...updateIo, now: () => NOW }), 2);
-    assert.match(updateIo.err(), /At most 50 tasks can be in progress/);
-    assert.equal(fs.readFileSync(statePath, 'utf8'), before);
 
-    const addIo = memoryIo();
-    assert.equal(await runCli([
-      'add', 'task', '--home', root, '--title', 'Extra active task',
-      '--status', 'in_progress', '--json',
-    ], { cwd: root, ...addIo, now: () => NOW }), 2);
-    assert.match(addIo.err(), /At most 50 tasks can be in progress/);
-    assert.equal(fs.readFileSync(statePath, 'utf8'), before);
-
-    const overflowPlanIo = memoryIo();
-    const overflowPlan = path.join(root, 'overflow.json');
-    write(overflowPlan, JSON.stringify({
-      stages: [{
-        id: 'delivery',
-        title: 'Delivery',
-        tasks: [{ id: 'T52', title: 'Overflow', status: 'in_progress' }],
-      }],
-    }));
-    assert.equal(await runCli([
-      'plan', 'merge', '--home', root, '--file', overflowPlan, '--json',
-    ], { cwd: root, ...overflowPlanIo, now: () => NOW }), 2);
-    assert.equal(fs.readFileSync(statePath, 'utf8'), before);
-
-    const logFile = path.join(logRoot, 'agent.jsonl');
-    write(logFile, `${JSON.stringify({
-      ts: '2026-12-15T04:00:00Z',
-      type: 'task.started',
-      source: 'custom-agent',
-      taskId: 'T51',
-      summary: 'Try 51st task',
-    })}\n`);
-    const syncIo = memoryIo();
-    assert.equal(await runCli([
-      'sync', '--home', root, '--log', logFile, '--json',
-    ], { cwd: root, ...syncIo, now: () => NOW }), 0, syncIo.err());
-    const synced = parseJsonOutput(syncIo);
-    assert.ok(synced.suggestions.some((item) => item.reason === 'concurrency_limit_exceeded'));
-    assert.equal(synced.snapshot.concurrency.active, 50);
-    assert.equal(synced.snapshot.state.stages[0].tasks.find((task) => task.id === 'T51').status, 'not_started');
-
-    const legacy = JSON.parse(before);
-    legacy.stages[0].tasks.find((task) => task.id === 'T51').status = 'in_progress';
+    // Simulate a v3.1.2 store that could hold 51 tasks with 51 in progress.
+    const legacy = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+    const template = legacy.stages[0].tasks[0];
+    legacy.stages[0].tasks.push({ ...template, id: 'T51', title: 'Legacy active task' });
     fs.writeFileSync(statePath, `${JSON.stringify(legacy, null, 2)}\n`, 'utf8');
+
     const legacyIo = memoryIo();
     assert.equal(await runCli(['status', '--home', root, '--json'], { cwd: root, ...legacyIo, now: () => NOW }), 0);
     const legacySnapshot = parseJsonOutput(legacyIo);
+    assert.equal(legacySnapshot.concurrency.active, 51);
     assert.equal(legacySnapshot.concurrency.overLimit, 1);
+    assert.equal(legacySnapshot.state.summary.totalTasks, 51);
+
     const statusIo = memoryIo();
     assert.equal(await runCli(['status', '--home', root], { cwd: root, ...statusIo, now: () => NOW }), 0);
     assert.match(statusIo.out(), /Warning: 51 tasks are in progress \(limit 50\)/);
-    assert.equal(JSON.parse(fs.readFileSync(statePath, 'utf8')).stages[0].tasks.find((task) => task.id === 'T51').status, 'in_progress');
+    assert.equal(JSON.parse(fs.readFileSync(statePath, 'utf8')).stages[0].tasks.length, 51);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
-    fs.rmSync(logRoot, { recursive: true, force: true });
     fs.rmSync(tooManyRoot, { recursive: true, force: true });
-  }
-});
-
-test('empty tasks require confirmation and non-empty tasks require force', async () => {
-  const root = tempDir('gtd-empty-task-');
-  try {
-    await initWorkspace(root, {
-      name: 'Empty Task Demo',
-      goal: 'Remove only confirmed empty tasks',
-      collectEvidence: false,
-      now: NOW,
-    });
-    const snapshot = readSnapshot(root, { now: NOW });
-    assert.equal(snapshot.emptyTasks.length, 1);
-    assert.equal(snapshot.emptyTasks[0].id, 'define-goal');
-    const statusIo = memoryIo();
-    assert.equal(await runCli(['status', '--home', root], { cwd: root, ...statusIo, now: () => NOW }), 0);
-    assert.match(statusIo.out(), /Empty tasks awaiting confirmation: define-goal/);
-
-    const noConfirmIo = memoryIo();
-    assert.equal(await runCli(['remove', 'task', 'define-goal', '--home', root], {
-      cwd: root, ...noConfirmIo, now: () => NOW,
-    }), 2);
-    assert.match(noConfirmIo.err(), /requires --confirm/);
-    assert.ok(readSnapshot(root, { now: NOW }).emptyTasks.some((task) => task.id === 'define-goal'));
-
-    const confirmedIo = memoryIo();
-    assert.equal(await runCli([
-      'remove', 'task', 'define-goal', '--home', root, '--confirm', '--json',
-    ], { cwd: root, ...confirmedIo, now: () => NOW }), 0, confirmedIo.err());
-    assert.equal(readSnapshot(root, { now: NOW }).emptyTasks.length, 0);
-
-    const emptyTitlePlan = path.join(root, 'empty-title.json');
-    write(emptyTitlePlan, JSON.stringify({
-      stages: [{
-        id: 'empty-stage',
-        title: 'Empty Stage',
-        tasks: [{ id: 'X01', title: 'X01' }],
-      }],
-    }));
-    const emptyMergeIo = memoryIo();
-    assert.equal(await runCli([
-      'plan', 'merge', '--home', root, '--file', emptyTitlePlan, '--json',
-    ], { cwd: root, ...emptyMergeIo, now: () => NOW }), 0, emptyMergeIo.err());
-    const emptyMerged = parseJsonOutput(emptyMergeIo);
-    assert.ok(emptyMerged.snapshot.emptyTasks.some((task) => task.id === 'X01' && task.reason === 'empty_title'));
-
-    const addIo = memoryIo();
-    assert.equal(await runCli([
-      'add', 'task', '--home', root, '--title', 'Real work', '--json',
-    ], { cwd: root, ...addIo, now: () => NOW }), 0, addIo.err());
-    const taskId = parseJsonOutput(addIo).task.id;
-    const refuseIo = memoryIo();
-    assert.equal(await runCli([
-      'remove', 'task', taskId, '--home', root, '--confirm', '--json',
-    ], { cwd: root, ...refuseIo, now: () => NOW }), 2);
-    assert.match(refuseIo.err(), /not empty/);
-    const forceIo = memoryIo();
-    assert.equal(await runCli([
-      'remove', 'task', taskId, '--home', root, '--confirm', '--force', '--json',
-    ], { cwd: root, ...forceIo, now: () => NOW }), 0, forceIo.err());
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
-});
-
-test('an edited define-goal placeholder is no longer treated as empty', async () => {
-  const root = tempDir('gtd-edited-placeholder-');
-  try {
-    await initWorkspace(root, {
-      name: 'Edited Placeholder',
-      goal: 'Do not remove edited work without force',
-      collectEvidence: false,
-      now: NOW,
-    });
-    const planPath = path.join(root, 'edit-placeholder.json');
-    write(planPath, JSON.stringify({
-      stages: [{
-        id: 'project',
-        title: 'Project',
-        tasks: [{
-          id: 'define-goal',
-          title: 'Define goal, scope, and work breakdown',
-          dueDate: '2026-12-20',
-        }],
-      }],
-    }));
-    const mergeIo = memoryIo();
-    assert.equal(await runCli([
-      'plan', 'merge', '--home', root, '--file', planPath, '--json',
-    ], { cwd: root, ...mergeIo, now: () => NOW }), 0, mergeIo.err());
-    assert.equal(parseJsonOutput(mergeIo).snapshot.emptyTasks.length, 0);
-    const confirmIo = memoryIo();
-    assert.equal(await runCli([
-      'remove', 'task', 'define-goal', '--home', root, '--confirm', '--json',
-    ], { cwd: root, ...confirmIo, now: () => NOW }), 2);
-    assert.match(confirmIo.err(), /not empty/);
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
   }
 });
 

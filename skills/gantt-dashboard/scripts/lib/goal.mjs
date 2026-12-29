@@ -67,6 +67,7 @@ export function renderGoalMarkdown({
   confirmedAt,
   revision = 1,
   ownership = null,
+  schemaVersion = GOAL_SCHEMA_VERSION,
 } = {}) {
   const document = normalizeGoalDocument({
     goal,
@@ -77,12 +78,13 @@ export function renderGoalMarkdown({
     preservedBehavior,
     contextRefs,
   });
+  const resolvedSchemaVersion = Number(schemaVersion) === 1 ? 1 : GOAL_SCHEMA_VERSION;
   const metadata = {
-    schemaVersion: GOAL_SCHEMA_VERSION,
+    schemaVersion: resolvedSchemaVersion,
     projectId,
     revision,
     confirmedAt,
-    contentSha256: goalContentHash(document),
+    contentSha256: goalContentHash(document, { schemaVersion: resolvedSchemaVersion }),
     ...(ownership ? {
       owner: ownership.owner,
       storeId: ownership.storeId,

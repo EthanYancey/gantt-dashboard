@@ -1912,3 +1912,16 @@ Where lessons live: `docs/adr/0003-non-invasive-tracking-store.md`,
 `docs/tickets/T87-organization-dashboard-and-release.md`,
 `docs/releases/v3.1.0.md`, `docs/releases/v3.1.0-retro.md`, and the bilingual
 README evidence tables.
+
+## 2026-12-27 — v3.1.1 v1 GOAL Migration Repair
+
+- Preserve the source goal schema version when organization rewrites metadata;
+  do not silently upgrade a v1 content hash reference.
+- When migration changes an on-disk representation, add a repair check for
+  stores already processed by the buggy version.
+- Validate real legacy fixtures at the semantic level, not only file movement
+  and hashes; `goalState.status` must stay confirmed.
+
+Where lessons live: `docs/tickets/T88-v1-goal-migration.md`,
+`docs/releases/v3.1.1.md`, `docs/releases/v3.1.1-retro.md`, and the
+organization-migration regression tests.

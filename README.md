@@ -179,13 +179,13 @@ Account, plans, local targets, bills, checkout, refund, and payment disclosure a
 
 ## Verified evidence
 
-Verified in **v3.1.0** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
+Verified in **v3.1.1** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
 
 | Area | Verified evidence | Scope |
 |---|---|---|
-| Automated tests | `npm test`: 259 local tests, 258 passed, 1 guarded acceptance skipped; `npm run test:relay`: 107 passed | Node.js 20/22/24 CI |
+| Automated tests | `npm test`: 261 local tests, 260 passed, 1 guarded acceptance skipped; `npm run test:relay`: 107 passed | Node.js 20/22/24 CI |
 | Browser regressions | `npm run test:browser`: 33/35 passed locally; 2 fixed-port tests blocked by an existing local process on `127.0.0.1:4277`, with clean-runner CI remaining the full gate; dashboard, sharing, quota, bills, refund, feedback, viewer, responsive layout, and offline demo | Playwright Chromium |
-| Performance | Idle server: **74.6 MB RSS**; real-project `workflow inspect`: **94.9 ms** median | Local macOS observation |
+| Performance | Idle server: **80.5 MB RSS**; real-project `workflow inspect`: **95.1 ms** median | Local macOS observation |
 | Package | npm tarball **0.54 MB**, about **1.83 MB** unpacked, 74 files | `npm pack` |
 | Responsive | No page overflow at 375 / 390 / 768 / 1120 / 1440 px across dashboard, sharing, quota, refund, workflow, and viewer | Browser regression |
 | Exports | Interactive HTML, PNG, PDF, and editable PPTX; PNG expands past 40 tasks and reports overflow | Automated + browser |

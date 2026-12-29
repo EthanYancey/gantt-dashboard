@@ -6,7 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 
 import { runCli } from '../skills/gantt-dashboard/scripts/lib/cli.mjs';
-import { parseGoalMarkdown, renderGoalMarkdown } from '../skills/gantt-dashboard/scripts/lib/goal.mjs';
+import { goalContentHash, parseGoalMarkdown, renderGoalMarkdown } from '../skills/gantt-dashboard/scripts/lib/goal.mjs';
 import {
   ORGANIZATION_REPORT_FILENAME,
   decideOrganizationCandidates,
@@ -17,7 +17,9 @@ import {
   DASHBOARD_DIRNAME,
   OWNERSHIP_MANIFEST_FILENAME,
   OWNERSHIP_PROPERTY,
+  loadProject,
   verifyStoreOwnership,
+  writeOwnedJson,
 } from '../skills/gantt-dashboard/scripts/lib/store.mjs';
 import { packageVersion } from '../skills/gantt-dashboard/scripts/lib/version.mjs';
 import {
@@ -138,6 +140,74 @@ async function makeLegacyProject(root) {
   stripLegacyOwnership(legacy);
   return legacy;
 }
+
+test('legacy schema v1 goal remains confirmed after organization', async () => {
+  const root = tempDir();
+  try {
+    const legacy = await makeLegacyProject(root);
+    const project = JSON.parse(fs.readFileSync(path.join(legacy, 'project.json'), 'utf8'));
+    const parsed = parseGoalMarkdown(fs.readFileSync(path.join(legacy, 'GOAL.md'), 'utf8'));
+    project.goalConfirmation.contentSha256 = goalContentHash(parsed.document, { schemaVersion: 1 });
+    fs.writeFileSync(path.join(legacy, 'project.json'), `${JSON.stringify(project, null, 2)}\n`, 'utf8');
+    fs.writeFileSync(path.join(legacy, 'GOAL.md'), renderGoalMarkdown({
+      ...parsed.document,
+      projectId: parsed.metadata.projectId,
+      confirmedAt: parsed.metadata.confirmedAt,
+      revision: parsed.metadata.revision,
+      schemaVersion: 1,
+    }), 'utf8');
+
+    const report = await organizeProjectOnUse({
+      projectHome: root,
+      version: packageVersion(),
+      now: NOW,
+    });
+    assert.equal(report.status, 'clean');
+    assert.equal(readSnapshot(root, { now: NOW }).goalState.status, 'confirmed');
+    const migrated = parseGoalMarkdown(fs.readFileSync(path.join(root, DASHBOARD_DIRNAME, 'GOAL.md'), 'utf8'));
+    assert.equal(migrated.metadata.schemaVersion, 1);
+    assert.equal(migrated.hashMatches, true);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('next version check repairs an already-migrated v1 confirmation hash', async () => {
+  const root = tempDir();
+  try {
+    await initWorkspace(root, {
+      goal: 'Keep an already-migrated v1 goal confirmed',
+      collectEvidence: false,
+      now: NOW,
+    });
+    const goalPath = path.join(root, DASHBOARD_DIRNAME, 'GOAL.md');
+    const parsed = parseGoalMarkdown(fs.readFileSync(goalPath, 'utf8'));
+    const project = loadProject(root);
+    project.goalConfirmation.contentSha256 = goalContentHash(parsed.document, { schemaVersion: 1 });
+    writeOwnedJson(root, 'project.json', project, 'project');
+    assert.equal(readSnapshot(root, { now: NOW }).goalState.status, 'pending_confirmation');
+
+    await organizeProjectOnUse({
+      projectHome: root,
+      version: '99.0.0',
+      now: NOW,
+    });
+    assert.equal(readSnapshot(root, { now: NOW }).goalState.status, 'confirmed');
+    const repaired = parseGoalMarkdown(fs.readFileSync(goalPath, 'utf8'));
+    assert.equal(repaired.metadata.schemaVersion, 1);
+    assert.equal(repaired.hashMatches, true);
+
+    fs.appendFileSync(goalPath, '\\nManual note\\n', 'utf8');
+    await organizeProjectOnUse({
+      projectHome: root,
+      version: '99.0.1',
+      now: NOW,
+    });
+    assert.equal(readSnapshot(root, { now: NOW }).goalState.status, 'pending_confirmation');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
 
 test('first use migrates a strictly valid legacy store and keeps Git green', async () => {
   const root = tempDir();

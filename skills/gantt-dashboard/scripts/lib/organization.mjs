@@ -3,7 +3,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { withFileLockSync } from './file-lock.mjs';
-import { parseGoalMarkdown, renderGoalMarkdown } from './goal.mjs';
+import {
+  goalContentHash,
+  parseGoalMarkdown,
+  renderGoalMarkdown,
+} from './goal.mjs';
+import {
+  goalStorageHome,
+  readGoalRegistry,
+} from './goal-registry.mjs';
 import { ValidationError } from './manifest.mjs';
 import {
   OWNERSHIP_OWNER,
@@ -12,6 +20,7 @@ import {
   STORE_GITIGNORE_FILENAME,
   canonicalProjectPath,
   ensureStoreOwnershipAtRoot,
+  dashboardPath,
   readOwnershipManifest,
   readJson,
   recordOwnershipArtifact,
@@ -339,6 +348,7 @@ function rewriteLegacyFile(relativePath, raw, {
         confirmedAt: parsed.metadata.confirmedAt,
         revision: parsed.metadata.revision ?? 1,
         ownership: marker,
+        schemaVersion: Number(parsed.metadata.schemaVersion) === 1 ? 1 : 2,
       }),
     };
   }
@@ -891,6 +901,52 @@ async function stopLegacyServer({ projectHome, stopServerImpl }) {
   await stopServerImpl({ home: projectHome });
 }
 
+function repairGoalDocument(home, storeId) {
+  const goalPath = dashboardPath(home, 'GOAL.md');
+  const projectPath = dashboardPath(home, 'project.json');
+  if (!fs.existsSync(goalPath) || !fs.existsSync(projectPath)) return 0;
+  let project;
+  let parsed;
+  try {
+    project = JSON.parse(fs.readFileSync(projectPath, 'utf8'));
+    parsed = parseGoalMarkdown(fs.readFileSync(goalPath, 'utf8'));
+  } catch {
+    return 0;
+  }
+  const confirmation = project?.goalConfirmation;
+  if (
+    confirmation?.status !== 'confirmed'
+    || !parsed.parseable
+    || !parsed.metadata
+    || Number(parsed.metadata.schemaVersion) !== 2
+  ) return 0;
+  const legacyHash = goalContentHash(parsed.document, { schemaVersion: 1 });
+  if (legacyHash !== confirmation.contentSha256) return 0;
+  const ownership = markerFor(storeId, 'goal');
+  writeTextAtomic(goalPath, renderGoalMarkdown({
+    ...parsed.document,
+    projectId: parsed.metadata.projectId ?? project.id,
+    confirmedAt: parsed.metadata.confirmedAt ?? confirmation.confirmedAt,
+    revision: parsed.metadata.revision ?? confirmation.revision ?? 1,
+    ownership,
+    schemaVersion: 1,
+  }));
+  recordOwnershipArtifact(home, goalPath, 'goal');
+  return 1;
+}
+
+function repairMigratedGoalDocuments(projectHome, storeId) {
+  let repaired = repairGoalDocument(projectHome, storeId);
+  const registry = readGoalRegistry(projectHome);
+  if (!registry) return repaired;
+  for (const goal of registry.goals) {
+    const home = goalStorageHome(projectHome, goal);
+    if (path.resolve(home) === path.resolve(projectHome)) continue;
+    repaired += repairGoalDocument(home, storeId);
+  }
+  return repaired;
+}
+
 export async function organizeProjectOnUse({
   projectHome,
   version,
@@ -921,6 +977,7 @@ export async function organizeProjectOnUse({
     if (manifest.lastCheckedVersion === String(version)) {
       return organizationStatus(resolvedHome);
     }
+    repairMigratedGoalDocuments(resolvedHome, manifest.storeId);
     const previous = readOrganizationReport(resolvedHome);
     let migration = { candidates: [], migrated: 0 };
     if (fs.existsSync(legacyDir)) {

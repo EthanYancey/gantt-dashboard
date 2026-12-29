@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -35,6 +35,6 @@ test("failed health restores legacy directory and does not commit state", async 
     await assert.rejects(() => runDeployment({ operation: "deploy", releaseId: f.id, paths: f.paths, adapters: { ...f.adapters, verify: async () => { checks += 1; if (checks === 1) throw new Error("bad health"); } } }), /previous runtime restored/);
     assert.equal(checks, 2);
     assert.equal(readFileSync(join(f.paths.serviceUnit), "utf8"), "unit");
-    await assert.rejects(() => runDeployment({ operation: "rollback", releaseId: f.id, paths: f.paths, adapters: f.adapters }), /unresolved deployment transaction/);
+    assert.equal(existsSync(join(f.paths.stateRoot, "transaction.json")), false);
   } finally { rmSync(f.root, { recursive: true, force: true }); }
 });

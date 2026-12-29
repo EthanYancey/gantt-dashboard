@@ -92,6 +92,7 @@ export async function runDeployment({ operation, releaseId, paths = HOST_PATHS, 
       reload();
       await verify();
       atomicWriteJson(journalPath, { operation, releaseId, phase: "compensated", previous: state.current });
+      rmSync(journalPath, { force: true });
       throw new Error(`deployment failed and previous runtime restored: ${error.message}`);
     }
   } finally { lock.release(); }

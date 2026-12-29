@@ -187,7 +187,7 @@ Do not change update settings unless I explicitly agree.
 
 ## 已验证证据
 
-已在 **v4.1.0** 上验证：macOS arm64 + Node.js 26，以及 GitHub Actions 的 Node.js 20、22、24。
+已在 **v4.1.1** 上验证：macOS arm64 + Node.js 26，以及 GitHub Actions 的 Node.js 20、22、24。
 
 | 区域 | 已验证证据 | 范围 |
 |---|---|---|

@@ -95,7 +95,10 @@ export async function executeCloudDeployment(options, dependencies = {}) {
     if (process.env.CLOUD_POLL_DEBUG === "1") console.log(JSON.stringify({ poll: match ? { status: match.InvocationStatus, exitCode: match.ExitCode } : { resultCount: results.length, keys: Object.keys(polled), invocationKeys: invocation && typeof invocation === "object" ? Object.keys(invocation) : typeof invocation } }));
     const verdict = classifyInvocation(match);
     if (verdict.state === "success") return { result: "deployed", invokeId, releaseId: options.releaseId, exitCode: 0 };
-    if (verdict.state === "failed") throw new Error(`Cloud Assistant execution failed: invokeId=${invokeId} exitCode=${verdict.exitCode}`);
+    if (verdict.state === "failed") {
+      const output = String(match?.Output ?? match?.OutputString ?? JSON.stringify(match ?? {})).slice(0, 4000);
+      throw new Error(`Cloud Assistant execution failed: invokeId=${invokeId} exitCode=${verdict.exitCode} output=${output}`);
+    }
     await sleep(5000);
   }
   throw new Error(`Cloud Assistant execution timed out: invokeId=${invokeId}`);

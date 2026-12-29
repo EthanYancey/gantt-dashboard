@@ -1204,6 +1204,10 @@
     }
 
     async function bootWall() {
+      if (!demoMode && location.protocol === 'file:') {
+        location.replace('http://127.0.0.1:4317/wall');
+        return;
+      }
       if (demoMode || !servedMode) {
         setRailEvent('2 分钟前 · 拾光相册更新了进度');
         renderWall({ reveal: true });

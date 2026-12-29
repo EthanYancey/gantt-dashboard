@@ -170,6 +170,12 @@ the count returns within the limit. Closing or archiving a goal frees a local
 slot. Monthly and annual sharing still allow at most 5 active share goals, one
 goal per link; local tracking limits never delete Relay records.
 
+The same wall API is wrapped by `integrations/`: an stdio MCP App server
+(`scripts/lib/wall-mcp-server.mjs`), a VS Code/Cursor Webview extension, a
+Chromium MV3 Side Panel, a userscript, a native macOS NSPanel companion, and
+the local HTML preview-card launcher. These adapters reuse the local wall
+service and never create a second state store.
+
 ## Encrypted read-only sharing
 
 Sharing is an explicit sharer action. It never happens during installation,

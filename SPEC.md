@@ -2990,10 +2990,12 @@ package manifest/tests. The single README preview stays local and WebP.
   `items`, two `lines` of at most five garments, and legacy `overflow`.
 - The PWA shell has a manifest, 192/512 icons, service worker, and
   standalone display. It is installable from the loopback origin and remains
-  the cross-platform entry. Harness-specific MCP App, native companion,
-  VS Code/Cursor extension, browser extension, and host HTML preview-card
-  shells are separate delivery adapters over the same snapshot API and are
-  not bundled into the zero-dependency Skill runtime by this section.
+  the cross-platform entry. `integrations/` packages source delivery adapters
+  over the same snapshot and action API: stdio MCP App server and UI resource,
+  VS Code/Cursor webview extension, Chromium MV3 side panel, userscript,
+  native macOS NSPanel companion, and a local HTML preview-card launcher.
+  Host installation, signing, store distribution, and version rollouts remain
+  outside the zero-dependency Skill runtime.
 - Active goals appear as mixed laundry types with deterministic persisted
   appearance. Motion uses damped springs around the top peg: 16-degree
   arrival swing (`stiffness 46`, `damping 2.6`), 0.42-second reveal, 0.55-second

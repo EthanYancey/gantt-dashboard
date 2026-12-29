@@ -1,0 +1,17 @@
+{
+  "name": "gantt-dashboard-wall",
+  "displayName": "Gantt Dashboard Progress Wall",
+  "description": "Embed the local Gantt Dashboard progress wall in VS Code and Cursor.",
+  "version": "4.0.0",
+  "publisher": "gantt-dashboard",
+  "engines": { "vscode": ">=1.85.0" },
+  "categories": ["Other"],
+  "main": "./extension.js",
+  "activationEvents": ["onCommand:ganttWall.open", "onView:ganttWall.view"],
+  "contributes": {
+    "commands": [{ "command": "ganttWall.open", "title": "Gantt: Open Progress Wall" }],
+    "configuration": { "title": "Gantt Wall", "properties": { "ganttWall.url": { "type": "string", "default": "http://127.0.0.1:4317/wall", "description": "Loopback URL of the local Gantt progress wall." } } },
+    "viewsContainers": { "activitybar": [{ "id": "ganttWall", "title": "Gantt Wall", "icon": "$(list-tree)" }] },
+    "views": { "ganttWall": [{ "type": "webview", "id": "ganttWall.view", "name": "进展墙" }] }
+  }
+}

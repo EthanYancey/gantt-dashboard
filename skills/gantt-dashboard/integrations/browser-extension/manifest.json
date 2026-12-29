@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Gantt Dashboard Progress Wall",
+  "version": "4.0.0",
+  "description": "Open the local two-line Gantt Dashboard progress wall beside a web agent session.",
+  "permissions": ["sidePanel"],
+  "host_permissions": ["http://127.0.0.1:4317/*", "http://localhost:4317/*"],
+  "action": { "default_title": "打开进展墙" },
+  "background": { "service_worker": "background.js" },
+  "commands": { "open-wall": { "suggested_key": { "default": "Alt+Shift+W" }, "description": "打开进展墙" } },
+  "side_panel": { "default_path": "sidepanel.html" },
+  "content_security_policy": { "extension_pages": "script-src 'self'; object-src 'self'; frame-src http://127.0.0.1:4317 http://localhost:4317;" }
+}

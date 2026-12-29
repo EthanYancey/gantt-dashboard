@@ -66,6 +66,8 @@ First confirm the goal, scope, and acceptance criteria with me, then prepare the
 
 运行 `npx gantt-dashboard@latest wall` 打开本地进展墙，或用 `wall list` 查看容量。月付和年付最多保留 5 个活跃分享目标，每条链接只包含 1 个目标。
 
+MCP Apps、VS Code/Cursor、Chromium 侧栏、用户脚本、macOS 原生悬浮伴随窗和本地 HTML 预览卡片适配器位于 `skills/gantt-dashboard/integrations/`。
+
 ### 无侵入设计
 
 追踪文件只存放在项目主目录下的 `Gantt Dashboard/`。目录内本地 `.gitignore` 让 Git 忽略整个目录，因此正常追踪后 `git status` 保持干净。首次安装后或升级后的首次使用会自动整理已验证的旧 `.gantt-dashboard/` 数据；归属不确定的历史文件只在 Agent/CLI 与看板中生成一次复核列表。
@@ -182,14 +184,14 @@ Do not change update settings unless I explicitly agree.
 
 ## 已验证证据
 
-已在 **v3.1.2** 上验证：macOS arm64 + Node.js 26，以及 GitHub Actions 的 Node.js 20、22、24。
+已在 **v4.0.0** 上验证：macOS arm64 + Node.js 26，以及 GitHub Actions 的 Node.js 20、22、24。
 
 | 区域 | 已验证证据 | 范围 |
 |---|---|---|
-| 自动测试 | `npm test`：263 项本地测试，262 通过，1 项受保护验收跳过；`npm run test:relay`：107 通过 | Node.js 20/22/24 CI |
-| 浏览器回归 | `npm run test:browser`：本机 33/35 通过；2 项固定端口测试被现有本地进程占用 `127.0.0.1:4277`，干净 CI runner 仍是完整门禁；覆盖看板、分享、额度、账单、退款、反馈、查看页、响应式和离线 Demo | Playwright Chromium |
+| 自动测试 | `npm test`：267 项本地测试，266 通过，1 项受保护验收跳过；`npm run test:relay`：107 通过 | Node.js 20/22/24 CI |
+| 浏览器回归 | `npm run test:browser`：本机 36/36 通过；覆盖看板、进展墙、分享、额度、账单、退款、反馈、查看页、响应式和离线 Demo | Playwright Chromium |
 | 性能 | 空闲服务：**80.9 MB RSS**；真实项目 `workflow inspect`：中位 **94.6 ms** | 本机 macOS 观察 |
-| 包体 | npm 压缩包 **0.54 MB**，解压约 **1.83 MB**，74 个文件 | `npm pack` |
+| 包体 | npm 压缩包 **0.62 MB**，解压约 **2.00 MB**，97 个文件 | `npm pack` |
 | 响应式 | 看板、分享、额度、退款、工作流和查看页在 375 / 390 / 768 / 1120 / 1440 px 无整页横向溢出 | 浏览器回归 |
 | 导出 | 交互 HTML、PNG、PDF 和可编辑 PPTX；PNG 超过 40 项任务会扩展并明确报告溢出 | 自动 + 浏览器 |
 

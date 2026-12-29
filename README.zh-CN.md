@@ -175,12 +175,12 @@ Do not change update settings unless I explicitly agree.
 
 ## 已验证证据
 
-已在 **v3.0.4** 上验证：macOS arm64 + Node.js 26，以及 GitHub Actions 的 Node.js 20、22、24。
+已在 **v3.0.5** 上验证：macOS arm64 + Node.js 26，以及 GitHub Actions 的 Node.js 20、22、24。
 
 | 区域 | 已验证证据 | 范围 |
 |---|---|---|
-| 自动测试 | `npm test`：250 项本地测试，249 通过，1 项受保护验收跳过；`npm run test:relay`：106 通过 | Node.js 20/22/24 CI |
-| 浏览器回归 | `npm run test:browser`：本机 32/34 通过；2 项固定端口测试被现有本地进程占用 `127.0.0.1:4277`，干净 CI runner 仍是完整门禁；覆盖看板、分享、额度、账单、退款、反馈、查看页、响应式和离线 Demo | Playwright Chromium |
+| 自动测试 | `npm test`：250 项本地测试，249 通过，1 项受保护验收跳过；`npm run test:relay`：107 通过 | Node.js 20/22/24 CI |
+| 浏览器回归 | `npm run test:browser`：本机 31/34 通过；2 项固定端口测试被现有本地进程占用 `127.0.0.1:4277`，另有 1 项分享面板时序断言本机失败，干净 CI runner 仍是完整门禁；覆盖看板、分享、额度、账单、退款、反馈、查看页、响应式和离线 Demo | Playwright Chromium |
 | 性能 | 空闲服务：**71.2 MB RSS**；真实项目 `workflow inspect`：中位 **98.7 ms** | 本机 macOS 观察 |
 | 包体 | npm 压缩包 **0.52 MB**，解压约 **1.75 MB**，71 个文件 | `npm pack` |
 | 响应式 | 看板、分享、额度、退款、工作流和查看页在 375 / 390 / 768 / 1120 / 1440 px 无整页横向溢出 | 浏览器回归 |

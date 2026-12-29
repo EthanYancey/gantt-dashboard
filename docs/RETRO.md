@@ -1890,3 +1890,9 @@ and PPTX.
 - Real ECS deployments must wait for systemd activation, keep release directories traversable, and avoid symlink-sensitive Node entrypoint checks.
 - Prefer a fixed Cloud Assistant command addressed only by service-generated InvokeId; keep release parameters in an OSS request object instead of shell substitution.
 - Preserve real failure/compensation evidence and distinguish staging rehearsal from production cutover.
+
+## v3.0.5 — production request bucket propagation
+
+- Integrate deployment-helper fixes onto current `main` before releasing; an older worktree tip can carry stale test fixtures without changing the intended diff.
+- Keep the allowlisted OSS release bucket attached to the InvokeId-addressed request through the fixed host entry.
+- Treat the Node, Relay, documentation, and clean-runner browser gates as release evidence for this patch.

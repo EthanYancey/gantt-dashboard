@@ -344,8 +344,8 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
     assert.match(readme, new RegExp(`\\| ${area} \\|`));
   }
   assert.match(readme, /npm test`: 250 local tests, 249 passed, 1 guarded acceptance skipped/);
-  assert.match(readme, /npm run test:relay`: 106 passed/);
-  assert.match(readme, /npm run test:browser`: 32\/34 passed locally/);
+  assert.match(readme, /npm run test:relay`: 107 passed/);
+  assert.match(readme, /npm run test:browser`: 31\/34 passed locally/);
   assert.match(readme, /about \*\*1\.75 MB\*\* unpacked/);
   assert.match(readme, /PNG expands past 40 tasks/);
   assert.match(spec, /8,000,000-pixel budget/);

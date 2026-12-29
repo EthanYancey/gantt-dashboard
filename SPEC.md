@@ -1520,6 +1520,202 @@ Failure modes:
   dashboard explains max-30-day automatic expiry.
 - Relay unavailable/network error: no local state mutation; explicit retry.
 
+### 3.21 Non-invasive tracking store and self-organization
+
+Normal Gantt Dashboard tracking must leave the user's project files and Git
+status untouched. Tracking-owned files live only in a visible folder named
+`Gantt Dashboard` at the tracked project home:
+
+```text
+<projectHome>/Gantt Dashboard/
+  .gitignore
+  gantt-dashboard.manifest.json
+  organization-report.json
+  GOAL.md
+  WORKFLOW.md
+  project.json
+  state.json
+  activity.jsonl
+  history.jsonl
+  suggestions.json
+  events.jsonl
+  goal-history.jsonl
+  help-state.json
+  server.json
+  goals.json
+  boards/<goal-id>/...
+  locks/...
+```
+
+- `--home` continues to identify the user's project. Internally the code
+  distinguishes `projectHome` from the board storage root.
+- New projects create and use `Gantt Dashboard/` from their first `init`.
+  Existing `.gantt-dashboard/` projects remain readable until the automatic
+  organization pass defined in 3.21.2 completes.
+- `Gantt Dashboard/.gitignore` contains `*`. It is generated inside the owned
+  folder and makes the complete store invisible to `git status` without
+  changing the project's tracked `.gitignore` or `.git/info/exclude`. The
+  implementation must verify the result with `git status --porcelain` for a
+  real Git worktree.
+- Explicit browser/CLI exports and `--project` installation links, hooks, and
+  managed `AGENTS.md`/`CLAUDE.md` blocks are outside this storage contract.
+  They are never auto-detected, moved, or marked as tracking-store artifacts.
+- No tracking artifact is written into project source directories. Source,
+  Git history, branch selection, index entries, and user files remain
+  unchanged by tracking commands.
+
+#### 3.21.1 Ownership identity and markers
+
+Every store has one random `storeId` and an ownership manifest at
+`Gantt Dashboard/gantt-dashboard.manifest.json`:
+
+```json
+{
+  "owner": "gantt-dashboard",
+  "schemaVersion": 1,
+  "kind": "tracking-store",
+  "storeId": "gd_<opaque-id>",
+  "projectHome": "<canonical absolute project path>",
+  "lastCheckedVersion": "3.1.0",
+  "artifacts": [
+    { "path": "state.json", "kind": "state", "sha256": "<hex>" }
+  ]
+}
+```
+
+- `projectHome` is canonicalized with `realpath` when the directory exists,
+  with a normalized absolute-path fallback.
+- `storeId` uses at least 128 bits of cryptographic randomness and is stable
+  for the lifetime of the store.
+- Every durable file listed by `artifacts` has the exact SHA-256 recorded in
+  the manifest. Atomic writes update both content and manifest; a crash leaves
+  a repairable mismatch rather than silent ownership drift.
+- Object JSON and JSONL records written by the current version include a
+  `$ganttDashboard` property with `owner`, `schemaVersion`, `storeId`, and
+  `kind`. Markdown goal/workflow metadata comments include the same owner and
+  store identity. JSON-array-only compatibility inputs may remain unmarked in
+  place, but the manifest still records their exact path and hash.
+- Runtime-only locks, temporary files, and corrupt-file quarantine names are
+  permitted only inside the owned folder. They are never candidates outside
+  it.
+- A file is considered provably Gantt-owned only when its path, owner,
+  `storeId`, artifact list, and SHA-256 agree. A matching filename, extension,
+  or lookalike content is not sufficient.
+
+#### 3.21.2 Automatic detection cadence and scope
+
+- Detection runs automatically, without a user command, on first Gantt
+  Dashboard use after installation and on first use after a version upgrade.
+  The store records `lastCheckedVersion`. A project with no store checks on its
+  first tracking command; an existing store skips detection while the running
+  version equals `lastCheckedVersion`.
+- Detection operates only on the current tracked project. It never scans other
+  projects, ancestors, the user's home, or global directories.
+- The bounded scan skips `.git`, dependency, cache, build, coverage, and
+  generated-output directories. It inspects known Gantt Dashboard directory
+  and artifact names plus files carrying a valid ownership marker.
+- Detection never runs as a resident watcher and adds no background process.
+  Read-only checks may report pending work, but the one-time automatic pass runs
+  on an ordinary Gantt Dashboard tracking command and records completion in the
+  owning store.
+- Once a project's historical detection and decisions are recorded for its
+  current version, later uses at that version do not rescan or re-prompt.
+
+#### 3.21.3 Strict legacy migration
+
+The legacy project store is `<projectHome>/.gantt-dashboard/` (or a board under
+its `boards/<goal-id>/` directory). Automatic movement requires all of:
+
+- the legacy directory is inside the current project scope;
+- it contains valid `project.json` and `state.json` objects with supported
+  schema versions;
+- the project identity, goal registry, board layout, and referenced files are
+  internally consistent;
+- every automatically moved entry is a recognized Gantt Dashboard artifact
+  (known filename/layout or valid legacy metadata block).
+
+Recognized, non-conflicting legacy artifacts are copied or renamed into
+`Gantt Dashboard/`, hashed, given current ownership metadata, and verified
+before the legacy copy is removed. The order is transactional: on any error,
+the new incomplete copy is rolled back and the legacy directory stays
+readable.
+
+- Identical target/legacy files are deduplicated by hash.
+- Conflicting or unknown entries inside a legacy directory are not overwritten
+  or deleted. They become review candidates and stay in place until the user
+  decides.
+- A legacy directory is removed only after it is empty. Non-Gantt files keep
+  the directory intact and remain visible to the user.
+- Untracked files elsewhere in the project are never moved automatically.
+
+#### 3.21.4 Candidate report and user decision
+
+Ambiguous historical candidates are returned once in Agent/CLI output and once
+in the local dashboard. The persisted report lives at
+`Gantt Dashboard/organization-report.json` and includes:
+
+- stable candidate `id`, project-relative path, entry type, size, and modified
+  time;
+- why it was detected, why ownership is uncertain, confidence, and suggested
+  destination;
+- conflict or collision details when the suggested path already exists;
+- `pending`, `accepted`, `rejected`, or `failed` decision state and timestamps.
+
+The Agent/CLI displays every pending candidate and asks the user which items
+to accept. The dashboard displays the same report in a one-time review panel
+with per-item selection, **Organize selected**, and **Not now / Reject**. The
+local decision interface is same-origin localhost-only and accepts only
+candidate IDs from the stored report.
+
+- Acceptance revalidates that the candidate is still inside the current
+  project and unchanged since detection. It moves or copies the item into the
+  suggested path under `Gantt Dashboard/` without overwriting a file, records
+  the new hash in the manifest, and marks the candidate accepted.
+- Rejection changes no project file, records the rejection, and suppresses
+  future automatic prompts for that candidate.
+- Failed acceptance keeps the original file in place, records a typed error,
+  and remains recoverable.
+- Processing a historical project happens once; a later version may scan for
+  newly introduced legacy artifacts after an upgrade, but already decided
+  candidates are not asked again.
+
+#### 3.21.5 Interfaces and report shape
+
+- `gantt-dashboard status --json`, `goal inspect --json`, and `ensure --json`
+  include an `organization` object when the project has a store: store path,
+  ownership status, pending candidate count, report path, and pending
+  candidates with the fields above.
+- `gantt-dashboard organize status --home DIR --json` is a read-only inspection
+  of the current report.
+- `gantt-dashboard organize decide --home DIR --accept ID... --reject ID...
+  --confirm --json` applies an explicit user decision. At least one ID or
+  action is required; unknown, duplicate, or cross-project IDs are rejected
+  before mutation. Cancellation changes no file.
+- The local dashboard uses `GET /api/organization` and
+  `POST /api/organization/decide`. Mutations require a same-origin loopback
+  request plus the local Gantt Dashboard owner header. The server re-reads the
+  report from disk inside the project lock before applying changes.
+- Shared snapshots and offline exports never include local candidate paths or
+  organization decisions.
+
+#### 3.21.6 Failure, security, and compatibility boundaries
+
+- Symlinks, path traversal, files outside the current project, `.git`, and
+  protected runtime directories cannot be accepted candidates.
+- Candidate acceptance fails closed on changed size/hash/mtime since report
+  generation, target collisions, permission errors, or a concurrent decision.
+- The marker is evidence for a local organizer, not an authentication or
+  security boundary; all moves still require current project containment and
+  explicit user selection for ambiguous files.
+- Corrupt legacy JSON is preserved and reported, never auto-migrated.
+- `doctor` and `goal inspect` remain read-only where documented; they may show
+  an organization report but do not move candidates. The automatic organizer
+  runs before the first ordinary tracking command according to
+  `lastCheckedVersion`.
+- Explicit exports and project installation remain compatible and outside the
+  organizer. Existing project state schemas remain readable after layout
+  migration.
+
 ## 4. Architecture and Data Flow
 
 ```text

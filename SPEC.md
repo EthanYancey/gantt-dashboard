@@ -3002,6 +3002,8 @@ package manifest/tests. The single README preview stays local and WebP.
   visible goals on line one and goals six to ten on line two. A responsive
   uniform scale keeps both lines inside desktop and 500–900px side-panel
   widths; narrow headers and the summary rail collapse to a single row.
+- The second clothesline is hidden whenever five or fewer goals are visible.
+  The first clothesline is always rendered, including an empty wall.
 - Active goals appear as mixed laundry types with deterministic persisted
   appearance. Motion uses damped springs around the top peg: 16-degree
   arrival swing (`stiffness 46`, `damping 2.6`), 0.42-second reveal, 0.55-second

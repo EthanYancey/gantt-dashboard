@@ -345,7 +345,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   }
   assert.match(readme, /npm test`: 269 local tests, 268 passed, 1 guarded acceptance skipped/);
   assert.match(readme, /npm run test:relay`: 107 passed/);
-  assert.match(readme, /npm run test:browser`: 37\/37 passed locally/);
+  assert.match(readme, /npm run test:browser`: 38\/38 passed locally/);
   assert.match(readme, /about \*\*2\.02 MB\*\* unpacked/);
   assert.match(readme, /PNG expands past 40 tasks/);
   assert.match(spec, /8,000,000-pixel budget/);

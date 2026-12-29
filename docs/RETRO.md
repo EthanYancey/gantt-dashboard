@@ -1963,3 +1963,9 @@ Where lessons live: `docs/releases/v4.0.1.md`, `docs/releases/v4.0.1-retro.md`, 
 - Keep marketplace publication, Developer ID notarization, and cross-platform native overlays as explicit external rollout gates.
 
 Where lessons live: `docs/releases/v4.0.2.md`, `docs/releases/v4.0.2-retro.md`, and `skills/gantt-dashboard/integrations/`.
+
+## 2026-12-30 — v4.0.3 Empty Second Clothesline Visibility
+
+- Treat empty line chrome as data-dependent UI; hide only the unused second rope while preserving the first rope as the wall frame.
+
+Where lessons live: `docs/releases/v4.0.3.md`, `docs/releases/v4.0.3-retro.md`, and `browser-tests/wall.spec.mjs`.

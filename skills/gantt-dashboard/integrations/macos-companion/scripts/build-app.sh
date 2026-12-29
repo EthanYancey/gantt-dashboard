@@ -22,8 +22,8 @@ cat > "$OUT/Contents/Info.plist" <<'PLIST'
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>CFBundleName</key><string>Gantt Wall</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>4.0.2</string>
-  <key>CFBundleVersion</key><string>4.0.2</string>
+  <key>CFBundleShortVersionString</key><string>4.0.3</string>
+  <key>CFBundleVersion</key><string>4.0.3</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>LSUIElement</key><true/>
 </dict></plist>

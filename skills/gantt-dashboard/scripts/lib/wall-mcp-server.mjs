@@ -50,7 +50,7 @@ function bridgeShim() {
       }
       return Promise.reject(new Error('MCP App uses the host bridge only.'));
     };
-    rpc('ui/initialize', { appInfo: { name: 'Gantt Wall', version: '4.0.2' }, appCapabilities: { tools: {} } })
+    rpc('ui/initialize', { appInfo: { name: 'Gantt Wall', version: '4.0.3' }, appCapabilities: { tools: {} } })
       .then(() => rpc('ui/notifications/initialized', {})).catch(() => {});
   })();</script>`;
 }

@@ -689,11 +689,13 @@
       return { scale, designWidth: width / scale, wallWidth: width, wallHeight: height };
     }
 
-    function drawRope(designWidth) {
+    function drawRope(designWidth, visibleCount = 0) {
       const { width, top, sag } = ropeGeometry(designWidth);
       const d = `M -24 ${top} Q ${width / 2} ${top + 2 * sag} ${width + 24} ${top}`;
       for (let line = 0; line < ROWS; line += 1) {
         const svg = document.getElementById(`rope-${line}`);
+        // The first line always stays visible; hide only an unused second line.
+        svg.style.display = line === 1 && visibleCount <= GOALS_PER_LINE ? 'none' : '';
         svg.style.top = `${line * ROW_PITCH}px`;
         svg.style.width = `${designWidth}px`;
         svg.setAttribute('viewBox', `0 0 ${width} 230`);
@@ -733,9 +735,9 @@
       layoutScale = metrics.scale;
       lineStage.style.width = `${metrics.designWidth}px`;
       lineStage.style.height = `${TOTAL_DESIGN_HEIGHT}px`;
-      drawRope(metrics.designWidth);
-      if (!stageSpring.active) applyStageTransform(0);
       const visible = state.items.filter(matchesFilter);
+      drawRope(metrics.designWidth, visible.length);
+      if (!stageSpring.active) applyStageTransform(0);
       const lineItems = [visible.slice(0, GOALS_PER_LINE), visible.slice(GOALS_PER_LINE, ROWS * GOALS_PER_LINE)];
       const { yAt } = ropeGeometry(metrics.designWidth);
       for (const item of state.items) {

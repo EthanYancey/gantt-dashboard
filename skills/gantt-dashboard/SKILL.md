@@ -165,6 +165,9 @@ hangs at most 10 active goals as mixed laundry on two lines of five. Each goal
 supports at most 50 total tasks; the previous 50-in-progress guard remains for
 legacy states.
 
+The renderer hides the second clothesline when the current visible goal count
+is five or fewer. The first clothesline never hides, even with zero goals.
+
 Older projects above either limit stay readable and editable without data
 loss. Opening or syncing a legacy project registers it; excess active goals
 remain in the API overflow list. New goals and extra tasks are blocked until

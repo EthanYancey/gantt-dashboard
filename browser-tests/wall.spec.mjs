@@ -31,6 +31,8 @@ test('local wall renders real goals, previews, closes and reopens tracking', asy
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(server.url);
     await expect(page.locator('.garment')).toHaveCount(1);
+    await expect(page.locator('#rope-0')).toBeVisible();
+    await expect(page.locator('#rope-1')).toBeHidden();
     await expect(page.locator('.project-name')).toHaveText('Browser Wall Goal');
     await expect(page.locator('#rail-total')).toHaveText('1 件在跟进');
 
@@ -78,6 +80,8 @@ test('wall lays out two lines of up to five and stays readable in a narrow side 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(server.url);
     await expect(page.locator('.garment')).toHaveCount(6);
+    await expect(page.locator('#rope-0')).toBeVisible();
+    await expect(page.locator('#rope-1')).toBeVisible();
     const desktop = await page.locator('.garment').evaluateAll((els) => els.map((el) => {
       const rect = el.getBoundingClientRect();
       return { top: rect.top, left: rect.left };
@@ -102,5 +106,21 @@ test('wall lays out two lines of up to five and stays readable in a narrow side 
     else process.env.GANTT_DASHBOARD_WALL_ROOT = previous;
     fs.rmSync(wallRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
     for (const root of projects) fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+  }
+});
+
+test('keeps the first clothesline visible when the wall has no active goals', async ({ page }) => {
+  const wallRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gtd-wall-empty-root-'));
+  let server;
+  try {
+    server = await startWallServer({ root: wallRoot, port: 0, open: false });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(server.url);
+    await expect(page.locator('.garment')).toHaveCount(0);
+    await expect(page.locator('#rope-0')).toBeVisible();
+    await expect(page.locator('#rope-1')).toBeHidden();
+  } finally {
+    if (server) await server.close();
+    fs.rmSync(wallRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   }
 });

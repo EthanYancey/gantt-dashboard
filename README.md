@@ -61,6 +61,7 @@ First confirm the goal, scope, and acceptance criteria with me, then prepare the
 - **Mid-project adoption and change.** Start at any stage, rebase the task tree, revise scope, and archive removed work without losing history.
 - **One board, many goals.** Each confirmed goal keeps separate tasks, ETA, workflow, goal trajectory, and exports.
 - **Two-line progress wall.** Up to 10 active local goals hang as mixed laundry on two lines of five. Each goal supports up to 50 tasks; older over-limit data stays readable.
+- An unused second clothesline hides when five or fewer goals are visible; the first clothesline stays visible even when the wall is empty.
 - **Live view and offline exports.** The local dashboard refreshes automatically and exports HTML, PNG, PDF, and editable PPTX.
 - **Explicit encrypted sharing.** Viewers open a read-only page, need no account, and decrypt in their browser with the URL key.
 
@@ -184,12 +185,12 @@ Account, plans, local targets, bills, checkout, refund, and payment disclosure a
 
 ## Verified evidence
 
-Verified in **v4.0.2** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
+Verified in **v4.0.3** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
 
 | Area | Verified evidence | Scope |
 |---|---|---|
 | Automated tests | `npm test`: 269 local tests, 268 passed, 1 guarded acceptance skipped; `npm run test:relay`: 107 passed | Node.js 20/22/24 CI |
-| Browser regressions | `npm run test:browser`: 37/37 passed locally; dashboard, two-line wall and narrow panel, sharing, quota, bills, refund, feedback, viewer, responsive layout, and offline demo | Playwright Chromium |
+| Browser regressions | `npm run test:browser`: 38/38 passed locally; dashboard, adaptive two-line wall and narrow panel, sharing, quota, bills, refund, feedback, viewer, responsive layout, and offline demo | Playwright Chromium |
 | Performance | Idle server: **80.9 MB RSS**; real-project `workflow inspect`: **94.6 ms** median | Local macOS observation |
 | Package | npm tarball **0.62 MB**, about **2.02 MB** unpacked, 99 files | `npm pack` |
 | Responsive | No page overflow at 375 / 390 / 768 / 1120 / 1440 px across dashboard, sharing, quota, refund, workflow, and viewer | Browser regression |

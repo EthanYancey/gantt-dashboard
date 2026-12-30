@@ -196,10 +196,10 @@ Do not change update settings unless I explicitly agree.
 
 | 区域 | 已验证证据 | 范围 |
 |---|---|---|
-| 自动测试 | `npm test`：269 项本地测试，268 通过，1 项受保护验收跳过；`npm run test:relay`：107 通过 | Node.js 20/22/24 CI |
-| 浏览器回归 | `npm run test:browser`：本机 38/38 通过；覆盖看板、自适应双绳进展墙与窄面板、分享、额度、账单、退款、反馈、查看页、响应式和离线 Demo | Playwright Chromium |
+| 自动测试 | `npm test`：273 项本地测试，272 通过，1 项受保护验收跳过；`npm run test:relay`：108 通过 | Node.js 20/22/24 CI |
+| 浏览器回归 | `npm run test:browser`：干净 CI 环境 41/41 通过；覆盖看板、自适应双绳进展墙与窄面板、顶部按钮一致性、分享弹窗、云链接登录/同步、分享、额度、账单、退款、反馈、查看页、响应式和离线 Demo | Playwright Chromium |
 | 性能 | 空闲服务：**80.9 MB RSS**；真实项目 `workflow inspect`：中位 **94.6 ms** | 本机 macOS 观察 |
-| 包体 | npm 压缩包 **0.63 MB**，解压约 **2.03 MB**，99 个文件 | `npm pack` |
+| 包体 | npm 压缩包 **0.69 MB**，解压约 **2.12 MB**，101 个文件 | `npm pack` |
 | 响应式 | 看板、分享、额度、退款、工作流和查看页在 375 / 390 / 768 / 1120 / 1440 px 无整页横向溢出 | 浏览器回归 |
 | 导出 | 交互 HTML、PNG、PDF 和可编辑 PPTX；PNG 超过 40 项任务会扩展并明确报告溢出 | 自动 + 浏览器 |
 

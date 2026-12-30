@@ -344,16 +344,16 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   ]) {
     assert.match(readme, new RegExp(`\\| ${area} \\|`));
   }
-  assert.match(readme, /npm test`: 269 local tests, 268 passed, 1 guarded acceptance skipped/);
-  assert.match(readme, /npm run test:relay`: 107 passed/);
-  assert.match(readme, /npm run test:browser`: 38\/38 passed locally/);
-  assert.match(readme, /about \*\*2\.03 MB\*\* unpacked/);
+  assert.match(readme, /npm test`: 273 local tests, 272 passed, 1 guarded acceptance skipped/);
+  assert.match(readme, /npm run test:relay`: 108 passed/);
+  assert.match(readme, /npm run test:browser`: 41\/41 passed in clean CI/);
+  assert.match(readme, /about \*\*2\.12 MB\*\* unpacked/);
   assert.match(readme, /PNG expands past 40 tasks/);
   assert.match(spec, /8,000,000-pixel budget/);
   assert.match(skill, /8,000,000-pixel budget/);
   assert.match(readme, /Idle server: \*\*80\.9 MB RSS\*\*/);
   assert.match(readme, /real-project `workflow inspect`: \*\*94\.6 ms\*\* median/);
-  assert.match(readme, /\| Package \| npm tarball \*\*0\.63 MB\*\*, about \*\*2\.03 MB\*\* unpacked, 99 files/);
+  assert.match(readme, /\| Package \| npm tarball \*\*0\.69 MB\*\*, about \*\*2\.12 MB\*\* unpacked, 101 files/);
   assert.match(readme, /375 \/ 390 \/ 768 \/ 1120 \/ 1440 px/);
   const evidenceSection = readme.slice(evidenceIndex, documentationIndex);
   assert.doesNotMatch(evidenceSection, /FluentTalk|Dota\s*2/i);

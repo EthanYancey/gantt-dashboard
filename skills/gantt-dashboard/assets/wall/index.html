@@ -54,7 +54,7 @@
       display: flex; align-items: center; gap: 32px; padding: 0 38px;
       background: var(--header); border-bottom: 1px solid var(--line-soft);
     }
-    .brand { display: flex; align-items: center; gap: 12px; min-width: 390px; }
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 390px; flex: 0 0 auto; }
     .brand-mark { width: 34px; height: 34px; display: block; }
     .brand-word { font-size: 19px; letter-spacing: -0.025em; color: #111827; white-space: nowrap; }
     .brand-word b { font-weight: 800; }
@@ -62,10 +62,11 @@
     .brand-divider { width: 1px; height: 20px; background: var(--line); margin: 0 5px 0 8px; }
     .page-name { font-size: 17px; font-weight: 650; letter-spacing: 0.02em; color: var(--ink); }
 
-    .filters { display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 13px; background: #eef3f2; }
+    .filters { display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 13px; background: #eef3f2; flex: 0 0 auto; }
     .filter {
       height: 34px; padding: 0 14px; border: 0; border-radius: 10px; background: transparent;
       color: var(--muted); font-size: 14px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 7px;
+      white-space: nowrap; flex: 0 0 auto;
       transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
     }
     .filter:hover { color: var(--ink); }
@@ -73,12 +74,13 @@
     .filter .count { font-size: 12px; font-weight: 700; color: var(--faint); font-variant-numeric: tabular-nums; }
     .filter.is-active .count { color: var(--brand); }
 
-    .local-state { margin-left: auto; display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 13px; font-weight: 550; white-space: nowrap; }
+    .local-state { margin-left: auto; display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 13px; font-weight: 550; white-space: nowrap; flex: 0 0 auto; }
     .local-state svg { width: 14px; height: 14px; color: var(--success); }
     .local-state .dot-sep { color: #a6b4ba; margin: 0 2px; }
     .cloud-sync { border: 1px solid #d6dfe2; background: #fff; color: #344a54; border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 12px; font-weight: 650; cursor: pointer; }
     .cloud-sync:hover { background: #fff3ee; border-color: #ebc4b8; color: #933a2d; }
     .cloud-status { color: var(--muted); font-size: 12px; }
+    .cloud-status:empty { display: none; }
 
     /* Wall */
     .wall {
@@ -295,6 +297,17 @@
       100% { opacity: 0; transform: scale(2.1); }
     }
 
+    @media (max-width: 1180px) {
+      .topbar { gap: 14px; padding: 0 24px; }
+      .brand { min-width: 0; gap: 9px; }
+      .brand-word { font-size: 17px; }
+      .filters { gap: 2px; padding: 3px; }
+      .filter { padding: 0 10px; font-size: 13px; }
+      .local-state { gap: 5px; font-size: 12px; }
+      .local-state .sync-label, .local-state .dot-sep { display: none; }
+      .cloud-sync { padding: 5px 10px; }
+    }
+
     @media (max-width: 720px) {
       .topbar { gap: 10px; padding: 0 12px; }
       .brand { min-width: 0; gap: 7px; }
@@ -339,7 +352,7 @@
       </nav>
       <div class="local-state">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
-        <span>仅在本机</span><span class="dot-sep">·</span><span>刚刚同步</span>
+        <span class="local-only">仅在本机</span><span class="dot-sep">·</span><span class="sync-label">刚刚同步</span>
         <button class="cloud-sync" id="cloud-sync" type="button">云端同步</button>
         <span class="cloud-status" id="cloud-status"></span>
       </div>

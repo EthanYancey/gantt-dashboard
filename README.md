@@ -17,7 +17,7 @@
 <p align="center">Gantt Dashboard turns local agent work into one evidence-backed progress board: confirmed goal, current stage, remaining work, active timers, risks, and an explainable finish date.</p>
 
 <p align="center">
-  <a href="assets/wall-preview.webp"><img src="assets/wall-preview.webp" width="860" alt="Gantt Dashboard progress wall hanging active goals as clothes on two clotheslines"></a>
+  <a href="assets/progress-wall-preview.webp"><img src="assets/progress-wall-preview.webp" width="860" alt="Gantt Dashboard progress wall hanging active goals as clothes on two clotheslines"></a>
 </p>
 
 <p align="center">

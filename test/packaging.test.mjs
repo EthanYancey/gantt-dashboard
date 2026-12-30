@@ -238,6 +238,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.equal(pkg.publishConfig.registry, 'https://registry.npmjs.org/');
   assert.ok(pkg.files.includes('skills/gantt-dashboard'));
   assert.ok(pkg.files.includes('assets/dashboard-preview.webp'));
+  assert.ok(pkg.files.includes('assets/progress-wall-preview.webp'));
   assert.equal(pkg.files.includes('assets/*.webp'), false);
   assert.equal(pkg.files.includes('assets'), false);
   assert.equal(pkg.files.some((entry) => entry.startsWith('test')), false);
@@ -404,7 +405,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.equal(fs.existsSync(path.join(ROOT, 'demo/index.html')), true);
   assert.equal(fs.existsSync(path.join(ROOT, 'assets/dashboard-preview.png')), false);
 
-  const readmePreviewAssets = ['assets/dashboard-preview.webp', 'assets/wall-preview.webp'];
+  const readmePreviewAssets = ['assets/dashboard-preview.webp', 'assets/progress-wall-preview.webp'];
   let readmePreviewBytes = 0;
   for (const asset of readmePreviewAssets) {
     const fullPath = path.join(ROOT, asset);

@@ -389,6 +389,41 @@ test('invalid host hook JSON is refused before links or adapter files change', (
   }
 });
 
+test('adapter instructions open the progress wall overview before the single-project dashboard', async () => {
+  const root = tempDir();
+  const wallRoot = tempDir();
+  const previous = process.env.GANTT_DASHBOARD_WALL_ROOT;
+  process.env.GANTT_DASHBOARD_WALL_ROOT = wallRoot;
+  try {
+    await initWorkspace(root, {
+      name: 'Wall First Project',
+      goal: 'Open the progress wall overview first',
+      plan: {
+        stages: [{
+          id: 'build',
+          title: 'Build',
+          tasks: [{ id: 'T01', title: 'Work', status: 'in_progress', progress: 40 }],
+        }],
+      },
+      collectEvidence: false,
+      now: NOW,
+    });
+    const context = buildAdapterContext({ home: root, cwd: root });
+    assert.equal(context.tracked, true);
+    assert.match(context.instruction, /wall --no-open --json/);
+    assert.match(context.instruction, /progress wall is the default overview entry/i);
+    assert.match(context.instruction, /ensure --home .* only when the user asks for the full single-project dashboard/i);
+    const block = buildInstructionBlock();
+    assert.match(block, /wall --no-open --json/);
+    assert.match(block, /single-project dashboard/i);
+  } finally {
+    if (previous === undefined) delete process.env.GANTT_DASHBOARD_WALL_ROOT;
+    else process.env.GANTT_DASHBOARD_WALL_ROOT = previous;
+    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(wallRoot, { recursive: true, force: true });
+  }
+});
+
 test('buildAdapterContext handles explicit missing home as untracked', () => {
   const cwd = tempDir();
   try {
@@ -396,6 +431,8 @@ test('buildAdapterContext handles explicit missing home as untracked', () => {
     assert.equal(context.tracked, false);
     assert.equal(context.home, path.join(cwd, 'missing'));
     assert.match(context.instruction, /NOT TRACKED/);
+    assert.match(context.instruction, /wall --no-open --json/);
+    assert.match(context.instruction, /ensure --json only when the user asks for the full single-project dashboard/);
   } finally {
     fs.rmSync(cwd, { recursive: true, force: true });
   }

@@ -1997,6 +1997,10 @@ async function runWall(flags, positional, cwd, io, now) {
     return;
   }
   if (action === 'ensure') {
+    try {
+      const target = findProjectHome(flags, cwd);
+      if (readGoalRegistry(target)) registerWallProject(target, { root, now: now() });
+    } catch {}
     const started = await ensureWallService({ root, port, open: !flags['no-open'] });
     const payload = { ok: true, url: started.url, port: started.port, pid: started.pid, root, reused: started.reused };
     outputSummary(io, flags, payload, `Progress wall: ${started.url}\n`);

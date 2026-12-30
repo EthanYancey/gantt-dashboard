@@ -368,7 +368,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.match(readme, /\*\*Outcome-first tracking\.\*\*/);
   assert.match(readme, /\*\*Evidence-gated progress\.\*\*/);
   assert.match(readme, /\*\*One board, many goals\.\*\*/);
-  assert.match(readme, /How it works:<\/strong> Five-step workflow · Live local dashboard · HTML \/ PNG \/ PDF \/ PPTX · Codex \/ Claude Code \/ DeepSeek \/ WorkBuddy · Zero-dependency local CLI/);
+  assert.match(readme, /How it works:<\/strong> Five-step workflow · Progress wall overview · Live local dashboard · HTML \/ PNG \/ PDF \/ PPTX · Codex \/ Claude Code \/ DeepSeek \/ WorkBuddy · Zero-dependency local CLI/);
   assert.match(readme, /### Try it in 60 seconds/);
   assert.match(readme, /Use @gantt-dashboard to track this goal: <describe the outcome>\./);
   const valueIndex = readme.indexOf('Keep the goal aligned. See real progress. Know when it will finish.');

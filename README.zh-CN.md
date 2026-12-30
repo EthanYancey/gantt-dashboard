@@ -29,7 +29,7 @@
 
 <p align="center"><strong>让目标不跑偏，让进展看得懂，让完成日期有依据。</strong></p>
 
-<p align="center"><strong>工作方式：</strong>五步工作流 · 本地实时看板 · HTML / PNG / PDF / PPTX · Codex / Claude Code / DeepSeek / WorkBuddy · 零依赖本地 CLI</p>
+<p align="center"><strong>工作方式：</strong>五步工作流 · 进展墙总览 · 本地实时看板 · HTML / PNG / PDF / PPTX · Codex / Claude Code / DeepSeek / WorkBuddy · 零依赖本地 CLI</p>
 
 ### 什么时候使用 Gantt Dashboard
 
@@ -56,7 +56,7 @@ First confirm the goal, scope, and acceptance criteria with me, then prepare the
 
 1. Agent 先围绕目标问一个简短问题。
 2. 目标确认后，写入 `Gantt Dashboard/GOAL.md`，并单独提出任务计划。
-3. 计划确认后，打开实时看板。确认前不会创建追踪文件或启动服务。
+3. 计划确认后，先打开进展墙总览；从任意目标的预览抽屉即可进入完整看板或执行快捷操作。确认前不会创建追踪文件或启动服务。
 
 ## 它能提供什么
 
@@ -192,7 +192,7 @@ Do not change update settings unless I explicitly agree.
 
 ## 已验证证据
 
-已在 **v4.1.1** 上验证：macOS arm64 + Node.js 26，以及 GitHub Actions 的 Node.js 20、22、24。
+已在 **v4.1.2** 上验证：macOS arm64 + Node.js 26，以及 GitHub Actions 的 Node.js 20、22、24。
 
 | 区域 | 已验证证据 | 范围 |
 |---|---|---|

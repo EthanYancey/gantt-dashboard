@@ -156,7 +156,14 @@ duplicate, archive, or rewrite a goal.
 
 ## Local two-line progress wall
 
-V4 registers tracked project homes in one local wall registry. Run
+V4 registers tracked project homes in one local wall registry. The progress
+wall is the default overview entry after tracking begins, after a plan
+confirmation, after a version update, and whenever the user asks to see
+progress or open the dashboard: run `$GD wall --no-open --json` (it
+auto-registers the current tracked project) and open the returned wall URL.
+The per-project detail board is opened with `$GD ensure --home "$PWD" --json`
+only when the user explicitly asks for the full project dashboard or Gantt
+view, or when the wall opens it on demand. Run
 `$GD wall` to ensure the detached loopback-only PWA service and open it,
 `wall stop` to stop it, `wall list --json` to inspect capacity,
 `wall register --home PATH` for one existing v1–v3 store, or `wall import ROOT`
@@ -178,8 +185,8 @@ Older projects above either limit stay readable and editable without data
 loss. Opening or syncing a legacy project registers it; excess active goals
 remain in the API overflow list. New goals and extra tasks are blocked until
 the count returns within the limit. Closing or archiving a goal frees a local
-slot. Monthly and annual sharing still allow at most 5 active share goals, one
-goal per link; local tracking limits never delete Relay records.
+slot. Paid plans allow at most 10 active share targets, one goal per link;
+local tracking limits never delete Relay records.
 
 The same wall API is wrapped by `integrations/`: an stdio MCP App server
 (`scripts/lib/wall-mcp-server.mjs`), a VS Code/Cursor Webview extension, a
@@ -468,8 +475,10 @@ the returned `prompt.question` / `prompt.questionZh` and its three options:
 `version install` requires `--confirm`, preserves the previous version for
 rollback, stops the current project's stale dashboard server, and reports that
 the Agent session must restart. If `serverStopped` is true, run
-`$GD ensure --home "$PWD" --json` to reopen the dashboard with the new
-version. Use `version status --home "$PWD" --json` for local version/server
+`$GD wall --no-open --json` and open the returned wall URL to restore the
+overview with the new version (the wall auto-registers the current project).
+Use `$GD ensure --home "$PWD" --json` only when the user wants the
+single-project dashboard. Use `version status --home "$PWD" --json` for local version/server
 state. `version check --json` is an explicit network check; it downloads
 nothing and never enables policy. Git-checkout installs use `git pull` and
 never use npm background preparation.
@@ -502,15 +511,17 @@ consent:
    the explanation required by the task-tree change contract below. After
    plan confirmation:
    - create or merge the confirmed plan;
-   - run `$GD ensure --home "$PWD" --json`;
-   - open the returned `url` in the host's built-in browser or in-app browser
-     tool when available;
-   - if no browser tool exists, run `ensure` with `--open system` or give the
-     URL to the user.
-6. `ensure` reuses a healthy server for the same project and returns the same
-   URL. Do not start a second server. Updates refresh automatically through
-   SSE/polling; do not manually refresh or restart after each update. Use
-   `$GD stop --home "$PWD"` only when the user wants to stop the server early.
+   - run `$GD wall --no-open --json` (the wall auto-registers the current
+     tracked project);
+   - open the returned wall `url` in the host's built-in browser or in-app
+     browser tool when available;
+   - if no browser tool exists, run `$GD wall --json` or give the wall URL to
+     the user.
+6. `wall` reuses the healthy detached wall service, and `ensure` reuses a
+   healthy per-project detail server; do not start duplicates. Updates refresh
+   automatically through SSE/polling; do not manually refresh or restart after
+   each update. Use `$GD stop --home "$PWD"` only for the project detail
+   server and `wall stop` only when the user wants to stop the wall early.
 7. At most 50 tasks can be `in_progress`; include that limit in the offer.
 
 `gantt-dashboard adapter context` emits the same short reminder from host
@@ -557,8 +568,10 @@ goal, or when a host adapter has activated this skill for a multi-step goal:
    merge plan” into one prompt.
 5. If a project already has empty tasks, list them and ask separately whether
    to stop tracking and remove them. Never remove an empty task automatically.
-6. After any plan confirmation, run `ensure` and open the returned dashboard URL
-   when the user agreed to tracking.
+6. After any plan confirmation, run `$GD wall --no-open --json` and open the
+   returned wall URL first when the user agreed to tracking. Open the
+   single-project dashboard (`ensure`) only when the user asks for that board
+   or its Gantt view.
 7. During execution, suggest which at most 50 tasks are active. Never start a
    51st `in_progress` task; ask the user which task to pause or finish first.
 8. When all tasks are complete, ask whether to close tracking and remove
@@ -999,21 +1012,32 @@ Then run `sync` with `--log <file>`. Malformed lines are ignored with a
 diagnostic. Never copy secrets, prompts, or raw tool output into the event
 summary.
 
-### 7. Open the live dashboard
+### 7. Open the progress wall first
 
-For agent sessions, start or reuse one lightweight detached server:
+For agent sessions, open the overview wall first:
+
+```bash
+$GD wall --no-open --json
+```
+
+The wall auto-registers the current tracked project and returns JSON with
+`url`, `port`, `pid`, and `reused`. Open the wall `url` in the host's built-in
+browser when available. If the host has no browser tool, run `$GD wall --json`
+to open it with the system browser or show the URL. Reuse the returned wall
+URL; repeated calls reuse the healthy detached service.
+
+Use the single-project dashboard as the detail view:
 
 ```bash
 $GD ensure --home "$PWD" --json
 ```
 
-The JSON includes `url`, `port`, `reused`, `pid`, and `opened`. Open `url` in
-the host's built-in browser when available. If the host has no browser tool,
-use `$GD ensure --home "$PWD" --open system --json` or show the URL. Reuse the
-returned URL; repeated calls do not start another server. Use
-`$GD stop --home "$PWD"` to stop the managed server. `ensure` starts no MCP
-server, watcher, or always-on daemon; it reuses the existing 60-minute idle
-shutdown.
+Run it only when the user explicitly asks for the full project board or Gantt
+view, or when a wall action opens that board. Its JSON includes `url`, `port`,
+`reused`, `pid`, and `opened`. Open `url` in the host's built-in browser when
+available; otherwise use `--open system` or show the URL. `ensure` reuses the
+existing 60-minute idle server; `$GD stop --home "$PWD"` stops only that detail
+server.
 
 For a multi-goal project, pass `--goal-id <id>` or open the returned URL with
 `?goal=<id>`. One project server serves every board. The dashboard goal
@@ -1193,8 +1217,9 @@ stays in `suggestions.json`.
   test`; the scanner does not infer test status.
 - 51st task cannot start: complete or pause one of the listed active tasks
   first, then retry `update` or `plan merge`.
-- Dashboard already running: call `ensure --json` to reuse the existing URL;
-  use `stop` only to terminate it.
+- Progress wall already running: call `wall --no-open --json` to reuse the
+  existing wall URL; `ensure --json` reuses or starts the single-project detail
+  dashboard, and `stop` stops only that detail server.
 - Host adapter gives no output: verify the hook command and trust setting; with
   `--fail-open` it emits nothing rather than blocking the session.
 - A task was not removed: `remove task` needs `--confirm`; non-empty tasks need

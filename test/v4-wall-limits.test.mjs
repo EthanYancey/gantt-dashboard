@@ -13,8 +13,10 @@ import {
   buildWallSnapshot,
   importWallProjects,
   readWallRegistry,
+  unregisterWallProject,
   writeWallRegistry,
 } from '../skills/gantt-dashboard/scripts/lib/wall-store.mjs';
+import { runCli } from '../skills/gantt-dashboard/scripts/lib/cli.mjs';
 import {
   ensureWallService,
   startWallServer,
@@ -253,6 +255,42 @@ test('wall ensure starts one reusable detached service and stop cleans its runti
   } finally {
     await stopWallService({ root }).catch(() => {});
     fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('wall ensure auto-registers the current tracked project before opening the overview', async () => {
+  const wallRoot = tempDir('gtd-wall-auto-register-');
+  const projectRoot = tempDir('gtd-wall-auto-project-');
+  const previous = process.env.GANTT_DASHBOARD_WALL_ROOT;
+  process.env.GANTT_DASHBOARD_WALL_ROOT = wallRoot;
+  try {
+    await initGoal(projectRoot, 1, wallRoot, 1);
+    unregisterWallProject(projectRoot, { root: wallRoot });
+    assert.equal(readWallRegistry({ root: wallRoot }).projects.length, 0);
+    const out = [];
+    const err = [];
+    const io = {
+      stdout: { write: (chunk) => out.push(String(chunk)) },
+      stderr: { write: (chunk) => err.push(String(chunk)) },
+    };
+    const code = await runCli(['wall', '--no-open', '--json', '--port', '0'], {
+      cwd: projectRoot,
+      ...io,
+      now: () => NOW,
+    });
+    assert.equal(code, 0, err.join(''));
+    const payload = JSON.parse(out.join(''));
+    assert.equal(payload.ok, true);
+    assert.match(payload.url, /^http:\/\/127\.0\.0\.1:\d+\/wall$/);
+    const registry = readWallRegistry({ root: wallRoot });
+    assert.equal(registry.projects.some((item) => item.projectHome === projectRoot), true);
+    await stopWallService({ root: wallRoot });
+  } finally {
+    await stopWallService({ root: wallRoot }).catch(() => {});
+    if (previous === undefined) delete process.env.GANTT_DASHBOARD_WALL_ROOT;
+    else process.env.GANTT_DASHBOARD_WALL_ROOT = previous;
+    fs.rmSync(wallRoot, { recursive: true, force: true });
+    fs.rmSync(projectRoot, { recursive: true, force: true });
   }
 });
 

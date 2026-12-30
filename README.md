@@ -29,7 +29,7 @@
 
 <p align="center"><strong>Keep the goal aligned. See real progress. Know when it will finish.</strong></p>
 
-<p align="center"><strong>How it works:</strong> Five-step workflow · Live local dashboard · HTML / PNG / PDF / PPTX · Codex / Claude Code / DeepSeek / WorkBuddy · Zero-dependency local CLI</p>
+<p align="center"><strong>How it works:</strong> Five-step workflow · Progress wall overview · Live local dashboard · HTML / PNG / PDF / PPTX · Codex / Claude Code / DeepSeek / WorkBuddy · Zero-dependency local CLI</p>
 
 ### When to use Gantt Dashboard
 
@@ -56,7 +56,7 @@ First confirm the goal, scope, and acceptance criteria with me, then prepare the
 
 1. The Agent asks one short question about the goal first.
 2. After confirmation, it writes `Gantt Dashboard/GOAL.md` and proposes the task plan separately.
-3. After you confirm the plan, it opens the live board. No tracking files or server exist before confirmation.
+3. After you confirm the plan, it opens the progress wall overview first; open any goal's preview drawer to reach its full dashboard or quick actions. No tracking files or server exist before confirmation.
 
 ## What it gives you
 
@@ -192,7 +192,7 @@ Account, plans, local targets, bills, checkout, refund, and payment disclosure a
 
 ## Verified evidence
 
-Verified in **v4.1.1** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
+Verified in **v4.1.2** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
 
 | Area | Verified evidence | Scope |
 |---|---|---|

@@ -593,11 +593,13 @@ starting background work before consent:
   confirms. If the user declines, it does not ask again for the same goal in
   the current session.
 - If tracking already exists, the agent does not ask again about tracking. When
-  the user continues the goal or asks for progress, it runs `goal inspect`,
+  the user continues the goal or asks to see progress, it runs `goal inspect`,
   starts the guided goal confirmation immediately when the goal is unconfirmed,
-  pending, or differs from context candidates, then reuses and opens the
-  existing dashboard. It asks one stage per turn and does not lead with
-  progress metrics or task-plan changes.
+  pending, or differs from context candidates, then opens the progress wall
+  overview first (`wall --no-open --json`); the wall auto-registers the current
+  tracked project. The single-project dashboard (`ensure`) is the detail view
+  opened only on explicit request or from a wall action. It asks one stage per
+  turn and does not lead with progress metrics or task-plan changes.
 - `gantt-dashboard ensure` checks `Gantt Dashboard/server.json` and
   `/api/health`. A healthy server for the same home is reused; otherwise one
   detached lightweight `serve` process is started. The command returns
@@ -2988,6 +2990,10 @@ package manifest/tests. The single README preview stays local and WebP.
 
 ### Wall behavior
 
+- The progress wall is the default overview entry after tracking starts, plan
+  confirmation, a version update, and progress inquiries. `wall` auto-registers
+  the current tracked project before ensuring the service. `ensure` remains the
+  single-project detail dashboard.
 - `gantt-dashboard wall` ensures one detached loopback-only service (default
   port 4317) and opens `/wall`; `wall serve` remains foreground,
   `wall ensure|status|stop` manage the detached process, `wall list` returns

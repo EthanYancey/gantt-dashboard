@@ -12,14 +12,14 @@
 | `$GD goal inspect --home "$PWD" --json` | 只读检查目标确认状态 |
 | `$GD goal confirm --home "$PWD" --confirm` | 保存已确认的 `GOAL.md` |
 | `$GD sync --home "$PWD"` | 重新扫描已配置证据并执行门禁更新 |
-| `$GD ensure --home "$PWD" --json` | 启动或复用本地看板 |
+| `$GD ensure --home "$PWD" --json` | 打开或复用单项目详情看板 |
 | `$GD doctor --home "$PWD" --json` | 只读检查环境 |
 | `$GD export html --home "$PWD" --out status.html` | 写出可交互离线报告 |
 | `$GD export png --home "$PWD" --out status.png` | 写出 PNG 报告 |
 | `$GD export pdf --home "$PWD" --out status.pdf` | 写出 PDF 报告 |
 | `$GD export pptx --home "$PWD" --out status.pptx` | 写出可编辑幻灯片 |
 | `$GD stop --home "$PWD"` | 停止项目看板服务 |
-| `$GD wall` | 确保一个后台本机回环墙服务就绪并在浏览器打开 |
+| `$GD wall` | 优先打开进展墙总览（自动登记当前目录下的已追踪项目） |
 | `$GD wall ensure [--no-open]` | 启动或复用后台墙服务 |
 | `$GD wall status [--json]` | 查看后台墙进程状态 |
 | `$GD wall stop` | 停止受管墙进程并清理运行注册表 |
@@ -40,7 +40,7 @@
 | `$GD event --type activity --task ID --summary "Evidence" --home "$PWD"` | 记录明确证据 |
 | `$GD remove task ID --confirm --home "$PWD"` | 删除已确认的空任务 |
 
-本地追踪在已登记项目中最多支持 10 个活跃目标和每目标最多 50 个任务。月付和年付最多 5 个活跃分享目标，每条链接只包含 1 个目标。旧版本中已超过限制的目标与任务保持可读、可编辑；回落到限制内之前，只阻止新增目标或额外任务。
+本地追踪在已登记项目中最多支持 10 个活跃目标和每目标最多 50 个任务。付费方案最多 10 个活跃分享目标，每条链接只包含 1 个目标。旧版本中已超过限制的目标与任务保持可读、可编辑；回落到限制内之前，只阻止新增目标或额外任务。追踪开始、计划确认、版本更新和用户查看进展时，默认先打开进展墙总览；`ensure` 用于单项目详情看板。
 
 ## 五步工作流
 

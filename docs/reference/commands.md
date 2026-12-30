@@ -12,14 +12,14 @@ Every command also works through `npx gantt-dashboard@latest`.
 | `$GD goal inspect --home "$PWD" --json` | Read-only goal confirmation check |
 | `$GD goal confirm --home "$PWD" --confirm` | Save the confirmed `GOAL.md` |
 | `$GD sync --home "$PWD"` | Rescan configured evidence and apply gated updates |
-| `$GD ensure --home "$PWD" --json` | Start or reuse the local dashboard |
+| `$GD ensure --home "$PWD" --json` | Open or reuse the single-project detail dashboard |
 | `$GD doctor --home "$PWD" --json` | Read-only setup health check |
 | `$GD export html --home "$PWD" --out status.html` | Write an interactive offline report |
 | `$GD export png --home "$PWD" --out status.png` | Write a PNG report |
 | `$GD export pdf --home "$PWD" --out status.pdf` | Write a PDF report |
 | `$GD export pptx --home "$PWD" --out status.pptx` | Write editable slides |
 | `$GD stop --home "$PWD"` | Stop the project dashboard server |
-| `$GD wall` | Ensure one detached loopback wall service and open it in the browser |
+| `$GD wall` | Open the progress wall overview first (auto-registers a tracked project from the current directory) |
 | `$GD wall ensure [--no-open]` | Start or reuse the detached wall service |
 | `$GD wall status [--json]` | Report detached wall process state |
 | `$GD wall stop` | Stop the managed wall process and clean its runtime registry |
@@ -40,7 +40,7 @@ Every command also works through `npx gantt-dashboard@latest`.
 | `$GD event --type activity --task ID --summary "Evidence" --home "$PWD"` | Record explicit evidence |
 | `$GD remove task ID --confirm --home "$PWD"` | Remove a confirmed empty task |
 
-Local tracking accepts at most 10 active goals across registered projects and at most 50 tasks per goal. Monthly and annual plans allow at most 5 active share goals, one goal per link. Legacy goals above these limits stay readable and editable; only new goals or extra tasks are blocked until the data is back within the limit.
+Local tracking accepts at most 10 active goals across registered projects and at most 50 tasks per goal. Paid plans allow at most 10 active share goals, one goal per link. Legacy goals above these limits stay readable and editable; only new goals or extra tasks are blocked until the data is back within the limit. The progress wall is the default overview entry after tracking, plan confirmation, updates, and progress requests; `ensure` is the single-project detail view.
 
 ## Five-step workflow
 

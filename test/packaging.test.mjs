@@ -404,7 +404,7 @@ test('packaging includes skill metadata, license, docs, CI, example, and preview
   assert.equal(fs.existsSync(path.join(ROOT, 'demo/index.html')), true);
   assert.equal(fs.existsSync(path.join(ROOT, 'assets/dashboard-preview.png')), false);
 
-  const readmePreviewAssets = ['assets/dashboard-preview.webp'];
+  const readmePreviewAssets = ['assets/dashboard-preview.webp', 'assets/wall-preview.webp'];
   let readmePreviewBytes = 0;
   for (const asset of readmePreviewAssets) {
     const fullPath = path.join(ROOT, asset);
@@ -459,9 +459,9 @@ test('README language tabs switch between complete English and Chinese versions'
   assert.deepEqual(english.match(/\p{Script=Han}+/gu) ?? [], ['简体中文']);
   assert.match(chinese, /让目标不跑偏，让进展看得懂，让完成日期有依据。/);
   assert.ok(english.trimEnd().split('\n').length >= 180);
-  assert.ok(english.trimEnd().split('\n').length <= 220);
+  assert.ok(english.trimEnd().split('\n').length <= 240);
   assert.ok(chinese.trimEnd().split('\n').length >= 180);
-  assert.ok(chinese.trimEnd().split('\n').length <= 220);
+  assert.ok(chinese.trimEnd().split('\n').length <= 240);
   const escapedVersion = pkg.version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   assert.match(english, new RegExp(`Verified in \\*\\*v${escapedVersion}\\*\\*`));
   assert.match(chinese, new RegExp(`已在 \\*\\*v${escapedVersion}\\*\\* 上验证`));

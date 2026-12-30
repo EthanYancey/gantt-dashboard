@@ -20,6 +20,10 @@
   <a href="assets/dashboard-preview.webp"><img src="assets/dashboard-preview.webp" width="860" alt="Gantt Dashboard 展示目标总览、阶段进度、任务泳道、计时和预计完成日期"></a>
 </p>
 
+<p align="center">
+  <a href="assets/wall-preview.webp"><img src="assets/wall-preview.webp" width="860" alt="Gantt Dashboard 进展墙把活跃目标像衣物一样挂在两条晾衣绳上"></a>
+</p>
+
 > **默认私有，明确分享时才加密上传。**
 > 本地追踪只绑定 `127.0.0.1`，无需账号、CDN、遥测或上传。只有你明确确认分享后，快照才会在本机用 AES-256-GCM 加密再上传；密钥留在 URL fragment 中，不会发送给 Relay。
 
@@ -64,6 +68,7 @@ First confirm the goal, scope, and acceptance criteria with me, then prepare the
 - 可见目标不超过 5 个时隐藏空的第二条晾衣绳；第一条晾衣绳即使没有目标也始终显示。
 - 预览抽屉区分项目上下文和确认目标；长目标采用易读正文排版，不再使用超大粗体标题。
 - 衣物采用漫画描边、织物渐变、褶皱、高光、缝线和材质细节；晾衣绳按每件衣物重量局部下坠，衣夹跟随绳线高度。
+- **一屏总览多个目标。** 进展墙为每个活跃目标提供一张“衣物”卡片，显示进度、当前阶段，并在预览抽屉里直接完成打开看板、结束追踪或撤销操作，不必逐个打开项目。付费会员可将墙面同步到端到端加密的云墙实现多设备查看；免费版只在本机。
 - **实时视图与离线导出。** 本地看板自动刷新，并可导出 HTML、PNG、PDF 和可编辑 PPTX。
 - **明确确认的加密分享。** 查看者打开只读页面，无需账号，并在浏览器中使用 URL 密钥解密。
 

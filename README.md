@@ -20,6 +20,10 @@
   <a href="assets/dashboard-preview.webp"><img src="assets/dashboard-preview.webp" width="860" alt="Gantt Dashboard showing the goal overview, stage progress, task lanes, timers, and expected finish date"></a>
 </p>
 
+<p align="center">
+  <a href="assets/wall-preview.webp"><img src="assets/wall-preview.webp" width="860" alt="Gantt Dashboard progress wall hanging active goals as clothes on two clotheslines"></a>
+</p>
+
 > **Private by default. Encrypted when shared.**
 > Local tracking binds `127.0.0.1` and needs no account, CDN, telemetry, or upload. An explicit share is encrypted locally with AES-256-GCM before upload; the key stays in the URL fragment and never reaches Relay.
 
@@ -64,6 +68,7 @@ First confirm the goal, scope, and acceptance criteria with me, then prepare the
 - An unused second clothesline hides when five or fewer goals are visible; the first clothesline stays visible even when the wall is empty.
 - Preview drawer typography separates project context from the confirmed outcome; long goals use readable body copy instead of oversized bold headings.
 - Garments use comic-style ink outlines, woven colour gradients, folds, highlights, stitching and recognisable material details. Ropes sag under per-garment weight, and pegs follow the local rope curve.
+- **At-a-glance multi-goal overview.** The progress wall gives every active goal one hanging card with progress, current stage, and a preview drawer for quick actions—open the board, close tracking, or undo—without opening each project. Paid members can sync the wall to an end-to-end encrypted cloud wall across devices; free tracking stays local.
 - **Live view and offline exports.** The local dashboard refreshes automatically and exports HTML, PNG, PDF, and editable PPTX.
 - **Explicit encrypted sharing.** Viewers open a read-only page, need no account, and decrypt in their browser with the URL key.
 

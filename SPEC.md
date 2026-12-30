@@ -3049,7 +3049,7 @@ package manifest/tests. The single README preview stays local and WebP.
 - `PUT /api/wall/snapshot` uses an optimistic `revision` lock. A stale revision
   returns `409 wall_revision_conflict`; the client then offers either download
   cloud or overwrite cloud, and the Relay never silently overwrites.
-- The wall's `同步云墙` button opens the hosted quota page for email sign-in.
+- The wall's `云链接` button opens the hosted quota page for email sign-in.
   Its `gd-session-sync` flow sends a one-time local connect code back to the
   loopback wall; `POST /api/wall/cloud-connect` exchanges that code with the
   Relay, stores the owner session locally, and runs the encrypted wall sync.

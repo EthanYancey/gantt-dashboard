@@ -175,13 +175,14 @@ test('sync wall button opens the hosted quota email login when the browser is si
     });
     server = await startWallServer({ root: wallRoot, port: 0, open: false });
     await page.goto(server.url);
-    await expect(page.locator('#cloud-sync')).toHaveText('同步云墙');
+    await expect(page.locator('#cloud-sync')).toHaveText('云链接');
     const popupPromise = page.waitForEvent('popup');
     await page.locator('#cloud-sync').click();
     const popup = await popupPromise;
     await popup.waitForURL('https://seekskills.online/quota/');
     await expect(popup.locator('h1')).toHaveText('登录分享邮箱');
     await expect(page.locator('#cloud-status')).toContainText('请在打开的页面登录邮箱');
+    await expect(page.locator('#cloud-status')).toContainText('云链接');
     expect(loginPageRequested).toBe(true);
     expect(quotaNavigations).toBe(2);
     expect(syncRequest?.referer).toBeNull();

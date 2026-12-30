@@ -68,7 +68,7 @@ First confirm the goal, scope, and acceptance criteria with me, then prepare the
 - An unused second clothesline hides when five or fewer goals are visible; the first clothesline stays visible even when the wall is empty.
 - Preview drawer typography separates project context from the confirmed outcome; long goals use readable body copy instead of oversized bold headings.
 - Garments use comic-style ink outlines, woven colour gradients, folds, highlights, stitching and recognisable material details. Ropes sag under per-garment weight, and pegs follow the local rope curve.
-- **At-a-glance multi-goal overview.** The progress wall gives every active goal one hanging card with progress, current stage, and a preview drawer for quick actions—open the board, close tracking, or undo—without opening each project. Paid members can sync the wall to an end-to-end encrypted cloud wall across devices; free tracking stays local. Click **Sync cloud wall** on the wall to open `seekskills.online/quota` and sign in with email; a signed-in browser transfers a one-time local connection code and syncs the encrypted wall.
+- **At-a-glance multi-goal overview.** The progress wall gives every active goal one hanging card with progress, current stage, and a preview drawer for quick actions—open the board, close tracking, or undo—without opening each project. Paid members can sync the wall to an end-to-end encrypted cloud wall across devices; free tracking stays local. Click **Cloud link** on the wall to open `seekskills.online/quota` and sign in with email; a signed-in browser transfers a one-time local connection code and syncs the encrypted wall.
 - **Live view and offline exports.** The local dashboard refreshes automatically and exports HTML, PNG, PDF, and editable PPTX.
 - **Explicit encrypted sharing.** Viewers open a read-only page, need no account, and decrypt in their browser with the URL key.
 
@@ -192,7 +192,7 @@ Account, plans, local targets, bills, checkout, refund, and payment disclosure a
 
 ## Verified evidence
 
-Verified in **v4.1.3** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
+Verified in **v4.1.4** on macOS arm64 + Node.js 26, with GitHub Actions on Node.js 20, 22, and 24.
 
 | Area | Verified evidence | Scope |
 |---|---|---|

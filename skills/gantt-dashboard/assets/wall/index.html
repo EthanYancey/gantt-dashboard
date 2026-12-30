@@ -74,13 +74,35 @@
     .filter .count { font-size: 12px; font-weight: 700; color: var(--faint); font-variant-numeric: tabular-nums; }
     .filter.is-active .count { color: var(--brand); }
 
-    .local-state { margin-left: auto; display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 13px; font-weight: 550; white-space: nowrap; flex: 0 0 auto; }
-    .local-state svg { width: 14px; height: 14px; color: var(--success); }
-    .local-state .dot-sep { color: #a6b4ba; margin: 0 2px; }
-    .cloud-sync { border: 1px solid #d6dfe2; background: #fff; color: #344a54; border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 12px; font-weight: 650; cursor: pointer; }
-    .cloud-sync:hover { background: #fff3ee; border-color: #ebc4b8; color: #933a2d; }
-    .cloud-status { color: var(--muted); font-size: 12px; }
+    .topbar-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+    .pill { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 11px; border: 1px solid var(--line-soft); border-radius: 999px; background: #fff; color: var(--muted); font-size: 12px; font-weight: 700; white-space: nowrap; }
+    .pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--success); box-shadow: 0 0 0 4px rgba(47, 143, 107, 0.14); }
+    .pill.is-reconnecting::before { background: #c58a25; box-shadow: 0 0 0 4px rgba(197, 138, 37, 0.14); }
+    .segmented { display: inline-flex; align-items: center; gap: 3px; padding: 3px; border: 1px solid var(--line-soft); border-radius: 11px; background: #fff; }
+    .segmented button { border: 0; border-radius: 8px; padding: 6px 9px; background: transparent; color: var(--muted); font-size: 12px; font-weight: 700; cursor: pointer; transition: background 0.14s ease, color 0.14s ease; }
+    .segmented button:hover { background: var(--wash, #eef3f2); color: var(--ink); }
+    .segmented button[aria-pressed="true"] { background: var(--brand); color: #fff; }
+    .share-open-button { min-height: 32px; padding: 0 12px; border: 1px solid rgba(49, 87, 255, 0.32); border-radius: 10px; background: rgba(49, 87, 255, 0.08); color: var(--brand); font-size: 12px; font-weight: 760; cursor: pointer; white-space: nowrap; transition: background 0.14s ease; }
+    .share-open-button:hover { background: rgba(49, 87, 255, 0.14); }
+    .cloud-status { color: var(--muted); font-size: 12.5px; line-height: 19px; }
     .cloud-status:empty { display: none; }
+
+    /* Share dialog */
+    .wall-share-dialog { border: 0; padding: 0; background: transparent; color: var(--ink); width: auto; max-width: none; }
+    .wall-share-dialog::backdrop { background: rgba(18, 31, 39, 0.42); backdrop-filter: blur(6px); }
+    .wall-share-card { width: min(460px, calc(100vw - 32px)); padding: 26px 26px 22px; border: 1px solid rgba(27, 40, 48, 0.1); border-radius: 24px; background: var(--surface, #fff); box-shadow: 0 24px 70px rgba(24, 37, 44, 0.24); }
+    .wall-share-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+    .wall-share-kicker { margin: 0 0 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.055em; color: var(--brand); }
+    .wall-share-head h2 { margin: 0; font-size: 22px; line-height: 28px; font-weight: 740; letter-spacing: -0.012em; }
+    .wall-share-close { width: 32px; height: 32px; border: 0; border-radius: 50%; background: #f1f4f5; color: #61747c; display: grid; place-items: center; cursor: pointer; flex: 0 0 auto; }
+    .wall-share-close:hover { background: #e7eced; color: var(--ink); }
+    .wall-share-close svg { width: 16px; height: 16px; }
+    .wall-share-copy { margin: 16px 0 0; font-size: 13.5px; line-height: 22px; color: #586d77; }
+    .wall-share-cloud-row { margin-top: 18px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+    .share-cloud-button { height: 42px; padding: 0 18px; border: 1px solid var(--brand); border-radius: 12px; background: var(--brand); color: #fff; font-size: 13.5px; font-weight: 680; cursor: pointer; transition: background 0.16s ease, border-color 0.16s ease; }
+    .share-cloud-button:hover { background: var(--brand-deep); border-color: var(--brand-deep); }
+    .share-cloud-button:disabled { opacity: 0.58; cursor: default; }
+    .wall-share-foot { margin: 16px 0 0; padding-top: 14px; border-top: 1px solid var(--line-soft); font-size: 12px; line-height: 18px; color: var(--faint); }
 
     /* Wall */
     .wall {
@@ -303,16 +325,33 @@
       .brand-word { font-size: 17px; }
       .filters { gap: 2px; padding: 3px; }
       .filter { padding: 0 10px; font-size: 13px; }
-      .local-state { gap: 5px; font-size: 12px; }
-      .local-state .sync-label, .local-state .dot-sep { display: none; }
-      .cloud-sync { padding: 5px 10px; }
+      .topbar-actions { gap: 6px; }
+      .pill { min-height: 30px; padding: 3px 9px; }
+      .segmented button { padding: 5px 8px; }
+      .share-open-button { min-height: 30px; padding: 0 10px; }
+    }
+
+    @media (max-width: 920px) {
+      .topbar { gap: 10px; padding: 0 16px; }
+      .brand { gap: 7px; }
+      .brand-word { font-size: 15px; }
+      .filters { gap: 1px; padding: 2px; }
+      .filter { padding: 0 7px; font-size: 12px; gap: 4px; }
+      .topbar-actions { gap: 5px; }
+      .pill { padding: 3px 8px; }
+      .segmented button { padding: 5px 6px; }
+      .share-open-button { padding: 0 8px; }
+    }
+
+    @media (max-width: 800px) {
+      .brand-word, .brand-divider { display: none; }
     }
 
     @media (max-width: 720px) {
       .topbar { gap: 10px; padding: 0 12px; }
       .brand { min-width: 0; gap: 7px; }
       .brand-mark { width: 30px; height: 30px; flex: 0 0 auto; }
-      .brand-word, .brand-divider, .local-state { display: none; }
+      .brand-word, .brand-divider, .language-switch { display: none; }
       .page-name { font-size: 15px; white-space: nowrap; }
       .filters { margin-left: auto; padding: 3px; gap: 2px; }
       .filter { height: 32px; padding: 0 8px; font-size: 12.5px; gap: 4px; border-radius: 9px; white-space: nowrap; }
@@ -334,7 +373,7 @@
 <body>
   <div class="app" id="app">
     <header class="topbar">
-      <div class="brand" aria-label="Gantt Dashboard 进展墙">
+      <div class="brand" aria-label="Gantt Dashboard 进展墙" data-i18n-aria="brand_aria">
         <svg class="brand-mark" viewBox="0 0 68 68" aria-hidden="true">
           <rect x="0" y="0" width="68" height="68" rx="20" fill="#3157ff"/>
           <rect x="17" y="17" width="34" height="6" rx="3" fill="#fff"/>
@@ -343,18 +382,20 @@
         </svg>
         <div class="brand-word"><b>Gantt</b><span>Dashboard</span></div>
         <span class="brand-divider" aria-hidden="true"></span>
-        <span class="page-name">进展墙</span>
+        <span class="page-name" data-i18n="page_name">进展墙</span>
       </div>
-      <nav class="filters" aria-label="筛选项目">
-        <button class="filter is-active" data-filter="all">全部 <span class="count" data-count="all">6</span></button>
-        <button class="filter" data-filter="attention">需关注 <span class="count" data-count="attention">2</span></button>
-        <button class="filter" data-filter="pending">待确认 <span class="count" data-count="pending">1</span></button>
+      <nav class="filters" aria-label="筛选项目" data-i18n-aria="filters_aria">
+        <button class="filter is-active" data-filter="all"><span data-i18n="filter_all">全部</span> <span class="count" data-count="all">6</span></button>
+        <button class="filter" data-filter="attention"><span data-i18n="filter_attention">需关注</span> <span class="count" data-count="attention">2</span></button>
+        <button class="filter" data-filter="pending"><span data-i18n="filter_pending">待确认</span> <span class="count" data-count="pending">1</span></button>
       </nav>
-      <div class="local-state">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
-        <span class="local-only">仅在本机</span><span class="dot-sep">·</span><span class="sync-label">刚刚同步</span>
-        <button class="cloud-sync" id="cloud-sync" type="button">云链接</button>
-        <span class="cloud-status" id="cloud-status"></span>
+      <div class="topbar-actions">
+        <span class="pill is-live" id="connection-pill"><span id="connection-label">实时</span></span>
+        <div class="segmented language-switch" role="group" aria-label="Language" data-i18n-aria="language">
+          <button type="button" id="wall-lang-en" aria-pressed="false">EN</button>
+          <button type="button" id="wall-lang-zh" aria-pressed="true">中文</button>
+        </div>
+        <button type="button" class="share-open-button" id="wall-share-open" aria-haspopup="dialog" aria-controls="wall-share-dialog" data-i18n="share">分享</button>
       </div>
     </header>
 
@@ -373,7 +414,7 @@
         <div class="garments" id="garments"></div>
       </div>
 
-      <section class="rail" id="summary-rail" aria-label="进展摘要">
+      <section class="rail" id="summary-rail" aria-label="进展摘要" data-i18n-aria="rail_aria">
         <div class="rail-summary">
           <div class="rail-total" id="rail-total">6 件在跟进</div>
           <div class="rail-sub" id="rail-sub">2 件需要留意 · 1 个阻塞，1 条建议待确认</div>
@@ -381,23 +422,43 @@
         <div class="rail-divider" aria-hidden="true"></div>
         <div class="rail-event"><span class="rail-event-dot" aria-hidden="true"></span><span id="rail-event">2 分钟前 · 拾光相册更新了进度</span></div>
         <div class="rail-hints" aria-hidden="true">
-          <span class="hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 7v4"/></svg><span><b>悬停</b> 快捷操作</span></span>
-          <span class="hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4v8l2.5 1.8V20h4v-3.2L17 14V4"/><path d="M8 8h9"/></svg><span><b>点击</b> 预览进展</span></span>
+          <span class="hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 7v4"/></svg><span><b data-i18n="hint_hover_b">悬停</b><span data-i18n="hint_hover"> 快捷操作</span></span></span>
+          <span class="hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4v8l2.5 1.8V20h4v-3.2L17 14V4"/><path d="M8 8h9"/></svg><span><b data-i18n="hint_click_b">点击</b><span data-i18n="hint_click"> 预览进展</span></span></span>
         </div>
       </section>
 
       <div class="toast" id="toast" role="status" aria-live="polite">
         <svg class="toast-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.3 2.3 4.8-5"/></svg>
         <span id="toast-text"></span>
-        <button class="toast-undo" id="toast-undo" type="button">撤销</button>
+        <button class="toast-undo" id="toast-undo" type="button" data-i18n="toast_undo">撤销</button>
       </div>
     </main>
 
-    <aside class="drawer" id="drawer" aria-hidden="true" aria-label="项目预览">
+    <dialog class="wall-share-dialog" id="wall-share-dialog" aria-labelledby="wall-share-title">
+      <div class="wall-share-card">
+        <header class="wall-share-head">
+          <div>
+            <p class="wall-share-kicker" data-i18n="share_kicker">加密云墙</p>
+            <h2 id="wall-share-title" data-i18n="share_title">分享进展</h2>
+          </div>
+          <button class="wall-share-close" id="wall-share-close" type="button" aria-label="关闭" data-i18n-aria="close">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </header>
+        <p class="wall-share-copy" data-i18n="share_copy">把进展墙同步到端到端加密的云墙，在多设备上查看。通过邮箱登录后即可同步。</p>
+        <div class="wall-share-cloud-row">
+          <button class="share-cloud-button" id="cloud-sync" type="button" data-i18n="cloud_link">云链接</button>
+          <span class="cloud-status" id="cloud-status" role="status"></span>
+        </div>
+        <p class="wall-share-foot" data-i18n="share_foot">免费版仍可仅在本机使用；会员支持端到端加密云墙同步。</p>
+      </div>
+    </dialog>
+
+    <aside class="drawer" id="drawer" aria-hidden="true" aria-label="项目预览" data-i18n-aria="drawer_aria">
       <div class="drawer-top">
         <div class="drawer-mark" id="drawer-mark" aria-hidden="true"></div>
-        <div class="drawer-id"><span class="drawer-overline">目标预览</span><span class="drawer-project" id="drawer-project"></span></div>
-        <button class="drawer-close" id="drawer-close" type="button" aria-label="关闭预览">
+        <div class="drawer-id"><span class="drawer-overline" data-i18n="drawer_overline">目标预览</span><span class="drawer-project" id="drawer-project"></span></div>
+        <button class="drawer-close" id="drawer-close" type="button" aria-label="关闭预览" data-i18n-aria="drawer_close">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
         </button>
       </div>
@@ -406,26 +467,26 @@
         <div class="drawer-status-row"><span class="status-pill"><i></i><span id="drawer-status"></span></span><span class="eta-note" id="drawer-eta-short"></span></div>
         <p class="drawer-summary" id="drawer-summary"></p>
         <div class="drawer-progress">
-          <div class="drawer-progress-head"><span class="drawer-big" id="drawer-progress"></span><span class="drawer-progress-label">已完成</span></div>
+          <div class="drawer-progress-head"><span class="drawer-big" id="drawer-progress"></span><span class="drawer-progress-label" data-i18n="drawer_completed">已完成</span></div>
           <div class="drawer-track"><span id="drawer-fill"></span></div>
           <div class="drawer-facts">
-            <div class="fact"><small>当前阶段</small><b id="drawer-stage"></b></div>
-            <div class="fact"><small>预计完成</small><b id="drawer-eta"></b></div>
+            <div class="fact"><small data-i18n="drawer_stage">当前阶段</small><b id="drawer-stage"></b></div>
+            <div class="fact"><small data-i18n="drawer_eta">预计完成</small><b id="drawer-eta"></b></div>
           </div>
         </div>
         <div class="focus-box">
           <h3 id="drawer-focus-title"></h3>
           <p class="focus-text" id="drawer-focus-text"></p>
-          <div class="next-step"><small>下一步</small><p id="drawer-next"></p></div>
+          <div class="next-step"><small data-i18n="drawer_next">下一步</small><p id="drawer-next"></p></div>
         </div>
         <div class="evidence">
           <div class="evidence-row">
             <span class="evidence-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></svg></span>
-            <div class="evidence-copy"><small>最近证据</small><span id="drawer-evidence"></span></div>
+            <div class="evidence-copy"><small data-i18n="drawer_evidence">最近证据</small><span id="drawer-evidence"></span></div>
           </div>
           <div class="evidence-row">
             <span class="evidence-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 13.6-5.7L20 8.6M20 4v4.6h-4.6"/><path d="M20 12a8 8 0 0 1-13.6 5.7L4 15.4M4 20v-4.6h4.6"/></svg></span>
-            <div class="evidence-copy"><small>建议</small><span id="drawer-suggestion"></span></div>
+            <div class="evidence-copy"><small data-i18n="drawer_suggestion">建议</small><span id="drawer-suggestion"></span></div>
           </div>
         </div>
       </div>
@@ -433,14 +494,14 @@
         <div class="drawer-actions">
           <button class="btn btn-primary" id="open-board" type="button">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 5h5v5M19 5l-8 8"/><path d="M19 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h4"/></svg>
-            打开完整看板
+            <span data-i18n="open_board">打开完整看板</span>
           </button>
           <button class="btn btn-quiet" id="end-tracking" type="button">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5a2 2 0 1 1 2 2c-1.2.2-2 1.1-2 2.3"/><path d="M3 13h18l-3.4 7H6.4z"/><path d="m9.5 16.5 5 3.5"/></svg>
-            结束跟踪
+            <span data-i18n="end_tracking">结束跟踪</span>
           </button>
         </div>
-        <p class="foot-note">结束只把衣服取下，目标、任务与证据都会保留，可随时撤销。</p>
+        <p class="foot-note" data-i18n="foot_note">结束只把衣服取下，目标、任务与证据都会保留，可随时撤销。</p>
       </div>
     </aside>
 
@@ -654,6 +715,199 @@
       return copy;
     }
 
+    const WALL_LANG_KEY = 'gantt-wall-lang';
+    const I18N = {
+      zh: {
+        page_title: '进展墙 · Gantt Dashboard',
+        brand_aria: 'Gantt Dashboard 进展墙',
+        page_name: '进展墙',
+        filters_aria: '筛选项目',
+        filter_all: '全部', filter_attention: '需关注', filter_pending: '待确认',
+        live: '实时', reconnecting: '重连中', language: '语言',
+        share: '分享', share_kicker: '加密云墙', share_title: '分享进展',
+        share_copy: '把进展墙同步到端到端加密的云墙，在多设备上查看。通过邮箱登录后即可同步。',
+        share_foot: '免费版仍可仅在本机使用；会员支持端到端加密云墙同步。',
+        close: '关闭', cloud_link: '云链接',
+        rail_aria: '进展摘要',
+        rail_total: '{total} 件在跟进',
+        rail_sub: '{attention} 件需要留意 · {blocked} 个阻塞，{pending} 条建议待确认',
+        rail_event_loaded: '刚刚 · 已同步本机 {count} 个跟踪中目标',
+        rail_event_over: '旧版数据有 {over} 个目标超出新上限，已完整保留在收纳区',
+        rail_event_load_failed: '无法读取本机进展数据',
+        rail_event_demo: '2 分钟前 · 拾光相册更新了进度',
+        rail_event_removed: '刚刚 · {name}已取下，历史已保留',
+        rail_event_restored: '刚刚 · {name}已恢复跟进',
+        rail_event_added: '刚刚 · {name}开始跟进',
+        hint_hover_b: '悬停', hint_hover: ' 快捷操作',
+        hint_click_b: '点击', hint_click: ' 预览进展',
+        toast_undo: '撤销',
+        toast_empty: '还没有跟踪中的目标。先在项目中开始追踪，衣服就会挂上来。',
+        toast_load_failed: '无法读取本机进展墙数据，请确认本机服务已启动。',
+        toast_open_board_demo: '将打开「{name}」的完整看板 · 原型示意',
+        toast_open_board_ok: '已打开「{name}」完整看板',
+        toast_open_board_failed: '打开失败：{error}',
+        toast_end_failed: '结束跟踪失败：{error}',
+        toast_ended: '已结束对「{name}」的跟踪 · 历史已保留',
+        toast_undo_failed: '撤销失败：{error}',
+        toast_restored: '已恢复对「{name}」的跟踪',
+        toast_action_failed: '本机请求失败。',
+        toast_connection_failed: '无法连接本机进展墙服务。',
+        drawer_aria: '项目预览', drawer_overline: '目标预览', drawer_close: '关闭预览',
+        drawer_completed: '已完成', drawer_stage: '当前阶段', drawer_eta: '预计完成',
+        drawer_next: '下一步', drawer_evidence: '最近证据', drawer_suggestion: '建议',
+        open_board: '打开完整看板', end_tracking: '结束跟踪',
+        foot_note: '结束只把衣服取下，目标、任务与证据都会保留，可随时撤销。',
+        quick_actions_aria: '{name}快捷操作',
+        quick_preview: '预览', quick_board: '看板', quick_end: '结束',
+        card_aria: '{name}（{art}），{progress}%，{status}。点击查看详情。',
+        laundry_sheet: '被单', laundry_trousers: '长裤', laundry_towel: '毛巾',
+        laundry_puffer: '羽绒服', laundry_shorts: '短裤', laundry_dress: '连衣裙',
+        status_blocked: '阻塞', status_pending: '待确认', status_review: '等待验收',
+        status_active: '进行中', status_new: '新跟进',
+        status_blocked_n: '阻塞 {n} 项', status_pending_n: '待确认 {n} 条',
+        eta_tasks: '{completed}/{total} 任务',
+        eta_note: '{completed}/{total} 任务 · 单目标上限 {limit}',
+        summary_current: '当前在「{stage}」阶段。剩余 {remaining} 项任务，其中 {inProgress} 项进行中{blocked}。',
+        blocked_extra: '，{blocked} 项阻塞',
+        focus_blocked: '现在卡在哪', focus_pending: '待确认建议', focus_current: '当前重点',
+        focus_blocked_text: '有 {blocked} 项任务阻塞，请到完整看板查看。',
+        focus_pending_text: '有 {pending} 条建议待确认。',
+        focus_current_text: '继续推进「{stage}」阶段。',
+        next_view: '到完整看板查看剩余 {remaining} 项任务与下一步。',
+        evidence_recent: '最近更新 {time}',
+        suggestion_pending: '{pending} 条待确认建议', suggestion_none: '无待确认建议',
+        time_unknown: '时间未知', time_just_now: '刚刚',
+        time_minutes: '{n} 分钟前', time_hours: '{n} 小时前', time_days: '{n} 天前',
+        cloud_synced: '已同步云墙', cloud_disconnected: '未连接云端',
+        cloud_free: '免费版仅本机', cloud_conflict: '云墙版本冲突',
+        cloud_key_mismatch: '云墙密钥不匹配', cloud_done: '同步完成',
+        cloud_popup_blocked: '请允许浏览器弹窗后重试',
+        cloud_popup_failed: '无法打开订阅额度页',
+        cloud_opening: '正在打开订阅额度页…',
+        cloud_login_retry: '请在 {url} 登录邮箱后重试',
+        cloud_login_hint: '请在打开的页面登录邮箱，完成后再次点击「云链接」',
+        cloud_login_open: '请打开 {url} 登录邮箱',
+        cloud_syncing: '正在同步云墙…',
+        cloud_sync_failed: '云墙同步失败',
+        cloud_session_failed: '无法读取浏览器登录状态',
+      },
+      en: {
+        page_title: 'Progress wall · Gantt Dashboard',
+        brand_aria: 'Gantt Dashboard progress wall',
+        page_name: 'Progress wall',
+        filters_aria: 'Filter projects',
+        filter_all: 'All', filter_attention: 'Needs attention', filter_pending: 'Pending',
+        live: 'Live', reconnecting: 'Reconnecting', language: 'Language',
+        share: 'Share', share_kicker: 'Encrypted cloud wall', share_title: 'Share progress',
+        share_copy: 'Sync the wall to an end-to-end encrypted cloud wall and view it across devices. Sign in with email to sync.',
+        share_foot: 'Free tracking stays local. Membership adds end-to-end encrypted cloud wall sync.',
+        close: 'Close', cloud_link: 'Cloud link',
+        rail_aria: 'Progress summary',
+        rail_total: '{total} tracked',
+        rail_sub: '{attention} need attention · {blocked} blocked, {pending} pending suggestions',
+        rail_event_loaded: 'Just now · Synced {count} local tracked goals',
+        rail_event_over: 'Legacy data has {over} goals above the new limit; all preserved in overflow',
+        rail_event_load_failed: 'Could not read local progress data',
+        rail_event_demo: '2 minutes ago · Demo progress updated',
+        rail_event_removed: 'Just now · {name} taken down; history kept',
+        rail_event_restored: 'Just now · {name} restored',
+        rail_event_added: 'Just now · {name} started tracking',
+        hint_hover_b: 'Hover', hint_hover: ' quick actions',
+        hint_click_b: 'Click', hint_click: ' preview progress',
+        toast_undo: 'Undo',
+        toast_empty: 'No tracked goals yet. Start tracking in a project and its garment will hang here.',
+        toast_load_failed: 'Could not read local wall data. Check that the local service is running.',
+        toast_open_board_demo: 'Opening {name} full board · prototype demo',
+        toast_open_board_ok: 'Opened {name} full board',
+        toast_open_board_failed: 'Open failed: {error}',
+        toast_end_failed: 'Stop tracking failed: {error}',
+        toast_ended: 'Stopped tracking {name} · history kept',
+        toast_undo_failed: 'Undo failed: {error}',
+        toast_restored: 'Restored tracking for {name}',
+        toast_action_failed: 'Local request failed.',
+        toast_connection_failed: 'Cannot reach the local wall service.',
+        drawer_aria: 'Project preview', drawer_overline: 'Goal preview', drawer_close: 'Close preview',
+        drawer_completed: 'completed', drawer_stage: 'Current stage', drawer_eta: 'Expected finish',
+        drawer_next: 'Next step', drawer_evidence: 'Recent evidence', drawer_suggestion: 'Suggestion',
+        open_board: 'Open full board', end_tracking: 'End tracking',
+        foot_note: 'Ending tracking only takes the garment down. Goals, tasks, and evidence stay and can be restored.',
+        quick_actions_aria: '{name} quick actions',
+        quick_preview: 'Preview', quick_board: 'Board', quick_end: 'End',
+        card_aria: '{name} ({art}), {progress}%, {status}. Click for details.',
+        laundry_sheet: 'Sheet', laundry_trousers: 'Trousers', laundry_towel: 'Towel',
+        laundry_puffer: 'Puffer jacket', laundry_shorts: 'Shorts', laundry_dress: 'Dress',
+        status_blocked: 'Blocked', status_pending: 'Pending', status_review: 'Awaiting review',
+        status_active: 'In progress', status_new: 'New',
+        status_blocked_n: 'Blocked {n}', status_pending_n: 'Pending {n}',
+        eta_tasks: '{completed}/{total} tasks',
+        eta_note: '{completed}/{total} tasks · up to {limit} tasks per goal',
+        summary_current: 'Currently in "{stage}". Remaining tasks: {remaining}; in progress: {inProgress}{blocked}.',
+        blocked_extra: '; blocked: {blocked}',
+        focus_blocked: 'Blocked now', focus_pending: 'Suggestions to confirm', focus_current: 'Current focus',
+        focus_blocked_text: 'Blocked tasks: {blocked}. Open the full board for details.',
+        focus_pending_text: 'Pending suggestions: {pending}.',
+        focus_current_text: 'Continue the "{stage}" stage.',
+        next_view: 'Open the full board for remaining tasks and the next step.',
+        evidence_recent: 'Updated {time}',
+        suggestion_pending: '{pending} suggestions to confirm', suggestion_none: 'No suggestions to confirm',
+        time_unknown: 'Unknown time', time_just_now: 'just now',
+        time_minutes: '{n}m ago', time_hours: '{n}h ago', time_days: '{n}d ago',
+        cloud_synced: 'Cloud wall synced', cloud_disconnected: 'Not connected',
+        cloud_free: 'Free plan stays local', cloud_conflict: 'Cloud wall version conflict',
+        cloud_key_mismatch: 'Cloud wall key mismatch', cloud_done: 'Synced',
+        cloud_popup_blocked: 'Allow browser popups and try again',
+        cloud_popup_failed: 'Could not open the quota page',
+        cloud_opening: 'Opening quota page…',
+        cloud_login_retry: 'Sign in at {url} and try again',
+        cloud_login_hint: 'Sign in on the opened page, then click “Cloud link” again',
+        cloud_login_open: 'Open {url} to sign in',
+        cloud_syncing: 'Syncing cloud wall…',
+        cloud_sync_failed: 'Cloud wall sync failed',
+        cloud_session_failed: 'Could not read browser sign-in state',
+      },
+    };
+    let wallLang = 'zh';
+    try {
+      const storedLang = localStorage.getItem(WALL_LANG_KEY);
+      if (storedLang === 'en' || storedLang === 'zh') wallLang = storedLang;
+    } catch {}
+    let connectionState = 'live';
+    function t(key, vars = {}) {
+      const table = I18N[wallLang] ?? I18N.zh;
+      let text = table[key] ?? I18N.zh[key] ?? key;
+      for (const [name, value] of Object.entries(vars)) {
+        text = text.replaceAll(`{${name}}`, String(value));
+      }
+      return text;
+    }
+    function applyStaticLanguage() {
+      document.documentElement.lang = wallLang === 'zh' ? 'zh-CN' : 'en';
+      document.title = t('page_title');
+      document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
+      document.querySelectorAll('[data-i18n-aria]').forEach((el) => { el.setAttribute('aria-label', t(el.dataset.i18nAria)); });
+      const en = document.getElementById('wall-lang-en');
+      const zh = document.getElementById('wall-lang-zh');
+      if (en) en.setAttribute('aria-pressed', String(wallLang === 'en'));
+      if (zh) zh.setAttribute('aria-pressed', String(wallLang === 'zh'));
+      const pillLabel = document.getElementById('connection-label');
+      if (pillLabel) pillLabel.textContent = t(connectionState === 'live' ? 'live' : 'reconnecting');
+    }
+    function setConnectionState(next) {
+      connectionState = next;
+      const pill = document.getElementById('connection-pill');
+      if (pill) pill.classList.toggle('is-reconnecting', next !== 'live');
+      const label = document.getElementById('connection-label');
+      if (label) label.textContent = t(next === 'live' ? 'live' : 'reconnecting');
+    }
+    function displayStatus(item, short = false) {
+      const value = short ? item.statusShort : item.statusLabel;
+      if (wallLang === 'zh' || !/[\u3400-\u9fff]/.test(String(value ?? ''))) return value;
+      if (item.status === 'blocked') return t('status_blocked');
+      if (item.status === 'pending') return t('status_pending');
+      if (item.status === 'review') return t('status_review');
+      if (item.status === 'new') return t('status_new');
+      return t('status_active');
+    }
     const W = 224;
     const H = 286;
     const ROWS = 2;
@@ -892,6 +1146,11 @@
     function createGarment(item) {
       const art = ART[item.type] || ART.dress;
       const printStyle = `top:${art.print.top}px;left:${art.print.left}px;width:${art.print.width}px;height:${art.print.height == null ? 'auto' : `${art.print.height}px`};`;
+      const artLabel = t(`laundry_${item.type}`) || art.label;
+      const statusShort = displayStatus(item, true);
+      const statusLabel = displayStatus(item, false);
+      const cardAria = t('card_aria', { name: item.name, art: artLabel, progress: item.progress, status: statusLabel });
+      const quickAria = t('quick_actions_aria', { name: item.name });
       const article = document.createElement('article');
       article.className = item.name.length > 16 ? 'garment is-long' : 'garment';
       article.dataset.id = item.id;
@@ -906,10 +1165,10 @@
           <div class="tilt">
             <div class="sway">
               <div class="lift">
-                <button class="card-hit" style="height:${art.height}px" type="button" aria-label="${item.name}（${art.label}），${item.progress}%，${item.statusLabel}。点击查看详情。">
+                <button class="card-hit" style="height:${art.height}px" type="button" aria-label="${cardAria}">
                   <svg class="art-svg" viewBox="${art.viewBox}" aria-hidden="true">${art.draw(item)}</svg>
                   <span class="print ${art.print.compact ? 'is-compact' : ''}" style="${printStyle}">
-                    <span class="status-line ${item.status === 'blocked' ? 'status-blocked' : ''}"><i class="status-dot"></i>${item.statusShort}</span>
+                    <span class="status-line ${item.status === 'blocked' ? 'status-blocked' : ''}"><i class="status-dot"></i>${statusShort}</span>
                     <span class="project-name">${item.name}</span>
                     <span class="stage-line">${item.stage}</span>
                     <span class="progress-area">
@@ -920,10 +1179,10 @@
                 </button>
               </div>
             </div>
-            <div class="quick-actions" role="group" aria-label="${item.name}快捷操作">
-              <button class="quick-btn quick-preview" type="button" data-action="preview">${icons.eye}<span>预览</span></button>
-              <button class="quick-btn quick-board" type="button" data-action="board">${icons.board}<span>看板</span></button>
-              <button class="quick-btn quick-end" type="button" data-action="end">${icons.hangerOff}<span>结束</span></button>
+            <div class="quick-actions" role="group" aria-label="${quickAria}">
+              <button class="quick-btn quick-preview" type="button" data-action="preview">${icons.eye}<span>${t('quick_preview')}</span></button>
+              <button class="quick-btn quick-board" type="button" data-action="board">${icons.board}<span>${t('quick_board')}</span></button>
+              <button class="quick-btn quick-end" type="button" data-action="end">${icons.hangerOff}<span>${t('quick_end')}</span></button>
             </div>
           </div>
         </div>`;
@@ -1126,8 +1385,8 @@
       document.querySelector('[data-count="all"]').textContent = total;
       document.querySelector('[data-count="attention"]').textContent = attention;
       document.querySelector('[data-count="pending"]').textContent = pending;
-      document.getElementById('rail-total').textContent = `${total} 件在跟进`;
-      document.getElementById('rail-sub').textContent = `${attention} 件需要留意 · ${blocked} 个阻塞，${pending} 条建议待确认`;
+      document.getElementById('rail-total').textContent = t('rail_total', { total });
+      document.getElementById('rail-sub').textContent = t('rail_sub', { attention, blocked, pending });
       document.querySelectorAll('.filter').forEach((button) => button.classList.toggle('is-active', button.dataset.filter === state.filter));
     }
 
@@ -1170,7 +1429,7 @@
       const drawerGoal = document.getElementById('drawer-goal');
       drawerGoal.textContent = item.goal;
       drawerGoal.classList.toggle('is-long-goal', String(item.goal ?? '').length > 36);
-      document.getElementById('drawer-status').textContent = item.statusLabel;
+      document.getElementById('drawer-status').textContent = displayStatus(item, false);
       document.getElementById('drawer-eta-short').textContent = item.etaNote;
       document.getElementById('drawer-summary').textContent = item.summary;
       document.getElementById('drawer-progress').innerHTML = `${item.progress}<small>%</small>`;
@@ -1215,10 +1474,10 @@
           body: JSON.stringify({ projectHome: item.projectHome, goalId: item.goalId }),
         });
         const payload = await response.json().catch(() => ({}));
-        if (!response.ok) return { ok: false, error: payload.error || '本机请求失败。' };
+        if (!response.ok) return { ok: false, error: payload.error || t('toast_action_failed') };
         return { ok: true, ...payload };
       } catch {
-        return { ok: false, error: '无法连接本机进展墙服务。' };
+        return { ok: false, error: t('toast_connection_failed') };
       }
     }
 
@@ -1226,11 +1485,11 @@
       const item = state.items.find((entry) => entry.id === id);
       if (!item) return;
       if (demoMode || !servedMode) {
-        showToast(`将打开「${item.name}」的完整看板 · 原型示意`, false);
+        showToast(t('toast_open_board_demo', { name: item.name }), false);
         return;
       }
       const result = await wallAction('/api/wall/open-board', item);
-      showToast(result.ok ? `已打开「${item.name}」完整看板` : `打开失败：${result.error}`, false);
+      showToast(result.ok ? t('toast_open_board_ok', { name: item.name }) : t('toast_open_board_failed', { error: result.error }), false);
     }
 
     async function takeDown(id) {
@@ -1238,7 +1497,7 @@
       if (!pending) return;
       if (!demoMode && servedMode) {
         const result = await wallAction('/api/wall/goals/close', pending);
-        if (!result.ok) { showToast(`结束跟踪失败：${result.error}`, false); return; }
+        if (!result.ok) { showToast(t('toast_end_failed', { error: result.error }), false); return; }
       }
       const index = state.items.findIndex((entry) => entry.id === id);
       if (index === -1) return;
@@ -1254,7 +1513,7 @@
       el.querySelector('.quick-actions').style.display = 'none';
       layoutWall();
       updateChrome();
-      setRailEvent(`刚刚 · ${item.name}已取下，历史已保留`);
+      setRailEvent(t('rail_event_removed', { name: item.name }));
       if (reducedMotion || !g) {
         el.remove();
         motion.delete(id);
@@ -1265,7 +1524,7 @@
         g.el.style.transform = 'translate3d(0,0,0) rotate(0deg)';
         ensureLoop();
       }
-      showToast(`已结束对「${item.name}」的跟踪 · 历史已保留`, true);
+      showToast(t('toast_ended', { name: item.name }), true);
     }
 
     async function undoLast() {
@@ -1273,7 +1532,7 @@
       const { item, index } = state.lastRemoved;
       if (!demoMode && servedMode) {
         const result = await wallAction('/api/wall/goals/reopen', item);
-        if (!result.ok) { showToast(`撤销失败：${result.error}`, false); return; }
+        if (!result.ok) { showToast(t('toast_undo_failed', { error: result.error }), false); return; }
       }
       state.lastRemoved = null;
       state.items.splice(index, 0, item);
@@ -1284,8 +1543,8 @@
       layoutWall();
       startArrival(g);
       updateChrome();
-      setRailEvent(`刚刚 · ${item.name}已恢复跟进`);
-      showToast(`已恢复对「${item.name}」的跟踪`, false);
+      setRailEvent(t('rail_event_restored', { name: item.name }));
+      showToast(t('toast_restored', { name: item.name }), false);
     }
 
     function showToast(message, undoable) {
@@ -1315,12 +1574,13 @@
     let cloudPopupTimer = null;
 
     function cloudResultText(status) {
-      return status === 'synced' ? '已同步云墙'
-        : status === 'disconnected' ? '未连接云端'
-          : status === 'free' ? '免费版仅本机'
-            : status === 'conflict' ? '云墙版本冲突'
-              : status === 'key_mismatch' ? '云墙密钥不匹配'
-                : '同步完成';
+      const key = status === 'synced' ? 'cloud_synced'
+        : status === 'disconnected' ? 'cloud_disconnected'
+          : status === 'free' ? 'cloud_free'
+            : status === 'conflict' ? 'cloud_conflict'
+              : status === 'key_mismatch' ? 'cloud_key_mismatch'
+                : 'cloud_done';
+      return t(key);
     }
 
     function navigateCloudPopup(popup, href) {
@@ -1350,7 +1610,7 @@
       if (button.disabled) return;
       const popup = window.open('about:blank', 'gantt-wall-cloud-sync', 'popup,width=460,height=640');
       if (!popup) {
-        status.textContent = '请允许浏览器弹窗后重试';
+        status.textContent = t('cloud_popup_blocked');
         return;
       }
       const nonce = globalThis.crypto?.randomUUID?.()
@@ -1363,19 +1623,19 @@
       }).toString();
       if (!navigateCloudPopup(popup, syncUrl.href)) {
         try { popup.close(); } catch { /* popup already closed */ }
-        status.textContent = '无法打开订阅额度页';
+        status.textContent = t('cloud_popup_failed');
         return;
       }
       cloudPopup = popup;
       cloudNonce = nonce;
       button.disabled = true;
-      status.textContent = '正在打开订阅额度页…';
+      status.textContent = t('cloud_opening');
       clearTimeout(cloudPopupTimer);
       cloudPopupTimer = setTimeout(() => {
         if (cloudPopup !== popup) return;
         resetCloudPopup();
         button.disabled = false;
-        status.textContent = `请在 ${CLOUD_QUOTA_URL} 登录邮箱后重试`;
+        status.textContent = t('cloud_login_retry', { url: CLOUD_QUOTA_URL });
       }, 4000);
     }
 
@@ -1391,20 +1651,20 @@
       if (payload.status === 'signed_out') {
         resetCloudPopup();
         button.disabled = false;
-        status.textContent = '请在打开的页面登录邮箱，完成后再次点击「云链接」';
+        status.textContent = t('cloud_login_hint');
         if (!popup.closed) {
           if (!navigateCloudPopup(popup, CLOUD_QUOTA_URL)) {
             try { popup.location.replace(CLOUD_QUOTA_URL); } catch { /* popup already closed */ }
           }
         } else {
           const reopened = window.open(CLOUD_QUOTA_URL, '_blank', 'noopener');
-          if (!reopened) status.textContent = `请打开 ${CLOUD_QUOTA_URL} 登录邮箱`;
+          if (!reopened) status.textContent = t('cloud_login_open', { url: CLOUD_QUOTA_URL });
         }
         return;
       }
       if (payload.status === 'connected' && /^[A-Za-z0-9_-]{16,64}$/.test(String(payload.code ?? ''))) {
         resetCloudPopup();
-        status.textContent = '正在同步云墙…';
+        status.textContent = t('cloud_syncing');
         try {
           const response = await fetch('/api/wall/cloud-connect', {
             method: 'POST',
@@ -1412,10 +1672,10 @@
             body: JSON.stringify({ code: payload.code }),
           });
           const result = await response.json();
-          if (!response.ok) throw new Error(result?.error || '云墙同步失败');
+          if (!response.ok) throw new Error(result?.error || t('cloud_sync_failed'));
           status.textContent = cloudResultText(result.status);
         } catch (error) {
-          status.textContent = error.message || '云墙同步失败';
+          status.textContent = error.message || t('cloud_sync_failed');
         } finally {
           button.disabled = false;
         }
@@ -1424,7 +1684,7 @@
       if (payload.status === 'error') {
         resetCloudPopup();
         button.disabled = false;
-        status.textContent = '无法读取浏览器登录状态';
+        status.textContent = t('cloud_session_failed');
         if (!popup.closed) {
           if (!navigateCloudPopup(popup, CLOUD_QUOTA_URL)) {
             try { popup.location.replace(CLOUD_QUOTA_URL); } catch { /* popup already closed */ }
@@ -1434,6 +1694,85 @@
     });
 
     document.getElementById('cloud-sync').addEventListener('click', openCloudQuota);
+
+    let wallSnapshotSignature = '';
+    let wallPollTimer = null;
+
+    async function refreshWall({ initial = false, force = false } = {}) {
+      try {
+        const response = await fetch('/api/wall', { cache: 'no-store' });
+        if (!response.ok) throw new Error('wall api failed');
+        const snapshot = await response.json();
+        setConnectionState('live');
+        const items = Array.isArray(snapshot.items) ? snapshot.items : [];
+        const signature = JSON.stringify(items.map((item) => [
+          item.key, item.projectName, item.goal, item.goalId, item.projectHome,
+          item.progress, item.stage, item.blockedTasks, item.pendingSuggestions,
+          item.totalTasks, item.completedTasks, item.updatedAt,
+        ]));
+        if (!initial && !force && signature === wallSnapshotSignature) return;
+        wallSnapshotSignature = signature;
+        const mapped = items.map(mapWallItem);
+        PROJECTS.splice(0, PROJECTS.length, ...mapped);
+        state.items = [...PROJECTS];
+        if (initial || force) {
+          setRailEvent(snapshot.capacity?.overLimit > 0
+            ? t('rail_event_over', { over: snapshot.capacity.overLimit })
+            : t('rail_event_loaded', { count: mapped.length }));
+        }
+        renderWall({ reveal: initial });
+        if (state.previewId) {
+          if (mapped.some((item) => item.id === state.previewId)) openPreview(state.previewId);
+          else closeDrawer();
+        }
+        if (initial && !mapped.length) showToast(t('toast_empty'), false);
+      } catch {
+        setConnectionState('reconnecting');
+        if (initial) {
+          setRailEvent(t('rail_event_load_failed'));
+          state.items = [];
+          renderWall({ reveal: true });
+          showToast(t('toast_load_failed'), false);
+        }
+      }
+    }
+
+    function bindWallChrome() {
+      const shareDialog = document.getElementById('wall-share-dialog');
+      const shareOpen = document.getElementById('wall-share-open');
+      const shareClose = document.getElementById('wall-share-close');
+      shareOpen?.addEventListener('click', () => {
+        if (!shareDialog) return;
+        if (typeof shareDialog.showModal === 'function') {
+          if (!shareDialog.open) shareDialog.showModal();
+        } else {
+          shareDialog.setAttribute('open', '');
+        }
+      });
+      shareClose?.addEventListener('click', () => {
+        if (!shareDialog) return;
+        if (typeof shareDialog.close === 'function' && shareDialog.open) shareDialog.close();
+        else shareDialog.removeAttribute('open');
+      });
+      shareDialog?.addEventListener('click', (event) => {
+        if (event.target !== shareDialog) return;
+        if (typeof shareDialog.close === 'function' && shareDialog.open) shareDialog.close();
+        else shareDialog.removeAttribute('open');
+      });
+      const switchLang = (next) => {
+        if (wallLang === next) return;
+        wallLang = next;
+        try { localStorage.setItem(WALL_LANG_KEY, wallLang); } catch {}
+        applyStaticLanguage();
+        if (servedMode && !demoMode) void refreshWall({ force: true });
+        else {
+          renderWall({ reveal: false });
+          if (state.previewId) openPreview(state.previewId);
+        }
+      };
+      document.getElementById('wall-lang-en')?.addEventListener('click', () => switchLang('en'));
+      document.getElementById('wall-lang-zh')?.addEventListener('click', () => switchLang('zh'));
+    }
 
     // Demo-only cursor and choreography hooks. Regular users get normal pointer interaction.
     const cursorEl = document.getElementById('demo-cursor');
@@ -1469,8 +1808,8 @@
     }
 
     window.wallDemo = {
-      reset() { state.items = demoMode ? PROJECTS.filter((item) => item.id !== 'shancha') : [...PROJECTS]; state.lastRemoved = null; state.filter = 'all'; closeDrawer(); hideToast(); setRailEvent('2 分钟前 · 拾光相册更新了进度'); renderWall({ reveal: true }); },
-      addShancha() { const item = PROJECTS.find((entry) => entry.id === 'shancha'); addProject(item, { eventText: '刚刚 · 山茶日历开始跟进' }); },
+      reset() { state.items = demoMode ? PROJECTS.filter((item) => item.id !== 'shancha') : [...PROJECTS]; state.lastRemoved = null; state.filter = 'all'; closeDrawer(); hideToast(); setRailEvent(t('rail_event_demo')); renderWall({ reveal: true }); },
+      addShancha() { const item = PROJECTS.find((entry) => entry.id === 'shancha'); addProject(item, { eventText: t('rail_event_added', { name: item.name }) }); },
       gust,
       async moveTo(selector, duration = 700, rx = 0.5, ry = 0.5) { const point = targetPoint(selector, rx, ry); await tweenCursor(point.x, point.y, duration); return point; },
       async moveXY(x, y, duration = 650) { await tweenCursor(x, y, duration); },
@@ -1486,13 +1825,13 @@
 
     function relativeTime(value) {
       const time = Date.parse(value ?? '');
-      if (!Number.isFinite(time)) return '时间未知';
+      if (!Number.isFinite(time)) return t('time_unknown');
       const minutes = Math.max(0, Math.round((Date.now() - time) / 60000));
-      if (minutes < 1) return '刚刚';
-      if (minutes < 60) return `${minutes} 分钟前`;
+      if (minutes < 1) return t('time_just_now');
+      if (minutes < 60) return t('time_minutes', { n: minutes });
       const hours = Math.round(minutes / 60);
-      if (hours < 24) return `${hours} 小时前`;
-      return `${Math.round(hours / 24)} 天前`;
+      if (hours < 24) return t('time_hours', { n: hours });
+      return t('time_days', { n: Math.round(hours / 24) });
     }
 
     function mapWallItem(item, index) {
@@ -1503,19 +1842,23 @@
       const completed = Number(item.completedTasks) || 0;
       const remaining = Number(item.remainingTasks) || Math.max(0, total - completed);
       const inProgress = Number(item.inProgressTasks) || 0;
+      const stage = item.stage || '—';
+      const limit = item.taskLimit || 50;
+      const statusKey = blocked > 0 ? 'blocked' : pending > 0 ? 'pending' : progress >= 100 ? 'review' : 'active';
       return {
         id: item.key || `goal-${index}`, projectHome: item.projectHome, goalId: item.goalId,
         name: item.projectName, tone: item.tone || 'blue', type: item.art || 'towel', art: item.art || 'towel', tilt: Number(item.tilt) || 0,
-        goal: item.goal || item.projectName, stage: item.stage || '—', progress,
+        goal: item.goal || item.projectName, stage, progress,
         status: blocked > 0 ? 'blocked' : pending > 0 ? 'pending' : 'active',
-        statusLabel: blocked > 0 ? '阻塞' : pending > 0 ? '待确认' : progress >= 100 ? '等待验收' : '进行中',
-        statusShort: blocked > 0 ? `阻塞 ${blocked} 项` : pending > 0 ? `待确认 ${pending} 条` : progress >= 100 ? '等待验收' : '进行中',
-        percentLabel: String(Math.round(progress)), etaShort: `${completed}/${total} 任务`, etaNote: `${completed}/${total} 任务 · 单目标上限 ${item.taskLimit || 50}`,
-        eta: `${completed}/${total} 任务`, summary: `当前在「${item.stage || '—'}」阶段。剩余 ${remaining} 项任务，其中 ${inProgress} 项进行中${blocked ? `，${blocked} 项阻塞` : ''}。`,
-        focusTitle: blocked > 0 ? '现在卡在哪' : pending > 0 ? '待确认建议' : '当前重点',
-        focusText: blocked > 0 ? `有 ${blocked} 项任务阻塞，请到完整看板查看。` : pending > 0 ? `有 ${pending} 条建议待确认。` : `继续推进「${item.stage || '—'}」阶段。`,
-        next: `到完整看板查看剩余 ${remaining} 项任务与下一步。`, evidence: `最近更新 ${relativeTime(item.updatedAt)}`,
-        suggestion: pending > 0 ? `${pending} 条待确认建议` : '无待确认建议', updatedAt: item.updatedAt,
+        statusLabel: blocked > 0 ? t('status_blocked') : pending > 0 ? t('status_pending') : progress >= 100 ? t('status_review') : t('status_active'),
+        statusShort: blocked > 0 ? t('status_blocked_n', { n: blocked }) : pending > 0 ? t('status_pending_n', { n: pending }) : progress >= 100 ? t('status_review') : t('status_active'),
+        percentLabel: String(Math.round(progress)), etaShort: t('eta_tasks', { completed, total }), etaNote: t('eta_note', { completed, total, limit }),
+        eta: t('eta_tasks', { completed, total }),
+        summary: t('summary_current', { stage, remaining, inProgress, blocked: blocked ? t('blocked_extra', { blocked }) : '' }),
+        focusTitle: blocked > 0 ? t('focus_blocked') : pending > 0 ? t('focus_pending') : t('focus_current'),
+        focusText: blocked > 0 ? t('focus_blocked_text', { blocked }) : pending > 0 ? t('focus_pending_text', { pending }) : t('focus_current_text', { stage }),
+        next: t('next_view', { remaining }), evidence: t('evidence_recent', { time: relativeTime(item.updatedAt) }),
+        suggestion: pending > 0 ? t('suggestion_pending', { pending }) : t('suggestion_none'), updatedAt: item.updatedAt,
       };
     }
 
@@ -1524,29 +1867,18 @@
         location.replace('http://127.0.0.1:4317/wall');
         return;
       }
+      applyStaticLanguage();
+      bindWallChrome();
       if (demoMode || !servedMode) {
-        setRailEvent('2 分钟前 · 拾光相册更新了进度');
+        setConnectionState('live');
+        setRailEvent(t('rail_event_demo'));
         renderWall({ reveal: true });
         return;
       }
-      try {
-        const response = await fetch('/api/wall', { cache: 'no-store' });
-        if (!response.ok) throw new Error('wall api failed');
-        const snapshot = await response.json();
-        const mapped = (snapshot.items || []).map(mapWallItem);
-        PROJECTS.splice(0, PROJECTS.length, ...mapped);
-        state.items = [...PROJECTS];
-        setRailEvent(snapshot.capacity?.overLimit > 0
-          ? `旧版数据有 ${snapshot.capacity.overLimit} 个目标超出新上限，已完整保留在收纳区`
-          : `刚刚 · 已同步本机 ${mapped.length} 个跟踪中目标`);
-        renderWall({ reveal: true });
-        if (!mapped.length) showToast('还没有跟踪中的目标。先在项目中开始追踪，衣服就会挂上来。', false);
-      } catch {
-        setRailEvent('无法读取本机进展数据');
-        state.items = [];
-        renderWall({ reveal: true });
-        showToast('无法读取本机进展墙数据，请确认本机服务已启动。', false);
-      }
+      await refreshWall({ initial: true });
+      wallPollTimer = setInterval(() => {
+        if (!document.hidden) void refreshWall();
+      }, 5000);
     }
 
     bootWall();

@@ -175,8 +175,10 @@ legacy states.
 The renderer hides the second clothesline when the current visible goal count
 is five or fewer. The first clothesline never hides, even with zero goals.
 The preview drawer treats long confirmed goals as readable body copy, keeping
-large display type only for short goal titles. The wall's `云链接` button
-opens the hosted quota page for email sign-in, then transfers a one-time
+large display type only for short goal titles. The wall top bar mirrors the
+project dashboard with live status, an `EN`/`中文` language switch, and Share
+(export controls are omitted). The Share dialog contains the `云链接` action,
+which opens the hosted quota page for email sign-in, then transfers a one-time
 connect code back to the local wall and syncs the encrypted cloud wall.
 
 Garment appearance is persisted and deduplicated across the first six active

@@ -3049,11 +3049,16 @@ package manifest/tests. The single README preview stays local and WebP.
 - `PUT /api/wall/snapshot` uses an optimistic `revision` lock. A stale revision
   returns `409 wall_revision_conflict`; the client then offers either download
   cloud or overwrite cloud, and the Relay never silently overwrites.
-- The wall's `云链接` button opens the hosted quota page for email sign-in.
-  Its `gd-session-sync` flow sends a one-time local connect code back to the
-  loopback wall; `POST /api/wall/cloud-connect` exchanges that code with the
-  Relay, stores the owner session locally, and runs the encrypted wall sync.
-  Signed-out browsers are sent to `https://seekskills.online/quota/` to log in.
+- The wall top bar mirrors the project dashboard with a live status pill, an
+  `EN`/`中文` language switch, and a **Share** button; export controls are
+  omitted. The wall polls `GET /api/wall` every five seconds, updates the live
+  pill on success, and switches chrome language without reloading the page.
+- The Share dialog contains the `云链接` action, which opens the hosted quota
+  page for email sign-in. Its `gd-session-sync` flow sends a one-time local
+  connect code back to the loopback wall; `POST /api/wall/cloud-connect`
+  exchanges that code with the Relay, stores the owner session locally, and
+  runs the encrypted wall sync. Signed-out browsers are sent to
+  `https://seekskills.online/quota/` to log in.
 
 ### Safety and rollback
 

@@ -138,7 +138,7 @@ test('keeps the first clothesline visible when the wall has no active goals', as
   }
 });
 
-test('sync wall button opens the hosted quota email login when the browser is signed out', async ({ page, context }) => {
+test('cloud link in the share dialog opens the hosted quota email login when the browser is signed out', async ({ page, context }) => {
   const wallRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gtd-wall-cloud-login-'));
   let server;
   let syncRequest = null;
@@ -175,6 +175,8 @@ test('sync wall button opens the hosted quota email login when the browser is si
     });
     server = await startWallServer({ root: wallRoot, port: 0, open: false });
     await page.goto(server.url);
+    await page.locator('#wall-share-open').click();
+    await expect(page.locator('#wall-share-dialog')).toBeVisible();
     await expect(page.locator('#cloud-sync')).toHaveText('云链接');
     const popupPromise = page.waitForEvent('popup');
     await page.locator('#cloud-sync').click();
@@ -193,7 +195,7 @@ test('sync wall button opens the hosted quota email login when the browser is si
   }
 });
 
-test('sync wall button transfers an existing browser login and syncs the encrypted wall', async ({ page, context }) => {
+test('cloud link in the share dialog transfers an existing browser login and syncs the encrypted wall', async ({ page, context }) => {
   const wallRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gtd-wall-cloud-connected-'));
   const shareRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gtd-wall-cloud-share-'));
   const previousShareRoot = process.env.GANTT_DASHBOARD_SHARE_ROOT;
@@ -254,6 +256,8 @@ test('sync wall button transfers an existing browser login and syncs the encrypt
     });
     server = await startWallServer({ root: wallRoot, port: 0, open: false, fetchImpl });
     await page.goto(server.url);
+    await page.locator('#wall-share-open').click();
+    await expect(page.locator('#wall-share-dialog')).toBeVisible();
     const popupPromise = page.waitForEvent('popup');
     await page.locator('#cloud-sync').click();
     await popupPromise;
@@ -274,5 +278,39 @@ test('sync wall button transfers an existing browser login and syncs the encrypt
     else process.env.GANTT_DASHBOARD_SHARE_ROOT = previousShareRoot;
     fs.rmSync(wallRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
     fs.rmSync(shareRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+  }
+});
+
+
+test('wall topbar mirrors dashboard actions without export controls and switches language', async ({ page }) => {
+  const wallRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gtd-wall-topbar-'));
+  let server;
+  try {
+    server = await startWallServer({ root: wallRoot, port: 0, open: false });
+    await page.goto(server.url);
+    await expect(page.locator('#connection-pill')).toHaveText('实时');
+    await expect(page.locator('#connection-pill')).toHaveClass(/is-live/);
+    await expect(page.locator('#wall-lang-zh')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#wall-lang-en')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('#wall-share-open')).toHaveText('分享');
+    await expect(page.locator('#export-png, #export-pdf, #export-pptx')).toHaveCount(0);
+    await expect(page.locator('#cloud-sync')).toBeHidden();
+
+    await page.locator('#wall-lang-en').click();
+    await expect(page.locator('#wall-lang-en')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.page-name')).toHaveText('Progress wall');
+    await expect(page.locator('#connection-pill')).toHaveText('Live');
+    await expect(page.locator('#wall-share-open')).toHaveText('Share');
+    await expect(page.locator('.filter[data-filter="all"]')).toContainText('All');
+
+    await page.locator('#wall-share-open').click();
+    await expect(page.locator('#wall-share-dialog')).toBeVisible();
+    await expect(page.locator('#wall-share-title')).toHaveText('Share progress');
+    await expect(page.locator('#cloud-sync')).toHaveText('Cloud link');
+    await page.locator('#wall-share-close').click();
+    await expect(page.locator('#wall-share-dialog')).toBeHidden();
+  } finally {
+    if (server) await server.close();
+    fs.rmSync(wallRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   }
 });

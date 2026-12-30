@@ -17,11 +17,11 @@
 <p align="center">Gantt Dashboard 把散落在本机 Agent 工作里的执行证据，整理成一张进度看板：已确认目标、当前阶段、剩余工作、活跃计时、风险和可解释的完成日期。</p>
 
 <p align="center">
-  <a href="assets/dashboard-preview.webp"><img src="assets/dashboard-preview.webp" width="860" alt="Gantt Dashboard 展示目标总览、阶段进度、任务泳道、计时和预计完成日期"></a>
+  <a href="assets/wall-preview.webp"><img src="assets/wall-preview.webp" width="860" alt="Gantt Dashboard 进展墙把活跃目标像衣物一样挂在两条晾衣绳上"></a>
 </p>
 
 <p align="center">
-  <a href="assets/wall-preview.webp"><img src="assets/wall-preview.webp" width="860" alt="Gantt Dashboard 进展墙把活跃目标像衣物一样挂在两条晾衣绳上"></a>
+  <a href="assets/dashboard-preview.webp"><img src="assets/dashboard-preview.webp" width="860" alt="Gantt Dashboard 展示目标总览、阶段进度、任务泳道、计时和预计完成日期"></a>
 </p>
 
 > **默认私有，明确分享时才加密上传。**

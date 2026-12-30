@@ -137,3 +137,141 @@ test('keeps the first clothesline visible when the wall has no active goals', as
     fs.rmSync(wallRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   }
 });
+
+test('sync wall button opens the hosted quota email login when the browser is signed out', async ({ page, context }) => {
+  const wallRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gtd-wall-cloud-login-'));
+  let server;
+  let syncRequest = null;
+  let quotaNavigations = 0;
+  let loginPageRequested = false;
+  try {
+    await context.route('https://seekskills.online/quota/**', async (route) => {
+      quotaNavigations += 1;
+      if (quotaNavigations === 1) {
+        syncRequest = { referer: route.request().headers().referer ?? null };
+        await route.fulfill({
+          status: 200,
+          contentType: 'text/html; charset=utf-8',
+          body: `<!doctype html><script>
+            const params = new URLSearchParams(location.hash.slice(1));
+            if (window.opener && params.get('gd-session-sync') === '1') {
+              window.opener.postMessage({
+                type: 'gantt-dashboard:browser-session',
+                nonce: params.get('nonce'),
+                status: 'signed_out',
+              }, params.get('origin'));
+            }
+            setTimeout(() => window.close(), 80);
+          </script>`,
+        });
+        return;
+      }
+      loginPageRequested = true;
+      await route.fulfill({
+        status: 200,
+        contentType: 'text/html; charset=utf-8',
+        body: '<!doctype html><title>订阅额度</title><h1>登录分享邮箱</h1>',
+      });
+    });
+    server = await startWallServer({ root: wallRoot, port: 0, open: false });
+    await page.goto(server.url);
+    await expect(page.locator('#cloud-sync')).toHaveText('同步云墙');
+    const popupPromise = page.waitForEvent('popup');
+    await page.locator('#cloud-sync').click();
+    const popup = await popupPromise;
+    await popup.waitForURL('https://seekskills.online/quota/');
+    await expect(popup.locator('h1')).toHaveText('登录分享邮箱');
+    await expect(page.locator('#cloud-status')).toContainText('请在打开的页面登录邮箱');
+    expect(loginPageRequested).toBe(true);
+    expect(quotaNavigations).toBe(2);
+    expect(syncRequest?.referer).toBeNull();
+  } finally {
+    await context.unroute('https://seekskills.online/quota/**');
+    if (server) await server.close();
+    fs.rmSync(wallRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+  }
+});
+
+test('sync wall button transfers an existing browser login and syncs the encrypted wall', async ({ page, context }) => {
+  const wallRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gtd-wall-cloud-connected-'));
+  const shareRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gtd-wall-cloud-share-'));
+  const previousShareRoot = process.env.GANTT_DASHBOARD_SHARE_ROOT;
+  process.env.GANTT_DASHBOARD_SHARE_ROOT = shareRoot;
+  const relayCalls = [];
+  const sessionToken = Buffer.alloc(32, 8).toString('base64url');
+  let server;
+  try {
+    const jsonResponse = (body) => new Response(JSON.stringify(body), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
+    const fetchImpl = async (url, init = {}) => {
+      const requestUrl = new URL(String(url));
+      const method = String(init.method ?? 'GET').toUpperCase();
+      relayCalls.push({ method, path: requestUrl.pathname, body: init.body ? JSON.parse(init.body) : null });
+      if (requestUrl.pathname === '/api/quota/connect-session') {
+        return jsonResponse({ ok: true, sessionToken, expiresAt: '2027-01-17T00:00:00.000Z' });
+      }
+      if (requestUrl.pathname === '/api/quota/account') {
+        return jsonResponse({
+          account: { email: 'owner@example.com' },
+          entitlement: {
+            active: true,
+            kind: 'member',
+            activeUntil: '2027-01-17T00:00:00.000Z',
+            activeLinks: 0,
+            activeLinkLimit: 10,
+            newLinkCredits: 0,
+          },
+        });
+      }
+      if (requestUrl.pathname === '/api/wall/snapshot' && method === 'GET') {
+        return jsonResponse({ revision: 0, snapshot: null, updatedAt: null });
+      }
+      if (requestUrl.pathname === '/api/wall/snapshot' && method === 'PUT') {
+        return jsonResponse({ revision: 1, updatedAt: '2026-12-30T02:00:00.000Z' });
+      }
+      throw new Error(`Unexpected Relay call: ${method} ${requestUrl.pathname}`);
+    };
+    await context.route('https://seekskills.online/quota/**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'text/html; charset=utf-8',
+        body: `<!doctype html><script>
+          const params = new URLSearchParams(location.hash.slice(1));
+          if (window.opener && params.get('gd-session-sync') === '1') {
+            window.opener.postMessage({
+              type: 'gantt-dashboard:browser-session',
+              nonce: params.get('nonce'),
+              status: 'connected',
+              code: 'ABCDEFGHIJKLMNOP',
+            }, params.get('origin'));
+          }
+          setTimeout(() => window.close(), 80);
+        </script>`,
+      });
+    });
+    server = await startWallServer({ root: wallRoot, port: 0, open: false, fetchImpl });
+    await page.goto(server.url);
+    const popupPromise = page.waitForEvent('popup');
+    await page.locator('#cloud-sync').click();
+    await popupPromise;
+    await expect(page.locator('#cloud-status')).toHaveText('已同步云墙');
+    expect(relayCalls.some((call) => (
+      call.method === 'POST'
+      && call.path === '/api/quota/connect-session'
+      && call.body?.code === 'ABCDEFGHIJKLMNOP'
+    ))).toBe(true);
+    const put = relayCalls.find((call) => call.method === 'PUT' && call.path === '/api/wall/snapshot');
+    expect(put?.body?.revision).toBe(0);
+    expect(put?.body?.envelope?.algorithm).toBe('AES-256-GCM');
+    expect(typeof put?.body?.envelope?.ciphertext).toBe('string');
+  } finally {
+    await context.unroute('https://seekskills.online/quota/**');
+    if (server) await server.close();
+    if (previousShareRoot === undefined) delete process.env.GANTT_DASHBOARD_SHARE_ROOT;
+    else process.env.GANTT_DASHBOARD_SHARE_ROOT = previousShareRoot;
+    fs.rmSync(wallRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+    fs.rmSync(shareRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+  }
+});

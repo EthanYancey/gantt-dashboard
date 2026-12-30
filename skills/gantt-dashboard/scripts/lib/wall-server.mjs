@@ -13,7 +13,8 @@ import {
 } from './goal-registry.mjs';
 import { ValidationError } from './manifest.mjs';
 import { ensureServer, openSystemBrowser } from './server.mjs';
-import { writePrivateJsonAtomic } from './share-store.mjs';
+import { connectHostedAccount } from './share-service.mjs';
+import { resolveShareOwnerRoot, writePrivateJsonAtomic } from './share-store.mjs';
 import { readSkillVersion } from './version.mjs';
 import {
   importWallCloudKey,
@@ -235,6 +236,7 @@ export async function startWallServer({
   now = () => new Date(),
   openImpl = openSystemBrowser,
   ensureServerImpl = ensureServer,
+  fetchImpl = fetch,
 } = {}) {
   if (host !== '127.0.0.1' && host !== 'localhost' && host !== '::1') {
     throw new ValidationError('Wall server only binds to loopback.', 'host');
@@ -289,7 +291,21 @@ export async function startWallServer({
           json(response, 200, { ok: true, url: result.url }); return;
         }
         if (pathname === '/api/wall/cloud-sync') {
-          const result = await syncWallCloud({ root: resolvedRoot, now: now() });
+          const result = await syncWallCloud({ root: resolvedRoot, now: now(), fetchImpl });
+          json(response, 200, { ok: true, ...result }); return;
+        }
+        if (pathname === '/api/wall/cloud-connect') {
+          const code = String(body.code ?? '').trim();
+          if (!/^[A-Za-z0-9_-]{16,64}$/.test(code)) {
+            throw new ValidationError('Local connection code is invalid or expired.', 'invalid_connect_code');
+          }
+          await connectHostedAccount({
+            code,
+            root: resolveShareOwnerRoot(),
+            now: now(),
+            fetchImpl,
+          });
+          const result = await syncWallCloud({ root: resolvedRoot, now: now(), fetchImpl });
           json(response, 200, { ok: true, ...result }); return;
         }
         if (pathname === '/api/wall/cloud-import-key') {

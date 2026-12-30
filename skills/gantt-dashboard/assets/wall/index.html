@@ -353,7 +353,7 @@
       <div class="local-state">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
         <span class="local-only">仅在本机</span><span class="dot-sep">·</span><span class="sync-label">刚刚同步</span>
-        <button class="cloud-sync" id="cloud-sync" type="button">云端同步</button>
+        <button class="cloud-sync" id="cloud-sync" type="button">同步云墙</button>
         <span class="cloud-status" id="cloud-status"></span>
       </div>
     </header>
@@ -1308,23 +1308,132 @@
     window.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeDrawer(); });
     window.addEventListener('resize', () => layoutWall());
 
-    async function syncCloud() {
-      const button = document.getElementById('cloud-sync');
-      const status = document.getElementById('cloud-status');
-      button.disabled = true;
-      status.textContent = '同步中…';
+    const CLOUD_QUOTA_ORIGIN = 'https://seekskills.online';
+    const CLOUD_QUOTA_URL = `${CLOUD_QUOTA_ORIGIN}/quota/`;
+    let cloudPopup = null;
+    let cloudNonce = null;
+    let cloudPopupTimer = null;
+
+    function cloudResultText(status) {
+      return status === 'synced' ? '已同步云墙'
+        : status === 'disconnected' ? '未连接云端'
+          : status === 'free' ? '免费版仅本机'
+            : status === 'conflict' ? '云墙版本冲突'
+              : status === 'key_mismatch' ? '云墙密钥不匹配'
+                : '同步完成';
+    }
+
+    function navigateCloudPopup(popup, href) {
       try {
-        const response = await fetch('/api/wall/cloud-sync', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
-        const result = await response.json();
-        if (!response.ok) throw new Error(result?.error || '云端同步失败');
-        status.textContent = result.status === 'synced' ? '已同步云端' : result.status === 'disconnected' ? '未连接云端' : result.status === 'free' ? '免费版仅本机' : result.status === 'conflict' ? '云端版本冲突' : result.status === 'key_mismatch' ? '云端密钥不匹配' : '同步完成';
-      } catch (error) {
-        status.textContent = error.message || '云端同步失败';
-      } finally {
-        button.disabled = false;
+        const link = popup.document.createElement('a');
+        link.href = href;
+        link.rel = 'noreferrer';
+        popup.document.body.append(link);
+        link.click();
+        link.remove();
+        return true;
+      } catch {
+        return false;
       }
     }
-    document.getElementById('cloud-sync').addEventListener('click', syncCloud);
+
+    function resetCloudPopup() {
+      clearTimeout(cloudPopupTimer);
+      cloudPopupTimer = null;
+      cloudPopup = null;
+      cloudNonce = null;
+    }
+
+    function openCloudQuota() {
+      const button = document.getElementById('cloud-sync');
+      const status = document.getElementById('cloud-status');
+      if (button.disabled) return;
+      const popup = window.open('about:blank', 'gantt-wall-cloud-sync', 'popup,width=460,height=640');
+      if (!popup) {
+        status.textContent = '请允许浏览器弹窗后重试';
+        return;
+      }
+      const nonce = globalThis.crypto?.randomUUID?.()
+        ?? `wall-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      const syncUrl = new URL('/quota/', CLOUD_QUOTA_ORIGIN);
+      syncUrl.hash = new URLSearchParams({
+        'gd-session-sync': '1',
+        origin: window.location.origin,
+        nonce,
+      }).toString();
+      if (!navigateCloudPopup(popup, syncUrl.href)) {
+        try { popup.close(); } catch { /* popup already closed */ }
+        status.textContent = '无法打开订阅额度页';
+        return;
+      }
+      cloudPopup = popup;
+      cloudNonce = nonce;
+      button.disabled = true;
+      status.textContent = '正在打开订阅额度页…';
+      clearTimeout(cloudPopupTimer);
+      cloudPopupTimer = setTimeout(() => {
+        if (cloudPopup !== popup) return;
+        resetCloudPopup();
+        button.disabled = false;
+        status.textContent = `请在 ${CLOUD_QUOTA_URL} 登录邮箱后重试`;
+      }, 4000);
+    }
+
+    window.addEventListener('message', async (event) => {
+      if (!cloudPopup || event.source !== cloudPopup || event.origin !== CLOUD_QUOTA_ORIGIN) return;
+      const payload = event.data;
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return;
+      if (Object.keys(payload).some((key) => !['type', 'nonce', 'status', 'code'].includes(key))) return;
+      if (payload.type !== 'gantt-dashboard:browser-session' || payload.nonce !== cloudNonce) return;
+      const popup = cloudPopup;
+      const button = document.getElementById('cloud-sync');
+      const status = document.getElementById('cloud-status');
+      if (payload.status === 'signed_out') {
+        resetCloudPopup();
+        button.disabled = false;
+        status.textContent = '请在打开的页面登录邮箱，完成后再次点击「同步云墙」';
+        if (!popup.closed) {
+          if (!navigateCloudPopup(popup, CLOUD_QUOTA_URL)) {
+            try { popup.location.replace(CLOUD_QUOTA_URL); } catch { /* popup already closed */ }
+          }
+        } else {
+          const reopened = window.open(CLOUD_QUOTA_URL, '_blank', 'noopener');
+          if (!reopened) status.textContent = `请打开 ${CLOUD_QUOTA_URL} 登录邮箱`;
+        }
+        return;
+      }
+      if (payload.status === 'connected' && /^[A-Za-z0-9_-]{16,64}$/.test(String(payload.code ?? ''))) {
+        resetCloudPopup();
+        status.textContent = '正在同步云墙…';
+        try {
+          const response = await fetch('/api/wall/cloud-connect', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ code: payload.code }),
+          });
+          const result = await response.json();
+          if (!response.ok) throw new Error(result?.error || '云墙同步失败');
+          status.textContent = cloudResultText(result.status);
+        } catch (error) {
+          status.textContent = error.message || '云墙同步失败';
+        } finally {
+          button.disabled = false;
+        }
+        return;
+      }
+      if (payload.status === 'error') {
+        resetCloudPopup();
+        button.disabled = false;
+        status.textContent = '无法读取浏览器登录状态';
+        if (!popup.closed) {
+          if (!navigateCloudPopup(popup, CLOUD_QUOTA_URL)) {
+            try { popup.location.replace(CLOUD_QUOTA_URL); } catch { /* popup already closed */ }
+          }
+        }
+      }
+    });
+
+    document.getElementById('cloud-sync').addEventListener('click', openCloudQuota);
 
     // Demo-only cursor and choreography hooks. Regular users get normal pointer interaction.
     const cursorEl = document.getElementById('demo-cursor');
